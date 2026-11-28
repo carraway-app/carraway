@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import type { PgBoss } from "pg-boss";
 import type { Db } from "@carraway/db";
 import type { Auth } from "./anmeldung/auth";
+import type { BearerPruefer } from "./anmeldung/erweiterungs-zugang";
 import { registriereBerichtsarten, type Berichtsart } from "./berichte/arten";
 import type { Speicher } from "./berichte/speicher";
 import type { Logger } from "./beobachtung/protokoll";
@@ -27,6 +28,18 @@ export interface ErweiterungsKontext {
   anhaenge: AnhangDienst;
 }
 
+/**
+ * Änderung der Anmeldedaten einer Person: Zugänge, die an diese Anmeldung geknüpft sind (etwa Verbindungen von KI-Clients per OAuth in `ee/`), sollen
+ * dann enden. `art` sagt, was geschehen ist.
+ */
+export interface AnmeldedatenAenderung {
+  benutzerId: string;
+  art: "passwort_zuruecksetzen" | "passwort_geaendert" | "sitzungen_beendet" | "zwei_faktor_neu" | "anmeldeanbieter_geaendert";
+}
+
+/** Läuft nach der Änderung (der Aufrufer wartet darauf; ein Fehler bricht die Anfrage mit 500 ab, damit nichts stillschweigend bestehen bleibt). */
+export type NachAnmeldedatenAenderung = (aenderung: AnmeldedatenAenderung) => Promise<void>;
+
 /** Was eine Erweiterung im Worker bekommt. */
 export interface WorkerKontext {
   db: Db;
@@ -45,11 +58,30 @@ export interface Anmeldeanbieter {
 export interface ApiErweiterung {
   /** Kurzer Name (Protokoll, Fehlermeldungen). */
   name: string;
+  /** Kennung des Moduls, zu dem die Erweiterung gehört. `GET /environment` listet die Module der übergebenen Erweiterungen unter `modules`; die Oberfläche richtet sich danach. */
+  modul?: string;
+  /**
+   * Die `apiAnfrage` dieser Erweiterung ist ein interner Aufruf des Servers: Das Token einer Erweiterung (`bearerPruefer`) gilt darin an den Routen der API (`rechtePruefung`).
+   * Nur für den MCP-Server gedacht, dessen Werkzeuge im Namen der Person die API aufrufen; ohne die Angabe (Vorgabe) ist so ein Token in Aufrufen der Erweiterung wertlos.
+   */
+  interneAufrufe?: boolean;
   dataProviders?: readonly import("./data-providers/types").DataProvider[];
   /** Adapter für die Übernahme aus einem Vorsystem über dessen API (`/import/sources`, docs/import-from-source-systems.md). */
   vorsysteme?: readonly import("@carraway/import/vorsystem").VorsystemAdapter[];
   /** Zusätzliche Routen, unter `/api/v1` eingehängt (nach den Routen des Kerns). Jede braucht eine Regel in `regeln`. */
   routen?: (k: ErweiterungsKontext) => Hono<any, any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- jede Hono-Unter-App
+  /**
+   * Routen am Wurzelverzeichnis des Servers statt unter `/api/v1` (zum Beispiel `/.well-known/…` für die Erkennung der Anmeldung von Clients). Sie laufen
+   * ohne die Rechteprüfung der API und müssen Zugriff, Eingaben und Begrenzung selbst prüfen; sie stehen vor der ausgelieferten Oberfläche.
+   */
+  wurzelRouten?: (k: ErweiterungsKontext) => Hono<any, any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- jede Hono-Unter-App
+  /** Prüfer für Bearer-Token mit eigenem Präfix (`anmeldung/erweiterungs-zugang.ts`): Die Person und ihre aktuellen Rechte bestimmt weiter der Kern. */
+  bearerPruefer?: (k: Pick<ErweiterungsKontext, "db" | "konfig">) => BearerPruefer;
+  /**
+   * Benachrichtigt Erweiterungen über Änderungen am Anmeldeanbieter oder zweiten Faktor sowie Passwort zurückgesetzt oder geändert, „überall abmelden“, zweiter Faktor neu eingerichtet (Wege des Kerns
+   * unter `/account/*` und `/auth/*`). Eine Erweiterung beendet damit Zugänge, die an die Anmeldung der Person gebunden sind.
+   */
+  nachAnmeldedatenAenderung?: (k: Pick<ErweiterungsKontext, "db" | "konfig">) => NachAnmeldedatenAenderung;
   /** Einträge der Berechtigungstabelle für die Routen der Erweiterung (Bausteine aus `rechte/tabelle.ts`, Bereich am besten in der Zeile). */
   regeln?: readonly Regel[];
   /** Anmeldeanbieter (Single Sign-On); mehrere Erweiterungen werden zusammengeführt. */

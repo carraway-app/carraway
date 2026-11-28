@@ -1387,6 +1387,7 @@ export const benutzer = pgTable("benutzer", {
   image: text("image"),
   createdAt: zeitstempel("created_at").notNull().defaultNow(),
   updatedAt: zeitstempel("updated_at").notNull().defaultNow(),
+  anmeldedatenGeaendertAm: zeitstempel("anmeldedaten_geaendert_am"),
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   /** Gesperrte Benutzer können sich nicht anmelden und ihre Sitzungen und Schlüssel gelten nicht mehr. */
   aktiv: boolean("aktiv").notNull().default(true),
@@ -1401,6 +1402,7 @@ export const benutzer = pgTable("benutzer", {
 export const sitzung = pgTable(
   "sitzung",
   {
+    faktorEinrichtung: boolean("faktor_einrichtung").notNull().default(false),
     id: id(),
     expiresAt: zeitstempel("expires_at").notNull(),
     token: text("token").notNull().unique(),
@@ -1457,6 +1459,7 @@ export const zweiFaktor = pgTable(
     verified: boolean("verified").default(true),
     failedVerificationCount: integer("failed_verification_count").default(0),
     lockedUntil: zeitstempel("locked_until"),
+    letzterBestaetigungsschritt: integer("letzter_bestaetigungsschritt"),
   },
   (t) => [index("zwei_faktor_benutzer_idx").on(t.userId)],
 );
@@ -1584,6 +1587,11 @@ export const apiSchluessel = pgTable(
     name: text("name").notNull(),
     benutzerId: uuid("benutzer_id").notNull().references(() => benutzer.id, { onDelete: "cascade" }),
     scopes: jsonb("scopes").notNull(),
+    /**
+     * Umfang des Schlüssels für KI-Clients (MCP): `lesen` (Standard) oder `schreiben`. Er gilt zusätzlich zu den Rechten je Fonds und schaltet nie
+     * von sich aus Rechte frei: Schreibwerkzeuge brauchen ihn und das Schreibrecht am Fonds.
+     */
+    mcpUmfang: text("mcp_umfang").$type<"lesen" | "schreiben">().notNull().default("lesen"),
     ablauf: zeitstempel("ablauf").notNull(),
     hash: text("hash").notNull().unique(),
     /** Die ersten Zeichen des Schlüssels, damit er in der Liste erkennbar bleibt. */
@@ -1618,6 +1626,77 @@ export const werteSchluessel = pgTable(
     widerrufenAm: timestamp("widerrufen_am", { withTimezone: true }),
   },
   (t) => [index("werte_schluessel_benutzer_idx").on(t.benutzerId)],
+);
+
+/**
+ * Anmeldung von KI-Clients per OAuth (Autorisierungscode mit PKCE, `ee/api/src/mcp/oauth`). Ein Client registriert sich ohne Absprache; seine Angaben
+ * sind ungeprüft. `redirect_uris` sind die einzigen Ziele, an die er Codes bekommt (exakter Abgleich).
+ */
+export const mcpOauthClient = pgTable("mcp_oauth_client", {
+  id: id(),
+  name: text("name").notNull(),
+  redirectUris: jsonb("redirect_uris").$type<string[]>().notNull(),
+  erstelltAm: erstelltAm(),
+  zuletztGenutzt: timestamp("zuletzt_genutzt", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Eine Verbindung: die Zustimmung einer Person für einen Client mit Umfang (`lesen`, `schreiben`) an einer Zielgruppe (`resource`, dem MCP-Endpunkt
+ * dieser Installation). An ihr hängen die Token; der Widerruf einer Verbindung entwertet alle.
+ */
+export const mcpOauthVerbindung = pgTable(
+  "mcp_oauth_verbindung",
+  {
+    id: id(),
+    clientId: uuid("client_id").notNull().references(() => mcpOauthClient.id, { onDelete: "cascade" }),
+    benutzerId: uuid("benutzer_id").notNull().references(() => benutzer.id, { onDelete: "cascade" }),
+    umfang: text("umfang").$type<"lesen" | "schreiben">().notNull(),
+    resource: text("resource").notNull(),
+    erstelltAm: erstelltAm(),
+    zuletztGenutzt: timestamp("zuletzt_genutzt", { withTimezone: true }),
+    widerrufenAm: timestamp("widerrufen_am", { withTimezone: true }),
+    widerrufenVon: uuid("widerrufen_von"),
+    widerrufGrund: text("widerruf_grund"),
+  },
+  (t) => [
+    index("mcp_oauth_verbindung_benutzer_idx").on(t.benutzerId),
+    index("mcp_oauth_verbindung_client_idx").on(t.clientId),
+    check("mcp_oauth_verbindung_umfang", sql`${t.umfang} IN ('lesen', 'schreiben')`),
+    check("mcp_oauth_verbindung_widerruf_grund", sql`${t.widerrufGrund} IS NULL OR ${t.widerrufGrund} IN ('person', 'administrator', 'client', 'reuse', 'replaced', 'person_disabled', 'expired')`),
+  ],
+);
+
+/** Autorisierungscode: nur der SHA-256-Hash, einmal einlösbar und kurz gültig. Ein zweiter Einlöseversuch widerruft die daraus entstandene Verbindung. */
+export const mcpOauthCode = pgTable(
+  "mcp_oauth_code",
+  {
+    hash: text("hash").primaryKey(),
+    clientId: uuid("client_id").notNull().references(() => mcpOauthClient.id, { onDelete: "cascade" }),
+    benutzerId: uuid("benutzer_id").notNull().references(() => benutzer.id, { onDelete: "cascade" }),
+    redirectUri: text("redirect_uri").notNull(),
+    erstelltAm: erstelltAm(),
+    codeChallenge: text("code_challenge").notNull(),
+    umfang: text("umfang").$type<"lesen" | "schreiben">().notNull(),
+    resource: text("resource").notNull(),
+    ablauf: timestamp("ablauf", { withTimezone: true }).notNull(),
+    verbrauchtAm: timestamp("verbraucht_am", { withTimezone: true }),
+    verbindungId: uuid("verbindung_id").references(() => mcpOauthVerbindung.id, { onDelete: "set null" }),
+  },
+  (t) => [check("mcp_oauth_code_umfang", sql`${t.umfang} IN ('lesen', 'schreiben')`)],
+);
+
+/** Zugriffs- und Refresh-Token einer Verbindung: nur der SHA-256-Hash. Ein Refresh-Token gilt einmal (Rotation); seine Wiederverwendung widerruft die Verbindung. */
+export const mcpOauthToken = pgTable(
+  "mcp_oauth_token",
+  {
+    id: id(),
+    verbindungId: uuid("verbindung_id").notNull().references(() => mcpOauthVerbindung.id, { onDelete: "cascade" }),
+    art: text("art").$type<"zugriff" | "refresh">().notNull(),
+    hash: text("hash").notNull().unique(),
+    ablauf: timestamp("ablauf", { withTimezone: true }).notNull(),
+    verbrauchtAm: timestamp("verbraucht_am", { withTimezone: true }),
+  },
+  (t) => [index("mcp_oauth_token_verbindung_idx").on(t.verbindungId), check("mcp_oauth_token_art", sql`${t.art} IN ('zugriff', 'refresh')`)],
 );
 
 /** Geprüfte Excel-Auswahl und Ergebnis der bestätigten Übernahme. */
@@ -2320,7 +2399,7 @@ export const dokumentSeite = pgTable(
   (t) => [primaryKey({ columns: [t.dokumentId, t.seite] }), index("dokument_seite_suche_idx").using("gin", t.suchvektor), check("dokument_seite_nr", sql`${t.seite} >= 1`), check("dokument_seite_quelle", sql`${t.quelle} IN ('text', 'ocr')`), check("dokument_seite_konfidenz", sql`${t.konfidenz} IS NULL OR (${t.konfidenz} >= 0 AND ${t.konfidenz} <= 100)`)],
 );
 
-export const auslesungArt = pgEnum("auslesung_art", ["beteiligungsvertrag", "darlehensvertrag", "bewertungsnachweis", "registerauszug", "kennzahlenbericht", "captable"]);
+export const auslesungArt = pgEnum("auslesung_art", ["beteiligungsvertrag", "darlehensvertrag", "bewertungsnachweis", "registerauszug", "kennzahlenbericht", "captable", "pitchdeck", "esg_bericht"]);
 /** `wartend` (angelegt, im Ausgangskorb) → `eingereiht` (bei pg-boss) → `laeuft` → `bereit` (Vorschläge liegen vor) oder `fehlgeschlagen`; danach `bestaetigt` oder `verworfen` durch eine Person. */
 export const auslesungStatus = pgEnum("auslesung_status", ["wartend", "eingereiht", "laeuft", "bereit", "fehlgeschlagen", "bestaetigt", "verworfen"]);
 

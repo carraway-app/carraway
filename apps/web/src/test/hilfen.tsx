@@ -695,6 +695,7 @@ export const umgebungAlsApi = (u: typeof umgebungDaten) => ({
   environment: u.umgebung === "echt" ? ("production" as const) : u.umgebung,
   pseudonymized: u.pseudonymisiert,
   setupOpen: u.einrichtungOffen,
+  modules: [] as string[],
   signIn: { twoFactorRequired: u.anmeldung.zweiFaktorPflicht, registrationOpen: u.anmeldung.registrierungOffen, providers: u.anmeldung.anbieter, passwordResetAvailable: u.anmeldung.passwortZuruecksetzen },
 });
 
@@ -1415,6 +1416,7 @@ const schluesselApi = (z: Roh) =>
         userId: z.benutzerId,
         preview: z.vorschau,
         scopes: ((z.scopes ?? []) as Roh[]).map((x) => ({ fundId: x.fondsId, permission: x.recht === "lesen" ? "read" : "write" })),
+        mcpScope: z.mcpUmfang === "schreiben" ? "write" : "read",
         fundIds: z.fondsIds,
         expiresAt: z.ablauf,
         createdAt: z.erstelltAm,

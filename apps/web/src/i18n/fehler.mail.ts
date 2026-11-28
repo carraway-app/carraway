@@ -11,6 +11,7 @@ export const mailFehlerDe = {
   contact_ai_suggestion_not_found: "Diesen Vorschlag gibt es nicht mehr.",
   contact_ai_field_occupied: "Das Feld enthält schon einen Wert, der nicht aus einem Vorschlag stammt. Er wird nie überschrieben.",
   contact_ai_disabled: "Das Auslesen von Unternehmenswebsites ist in dieser Installation ausgeschaltet.",
+  module_disabled: "Diese Funktion gehört nicht zu den Modulen, die in dieser Installation aktiv sind.",
   contact_ai_website_missing: "Das Unternehmen hat keine öffentliche Website, die sich auslesen lässt.",
   contact_ai_website_failed: "Die Website ließ sich nicht lesen.",
   contact_ai_provider_failed: "Der KI-Anbieter war nicht erreichbar.",

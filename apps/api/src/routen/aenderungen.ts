@@ -21,7 +21,7 @@ import { lese } from "../zeitlimit";
  * Überlappung (z. B. `since` 5 Minuten vor dem letzten Stand) und entfernt Doppelte über die `id`.
  */
 
-const NICHT_IM_FEED = new Set(["benutzer", "fondsrolle", "rechterolle", "nutzergruppe", "rechte_einstellung", "investor_benutzer", "investor_zugang", "api_schluessel", "aenderung", "import_lauf", "import_befund", "import_zuordnung", "runde_buchung", "dokument", "dokument_verknuepfung", "wert_quelle", "aktivitaet_sync", "benutzer_einstellung"]);
+const NICHT_IM_FEED = new Set(["benutzer", "fondsrolle", "rechterolle", "nutzergruppe", "rechte_einstellung", "investor_benutzer", "investor_zugang", "api_schluessel", "mcp_oauth_verbindung", "aenderung", "import_lauf", "import_befund", "import_zuordnung", "runde_buchung", "dokument", "dokument_verknuepfung", "wert_quelle", "aktivitaet_sync", "benutzer_einstellung"]);
 export const FEED_TABELLEN = EXPORT_TABELLEN.map((t) => t.name).filter((n) => !NICHT_IM_FEED.has(n));
 /**
  * Tabellen, deren Datensätze ohne Fonds vorkommen und für jede Person mit Rolle sichtbar sind. Gemischte Tabellen (Beziehungen, Deals) stehen

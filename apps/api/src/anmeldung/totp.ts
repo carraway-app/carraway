@@ -24,11 +24,21 @@ export function base32Kodieren(daten: Buffer): string {
   return text;
 }
 
+/** Schlüsselbytes eines gespeicherten Geheimnisses: Normal sind es die Bytes des Textes, mit Präfix `base32:` die dekodierten Base32-Zeichen (wie Better Auth sie liest). */
+function schluesselBytes(geheimnis: string): Buffer {
+  if (!geheimnis.startsWith("base32:")) return Buffer.from(geheimnis, "utf8");
+  let bits = "";
+  for (const z of geheimnis.slice(7).replace(/=+$/, "").toUpperCase()) bits += Math.max(0, BASE32.indexOf(z)).toString(2).padStart(5, "0");
+  const bytes: number[] = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  return Buffer.from(bytes);
+}
+
 export function totpCode(geheimnis: string, zeit: number, versatz = 0): string {
   const zaehler = Math.floor(zeit / 30_000) + versatz;
   const puffer = Buffer.alloc(8);
   puffer.writeBigUInt64BE(BigInt(zaehler));
-  const hmac = createHmac("sha1", Buffer.from(geheimnis, "utf8")).update(puffer).digest();
+  const hmac = createHmac("sha1", schluesselBytes(geheimnis)).update(puffer).digest();
   const o = hmac[hmac.length - 1]! & 0x0f;
   const zahl = ((hmac[o]! & 0x7f) << 24) | (hmac[o + 1]! << 16) | (hmac[o + 2]! << 8) | hmac[o + 3]!;
   return String(zahl % 1_000_000).padStart(6, "0");
@@ -36,11 +46,15 @@ export function totpCode(geheimnis: string, zeit: number, versatz = 0): string {
 
 /** Prüft einen Code im aktuellen und den beiden Nachbarfenstern (Uhrenabweichung). */
 export function totpPasst(geheimnis: string, code: string, zeit = Date.now()): boolean {
+  return totpSchritt(geheimnis, code, zeit) !== null;
+}
+
+export function totpSchritt(geheimnis: string, code: string, zeit = Date.now()): number | null {
   const eingabe = Buffer.from(code.trim());
-  let treffer = false;
+  let treffer: number | null = null;
   for (const versatz of [-1, 0, 1]) {
     const soll = Buffer.from(totpCode(geheimnis, zeit, versatz));
-    if (soll.length === eingabe.length && timingSafeEqual(soll, eingabe)) treffer = true;
+    if (soll.length === eingabe.length && timingSafeEqual(soll, eingabe)) treffer = Math.floor(zeit / 30_000) + versatz;
   }
   return treffer;
 }

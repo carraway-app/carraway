@@ -29,7 +29,7 @@ import {
   vorgang,
   type Db,
 } from "@carraway/db";
-import { ROLLEN_RANG, aktuellerAkteur, hatRolle, type Akteur } from "../anmeldung/akteur";
+import { ROLLEN_RANG, aktuellerAkteur, handeltPerson, hatRolle, type Akteur } from "../anmeldung/akteur";
 import { formatiereBetragText, formatiereDatumText, INSTRUMENT_TEXT, PHASEN_TEXT, rendereVorlage } from "../beschluss/vorlage";
 import { pruefeZustaendigerZugriff, sucheZustaendige } from "../crm/zustaendige";
 import { legeOrganisationAn } from "../dubletten";
@@ -116,8 +116,10 @@ const aenderungDeal = z
     betreuung: optionalerText(200),
     fondsId: z.uuid().nullable().optional(),
     beschlussvorschlag: optionalerText(20000),
+    /** Optionale Versionsprüfung: der Stand `updatedAt`, auf den sich die Änderung stützt. Weicht der aktuelle Stand ab, antwortet die Route mit 409 `deal_version_conflict`. */
+    erwartetAktualisiertAm: z.iso.datetime({ offset: true }).optional(),
   })
-  .refine(mindestensEins, MINDESTENS_EIN_FELD);
+  .refine(({ erwartetAktualisiertAm: _erwartet, ...felder }) => mindestensEins(felder), MINDESTENS_EIN_FELD);
 
 const phasenwechsel = z.object({
   nachPhase: z.enum(dealPhase.enumValues),
@@ -350,10 +352,15 @@ export function dealRouten(db: Db) {
     })
     .patch("/:id", pruefeKontakt("param", idParam), pruefeKontakt("json", aenderungDeal), async (c) => {
       const { id } = c.req.valid("param");
-      const aenderungen = nurGesetzte(c.req.valid("json"));
+      const { erwartetAktualisiertAm, ...rohe } = c.req.valid("json");
+      const aenderungen = nurGesetzte(rohe);
       const akteur = aktuellerAkteur(c);
       const neu = await schreibe(db, c, async (tx, protokoll) => {
         const vorher = await ladeDeal(tx, id);
+        // Die Zeile ist gesperrt: Zwischen dieser Prüfung und dem Schreiben kann niemand sonst ändern. Ohne Angabe gilt wie bisher der letzte Schreiber.
+        if (erwartetAktualisiertAm !== undefined && new Date(erwartetAktualisiertAm).getTime() !== vorher.aktualisiertAm.getTime()) {
+          throw new Fachfehler(409, "deal_version_conflict", "The deal has changed since it was read.", { updatedAt: vorher.aktualisiertAm.toISOString() });
+        }
         verlangeOffen(vorher);
         if (aenderungen.fondsId) await ladeFonds(tx, aenderungen.fondsId);
         // Die Zustimmung gilt für den Fonds, für den sie erteilt wurde; ein anderer Fonds braucht einen neuen Beschluss.
@@ -457,7 +464,7 @@ export function dealRouten(db: Db) {
         // braucht eine Freigeberin oder einen Freigeber (Mensch, kein API-Schlüssel) am Fonds des Deals.
         let beschlussFonds: string | null = null;
         if (werte.ergebnis === "zugestimmt") {
-          if (akteur.technisch) throw new Fachfehler(403, "technical_user", "An approving resolution requires a signed-in person; an API key cannot approve.");
+          if (!handeltPerson(akteur)) throw new Fachfehler(403, "technical_user", "An approving resolution requires a signed-in person; an API key or an AI client connection cannot approve.");
           // Der Fonds kommt vom Deal; hat der Deal keinen, muss die Anfrage ihn nennen. Freigeber braucht es genau dort.
           if (d.fondsId && werte.fondsId && werte.fondsId !== d.fondsId) {
             throw new Fachfehler(409, "resolution_fund_mismatch", "The resolution must apply to the fund of the deal.");

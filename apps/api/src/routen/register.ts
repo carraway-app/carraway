@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { dokument, organisation, registerBeobachtung, registerEreignis, registerMeldung, registereintrag, type Db } from "@carraway/db";
-import { aktuellerAkteur, sichtbareFonds } from "../anmeldung/akteur";
+import { aktuellerAkteur, handeltPerson, sichtbareFonds } from "../anmeldung/akteur";
 import { Fachfehler } from "../fehler";
 import { erstelleRegisterAnbieter, type RegisterAnbieter } from "../register/anbieter";
 import { aktuellerEintrag, ladeAbweichungen, ladeHinweise, legeEintragAn, legeEreignisAn, meldeEintrag, meldeEreignis, registerOrganisationen, uebernehme } from "../register/dienst";
@@ -98,7 +98,7 @@ export function registerOrganisationRouten(db: Db, anbieter: RegisterAnbieter | 
       const { id } = c.req.valid("param");
       const { felder } = c.req.valid("json");
       const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
-        if (aktuellerAkteur(c).technisch && (await aktuellerEintrag(tx, id))?.quelle.startsWith("anbieter:")) {
+        if (!handeltPerson(aktuellerAkteur(c)) && (await aktuellerEintrag(tx, id))?.quelle.startsWith("anbieter:")) {
           throw new Fachfehler(403, "technical_user", "Reviewing a provider record requires a signed-in person.");
         }
         return uebernehme(tx, protokoll, id, [...new Set(felder)]);

@@ -278,6 +278,29 @@ describe("Deal-Eingang", () => {
     expect((await anfrage("PATCH", `/deals/${neu.id}`, STANDARD, { fondsId: ID.anderer })).status).toBe(400);
   });
 
+  it("Ändern mit Versionsprüfung: ohne erwartetes aktualisiertAm wie bisher, mit abweichendem Stand 409 ohne Änderung", async () => {
+    const neu = await legeDealAn();
+    const pfad = `/deals/${neu.id}`;
+    const ohnePruefung = await anfrage("PATCH", pfad, bearbeiter, { titel: "Ohne Prüfung" });
+    expect(ohnePruefung.status).toBe(200);
+    const stand = (await json(ohnePruefung)).aktualisiertAm as string;
+    const veraltet = await anfrage("PATCH", pfad, bearbeiter, { titel: "Veraltet", erwartetAktualisiertAm: neu.aktualisiertAm });
+    expect(veraltet.status).toBe(409);
+    expect((await json(veraltet)).error).toMatchObject({ code: "deal_version_conflict" });
+    expect((await db.select({ titel: deal.titel }).from(deal).where(eq(deal.id, neu.id)))[0]!.titel).toBe("Ohne Prüfung");
+    const aktuell = await anfrage("PATCH", pfad, bearbeiter, { titel: "Mit Prüfung", erwartetAktualisiertAm: stand });
+    expect(aktuell.status).toBe(200);
+    // Der Stand ändert sich mit jeder Änderung: zweimal derselbe erwartete Stand gelingt nur einmal.
+    expect((await anfrage("PATCH", pfad, bearbeiter, { titel: "Nochmal", erwartetAktualisiertAm: stand })).status).toBe(409);
+    // Der erwartete Stand allein ist keine Änderung, und er muss ein Zeitstempel sein.
+    expect((await anfrage("PATCH", pfad, bearbeiter, { erwartetAktualisiertAm: stand })).status).toBe(400);
+    expect((await anfrage("PATCH", pfad, bearbeiter, { titel: "X", erwartetAktualisiertAm: "gestern" })).status).toBe(400);
+    // Gleichzeitig gesendet gewinnt genau eine Änderung mit demselben erwarteten Stand.
+    const aktuellerStand = (await json(await anfrage("GET", pfad, bearbeiter))).aktualisiertAm as string;
+    const antworten = await Promise.all(["A", "B"].map((titel) => anfrage("PATCH", pfad, bearbeiter, { titel, erwartetAktualisiertAm: aktuellerStand })));
+    expect(antworten.map((x) => x.status).sort()).toEqual([200, 409]);
+  });
+
   it("speichert auch leere Kartenfelder je Benutzer und erhält andere Einstellungen", async () => {
     const pfad = "/dealflow/kartenfelder";
     const lesen = async (p: Testperson) => json(await anfrage("GET", pfad, p));

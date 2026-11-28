@@ -12,6 +12,7 @@ export const fehlertexteEn: typeof fehlertexteDe = {
     investment_not_found: "The holding was not found.",
     investment_exists: "The fund already holds this organisation. Further instruments belong to the existing holding.",
     deal_assignment_conflict: "The assignment has changed.",
+    deal_version_conflict: "The deal has changed in the meantime. Please reload.",
     deal_not_open: "The deal is no longer open.",
     deal_not_declined: "The deal has not been declined.",
     stage_unchanged: "The deal is already in this stage.",

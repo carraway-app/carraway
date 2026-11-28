@@ -109,7 +109,7 @@ export const EXPORT_TABELLEN: readonly Tabelle[] = [
   { name: "investor_benutzer", ordnung: ["benutzer_id"] },
   { name: "investor_zugang", ordnung: ["benutzer_id", "organisation_id"] },
   { name: "fonds_mitteilung", ordnung: ["id"] },
-  { name: "api_schluessel", ordnung: ["id"], nur: ["id", "name", "benutzer_id", "scopes", "ablauf", "vorschau", "erstellt_von", "erstellt_am", "zuletzt_genutzt", "widerrufen_am"] },
+  { name: "api_schluessel", ordnung: ["id"], nur: ["id", "name", "benutzer_id", "scopes", "mcp_umfang", "ablauf", "vorschau", "erstellt_von", "erstellt_am", "zuletzt_genutzt", "widerrufen_am"] },
   { name: "aenderung", ordnung: ["am", "id"] },
   { name: "import_lauf", ordnung: ["id"], ohne: ["datei"] },
   { name: "import_befund", ordnung: ["id"] },

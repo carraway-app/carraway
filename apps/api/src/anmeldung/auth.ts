@@ -3,11 +3,12 @@ import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { twoFactor } from "better-auth/plugins/two-factor";
-import { and, eq, like, sql } from "drizzle-orm";
+import { and, eq, gt, like, ne, sql } from "drizzle-orm";
 import { benutzer, konto, sitzung, verifizierung, zweiFaktor, type Db } from "@carraway/db";
 import { schreibe } from "../schreiben";
-import type { Anmeldeanbieter } from "../erweiterung";
+import type { Anmeldeanbieter, NachAnmeldedatenAenderung } from "../erweiterung";
 import type { Konfiguration } from "../konfiguration";
+import { sitzungFrischBestaetigt } from "./bestaetigung";
 import { IP_KOPF, fehlversuche, merkeFehlversuch, reserviereVersuch } from "./begrenzung";
 
 /** Mindestlänge des Passworts; NIST rät zu Länge statt Zusammensetzungsregeln. */
@@ -45,7 +46,7 @@ async function begrenzungsSchluessel(ctx: Parameters<typeof getAuthoritativeSess
  * Better Auth für die Anwendung. `oidc` sind die Anmeldeanbieter der Erweiterungen (Single Sign-On, `ee/`); der Kern selbst kennt nur
  * Adresse und Passwort mit zweitem Faktor.
  */
-export function erstelleAuth(db: Db, konfig: Konfiguration, oidc: Anmeldeanbieter = { socialProviders: {}, vertraut: [] }) {
+export function erstelleAuth(db: Db, konfig: Konfiguration, oidc: Anmeldeanbieter = { socialProviders: {}, vertraut: [] }, nachAenderung: NachAnmeldedatenAenderung = async () => undefined) {
   const passwortVersuche = new WeakMap<object, () => Promise<void>>();
   const basis = konfig.appOrigins[0]!;
   const sicher = basis.startsWith("https://");
@@ -84,13 +85,16 @@ export function erstelleAuth(db: Db, konfig: Konfiguration, oidc: Anmeldeanbiete
         await db.delete(verifizierung).where(and(eq(verifizierung.value, user.id), like(verifizierung.identifier, `${RESET_KENNUNG_PRAEFIX}%`)));
         await db.update(benutzer).set({ passwortAendern: false, updatedAt: new Date() }).where(eq(benutzer.id, user.id));
         await schreibe(db, user.id, (_tx, protokoll) => protokoll("passwort_zuruecksetzen", "benutzer", user.id, null, { sitzungenBeendet: true, zweiterFaktorBleibt: true }));
+        await nachAenderung({ benutzerId: user.id, art: "passwort_zuruecksetzen" });
       },
     },
     // Kennungen der Token (Passwort setzen) liegen nur als Hash in der Datenbank; alles andere bleibt, wie die Bibliothek es ablegt.
     verification: { storeIdentifier: { default: "plain", overrides: { "reset-password:": { hash: hashResetKennung } } } },
     socialProviders: oidc.socialProviders,
     account: { accountLinking: { enabled: oidc.vertraut.length > 0 || Object.values(oidc.bestaetigteAdresse ?? {}).includes(true), trustedProviders: oidc.vertraut as never } },
-    session: { expiresIn: 60 * 60 * 12, updateAge: 60 * 30 },
+    session: { expiresIn: 60 * 60 * 12, updateAge: 60 * 30,
+      additionalFields: { faktorEinrichtung: { type: "boolean", defaultValue: false, input: false, returned: false } },
+    },
     user: {
       validateUserInfo: ({ source }) => {
         const anbieter = source.oauth?.providerId;
@@ -110,6 +114,28 @@ export function erstelleAuth(db: Db, konfig: Konfiguration, oidc: Anmeldeanbiete
     // normalisierten Pfad, und gilt damit für jede Schreibweise, die den Handler erreicht.
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // Sitzungslöschung und Ablaufgrenze müssen auch bei einem Fehler des Erweiterungshakens gemeinsam gelten.
+        if (ctx.path === "/revoke-sessions" || ctx.path === "/revoke-other-sessions") {
+          const daten = await getAuthoritativeSessionFromCtx(ctx);
+          if (!daten) throw new APIError("UNAUTHORIZED");
+          await db.transaction(async tx => {
+            await tx.update(benutzer).set({ anmeldedatenGeaendertAm: sql`clock_timestamp()` }).where(eq(benutzer.id, daten.user.id));
+            const andere = ctx.path === "/revoke-other-sessions" ? and(ne(sitzung.id, daten.session.id), gt(sitzung.expiresAt, new Date())) : undefined;
+            await tx.delete(sitzung).where(and(eq(sitzung.userId, daten.user.id), andere));
+          });
+          await nachAenderung({ benutzerId: daten.user.id, art: "sitzungen_beendet" });
+          return ctx.json({ status: true });
+        }
+        if (ctx.path === "/two-factor/enable" || ctx.path === "/two-factor/verify-totp") {
+          const daten = await getAuthoritativeSessionFromCtx(ctx);
+          if (daten && (ctx.path === "/two-factor/enable" || !daten.user.twoFactorEnabled)) {
+            const [zugang] = await db.select({ password: konto.password }).from(konto)
+              .where(and(eq(konto.userId, daten.user.id), eq(konto.providerId, "credential")));
+            if (!zugang?.password && !(await sitzungFrischBestaetigt(db, daten.session.id))) {
+              throw new APIError("FORBIDDEN", { code: "reauthentication_required", message: "Sign in again before setting up a second factor." });
+            }
+          }
+        }
         if (ctx.path === "/link-social") {
           const anbieter = (ctx.body as { provider?: string } | undefined)?.provider;
           if (anbieter && !oidc.vertraut.includes(anbieter) && !oidc.bestaetigteAdresse?.[anbieter]) {
@@ -147,6 +173,11 @@ export function erstelleAuth(db: Db, konfig: Konfiguration, oidc: Anmeldeanbiete
           if (!(ctx.context.returned instanceof APIError)) await passwortVersuche.get(ctx.request ?? ctx.context)?.();
           return;
         }
+        // Änderungen der Anmeldedaten über Better Auth selbst (Passwort ändern, Sitzungen beenden): Zugänge, die an die Anmeldung gebunden sind, enden mit.
+        if (!(ctx.context.returned instanceof APIError)) {
+          const benutzerId = ctx.path === "/change-password" ? ctx.context.session?.user.id : undefined;
+          if (typeof benutzerId === "string") await nachAenderung({ benutzerId, art: "passwort_geaendert" });
+        }
         const schluessel = await begrenzungsSchluessel(ctx);
         if (schluessel.length > 0 && ctx.context.returned instanceof APIError) await merkeFehlversuch(db, schluessel, konfig.anmeldeLimit.fensterMs);
       }),
@@ -176,8 +207,17 @@ export function erstelleAuth(db: Db, konfig: Konfiguration, oidc: Anmeldeanbiete
       },
     ],
     databaseHooks: {
+      session: { create: { before: async (session, ctx) => ({
+        data: { ...session, faktorEinrichtung: ctx?.path === "/two-factor/verify-totp" && Boolean(ctx.context.session) },
+      }) } },
       // Ändert jemand das Passwort (Better Auth: change-password, reset), ist das Startpasswort erledigt.
       account: {
+        create: { after: async k => {
+          if (k.providerId !== "credential") await nachAenderung({ benutzerId: k.userId, art: "anmeldeanbieter_geaendert" });
+        } },
+        delete: { after: async k => {
+          await nachAenderung({ benutzerId: k.userId, art: "anmeldeanbieter_geaendert" });
+        } },
         update: {
           after: async (k) => {
             if (k.providerId === "credential" && typeof k.password === "string" && typeof k.userId === "string") {
@@ -187,6 +227,11 @@ export function erstelleAuth(db: Db, konfig: Konfiguration, oidc: Anmeldeanbiete
         },
       },
       user: {
+        update: { after: async (person, ctx) => {
+          if (ctx?.path === "/two-factor/verify-totp" && person.twoFactorEnabled) {
+            await nachAenderung({ benutzerId: person.id, art: "zwei_faktor_neu" });
+          }
+        } },
         create: {
           // Auch bei offener Registrierung und OIDC entsteht die erste Person ausschließlich über /setup.
           before: async () => {

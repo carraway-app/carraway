@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { alsRolle, FONDS_ID, ICH_ID, fehler, rendereApp, spieleApi } from "../test/hilfen";
+import { alsRolle, FONDS_ID, ICH_ID, fehler, rendereApp, spieleApi, umgebungAlsApi, umgebungDaten } from "../test/hilfen";
 import { de } from "../i18n/de";
 import { feldpruefungTexte } from "../i18n/feldpruefung";
 import { en } from "../i18n/en";
@@ -241,6 +241,37 @@ describe("Verwaltung: API-Schlüssel", () => {
     expect(screen.queryByText(klartext)).toBeNull();
     await nutzer.click(screen.getByRole("button", { name: "Schlüssel anlegen" }));
     expect(screen.queryByText(klartext)).toBeNull();
+  });
+
+  it("bietet den Umfang für KI-Clients nur bei aktivem Modul an, im Standard nur lesen, und schreiben nur mit Schreibrecht", async () => {
+    const ohneModul = verwaltungApi();
+    const erste = rendereApp("/administration?section=keys");
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Schlüssel anlegen" }));
+    const kern = within(await screen.findByRole("dialog", { name: "Schlüssel anlegen" }));
+    expect(kern.queryByLabelText(de.verwaltung.schluessel.form.mcp)).toBeNull();
+    expect(ohneModul.anfragen("POST", "/api/v1/api-keys")).toHaveLength(0);
+    erste.unmount();
+
+    const api = verwaltungApi({
+      "/api/v1/environment": { koerper: { ...umgebungAlsApi(umgebungDaten), modules: ["mcp"] } },
+      "POST /api/v1/api-keys": { status: 201, koerper: { ...schluesselZeile({ mcpUmfang: "schreiben" }), schluessel: "cwk_x" } },
+    });
+    rendereApp("/administration?section=keys");
+    await nutzer.click(await screen.findByRole("button", { name: "Schlüssel anlegen" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Schlüssel anlegen" }));
+    const umfang = (await dialog.findByLabelText(de.verwaltung.schluessel.form.mcp)) as HTMLSelectElement;
+    expect(umfang.value).toBe("lesen");
+    await nutzer.type(dialog.getByLabelText("Name"), "Agent");
+    await nutzer.selectOptions(dialog.getByLabelText("Beispielfonds I"), "lesen");
+    await nutzer.selectOptions(umfang, "schreiben");
+    await nutzer.click(dialog.getByRole("button", { name: "Schlüssel anlegen" }));
+    expect(await dialog.findByText(de.verwaltung.schluessel.form.mcpBrauchtSchreibrecht)).toBeTruthy();
+    expect(api.anfragen("POST", "/api/v1/api-keys")).toHaveLength(0);
+    await nutzer.selectOptions(dialog.getByLabelText("Beispielfonds I"), "schreiben");
+    await nutzer.click(dialog.getByRole("button", { name: "Schlüssel anlegen" }));
+    await waitFor(() => expect(api.anfragen("POST", "/api/v1/api-keys")).toHaveLength(1));
+    expect(api.anfragen("POST", "/api/v1/api-keys")[0]!.koerper).toMatchObject({ mcpScope: "write", scopes: [{ fundId: FONDS_ID, permission: "write" }] });
   });
 
   it("widerruft einen Schlüssel erst nach einer zweiten Bestätigung", async () => {

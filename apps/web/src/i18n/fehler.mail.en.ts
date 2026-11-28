@@ -12,6 +12,7 @@ export const mailFehlerEn: typeof mailFehlerDe = {
   contact_ai_suggestion_not_found: "This suggestion no longer exists.",
   contact_ai_field_occupied: "The field already holds a value that did not come from a suggestion. It is never overwritten.",
   contact_ai_disabled: "Reading company websites is switched off for this installation.",
+  module_disabled: "This function is not part of the modules enabled for this installation.",
   contact_ai_website_missing: "The company has no public website that can be read.",
   contact_ai_website_failed: "The website could not be read.",
   contact_ai_provider_failed: "The AI provider could not be reached.",

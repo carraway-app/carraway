@@ -298,7 +298,9 @@ starting with `custom_`, receive an extra `custom_` prefix at the API boundary.
 | Retention | `…/aufbewahrung` | `…/retention` | `retention` |
 | **Extractions** (AI) | `/auslesungen` | `/extractions` | `extraction` |
 | **AI** | `/ki` | `/ai` | |
-| Extraction type: metrics report, cap table | `kennzahlenbericht`, `captable` | | `metrics_report`, `cap_table` |
+| Extraction type: metrics report, cap table, pitch deck, sustainability report | `kennzahlenbericht`, `captable`, `pitchdeck`, `esg_bericht` | | `metrics_report`, `cap_table`, `pitch_deck`, `esg_report` |
+| Sustainability report suggestions for the ESG questionnaire (field `datenpunkt` = `datapoint`) | | `/investments/{id}/esg/suggestions`, `…/suggestions/confirm` | `suggestions`, `extractionId`, `items`, `metricKey`, `year`, `state`, `applied`, `kept`, `citations` |
+| Pitch deck confirmation: industry, stage, round, ticket, people, metrics; result `applied` and `kept` | `branche`, `phase`, `runde`, `ticket`, `personen`, `kennzahlen`, `uebernommen`, `behalten` | | `industry`, `stage`, `round`, `ticket`, `people`, `metrics`, `applied`, `kept` |
 | Send a mail attachment for extraction | | `/activities/{id}/attachments/{attachmentId}/extraction` | `type`, `confidentialApproved`, `documentId`, `extractionId`, `suggestion`, `warnings` |
 | Map to the metric catalogue and reconcile against the cap table (extraction review aids) | | | `mapping`, `reconciliation`. Select the company for reconciliation with `organizationId`. |
 | Error codes for email document intake | | | `inbox_mail_not_incoming`, `inbox_sender_unknown`, `inbox_sender_not_allowed`, `inbox_attachment_type_not_allowed`, `inbox_attachment_too_large` |

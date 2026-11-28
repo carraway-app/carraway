@@ -63,6 +63,24 @@ describe("Anlegen, Anzeigen, Widerrufen", () => {
     expect(JSON.stringify(protokoll)).not.toContain(zeile!.hash);
   });
 
+  it("Umfang für KI-Clients: Standard lesen, schreiben nur mit Schreibrecht an einem Fonds; /me nennt ihn, ohne Rechte zu ändern", async () => {
+    const standard = await neuerSchluessel([{ fundId: F1, permission: "write" }]);
+    expect(standard).toMatchObject({ mcpScope: "read" });
+    const ungueltig = await anfrage("POST", "/api-keys", STANDARD, { name: "X", scopes: [{ fundId: F1, permission: "read" }], mcpScope: "write" });
+    expect(ungueltig.status).toBe(400);
+    expect(JSON.stringify(await json(ungueltig))).toContain("write_permission_required");
+    expect((await anfrage("POST", "/api-keys", STANDARD, { name: "X", scopes: [{ fundId: F1, permission: "write" }], mcpScope: "admin" })).status).toBe(400);
+    const mitUmfang = await neuerSchluessel([{ fundId: F1, permission: "write" }], { mcpScope: "write" });
+    expect(mitUmfang).toMatchObject({ mcpScope: "write" });
+    expect((await json(await mitSchluessel(standard.key, "GET", "/me"))).mcpScope).toBe("read");
+    expect((await json(await mitSchluessel(mitUmfang.key, "GET", "/me"))).mcpScope).toBe("write");
+    expect((await json(await anfrage("GET", "/me", STANDARD))).mcpScope).toBeNull();
+    const liste = (await json(await anfrage("GET", "/api-keys", STANDARD))).data as { id: string; mcpScope: string }[];
+    expect(liste.find((x) => x.id === mitUmfang.id)?.mcpScope).toBe("write");
+    // Der Umfang wird mit angelegt und steht im Änderungsprotokoll.
+    expect(JSON.stringify(await protokollZeilen(db, "api_schluessel", "anlegen"))).toContain("schreiben");
+  });
+
   it("jeder Schlüssel bekommt einen eigenen technischen Benutzer", async () => {
     const a = await neuerSchluessel([{ fundId: F1, permission: "read" }]);
     const b = await neuerSchluessel([{ fundId: F1, permission: "read" }]);

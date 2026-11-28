@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Db } from "@carraway/db";
 import { aktuellerAkteur } from "../anmeldung/akteur";
+import { MCP_UMFANG_AN_API } from "../anmeldung/umfang";
 import { bereicheJeFondsAuszug } from "../rechte/aufloesung";
 import { bereichAnApi, stufeAnApi, stufeAnApiOderNull } from "../rechte/api-namen";
 import type { Konfiguration } from "../konfiguration";
@@ -9,8 +10,8 @@ import { istPseudonymisiert } from "../pseudonymisierung";
 import { lese } from "../zeitlimit";
 
 /** Wer bin ich, in welcher Umgebung läuft der Server: für Anmeldeseite, Kopfzeile und das Banner „Test-/Demobestand“. */
-/** `anbieter`: Namen der Anmeldeanbieter aus den Erweiterungen (Single Sign-On); im Kern leer. */
-export function kontoRouten(konfig: Konfiguration, db: Db, anbieter: readonly string[] = []) {
+/** `anbieter`: Namen der Anmeldeanbieter aus den Erweiterungen (Single Sign-On); im Kern leer. `module`: Kennungen der Module der angemeldeten Erweiterungen; im Kern leer. */
+export function kontoRouten(konfig: Konfiguration, db: Db, anbieter: readonly string[] = [], module: readonly string[] = []) {
   const pseudonymisiert = istPseudonymisiert(db);
   return new Hono()
     .get("/environment", async (c) => {
@@ -23,6 +24,8 @@ export function kontoRouten(konfig: Konfiguration, db: Db, anbieter: readonly st
           /** `true` in einer pseudonymisierten Kopie (Zeile in `pseudonymisierung`): Die Oberfläche zeigt es im Band der Umgebung, auch auf der Anmeldeseite. */
           pseudonymized: await pseudonymisiert(),
           setupOpen: (rows[0]?.n ?? 0) === 0,
+          /** Aktive Module dieser Installation (Hosting); im Kern leer. Die Oberfläche zeigt nur Menüs und Aktionen aktiver Module. */
+          modules: [...module],
           signIn: {
             twoFactorRequired: konfig.zweiFaktorPflicht,
             registrationOpen: konfig.registrierungOffen,
@@ -61,6 +64,8 @@ export function kontoRouten(konfig: Konfiguration, db: Db, anbieter: readonly st
           ...bereicheJeFondsAuszug(akteur),
           /** `true`: Investor-Benutzer des LP-Portals; die Oberfläche führt ihn nach `/portal`, alle internen Routen sind für ihn gesperrt. */
           investor: akteur.investor,
+          /** Umfang des API-Schlüssels für KI-Clients (MCP): `read` oder `write`; `null` bei einer Anmeldung als Person. */
+          mcpScope: akteur.mcpUmfang === undefined ? null : MCP_UMFANG_AN_API[akteur.mcpUmfang],
         },
         200,
       );

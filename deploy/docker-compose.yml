@@ -2,7 +2,7 @@
 name: ${COMPOSE_PROJECT_NAME:-carraway}
 
 x-carraway: &carraway
-  image: ${CARRAWAY_IMAGE:-ghcr.io/carraway-app/carraway:0.5.0}
+  image: ${CARRAWAY_IMAGE:-ghcr.io/carraway-app/carraway:0.6.0}
   read_only: true
   tmpfs:
     - /tmp
@@ -17,6 +17,9 @@ x-runtime: &runtime
   PGBOSS_SCHEMA_ANLEGEN: "0"
   LOG_STUFE: ${LOG_LEVEL:-${LOG_STUFE:-info}}
 
+  # Nur in der Anwendung „Voll“ wirksam (Hostingmodule, docs/open-core.md); der Kern ignoriert die Variable. Leer: alle Module.
+  CARRAWAY_MODULES: ${CARRAWAY_MODULES:-}
+  AI_ENABLED: ${AI_ENABLED:-1}
   KI_ANBIETER: ${AI_PROVIDER:-${KI_ANBIETER:-aus}}
   KI_MODELL: ${AI_MODEL:-${KI_MODELL:-}}
   KI_REGION: ${AI_REGION:-${KI_REGION:-}}
@@ -112,6 +115,8 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?required}
       APP_ORIGIN: ${APP_ORIGIN:?required}
       WEB_AUSLIEFERN: "1"
+      MCP_SCHREIBEN: ${MCP_SCHREIBEN:-0}
+      MCP_OAUTH: ${MCP_OAUTH:-1}
       PROXY_VERTRAUEN: ${TRUST_PROXY:-${PROXY_VERTRAUEN:-0}}
       ZWEI_FAKTOR_PFLICHT: ${REQUIRE_TWO_FACTOR:-${ZWEI_FAKTOR_PFLICHT:-1}}
       SETUP_TOKEN: ${SETUP_TOKEN:-}

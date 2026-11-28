@@ -1,0 +1,1 @@
+ALTER TABLE "zwei_faktor" ADD COLUMN "letzter_bestaetigungsschritt" integer;

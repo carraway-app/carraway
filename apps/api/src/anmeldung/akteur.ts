@@ -1,13 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type { Context } from "hono";
-import { apiSchluessel, benutzer, investorBenutzer, investorZugang, konto, werteSchluessel, type Db, type FondsRolle } from "@carraway/db";
+import { apiSchluessel, benutzer, fonds, investorBenutzer, investorZugang, konto, werteSchluessel, type Db, type FondsRolle } from "@carraway/db";
 import { Fachfehler } from "../fehler";
 import { BEREICHE, niedrigereStufe, type Bereich, type RegelBereich } from "../rechte/bereiche";
 import { ladeRechte } from "../rechte/aufloesung";
 import type { Konfiguration } from "../konfiguration";
 import { lese } from "../zeitlimit";
 import type { Auth } from "./auth";
+import type { McpUmfang } from "./umfang";
+import type { BearerPruefer, ErweiterungsToken } from "./erweiterungs-zugang";
 
 /** Rangfolge der Fondsrollen: eine höhere Rolle darf alles, was eine niedrigere darf. */
 export const ROLLEN_RANG: Record<FondsRolle, number> = { betrachter: 1, bearbeiter: 2, freigeber: 3, verwalter: 4 };
@@ -55,8 +57,12 @@ export interface Akteur {
   /** Investor-Organisationen, deren Konten, Berichte und Mitteilungen der Investor-Benutzer sieht; sonst leer (auch bei API-Schlüsseln). */
   investorOrganisationen: string[];
   /** `werteschluessel`: persönlicher Schlüssel `cww_…` (alt `fdw_…`), gilt nur für `/values/*` (die Rechtsprüfung lehnt jede andere Route ab). */
-  quelle: "sitzung" | "schluessel" | "werteschluessel";
+  quelle: "sitzung" | "schluessel" | "werteschluessel" | "erweiterungstoken";
   schluesselId?: string;
+  /** Verbindung, an die ein Token einer Erweiterung gebunden ist (`quelle: "erweiterungstoken"`, `anmeldung/erweiterungs-zugang.ts`). */
+  verbindungId?: string;
+  /** Umfang für KI-Clients (MCP) bei Zugängen, die einen tragen (API-Schlüssel); sonst nicht gesetzt (`anmeldung/umfang.ts`). */
+  mcpUmfang?: McpUmfang;
 }
 
 declare module "hono" {
@@ -64,6 +70,13 @@ declare module "hono" {
     akteur?: Akteur;
   }
 }
+
+/**
+ * Handelt eine Person selbst und nicht ein technischer Benutzer (API-Schlüssel) oder das Token einer Erweiterung (OAuth-Anmeldung eines KI-Clients)?
+ * Für Handler, die Freigaben und Prüfungen durch Menschen verlangen. Persönliche Schlüssel (Werteschlüssel) handeln wie bisher als ihre Person; ausgeschlossen
+ * ist nur, was `technisch` ist oder über ein Token einer Erweiterung kommt, das sonst als die Person gälte.
+ */
+export const handeltPerson = (akteur: Pick<Akteur, "technisch" | "quelle">): boolean => !akteur.technisch && akteur.quelle !== "erweiterungstoken";
 
 export function aktuellerAkteur(c: Context): Akteur {
   const akteur = c.get("akteur");
@@ -195,6 +208,7 @@ async function akteurAusSchluessel(db: Db, klartext: string): Promise<Akteur> {
     investorOrganisationen: [],
     quelle: "schluessel",
     schluesselId: zeile.schluessel.id,
+    mcpUmfang: zeile.schluessel.mcpUmfang,
   };
 }
 
@@ -258,6 +272,60 @@ async function akteurAusWerteSchluessel(db: Db, klartext: string, konfig: Konfig
   };
 }
 
+/** Stufe eines Zugangs mit Umfang: `lesen` ist höchstens Betrachter, `schreiben` höchstens Bearbeiter, nie Freigeber oder Verwalter. */
+const begrenzeStufe = (rolle: FondsRolle, umfang: McpUmfang): FondsRolle => {
+  const grenze: FondsRolle = umfang === "schreiben" ? "bearbeiter" : "betrachter";
+  return ROLLEN_RANG[rolle] > ROLLEN_RANG[grenze] ? grenze : rolle;
+};
+
+/**
+ * Token einer Erweiterung (zum Beispiel die OAuth-Anmeldung eines KI-Clients): handelt als die Person mit ihren heutigen Rechten, die bei jedem
+ * Aufruf gelesen werden, nie mit mehr. Der Umfang deckelt die Stufen (`lesen` Betrachter, `schreiben` höchstens Bearbeiter). Deaktivierte, technische
+ * und Investor-Benutzer haben keinen Zugang; verlangt die Installation einen zweiten Faktor oder ein neues Passwort, gilt das wie bei der Sitzung.
+ */
+export async function akteurAusErweiterungsToken(db: Db, konfig: Konfiguration, token: ErweiterungsToken): Promise<Akteur> {
+  const treffer = await lese(db, async (tx) => {
+    const [b] = await tx.select().from(benutzer).where(eq(benutzer.id, token.benutzerId));
+    if (!b) return undefined;
+    const rechte = await ladeRechte(tx, b.id);
+    const [markiert] = await tx.select({ id: investorBenutzer.benutzerId }).from(investorBenutzer).where(eq(investorBenutzer.benutzerId, b.id));
+    const passwort = konfig.zweiFaktorPflicht && !b.twoFactorEnabled
+      ? await tx.select({ id: konto.id }).from(konto).where(and(eq(konto.userId, b.id), eq(konto.providerId, "credential"))).limit(1)
+      : [];
+    // Globale Verwalter sehen alle Fonds. Sie bekommen dafür je Fonds eine Rolle (unten gedeckelt), nicht das Merkmal `globalVerwalter`, das jede Grenze umginge.
+    const alleFonds = b.globalVerwalter ? (await tx.select({ id: fonds.id }).from(fonds)).map((f) => f.id) : [];
+    return { b, rechte, investor: markiert !== undefined, hatPasswort: passwort.length > 0, alleFonds };
+  });
+  if (!treffer || !treffer.b.aktiv || treffer.b.technisch || treffer.investor) throw ungueltig();
+  const { b, rechte } = treffer;
+  const deckel = <T extends FondsRolle>(r: T) => begrenzeStufe(r, token.umfang);
+  const global = b.globalVerwalter;
+  const rollen = global
+    ? new Map(treffer.alleFonds.map((fondsId) => [fondsId, deckel("verwalter")] as const))
+    : new Map([...rechte.rollen].map(([fondsId, r]) => [fondsId, deckel(r)] as const));
+  return {
+    id: b.id,
+    name: b.name,
+    email: b.email,
+    technisch: false,
+    // Nie `globalVerwalter`: Das Merkmal macht überall zum Verwalter und umginge den Umfang. Globale Verwalter sehen alle Fonds über je eine gedeckelte Rolle.
+    globalVerwalter: false,
+    zweiFaktorAktiv: b.twoFactorEnabled === true,
+    zweiFaktorFehlt: istZweiFaktorOffen(konfig, { zweiFaktorAktiv: b.twoFactorEnabled === true, hatPasswort: treffer.hatPasswort }),
+    passwortAendern: b.passwortAendern,
+    rollen,
+    bereiche: b.globalVerwalter ? null : rechte.bereiche,
+    stufeOhneFonds: global ? deckel("verwalter") : rechte.stufeOhneFonds === null ? null : deckel(rechte.stufeOhneFonds),
+    stufen: global ? null : rechte.stufen && new Map([...rechte.stufen].map(([fondsId, jeBereich]) => [fondsId, new Map([...jeBereich].map(([bereich, r]) => [bereich, deckel(r)] as const))] as const)),
+    stufeOhneFondsJeBereich: global ? null : rechte.stufeOhneFondsJeBereich && new Map([...rechte.stufeOhneFondsJeBereich].map(([bereich, r]) => [bereich, deckel(r)] as const)),
+    investor: false,
+    investorOrganisationen: [],
+    quelle: "erweiterungstoken",
+    verbindungId: token.verbindungId,
+    mcpUmfang: token.umfang,
+  };
+}
+
 async function akteurAusSitzung(db: Db, auth: Auth, konfig: Konfiguration, c: Context): Promise<Akteur> {
   const sitzungsdaten = await auth.api.getSession({ headers: c.req.raw.headers });
   const u = sitzungsdaten?.user as (NonNullable<typeof sitzungsdaten>["user"] & { aktiv?: boolean; technisch?: boolean; globalVerwalter?: boolean }) | undefined;
@@ -308,9 +376,17 @@ export function istZweiFaktorOffen(konfig: Pick<Konfiguration, "zweiFaktorPflich
 }
 
 /** Ermittelt den Akteur der Anfrage: `Authorization: Bearer cwk_…` oder `cww_…` (Werteschlüssel; die alten Präfixe `fdk_` und `fdw_` gelten weiter) oder die Sitzung per Cookie; sonst 401. */
-export async function ermittleAkteur(db: Db, auth: Auth, konfig: Konfiguration, c: Context, werteSchreiben = false): Promise<Akteur> {
+export async function ermittleAkteur(db: Db, auth: Auth, konfig: Konfiguration, c: Context, werteSchreiben = false, pruefer: readonly BearerPruefer[] = []): Promise<Akteur> {
   const kopf = c.req.header("Authorization");
   if (kopf !== undefined) {
+    // Token einer Erweiterung (eigenes Präfix, etwa die OAuth-Anmeldung von KI-Clients); sonst gelten nur die Schlüssel des Kerns.
+    const bearer = /^Bearer (\S+)$/.exec(kopf.trim())?.[1];
+    const eigener = bearer === undefined ? undefined : pruefer.find((p) => bearer.startsWith(p.praefix));
+    if (eigener && bearer) {
+      const token = await eigener.pruefe(bearer, c);
+      if (!token) throw ungueltig();
+      return akteurAusErweiterungsToken(db, konfig, token);
+    }
     // Beide Präfixe je Schlüsselart: neu `cwk_`/`cww_`, alt `fdk_`/`fdw_` (siehe `ALTES_SCHLUESSEL_PRAEFIX`).
     const treffer = /^Bearer ((cwk|fdk|cww|fdw)_[A-Za-z0-9_-]{20,})$/.exec(kopf.trim());
     if (!treffer) throw ungueltig();

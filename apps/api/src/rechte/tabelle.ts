@@ -124,6 +124,7 @@ const ROH: Regel[] = [
   // „angemeldet“, damit auch ein Startpasswort oder ein fehlender zweiter Faktor hier behoben werden kann.
   { methode: "GET", muster: "/account/security", zugriff: "angemeldet" },
   { methode: "POST", muster: "/account/password", zugriff: "angemeldet" },
+  { methode: "POST", muster: "/account/confirm", zugriff: "angemeldet", nurMensch: true },
   { methode: "GET", muster: "/account/sessions", zugriff: "angemeldet" },
   { methode: "POST", muster: "/account/sessions/end-others", zugriff: "angemeldet" },
   { methode: "DELETE", muster: "/account/sessions/:id", zugriff: "angemeldet" },

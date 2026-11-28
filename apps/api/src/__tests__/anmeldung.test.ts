@@ -343,6 +343,9 @@ describe("Zweiter Faktor (TOTP)", () => {
     expect(await json(await roh(t, "/me", { cookie }))).toMatchObject({ twoFactorEnabled: true, twoFactorSetupRequired: false });
     expect((await roh(t, "/funds", { cookie })).status).toBe(200);
 
+    const einrichtungssitzungen = async () => (await db.execute(sql`SELECT faktor_einrichtung FROM sitzung ORDER BY created_at`)).rows;
+    expect(await einrichtungssitzungen()).toEqual([{ faktor_einrichtung: true }]);
+
     // Neue Anmeldung: erst Passwort, dann Code.
     const anmeldung = await melden(t, p.email);
     expect(await json(anmeldung)).toMatchObject({ twoFactorRedirect: true });
@@ -350,6 +353,7 @@ describe("Zweiter Faktor (TOTP)", () => {
     expect((await roh(t, "/funds", { cookie: zwischen })).status).toBe(401); // noch keine Sitzung
     const mitCode = await roh(t, "/auth/two-factor/verify-totp", { body: { code: totpCode(geheimnis) }, cookie: zwischen });
     expect(mitCode.status).toBe(200);
+    expect(await einrichtungssitzungen()).toEqual([{ faktor_einrichtung: true }, { faktor_einrichtung: false }]);
     expect((await roh(t, "/funds", { cookie: cookieKopf(mitCode.headers.getSetCookie()) })).status).toBe(200);
   });
 
@@ -541,6 +545,7 @@ describe("Umgebung", () => {
     expect(antwort.status).toBe(200);
     expect(await json(antwort)).toEqual({
       environment: "test",
+      modules: [],
       setupOpen: expect.any(Boolean),
       pseudonymized: false,
       // Anmeldeanbieter (Single Sign-On) bringt nur die Erweiterung mit (ee/api/src/__tests__/sso.test.ts).

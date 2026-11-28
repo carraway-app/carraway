@@ -1,0 +1,1 @@
+ALTER TYPE "public"."auslesung_art" ADD VALUE 'esg_bericht';

@@ -1,0 +1,1 @@
+ALTER TABLE "api_schluessel" ADD COLUMN "mcp_umfang" text DEFAULT 'lesen' NOT NULL;

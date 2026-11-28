@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { apiSchluessel, benutzer, fonds, type Db } from "@carraway/db";
 import { aktuellerAkteur, erzeugeSchluessel, type SchluesselScope } from "../anmeldung/akteur";
+import { MCP_UMFANG_AN_API, MCP_UMFANG_AUS_API, STANDARD_MCP_UMFANG } from "../anmeldung/umfang";
 import { Fachfehler } from "../fehler";
 import { pruefe } from "../pruefung";
 import { idParam, schreibe, textEingabe } from "../schreiben";
@@ -20,6 +21,8 @@ const neuerSchluessel = z.object({
     .array(z.object({ fundId: z.uuid(), permission: z.enum(["read", "write"]) }))
     .min(1)
     .max(50),
+  /** Umfang für KI-Clients (MCP): `read` (Standard) oder `write`. `write` verlangt das Schreibrecht an mindestens einem Fonds und schaltet nie Rechte frei. */
+  mcpScope: z.enum(["read", "write"]).default(MCP_UMFANG_AN_API[STANDARD_MCP_UMFANG]),
   /** Ablaufzeitpunkt; Standard 90 Tage, höchstens 365 Tage. */
   expiresAt: z.iso.datetime({ offset: true }).optional(),
 });
@@ -40,6 +43,7 @@ const protokollAnsicht = (z: typeof apiSchluessel.$inferSelect) => ({
   benutzerId: z.benutzerId,
   vorschau: z.vorschau,
   scopes: z.scopes as SchluesselScope[],
+  mcpUmfang: z.mcpUmfang,
   ablauf: z.ablauf.toISOString(),
   erstelltAm: z.erstelltAm.toISOString(),
   zuletztGenutzt: z.zuletztGenutzt?.toISOString() ?? null,
@@ -53,6 +57,7 @@ const ansicht = (z: typeof apiSchluessel.$inferSelect) => ({
   userId: z.benutzerId,
   preview: z.vorschau,
   scopes: (z.scopes as SchluesselScope[]).map((s) => ({ fundId: s.fondsId, permission: RECHT_AN_API[s.recht] })),
+  mcpScope: MCP_UMFANG_AN_API[z.mcpUmfang],
   expiresAt: z.ablauf.toISOString(),
   createdAt: z.erstelltAm.toISOString(),
   lastUsedAt: z.zuletztGenutzt?.toISOString() ?? null,
@@ -80,6 +85,11 @@ export function apiSchluesselRouten(db: Db) {
           felder: [{ feld: "expiresAt", code: "expiry_out_of_range", meldung: `Expiry must be in the future and at most ${HOECHSTE_LAUFZEIT_TAGE} days away` }],
         });
       }
+      if (eingabe.mcpScope === "write" && !eingabe.scopes.some((s) => s.permission === "write")) {
+        throw new Fachfehler(400, "invalid_input", "The input is invalid.", {
+          felder: [{ feld: "mcpScope", code: "write_permission_required", meldung: "The write scope for AI clients needs the write permission for at least one fund" }],
+        });
+      }
       const schluessel = erzeugeSchluessel();
       const akteur = aktuellerAkteur(c);
       const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
@@ -93,7 +103,7 @@ export function apiSchluesselRouten(db: Db) {
         if (!technisch) throw new Error("Technischer Benutzer nicht angelegt");
         const [zeile] = await tx
           .insert(apiSchluessel)
-          .values({ name: eingabe.name, benutzerId: technisch.id, scopes: eingabe.scopes.map((s): SchluesselScope => ({ fondsId: s.fundId, recht: RECHT_AUS_API[s.permission] })), ablauf, hash: schluessel.hash, vorschau: schluessel.vorschau, erstelltVon: akteur.id })
+          .values({ name: eingabe.name, benutzerId: technisch.id, scopes: eingabe.scopes.map((s): SchluesselScope => ({ fondsId: s.fundId, recht: RECHT_AUS_API[s.permission] })), mcpUmfang: MCP_UMFANG_AUS_API[eingabe.mcpScope], ablauf, hash: schluessel.hash, vorschau: schluessel.vorschau, erstelltVon: akteur.id })
           .returning();
         if (!zeile) throw new Error("API-Schlüssel nicht angelegt");
         await protokoll("anlegen", "api_schluessel", zeile.id, null, protokollAnsicht(zeile));

@@ -49,6 +49,7 @@ interface ApiSchluesselApi {
   userId: string;
   preview: string;
   scopes: { fundId: string; permission: "read" | "write" }[];
+  mcpScope: "read" | "write";
   expiresAt: string;
   createdAt: string;
   lastUsedAt: string | null;
@@ -62,6 +63,7 @@ export const schluesselZeile = (z: ApiSchluesselApi) => ({
   benutzerId: z.userId,
   vorschau: z.preview,
   scopes: z.scopes.map((s) => ({ fondsId: s.fundId, recht: s.permission === "read" ? ("lesen" as const) : ("schreiben" as const) })),
+  mcpUmfang: z.mcpScope === "write" ? ("schreiben" as const) : ("lesen" as const),
   ablauf: z.expiresAt,
   erstelltAm: z.createdAt,
   zuletztGenutzt: z.lastUsedAt,

@@ -445,6 +445,7 @@ function SchluesselBereich() {
           {s.scopes.map((x) => (
             <li key={`${x.fondsId}-${x.recht}`}>{`${fondsName(x.fondsId)}: ${aufzaehlung(v.recht, x.recht)}`}</li>
           ))}
+          {s.mcpUmfang === "schreiben" ? <li>{v.mcpSchreibenAn}</li> : null}
         </ul>
       ),
     },
@@ -521,10 +522,14 @@ function SchluesselDialog({ fonds, onSchliessen }: { fonds: FondsEintrag[]; onSc
   const [name, setName] = useState("");
   const [laufzeit, setLaufzeit] = useState<number>(90);
   const [rechte, setRechte] = useState<Record<string, "" | "lesen" | "schreiben">>({});
+  const [mcpUmfang, setMcpUmfang] = useState<"lesen" | "schreiben">("lesen");
+  const { data: umgebung } = useQuery(umgebungAbfrage());
+  const mcpAn = umgebung?.module.includes("mcp") ?? false;
   const [klartext, setKlartext] = useState<string | null>(null);
   const [kopiert, setKopiert] = useState<boolean | null>(null);
   const [versucht, setVersucht] = useState(false);
   const scopes = Object.entries(rechte).flatMap(([fondsId, recht]) => (recht ? [{ fondsId, recht }] : []));
+  const mcpBrauchtSchreibrecht = mcpAn && mcpUmfang === "schreiben" && !scopes.some((s) => s.recht === "schreiben");
 
   async function kopieren(text: string) {
     try {
@@ -565,15 +570,15 @@ function SchluesselDialog({ fonds, onSchliessen }: { fonds: FondsEintrag[]; onSc
         onSubmit={(e) => {
           e.preventDefault();
           setVersucht(true);
-          if (name.trim() === "" || scopes.length === 0) return;
+          if (name.trim() === "" || scopes.length === 0 || mcpBrauchtSchreibrecht) return;
           void anlegen.ausfuehren(async () => {
-            const antwort = await legeSchluesselAn({ name: name.trim(), scopes, ablauf: new Date(Date.now() + (laufzeit - 1) * TAG_MS).toISOString() });
+            const antwort = await legeSchluesselAn({ name: name.trim(), scopes, ...(mcpAn && { mcpUmfang }), ablauf: new Date(Date.now() + (laufzeit - 1) * TAG_MS).toISOString() });
             setKlartext(antwort.schluessel);
             await schluesselListeEntwerten(qc);
           });
         }}
       >
-        <FehlerHinweis fehler={anlegen.fehler} bekannt={["name", "scopes", "expiresAt"]} />
+        <FehlerHinweis fehler={anlegen.fehler} bekannt={["name", "scopes", "expiresAt", "mcpScope"]} />
         <Feld label={f.name} hilfe={f.nameHilfe} value={name} onChange={(e) => setName(e.target.value)} fehler={versucht && name.trim() === "" ? f.nameFehlt : feldText(t, anlegen.fehler, "name")} />
         <Auswahl label={f.laufzeit} value={String(laufzeit)} onChange={(e) => setLaufzeit(Number(e.target.value))} fehler={feldText(t, anlegen.fehler, "expiresAt")}>
           {LAUFZEITEN.map((tage) => (
@@ -598,6 +603,18 @@ function SchluesselDialog({ fonds, onSchliessen }: { fonds: FondsEintrag[]; onSc
           ))}
           {versucht && scopes.length === 0 ? <p className="app-leer-text">{f.rechteFehlen}</p> : <p className="app-leer-text">{f.rechteHilfe}</p>}
         </fieldset>
+        {mcpAn ? (
+          <Auswahl
+            label={f.mcp}
+            hilfe={f.mcpHilfe}
+            value={mcpUmfang}
+            onChange={(e) => setMcpUmfang(e.target.value as "lesen" | "schreiben")}
+            fehler={versucht && mcpBrauchtSchreibrecht ? f.mcpBrauchtSchreibrecht : feldText(t, anlegen.fehler, "mcpScope")}
+          >
+            <option value="lesen">{f.mcpLesen}</option>
+            <option value="schreiben">{f.mcpSchreiben}</option>
+          </Auswahl>
+        ) : null}
         <div>
           <Button type="submit" disabled={anlegen.laeuft}>
             {f.anlegen}

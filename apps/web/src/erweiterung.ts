@@ -86,6 +86,8 @@ export interface Textbereich {
 
 export interface WebErweiterung {
   name: string;
+  /** Kennung des Hostingmoduls, zu dem die Erweiterung gehört (`GET /environment` → `modules`); der Einstieg „Voll“ meldet nur Erweiterungen aktiver Module an. */
+  modul?: string;
   /** Zusätzliche Routen: Kinder der Wurzel bzw. des Fondsrahmens (`/funds/$fundId`). */
   routen?: (eltern: { wurzel: AnyRoute; fondsRahmen: AnyRoute }) => { wurzel?: AnyRoute[]; fondsRahmen?: AnyRoute[] };
   texte?: readonly Textbereich[];

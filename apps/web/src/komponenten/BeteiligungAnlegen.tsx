@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Auswahl, Button, Feld, Seitenpanel } from "@carraway/ui";
+import { Auswahl, Button, Feld, Hinweis, Seitenpanel } from "@carraway/ui";
 import { fondsListe, fondsUebersicht } from "../api/abfragen-kern";
 import { ApiFehler } from "../api/client";
 import { heuteIso } from "../api/datum";
@@ -10,6 +10,7 @@ import { useT } from "../i18n";
 import { feldText } from "../i18n/fehler";
 import { useRechte } from "../lib/rechte";
 import { FehlerHinweis } from "./FehlerHinweis";
+import { OrganisationNeuDialog } from "./OrganisationDialoge";
 import { useEntprellt } from "./formular";
 import { Combobox } from "./Suchfeld";
 
@@ -40,6 +41,9 @@ function BeteiligungAnlegenDialog({ fonds, fondsId, onSchliessen }: {
   const f = t.portfolio.anlage;
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const { darf } = useRechte();
+  const darfUnternehmenAnlegen = darf("bearbeiter", null, "kontakte");
+  const [neuAnlegen, setNeuAnlegen] = useState<string | null>(null);
   const [fondsWahl, setFondsWahl] = useState(fondsId);
   const [unternehmen, setUnternehmen] = useState<Beteiligungsunternehmen | null>(null);
   const [eingabe, setEingabe] = useState("");
@@ -62,6 +66,24 @@ function BeteiligungAnlegenDialog({ fonds, fondsId, onSchliessen }: {
     const standard = await qc.fetchQuery(fondsUebersicht(neu.fondsId)).catch(() => null);
     const stichtag = standard && standard.stichtag >= neu.erstinvestment ? undefined : neu.erstinvestment;
     await navigate({ to: "/funds/$fundId", params: { fundId: neu.fondsId }, search: { hervorgehoben: neu.id, stichtag } });
+  }
+
+  // Kein Treffer: Das Unternehmen gibt es noch nicht (oder anders geschrieben), also Anlegen anbieten, soweit das Recht reicht.
+  const keinTreffer = !unternehmen && sucht && treffer.isSuccess && !treffer.isFetching && treffer.data.length === 0;
+
+  if (neuAnlegen !== null) {
+    return (
+      <OrganisationNeuDialog
+        namensvorschlag={neuAnlegen}
+        onSchliessen={() => setNeuAnlegen(null)}
+        onAngelegt={(neu) => {
+          setUnternehmen({ id: neu.id, name: neu.name, ort: neu.ort, beteiligungId: null } as Beteiligungsunternehmen);
+          setEingabe(neu.name);
+          setNeuAnlegen(null);
+          anlegen.reset();
+        }}
+      />
+    );
   }
 
   return (
@@ -88,7 +110,7 @@ function BeteiligungAnlegenDialog({ fonds, fondsId, onSchliessen }: {
           required
           disabled={anlegen.isPending}
           fehler={feldText(t, fehler, "organisationId")}
-          hilfe={unternehmen ? t.auswahl.gewaehlt(unternehmen.name) : undefined}
+          hilfe={unternehmen ? t.auswahl.gewaehlt(unternehmen.name) : suchtext ? f.auswahlHilfe : undefined}
           onText={(neu) => {
             setEingabe(neu);
             setUnternehmen(null);
@@ -108,6 +130,15 @@ function BeteiligungAnlegenDialog({ fonds, fondsId, onSchliessen }: {
           leerText={suchtext.length < 2 ? t.auswahl.hinweis : treffer.isError ? undefined : t.auswahl.keine}
         />
         {sucht && treffer.isError ? <FehlerHinweis fehler={treffer.error} /> : null}
+        {keinTreffer ? (
+          <Hinweis titel={f.keinTreffer}>
+            {darfUnternehmenAnlegen ? (
+              <Button variante="sekundaer" onClick={() => setNeuAnlegen(suchtext)} disabled={anlegen.isPending}>{t.auswahl.anlegen(suchtext)}</Button>
+            ) : (
+              f.keinRecht
+            )}
+          </Hinweis>
+        ) : null}
         {vorhanden ? (
           <p role="status">
             <Link to="/investments/$id" params={{ id: vorhanden }} search={{}}>{f.vorhanden}</Link>

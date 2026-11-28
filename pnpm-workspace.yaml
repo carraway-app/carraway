@@ -11,3 +11,7 @@ allowBuilds:
 overrides:
   # exceljs 4.4.0 zieht über unzipper 0.10 das Paket binary/buffers ohne Lizenzangabe; unzipper 0.12 braucht beides nicht.
   unzipper: ^0.12.5
+  # exceljs 4.4.0 zieht uuid 8.3.2 (Sicherheitsmeldung); 11.x bleibt CommonJS-kompatibel.
+  uuid: ^11.1.1
+  # @esbuild-kit/core-utils (Entwicklungswerkzeug von drizzle-kit) zieht esbuild 0.18.20.
+  "@esbuild-kit/core-utils>esbuild": 0.25.12

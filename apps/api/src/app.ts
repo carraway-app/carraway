@@ -6,12 +6,13 @@ import type { Db } from "@carraway/db";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { erstelleAuth } from "./anmeldung/auth";
 import { authRouten, ursprungPruefung } from "./anmeldung/schutz";
+import { internerAufruf } from "./anmeldung/erweiterungs-zugang";
 import { passwortRouten } from "./anmeldung/zuruecksetzen";
 import { fehlerAntwort, Fachfehler } from "./fehler";
 import { ladeKonfiguration, type Konfiguration } from "./konfiguration";
 import { rechtePruefung } from "./rechte/pruefen";
 import { erstelleRegelwerk } from "./rechte/tabelle";
-import { anmeldeanbieterAus, meldeBerichtsartenAn, type ApiErweiterung } from "./erweiterung";
+import { anmeldeanbieterAus, meldeBerichtsartenAn, type ApiErweiterung, type NachAnmeldedatenAenderung } from "./erweiterung";
 import { apiSchluesselRouten } from "./routen/api-schluessel";
 import { benutzerRouten, einrichtungRouten } from "./routen/benutzer";
 import { rechteRouten } from "./routen/rechte";
@@ -170,7 +171,15 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
   const konfig: Konfiguration = { ...ladeKonfiguration(), ...konfigOptionen };
   setzeStandardSicht(konfig.kapitalSicht);
   const anmeldeanbieter = anmeldeanbieterAus(erweiterungen, konfig);
-  const auth = erstelleAuth(db, konfig, anmeldeanbieter);
+  const nachAenderung = erweiterungen.flatMap((e) => (e.nachAnmeldedatenAenderung ? [e.nachAnmeldedatenAenderung({ db, konfig })] : []));
+  const nachAnmeldedatenAenderung: NachAnmeldedatenAenderung = async (aenderung) => {
+    const fehler: unknown[] = [];
+    for (const haken of nachAenderung) {
+      try { await haken(aenderung); } catch (ursache) { fehler.push(ursache); }
+    }
+    if (fehler.length) throw new AggregateError(fehler, "Credential change hooks failed.");
+  };
+  const auth = erstelleAuth(db, konfig, anmeldeanbieter, nachAnmeldedatenAenderung);
   const dateiSpeicher = speicher ?? erstelleStandardSpeicher();
   const anhaenge = erstelleAnhangDienst(db, { konfig, abrufer: abrufer ?? fetch, imapFabrik: imapFabrik ?? erstelleEchteImapVerbindung, speicher: dateiSpeicher });
   const regelwerk = erstelleRegelwerk(erweiterungen.flatMap((e) => e.regeln ?? []));
@@ -191,7 +200,10 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
   app.onError((fehler, c) => behandleFehler(fehler, c, logger));
 
   /** Stapel und Erweiterungen durchlaufen für jeden internen Aufruf die fertige App. */
-  const apiAnfrage = (anfrage: Request) => app.fetch(anfrage);
+  const apiAnfrage = (anfrage: Request) => internerAufruf.exit(() => app.fetch(anfrage));
+  /** Aufrufe des MCP-Servers an die eigene App gelten als intern: Nur sie dürfen mit einem Token einer Erweiterung ihre Routen erreichen (`rechtePruefung`). */
+  const interneAnfrage = (anfrage: Request) => internerAufruf.run(true, () => app.fetch(anfrage));
+  const bearerPruefer = erweiterungen.flatMap((e) => (e.bearerPruefer ? [e.bearerPruefer({ db, konfig })] : []));
   const v1 = new Hono()
     .use("*", ursprungPruefung(konfig))
     .use("*", async (c, next) => {
@@ -199,7 +211,7 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
       c.set("mail", { konfig: konfig.mail, ring: konfig.schluessel, appBasis: konfig.appOrigins[0]! });
       await next();
     })
-    .use("*", rechtePruefung(db, auth, konfig, regelwerk))
+    .use("*", rechtePruefung(db, auth, konfig, regelwerk, bearerPruefer))
     .use("*", idempotenz(db))
     .get("/health", async (c) => {
       try {
@@ -224,8 +236,8 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
         200,
       );
     })
-    .route("/", kontoRouten(konfig, db, Object.keys(anmeldeanbieter.socialProviders)))
-    .route("/account", kontoSicherheitRouten(db, auth, konfig))
+    .route("/", kontoRouten(konfig, db, Object.keys(anmeldeanbieter.socialProviders), [...new Set(erweiterungen.flatMap((e) => (e.modul ? [e.modul] : [])))]))
+    .route("/account", kontoSicherheitRouten(db, auth, konfig, nachAnmeldedatenAenderung))
     .route("/auth", authRouten(auth, konfig))
     .route("/setup", einrichtungRouten(db, konfig))
     .route("/password", passwortRouten(db, auth, konfig))
@@ -327,7 +339,10 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
     .route("/", openapiRouten(() => app, regelwerk))
     .route("/batch", stapelRouten(db, apiAnfrage));
   // Routen der Erweiterungen hängen hinter denen des Kerns; ihre Regeln stehen im Regelwerk oben. Der Typ `AppType` kennt nur den Kern.
-  for (const e of erweiterungen) if (e.routen) v1.route("/", e.routen({ apiAnfrage, db, auth, konfig, speicher: dateiSpeicher, anhaenge }));
+  // Die interne Markierung (Token einer Erweiterung gilt an den Routen) bekommen nur Erweiterungen mit `interneAufrufe` (der MCP-Server); jede andere Erweiterung ruft die App ohne sie auf.
+  const kontextFuer = (e: ApiErweiterung) => ({ apiAnfrage: e.interneAufrufe === true ? interneAnfrage : apiAnfrage, db, auth, konfig, speicher: dateiSpeicher, anhaenge });
+  for (const e of erweiterungen) if (e.routen) v1.route("/", e.routen(kontextFuer(e)));
+  for (const e of erweiterungen) if (e.wurzelRouten) app.route("/", e.wurzelRouten(kontextFuer(e)));
 
   if (konfig.webVerzeichnis) app.use(
       "*",

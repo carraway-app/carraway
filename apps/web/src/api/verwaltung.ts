@@ -33,6 +33,8 @@ export interface NeuerBenutzer {
 export interface NeuerSchluessel {
   name: string;
   scopes: { fondsId: string; recht: "lesen" | "schreiben" }[];
+  /** Umfang für KI-Clients (MCP); ohne Angabe `lesen`. */
+  mcpUmfang?: "lesen" | "schreiben" | undefined;
   ablauf?: string | undefined;
 }
 
@@ -182,7 +184,7 @@ export const useRolleEntziehen = (fondsId: string) =>
 export const legeSchluesselAn = async (json: NeuerSchluessel) => {
   const a = await auspacken(
     api.api.v1["api-keys"].$post({
-      json: { name: json.name, scopes: json.scopes.map((s) => ({ fundId: s.fondsId, permission: s.recht === "lesen" ? ("read" as const) : ("write" as const) })), ...(json.ablauf === undefined ? {} : { expiresAt: json.ablauf }) },
+      json: { name: json.name, scopes: json.scopes.map((s) => ({ fundId: s.fondsId, permission: s.recht === "lesen" ? ("read" as const) : ("write" as const) })), ...(json.mcpUmfang === undefined ? {} : { mcpScope: json.mcpUmfang === "schreiben" ? ("write" as const) : ("read" as const) }), ...(json.ablauf === undefined ? {} : { expiresAt: json.ablauf }) },
     }),
   );
   return { ...schluesselZeile(a), schluessel: a.key };

@@ -48,7 +48,7 @@ function zugriffText(regel: Regel | undefined): string {
   if (regel.zugriff === "angemeldet") return "Any authenticated person.";
   if (regel.zugriff === "globalverwalter") return "Global admins only.";
   if (regel.zugriff === "investor") return "Investor users of the LP portal only, limited to the investor organizations of their access. No API key.";
-  if (regel.leseTransport) return "Read-only transport for API keys with a fund role. Each tool checks access through its HTTP endpoint.";
+  if (regel.leseTransport) return "Transport for API keys with a fund role. Each tool checks access through its HTTP endpoint; optional write tools need a preview, a person's approval and the write permission.";
   const mensch = regel.nurMensch ? " People only, no API key." : "";
   const ziele = regel.ziele?.length ? " on the fund of the record" : " on any fund";
   const bereich =

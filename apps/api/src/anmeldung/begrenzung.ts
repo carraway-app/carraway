@@ -32,8 +32,16 @@ export async function reserviereVersuch(db: Db, schluessel: string[], limit: { v
   };
 }
 
-export async function merkeFehlversuch(db: Pick<Db, "execute">, schluessel: string[], fensterMs: number) {
+/**
+ * Merkt Fehlversuche je Zähler. `aufraeumenPraefix` begrenzt das gelegentliche Aufräumen auf Zähler mit diesem Schlüsselpräfix: Ohne Angabe werden alle Zeilen
+ * entfernt, die älter sind als das Vierfache des Fensters, auch Zähler anderer Vorgänge mit längerem Fenster. Wer das Fenster nicht für alle Zähler kennt, gibt
+ * den Präfix an.
+ */
+export async function merkeFehlversuch(db: Pick<Db, "execute">, schluessel: string[], fensterMs: number, aufraeumenPraefix?: string) {
   for (const s of schluessel) await db.execute(sql`INSERT INTO anmeldeversuch (schluessel) VALUES (${s})`);
   // Alte Zeilen gelegentlich entfernen, ohne eine eigene Wartung zu brauchen.
-  if (Math.random() < 0.05) await db.execute(sql`DELETE FROM anmeldeversuch WHERE am < now() - ${`${Math.round((fensterMs * 4) / 1000)} seconds`}::interval`);
+  if (Math.random() >= 0.05) return;
+  const alter = sql`${`${Math.round((fensterMs * 4) / 1000)} seconds`}::interval`;
+  if (aufraeumenPraefix === undefined) await db.execute(sql`DELETE FROM anmeldeversuch WHERE am < now() - ${alter}`);
+  else await db.execute(sql`DELETE FROM anmeldeversuch WHERE starts_with(schluessel, ${aufraeumenPraefix}) AND am < now() - ${alter}`);
 }

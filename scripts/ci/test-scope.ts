@@ -2,20 +2,19 @@
  * CI-Schritt: entscheidet den Testumfang dieses Laufs (Regeln in `test-scope-rules.ts`).
  *
  * Aufruf (aus .github/workflows/ci.yml):
- *   tsx scripts/ci/test-scope.ts <basis>
+ *   node scripts/ci/test-scope.ts <basis>
  *
  * `<basis>` ist der Commit, gegen den der Pull Request verglichen wird. Bei `pull_request` ist der Checkout der Merge-Commit
- * von GitHub; `HEAD^1` ist die Spitze des Basis-Branches, `HEAD^1..HEAD` genau das, was der Merge ändern würde. Beim Push
- * auf main gilt dieselbe Logik für den gemergten Commit (`HEAD^1..HEAD`). Ohne GITHUB_EVENT_NAME (lokal) wird ebenso entschieden,
- * damit sich die Regeln an Beispieldiffs ausprobieren lassen: `tsx scripts/ci/test-scope.ts origin/main`.
- * Die ganze Suite läuft nur im Workflow `volle-suite.yml` (von Hand und vor einem Release).
+ * von GitHub. `HEAD^1` ist die Spitze des Basis-Branches. Beim Push auf main ist die Basis der Commit vor dem Push. Ohne GITHUB_EVENT_NAME (lokal) wird ebenso entschieden,
+ * damit sich die Regeln an Beispieldiffs ausprobieren lassen: `node scripts/ci/test-scope.ts origin/main`.
+ * Die ganze Suite läuft bei Umfang `full` im PR und im privaten Release-Workflow.
  *
  * Schreibt `scope` und `reason` nach $GITHUB_OUTPUT und einen Abschnitt nach $GITHUB_STEP_SUMMARY.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import { betroffenePakete, ladePakete } from "./pakete";
-import { decideTestScope, istDokumentation, type TestScope } from "./test-scope-rules";
+import { betroffenePakete, ladePakete } from "./pakete.ts";
+import { decideTestScope, istDokumentation, type TestScope } from "./test-scope-rules.ts";
 
 function git(...args: string[]): string {
   return execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -38,11 +37,11 @@ function main(): void {
     scope = "full";
     grund = `${ereignis}: immer die ganze Suite`;
   } else {
-    geaendert = git("diff", "--name-only", basis, "HEAD").split("\n").map((z) => z.trim()).filter(Boolean);
+    geaendert = git("diff", "--no-renames", "--name-only", "-z", basis, "HEAD").split("\0").filter(Boolean);
     const entscheidung = decideTestScope(geaendert);
     scope = entscheidung.scope;
     if (scope === "full") {
-      const gezeigt = entscheidung.triggers.slice(0, 5).join(", ");
+      const gezeigt = entscheidung.triggers.slice(0, 5).map((datei) => JSON.stringify(datei)).join(", ");
       grund = `Änderungen, von denen jeder Test abhängen kann: ${gezeigt}${entscheidung.triggers.length > 5 ? ", …" : ""}`;
     } else if (scope === "docs") {
       grund = "nur Dokumentation: keine Tests";

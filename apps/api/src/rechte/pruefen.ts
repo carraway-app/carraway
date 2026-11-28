@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import type { Context, MiddlewareHandler } from "hono";
 import { aktivitaet, bericht, beleg, buchungsexport, kontenregel, saldenlauf, beschlussvorlage, beteiligung, bewertung, bewertungsrunde, deal, finanzierungsrunde, fondsBewegung, forderung, instrument, kennzahlAbfrage, kennzahlWert, tranche, meldeLauf, organisation, organisationsbeziehung, rundenposition, szenario, verkauf, vorgang, zinslauf, type Db } from "@carraway/db";
-import { ermittleAkteur, fuerBereich, hatIrgendwoRolle, hatRolle, hatRolleOhneFonds, type Akteur } from "../anmeldung/akteur";
+import { internerAufruf, type BearerPruefer } from "../anmeldung/erweiterungs-zugang";
+import { ermittleAkteur, fuerBereich, handeltPerson, hatIrgendwoRolle, hatRolle, hatRolleOhneFonds, type Akteur } from "../anmeldung/akteur";
 import type { Auth } from "../anmeldung/auth";
 import { Fachfehler } from "../fehler";
 import type { Konfiguration } from "../konfiguration";
@@ -205,17 +206,42 @@ export function relativerPfad(c: Context): string {
  * Investor-Benutzer → nur die Portal-Routen, überall sonst 403 `portal_only`; Portal-Routen für alle anderen → 403 `forbidden`;
  * Freigaben durch technische Benutzer → 403 `technical_user`; Bereich nicht in den Rollen der Gruppen oder zu geringe Rolle → 403 `forbidden`.
  */
-export function rechtePruefung(db: Db, auth: Auth, konfig: Konfiguration, regelwerk: Regelwerk = erstelleRegelwerk()): MiddlewareHandler {
+export function rechtePruefung(db: Db, auth: Auth, konfig: Konfiguration, regelwerk: Regelwerk = erstelleRegelwerk(), bearerPruefer: readonly BearerPruefer[] = []): MiddlewareHandler {
   return async (c, next) => {
     const regel = regelwerk.finde(c.req.method, relativerPfad(c));
     if (regel?.zugriff === "oeffentlich") return next();
 
-    const akteur = await ermittleAkteur(db, auth, konfig, c, regel?.werteSchreiben === true && regel.muster.startsWith("/values/"));
+    let akteur: Akteur;
+    try {
+      akteur = await ermittleAkteur(db, auth, konfig, c, regel?.werteSchreiben === true && regel.muster.startsWith("/values/"), bearerPruefer);
+    } catch (fehler) {
+      // Ein Server mit Anmeldung für Clients (OAuth) nennt bei jedem 401 an seinem Endpunkt, wo die Anmeldung beginnt (RFC 9728, `WWW-Authenticate`).
+      if (fehler instanceof Fachfehler && fehler.status === 401) {
+        const hatBearer = /^Bearer /i.test(c.req.header("Authorization") ?? "");
+        for (const p of bearerPruefer) {
+          const wert = await p.herausforderung?.(c, hatBearer);
+          if (wert) c.header("WWW-Authenticate", wert);
+        }
+      }
+      throw fehler;
+    }
     c.set("akteur", akteur);
     // Werteschlüssel sind auf die Werte-Schnittstelle beschränkt. Schreibrollen gelten nur für ausdrücklich markierte Routen.
     if (akteur.quelle === "werteschluessel" && !regel?.muster.startsWith("/values/")) throw keineBerechtigung();
     if (!regel) throw keineBerechtigung();
-    if (regel.zugriff === "angemeldet") return next();
+    // Token einer Erweiterung: nur am Leseprotokoll selbst und in internen Aufrufen des Servers, dort nie an Routen für Verwalter, Freigaben von Menschen
+    // oder Portale und Schreibwege nur mit dem Umfang `schreiben`. Direkt an jeder anderen Route (auch `/batch`) ist so ein Token wertlos.
+    if (akteur.quelle === "erweiterungstoken" && !regel.leseTransport) {
+      const intern = internerAufruf.getStore() === true;
+      const schreibend = regel.methode !== "GET";
+      if (!intern || regel.nurMensch || regel.zugriff === "globalverwalter" || regel.zugriff === "investor" || (schreibend && akteur.mcpUmfang !== "schreiben")) {
+        throw keineBerechtigung();
+      }
+    }
+    if (regel.zugriff === "angemeldet") {
+      if (regel.nurMensch && !handeltPerson(akteur)) throw new Fachfehler(403, "technical_user", "This action requires a signed-in person.");
+      return next();
+    }
 
     if (akteur.passwortAendern) {
       throw new Fachfehler(403, "password_change_required", "The initial password must be changed first (POST /auth/change-password).");
@@ -223,7 +249,7 @@ export function rechtePruefung(db: Db, auth: Auth, konfig: Konfiguration, regelw
     if (akteur.zweiFaktorFehlt) {
       throw new Fachfehler(403, "two_factor_required", "A second factor must be set up before access.");
     }
-    if (regel.nurMensch && akteur.technisch) {
+    if (regel.nurMensch && !handeltPerson(akteur)) {
       throw new Fachfehler(403, "technical_user", "Approvals require a signed-in person; an API key may not approve.");
     }
     if (regel.zugriff === "investor") {
@@ -235,7 +261,7 @@ export function rechtePruefung(db: Db, auth: Auth, konfig: Konfiguration, regelw
       throw new Fachfehler(403, "portal_only", "This access belongs to the LP portal and has no access to internal data.");
     }
     if (regel.leseTransport) {
-      if (akteur.quelle !== "schluessel") throw keineBerechtigung();
+      if (akteur.quelle !== "schluessel" && akteur.quelle !== "erweiterungstoken") throw keineBerechtigung();
       // Ein Leseprotokoll darf weder im Idempotenzspeicher landen noch daraus mit früheren Rechten beantwortet werden.
       if (stapelSpeicher.getStore() || c.req.header("Idempotency-Key") !== undefined) {
         throw new Fachfehler(400, "invalid_input", "This transport requires a standalone request without an Idempotency-Key.");

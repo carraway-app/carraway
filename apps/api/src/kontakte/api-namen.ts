@@ -110,6 +110,7 @@ const FELDER = {
   erstelltAm: "createdAt",
   erstelltVon: "createdBy",
   erstinvestment: "initialInvestment",
+  erwartetAktualisiertAm: "expectedUpdatedAt",
   erwartetInvestmentmanagerId: "expectedInvestmentManagerId",
   erwartetProjektleiterId: "expectedProjectLeadId",
   faellig: "dueDate",

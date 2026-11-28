@@ -19,8 +19,53 @@ The core never imports from `ee/`. Extensions register through **extension point
 | Valuations and metrics, link-based metric requests | ESG and SFDR: questionnaires, PAI indicators, Article 6/8/9 classification and PAI statement report type |
 | Reports with approval, PDF and Excel export | Single sign-on with Microsoft Entra ID or Google |
 | HTTP API with webhooks and live updates, import and full export | AI features: document extraction, contact enrichment from signatures and websites, and future AI features |
-| Two-factor authentication, roles and groups, audit log | [MCP server](mcp.md) with read tools for AI clients at `/api/v1/mcp` |
+| Two-factor authentication, roles and groups, audit log | MCP server with read tools and one optional write use case for AI clients with a write scope (API key or sign-in), a preview and a person's approval in the application at `/api/v1/mcp`; AI clients connect with an address and a sign-in (OAuth) or with an API key |
 | Mailbox and calendar integration, local non-AI text recognition (OCR), operations | |
+
+## Hosting modules
+
+The full build groups its extensions into **modules**. Core and hosting base are always present in the full build; the optional modules ESG, Agents and drafts, and source import are switched on per installation.
+
+| Area | Core | Hosting base | ESG | Agents and drafts |
+|---|---|---|---|---|
+| Funds, deals, contacts, records, documents, reports, capital and journal, valuations and metrics, API, audit log | yes | | | |
+| Local text recognition (OCR), mailbox and calendar integration, one-time CRM import | yes | | | |
+| AI document extraction started on a document (suggestions with quotation, confirmed by a person); off only through the installation's AI setting (`KI_ANBIETER`) | | yes | | |
+| Contact suggestions from public company websites, installation setting for them | | yes | | |
+| MCP server with its tools, sign-in for AI clients by address (OAuth, switchable per installation with `MCP_OAUTH`) | | yes | | |
+| Single sign-on, Excel add-in, LP portal, continuous CRM synchronization, data providers | | yes | | |
+| ESG and SFDR: questionnaires, PAI indicators, Article 6/8/9 classification, PAI statement report type | | | yes | |
+| Suggestions for the ESG questionnaire from sustainability reports (needs the ESG module and the AI setting) | | | yes | |
+| Contact suggestions from signatures of incoming mail, release of the own mailbox for it | | | | yes |
+| Extraction started directly on a mail attachment (mailbox intake) | | | | yes |
+| Future agent and draft functions | | | | yes |
+
+Module identifiers: `ai` and `mcp` (base, always on), `esg`, `agents` and `source-import` (optional). The list lives in `ee/api/src/module.ts`.
+
+- **Setting per installation:** the operator setting `CARRAWAY_MODULES` takes precedence over the environment of the API and worker. Unset or empty enables all optional modules, so existing installations keep their scope on update. A comma-separated list (`esg`, `agents`, `esg,agents`) enables exactly those, `none` enables none. An unknown identifier stops the start.
+- **Combined paths:** a function that needs two modules runs only if both are active. Reading a sustainability report for the ESG questionnaire belongs to the ESG module and uses the AI base function: without the ESG module the extraction type is refused (`409 module_disabled`), its routes do not exist and a queued job is never sent to the provider; without AI (`KI_ANBIETER=aus`) its routes answer `409 ai_disabled`. It does not need the module "Agents and drafts".
+- **API:** an inactive module registers none of its extensions. It adds no routes, permission rules, report types, queues, workers or mailbox hooks; its addresses are not reachable (unknown addresses answer 401 or 403, see `rechte/pruefen.ts`).
+- **Web app:** `GET /environment` lists the active modules under `modules` (empty in the core). The full entry point (`ee/web/src/anmelden.ts`) registers only extensions of active modules, so tabs, sections and actions of an inactive module do not appear. If the request fails, only the base modules apply.
+- **New module:** add an entry to `MODULE`, set `modul` on the API extensions (`ApiErweiterung.modul`) and on the web extensions (`WebErweiterung.modul`) that belong to it, and update the table above. A module that only the operator may activate is added the same way with its own kind in `ModulArt`.
+
+### Operator configuration
+
+In the full build, the installation operator can edit settings under `/operator`. The operator API accepts a partial update at `PATCH /api/v1/operator/configuration` with `{"schemaVersion":1,"settings":{"CARRAWAY_MODULES":"esg,source-import"}}`. Omitted fields retain their values. A null value restores the environment default. The API records changed field names in the operator event log and returns only the presence of configured secrets. The installation encryption key stays in the deployment.
+
+Restart the API and worker after changing startup settings, then reload the web app for the new module selection. MCP reads its write setting on each request. Register monitoring picks up its rate limits on the worker distribution cycle. The worker memory setting records the desired container limit. Set the corresponding deployment limit and recreate the worker to apply it.
+
+SMTP transport and sign-in changes, including resets to deployment defaults, require approval by a signed-in global tenant administrator under **Administration → Mailtransport und Anmeldung**. The current configuration stays active until approval and the usual API or worker restart. Requests expire after 72 hours. Both logs record requests, approvals and rejections. This limits access through the application.
+
+The operator can check AI connectivity with a read-only model catalogue request. This requires provider permission to list models. The local provider runs in process.
+
+### Tenant-authorized support access
+
+A tenant administrator selects read, write, or both under **Administration → Support-Zugriff**. The default is off. The grant stays in effect until changed locally. The administration page shows the active scope and identifies any current support session. This setting controls support access through the application. Server access, database access, and backups remain subject to deployment controls.
+
+After initial setup, additional administrator invitations from the operator require confirmation by a signed-in tenant administrator under **Administration → Administrator-Einladungen**. Unconfirmed requests expire after 72 hours without creating an account. Requests and confirmations appear in both audit logs.
+
+Under `/operator`, the authenticated operator can see the installation's grant and start a support session for a tenant user ID. The support workspace can list, retrieve, create, and update funds, people, organizations, and deals within that user's permissions and the session scope. Write-only sessions return a confirmation. Each session has a common identifier in the tenant and operator logs. Changing the grant, replacing the session, or ending the operator login invalidates the support credential.
+
 
 ## Repository layout
 
@@ -40,7 +85,10 @@ Packages in `ee/` use the core through package names with subpaths, for example 
 
 - `routen` adds Hono routes under `/api/v1`, mounted after the core routes.
 - `regeln` adds permission table entries for those routes using the building blocks in `rechte/tabelle.ts`. Prefer specifying the area in the row. The application's rules combine core and extension entries.
-- `apiAnfrage` in the route context calls the HTTP application internally with authentication, permission checks and access logging.
+- `apiAnfrage` in the route context calls the HTTP application internally with authentication, permission checks and access logging. These calls count as internal: a token from `bearerPruefer` is valid only here and at routes marked `leseTransport`.
+- `wurzelRouten` adds routes at the server root instead of `/api/v1`, for example `/.well-known/…` discovery documents. They run without the API permission check and are served before the web app, so they must validate access and input themselves.
+- The core records credential changes in the database transaction that changes the password, sign-in provider or second factor. Extensions can use `nachAnmeldedatenAenderung` to revoke connections and record the reason. The MCP extension also checks the stored cutoff whenever it accepts a code or token.
+- `bearerPruefer` accepts bearer tokens with an own prefix, such as the OAuth access tokens of AI clients. The extension only names the person, the scope (`read` or `write`) and the connection. The core builds the actor from the person's current rights, capped by the scope, refuses deactivated, technical and investor users, and limits such a token to the MCP transport and the internal calls of the tools (never routes for administrators, human-only approvals or the batch endpoint, and writes only with the `write` scope). The checker can also supply the `WWW-Authenticate` challenge for a 401.
 - `anmeldeanbieter` registers Better Auth providers for single sign-on. `GET /environment` lists them.
 - `berichtsarten` adds report types with files, control reports, free-text fields and creation defaults (`berichte/arten.ts`).
 - `betrieb` adds operational status under `erweiterungen.<name>`.
@@ -74,7 +122,7 @@ The core displays menu items and buttons for registered extensions only.
    }
    ```
 
-   Add it to `vollErweiterungen` (`ee/api/src/index.ts`). Extend the client type for the web app in `ee/api/src/typ.ts`.
+   Add it to `vollErweiterungen` (`ee/api/src/index.ts`); set `modul` if it belongs to a [hosting module](#hosting-modules). Extend the client type for the web app in `ee/api/src/typ.ts`.
 3. For the web app, add a `WebErweiterung` object in `ee/web/src/erweiterungen.tsx`. Lazy-load components (`traege`) to keep the startup bundle small.
 4. Put tests in `ee/api/src/__tests__/` (helpers from `hilfen-voll.ts` build the full application) and beside the components under `ee/web/src/`.
 

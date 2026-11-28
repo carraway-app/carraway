@@ -11,6 +11,7 @@ export const fehlertexteDe = {
     investment_not_found: "Die Beteiligung wurde nicht gefunden.",
     investment_exists: "Der Fonds hält diese Organisation bereits. Weitere Instrumente kommen an die vorhandene Beteiligung.",
     deal_assignment_conflict: "Die Zuordnung hat sich geändert.",
+    deal_version_conflict: "Der Deal wurde inzwischen geändert. Bitte neu laden.",
     deal_not_open: "Der Deal ist nicht mehr offen.",
     deal_not_declined: "Der Deal ist nicht abgesagt.",
     stage_unchanged: "Der Deal ist bereits in dieser Phase.",
