@@ -286,7 +286,7 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
       onScroll={messeKanten}
       data-kante-links={kanten.links || undefined}
       data-kante-rechts={kanten.rechts || undefined}
-      style={{ height: KOPFHOEHE + Math.min(fensterHoehe, Math.max(ZEILENHOEHE * 2, zeilen.length * ZEILENHOEHE)) }}
+      style={{ height: KOPFHOEHE + Math.min(fensterHoehe, (zeilen.length || 2) * ZEILENHOEHE) }}
     >
       <div className="app-gitter__scroll" style={{ minWidth: gesamtBreite }}>
         <div role="row" aria-rowindex={1} className="app-gitter__zeile app-gitter__kopf" style={{ gridTemplateColumns: vorlage, height: KOPFHOEHE }}>
@@ -383,6 +383,7 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
                 aria-selected={gewaehlt}
                 className="app-gitter__zeile"
                 data-gewaehlt={gewaehlt || undefined}
+                data-letzte-zeile={v.index === zeilen.length - 1 || undefined}
                 style={{ gridTemplateColumns: vorlage, position: "absolute", top: 0, left: 0, width: "100%", height: ZEILENHOEHE, transform: `translateY(${v.start - KOPFHOEHE}px)` }}
               >
                 <div role="gridcell" className="app-gitter__auswahl app-gitter__links">

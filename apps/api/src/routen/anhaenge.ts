@@ -3,7 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { aktivitaet, aktivitaetSync, person, postfachVerbindung, type Db, type Dokument } from "@carraway/db";
-import { aktuellerAkteur } from "../anmeldung/akteur";
+import { aktuellerAkteur, fuerBereich } from "../anmeldung/akteur";
+import type { Bereich } from "../rechte/bereiche";
 import { sha256, type Speicher } from "../berichte/speicher";
 import { bereiteVor, legeDokumentAn, sichtbareDubletten } from "../dokumente/speichern";
 import { MAX_DOKUMENT } from "../dokumente/typ";
@@ -60,6 +61,8 @@ export interface AnhangUebernahme<T> {
 interface UebernahmeOptionen<T> {
   maxBytes?: number;
   rolle?: "bearbeiter" | "verwalter";
+  /** Die Rolle gilt in diesem Bereich (Vorgabe: der Bereich der Route). Der Import eines Anhangs verlangt `dokumente` am tatsächlichen Ziel, auch wenn die Route einen anderen Bereich hat. */
+  bereich?: Bereich;
   pruefeAnhang?: (anhang: Anhang) => void;
   nachAnlage?: (tx: Tx, protokoll: Protokollant, dokument: Dokument, ziel: Ziel) => Promise<T>;
 }
@@ -132,7 +135,8 @@ export function erstelleAnhangDienst(db: Db, opt: AnhangOptionen): AnhangDienst 
     const organisationId = q.akt.organisationId ?? q.personOrg;
     const ziel: Ziel | null = q.akt.dealId ? { typ: "deal", id: q.akt.dealId } : organisationId ? { typ: "organisation", id: organisationId } : null;
     if (!ziel) throw new Fachfehler(409, "attachment_not_supported", "The mail has neither a deal nor an organization to link the document to.");
-    await lese(db, (tx) => verlangeZiele(tx, q.akteur, [ziel], rolle));
+    const handelnd = optionen.bereich ? fuerBereich(q.akteur, optionen.bereich) : q.akteur;
+    await lese(db, (tx) => verlangeZiele(tx, handelnd, [ziel], rolle));
     let bytes: Uint8Array;
     let name: string;
     try {
@@ -149,7 +153,7 @@ export function erstelleAnhangDienst(db: Db, opt: AnhangOptionen): AnhangDienst 
     }
     const vorbereitet = await bereiteVor(opt.speicher, bytes, name);
     return schreibe(db, c, async (tx, protokoll) => {
-      await verlangeZiele(tx, q.akteur, [ziel], rolle);
+      await verlangeZiele(tx, handelnd, [ziel], rolle);
       const dubletten = await sichtbareDubletten(tx, q.akteur, vorbereitet.hash);
       if (dubletten[0]) throw new Fachfehler(409, "document_exists", "This document already exists.", { dokumentId: dubletten[0].id, dateiname: dubletten[0].dateiname });
       // Anhänge aus Mails sind vertraulich, bis jemand es ausdrücklich ändert.

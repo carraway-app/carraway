@@ -33,7 +33,7 @@ Carraway is an open-source, self-hosted platform for venture capital and private
 
 ## Quick start
 
-The released image supports **linux/amd64** only. You need Docker with Compose 2.20 or later. To start a local instance, clone the repository and copy the Compose environment file.
+The released image supports **linux/amd64** only. You need Docker with Compose 2.20.0 or later (tested with 2.20.0, 2.29.7, 2.38.2 and 5.6.0). To start a local instance, clone the repository and copy the Compose environment file.
 
 ```sh
 git clone https://github.com/carraway-app/carraway.git carraway

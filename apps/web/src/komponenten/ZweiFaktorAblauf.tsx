@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, CodeEingabe, Feld, Hinweis } from "@carraway/ui";
+import { ApiFehler } from "../api/client";
 import { zweiFaktorErst, zweiFaktorNeu, type ZweiFaktorAnsatz } from "../api/sicherheit";
 import { useT } from "../i18n";
 import { FehlerHinweis } from "./FehlerHinweis";
@@ -84,11 +85,18 @@ export function ZweiFaktorAblauf({ modus, passwortNoetig, onFertig, onAbbrechen 
     });
   }
 
+  const hinweis = fehler instanceof ApiFehler && fehler.code === "reauthentication_required"
+    ? <Hinweis variante="fehler" titel={t.fehler.titel}>{modus === "erst" ? z.erneutAnmelden : z.erneutBestaetigen}</Hinweis>
+    : <FehlerHinweis fehler={fehler} />;
+
   if (!ansatz) {
+    const einleitung = passwortNoetig
+      ? { erst: z.ausEinleitung, neu: z.neuEinleitung }
+      : { erst: z.ausEinleitungOhnePasswort, neu: z.neuEinleitungOhnePasswort };
     return (
       <form className="app-formular" onSubmit={starten} noValidate>
-        <p className="app-leer-text">{modus === "erst" ? z.ausEinleitung : z.neuEinleitung}</p>
-        <FehlerHinweis fehler={fehler} />
+        <p className="app-leer-text">{einleitung[modus]}</p>
+        {hinweis}
         {passwortNoetig ? <Feld zugang label={z.passwort} name="zf-passwort" type="password" value={passwort} onChange={(e) => setPasswort(e.target.value)} autoComplete="current-password" required autoFocus /> : null}
         <div className="app-aktionen__knoepfe">
           <Button type="submit" disabled={laeuft || (passwortNoetig && passwort === "")}>
@@ -126,7 +134,7 @@ export function ZweiFaktorAblauf({ modus, passwortNoetig, onFertig, onAbbrechen 
         </li>
         <li>
           <h3 className="cw-t-untertitel">{z.schritt3}</h3>
-          <FehlerHinweis fehler={fehler} />
+          {hinweis}
           <p className="app-leer-text">{z.codeHilfe}</p>
           <CodeEingabe label={z.code} ziffer={t.anmeldung.ziffer} name="zf-code" value={code} onChange={setCode} />
           {modus === "neu" ? (

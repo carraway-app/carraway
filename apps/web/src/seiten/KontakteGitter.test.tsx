@@ -20,6 +20,7 @@ describe("Tabelle der Datensätze: ein Scrollbereich mit klebenden Rändern", ()
     const zeilen = within(grid).getAllByRole("row");
     expect(zeilen.length).toBeGreaterThan(2);
     for (const z of zeilen) expect(grid.contains(z)).toBe(true);
+    expect(Array.from(grid.querySelectorAll("[data-letzte-zeile]"))).toEqual([zeilen.at(-1)]);
 
     // Auswahl und erste Spalte kleben links, die Aktionsspalte rechts, im Kopf wie in den Zeilen.
     for (const reihe of [kopf, zeilen[1]!]) {
@@ -113,9 +114,11 @@ describe("Tabelle der Datensätze: ein Scrollbereich mit klebenden Rändern", ()
     expect(ebene(".app-gitter__kopf > .app-gitter__links, .app-gitter__kopf > .app-gitter__rechts")).toBeGreaterThan(ebene(".app-gitter .app-gitter__links, .app-gitter .app-gitter__rechts"));
     expect(ebene(".app-gitter .app-gitter__links, .app-gitter .app-gitter__rechts")).toBeGreaterThan(ebene(".app-gitter__zelle"));
     expect(ebene(".app-gitter__kopf > .app-gitter__links, .app-gitter__kopf > .app-gitter__rechts")).toBeGreaterThan(ebene(".app-gitter__kopfzelle"));
-    // Der Zeilentrenner liegt an den Zellen, nicht an der Zeile, und Hover deckt wie die Auswahl (die klebenden Zellen erben den Grund).
-    expect(regel(".app-gitter__zeile > *")).toMatch(/border-bottom:\s*1px solid var\(--cw-line\)/);
-    expect(regel(".app-gitter__zeile")).not.toMatch(/border-bottom/);
+    // Die Zellen füllen die Zeile bis zum durchgehenden Trenner. Den Abschluss zeichnet die Fußzeile.
+    expect(regel(".app-gitter__zeile")).toMatch(/align-items:\s*stretch/);
+    expect(regel(".app-gitter__zeile")).toMatch(/border-bottom:\s*1px solid var\(--cw-line\)/);
+    expect(regel(".app-gitter__zeile[data-letzte-zeile]")).toMatch(/border-bottom-color:\s*transparent/);
+    expect(regel(".app-gitter__fuss")).toMatch(/border-top:\s*1px solid var\(--cw-line\)/);
     expect(regel(".app-gitter__zeile:not(.app-gitter__kopf):hover")).toMatch(/background:\s*var\(--cw-hover\)/);
     // Kantenschatten nur mit Marke, keine dauerhafte Linie.
     expect(regel(".app-gitter__erste")).not.toMatch(/box-shadow/);

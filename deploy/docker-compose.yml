@@ -2,7 +2,7 @@
 name: ${COMPOSE_PROJECT_NAME:-carraway}
 
 x-carraway: &carraway
-  image: ${CARRAWAY_IMAGE:-ghcr.io/carraway-app/carraway:0.6.0}
+  image: ${CARRAWAY_IMAGE:-ghcr.io/carraway-app/carraway:0.8.0}
   read_only: true
   tmpfs:
     - /tmp
@@ -12,8 +12,10 @@ x-carraway: &carraway
   init: true
 
 x-runtime: &runtime
-  CARRAWAY_UMGEBUNG: ${CARRAWAY_ENVIRONMENT:-${CARRAWAY_UMGEBUNG:?set CARRAWAY_ENVIRONMENT}}
-  DATABASE_URL: postgres://${DB_NAME:-carraway}_app:${DB_APP_PASSWORD:-${DB_APP_PASSWORT:?set DB_APP_PASSWORD}}@postgres:5432/${DB_NAME:-carraway}
+  # Older Compose versions evaluate required expressions inside fallbacks eagerly.
+  # The postgres and carraway-migrate commands check the resolved values at startup.
+  CARRAWAY_UMGEBUNG: ${CARRAWAY_ENVIRONMENT:-${CARRAWAY_UMGEBUNG:-}}
+  DATABASE_URL: postgres://${DB_NAME:-carraway}_app:${DB_APP_PASSWORD:-${DB_APP_PASSWORT:-}}@postgres:5432/${DB_NAME:-carraway}
   PGBOSS_SCHEMA_ANLEGEN: "0"
   LOG_STUFE: ${LOG_LEVEL:-${LOG_STUFE:-info}}
 
@@ -30,6 +32,15 @@ x-runtime: &runtime
   KI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-${KI_TIMEOUT_MS:-}}
   KI_BEDROCK_API_KEY: ${AI_BEDROCK_API_KEY:-${KI_BEDROCK_API_KEY:-}}
   KI_MISTRAL_API_KEY: ${AI_MISTRAL_API_KEY:-${KI_MISTRAL_API_KEY:-}}
+  KI_OPENAI_API_KEY: ${AI_OPENAI_API_KEY:-${KI_OPENAI_API_KEY:-}}
+  KI_ANTHROPIC_API_KEY: ${AI_ANTHROPIC_API_KEY:-${KI_ANTHROPIC_API_KEY:-}}
+  KI_MUNITO_API_KEY: ${AI_MUNITO_API_KEY:-${KI_MUNITO_API_KEY:-}}
+  KI_ZWEIT_ANBIETER: ${AI_SECOND_PROVIDER:-${KI_ZWEIT_ANBIETER:-}}
+  KI_ZWEIT_MODELL: ${AI_SECOND_MODEL:-${KI_ZWEIT_MODELL:-}}
+  KI_DECIDER: ${AI_DECIDER:-${KI_DECIDER:-}}
+  KI_DECIDER_MODELL: ${AI_DECIDER_MODEL:-${KI_DECIDER_MODELL:-}}
+  KI_DECIDER_SCHWELLE_NIEDRIG: ${AI_DECIDER_LOW:-${KI_DECIDER_SCHWELLE_NIEDRIG:-}}
+  KI_DECIDER_SCHWELLE_HOCH: ${AI_DECIDER_HIGH:-${KI_DECIDER_SCHWELLE_HOCH:-}}
   AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
   AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
 
@@ -69,9 +80,15 @@ services:
   postgres:
     image: postgres:18-alpine@sha256:ff64c9e3bdf8e2120107d3559de8db314e8305f7e38c5105903c6295876738ff
     restart: unless-stopped
+    command:
+      - sh
+      - -ec
+      - |
+        : "$${POSTGRES_PASSWORD:?Set DB_ADMIN_PASSWORD (or DB_ADMIN_PASSWORT) in .env}"
+        exec docker-entrypoint.sh postgres
     environment:
       POSTGRES_USER: ${DB_ADMIN_USER:-${DB_ADMIN_BENUTZER:-carraway_admin}}
-      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:-${DB_ADMIN_PASSWORT:?set DB_ADMIN_PASSWORD}}
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:-${DB_ADMIN_PASSWORT:-}}
       POSTGRES_DB: postgres
       DB_NAME: ${DB_NAME:-carraway}
     volumes:
@@ -88,17 +105,25 @@ services:
     <<: *carraway
     # Migrations do not use document storage. Cover the image volume to avoid anonymous volumes on redeploy.
     tmpfs: [/tmp, /daten/speicher]
-    command: ["sh", "-ec", "./bootstrap.sh && exec node dist/migrate.js"]
+    command:
+      - sh
+      - -ec
+      - |
+        : "$${CARRAWAY_UMGEBUNG:?Set CARRAWAY_ENVIRONMENT (or CARRAWAY_UMGEBUNG) in .env}"
+        : "$${DB_OWNER_PASSWORD:?Set DB_OWNER_PASSWORD (or DB_EIGENTUEMER_PASSWORT) in .env}"
+        : "$${DB_APP_PASSWORD:?Set DB_APP_PASSWORD (or DB_APP_PASSWORT) in .env}"
+        ./bootstrap.sh
+        exec node dist/migrate.js
     restart: "no"
     environment:
-      CARRAWAY_UMGEBUNG: ${CARRAWAY_ENVIRONMENT:-${CARRAWAY_UMGEBUNG:?set CARRAWAY_ENVIRONMENT}}
+      CARRAWAY_UMGEBUNG: ${CARRAWAY_ENVIRONMENT:-${CARRAWAY_UMGEBUNG:-}}
       PGHOST: postgres
       PGUSER: ${DB_ADMIN_USER:-${DB_ADMIN_BENUTZER:-carraway_admin}}
-      PGPASSWORD: ${DB_ADMIN_PASSWORD:-${DB_ADMIN_PASSWORT:?set DB_ADMIN_PASSWORD}}
+      PGPASSWORD: ${DB_ADMIN_PASSWORD:-${DB_ADMIN_PASSWORT:-}}
       DB_NAME: ${DB_NAME:-carraway}
-      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:-${DB_EIGENTUEMER_PASSWORT:?set DB_OWNER_PASSWORD}}
-      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-${DB_APP_PASSWORT:?set DB_APP_PASSWORD}}
-      DATABASE_URL_OWNER: postgres://${DB_NAME:-carraway}_eigentuemer:${DB_OWNER_PASSWORD:-${DB_EIGENTUEMER_PASSWORT:?set DB_OWNER_PASSWORD}}@postgres:5432/${DB_NAME:-carraway}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:-${DB_EIGENTUEMER_PASSWORT:-}}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-${DB_APP_PASSWORT:-}}
+      DATABASE_URL_OWNER: postgres://${DB_NAME:-carraway}_eigentuemer:${DB_OWNER_PASSWORD:-${DB_EIGENTUEMER_PASSWORT:-}}@postgres:5432/${DB_NAME:-carraway}
     healthcheck:
       disable: true
     depends_on:

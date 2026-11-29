@@ -10,7 +10,7 @@ import type { NachAnmeldedatenAenderung } from "../erweiterung";
 import { MINDESTLAENGE_PASSWORT, RESET_KENNUNG_PRAEFIX, type Auth } from "../anmeldung/auth";
 import { reserviereVersuch } from "../anmeldung/begrenzung";
 import { clientIp } from "../anmeldung/schutz";
-import { totpAdresse, totpPasst, totpSchritt } from "../anmeldung/totp";
+import { totpAdresse, totpSchritt } from "../anmeldung/totp";
 import { Fachfehler } from "../fehler";
 import type { Konfiguration } from "../konfiguration";
 import { pruefe } from "../pruefung";
@@ -83,6 +83,13 @@ export function kontoSicherheitRouten(db: Db, auth: Auth, konfig: Konfiguration,
     if (!ok) throw new Fachfehler(400, "password_incorrect", "The current password is not correct.");
     await freigeben();
     return { hatPasswort: true };
+  };
+
+  const bestaetigePasswortOderSitzung = async (c: Context, benutzerId: string, passwort: string | undefined) => {
+    const { hatPasswort } = await bestaetigePasswort(c, benutzerId, passwort);
+    if (!hatPasswort && !(await frischBestaetigt(db, auth, c))) {
+      throw new Fachfehler(403, "reauthentication_required", "Confirm your current second factor or sign in again.");
+    }
   };
 
   const zweiFaktorZeile = (benutzerId: string) => lese(db, async (tx) => (await tx.select().from(zweiFaktor).where(eq(zweiFaktor.userId, benutzerId)))[0]);
@@ -230,10 +237,7 @@ export function kontoSicherheitRouten(db: Db, auth: Auth, konfig: Konfiguration,
     .post("/two-factor/restart", pruefe("json", mitPasswort), async (c) => {
       const akteur = nurPerson(c);
       if (!akteur.zweiFaktorAktiv) throw new Fachfehler(400, "two_factor_disabled", "The second factor is not set up; the initial setup runs through the setup page.");
-      const { hatPasswort } = await bestaetigePasswort(c, akteur.id, c.req.valid("json").password);
-      if (!hatPasswort && !(await frischBestaetigt(db, auth, c))) {
-        throw new Fachfehler(403, "reauthentication_required", "Confirm your current second factor or sign in again.");
-      }
+      await bestaetigePasswortOderSitzung(c, akteur.id, c.req.valid("json").password);
       const geheimnis = generateRandomString(32);
       const codes = codeListe();
       const key = await schluessel();
@@ -255,14 +259,15 @@ export function kontoSicherheitRouten(db: Db, auth: Auth, konfig: Konfiguration,
       if (!offen || offen.expiresAt.getTime() <= Date.now()) throw new Fachfehler(400, "setup_expired", "The new setup has expired or was not started. Please start again.");
       const key = await schluessel();
       const { geheimnis, codes } = JSON.parse(await symmetricDecrypt({ key, data: offen.value })) as { geheimnis: string; codes: string[] };
-      if (!totpPasst(geheimnis, code)) throw new Fachfehler(400, "code_invalid", "The code is not correct. Please enter the current code from the app.");
+      const schritt = totpSchritt(geheimnis, code);
+      if (schritt === null) throw new Fachfehler(400, "code_invalid", "The code is not correct. Please enter the current code from the app.");
       await freigeben();
       const geheim = await symmetricEncrypt({ key, data: geheimnis });
       const codesVerschluesselt = await symmetricEncrypt({ key, data: JSON.stringify(codes) });
       const vorhanden = await zweiFaktorZeile(akteur.id);
       const beendet = await schreibe(db, c, async (tx, protokoll) => {
-        if (vorhanden) await tx.update(zweiFaktor).set({ secret: geheim, letzterBestaetigungsschritt: null, backupCodes: codesVerschluesselt, verified: true, failedVerificationCount: 0, lockedUntil: null }).where(eq(zweiFaktor.id, vorhanden.id));
-        else await tx.insert(zweiFaktor).values({ userId: akteur.id, secret: geheim, backupCodes: codesVerschluesselt, verified: true });
+        if (vorhanden) await tx.update(zweiFaktor).set({ secret: geheim, letzterBestaetigungsschritt: schritt, backupCodes: codesVerschluesselt, verified: true, failedVerificationCount: 0, lockedUntil: null }).where(eq(zweiFaktor.id, vorhanden.id));
+        else await tx.insert(zweiFaktor).values({ userId: akteur.id, secret: geheim, letzterBestaetigungsschritt: schritt, backupCodes: codesVerschluesselt, verified: true });
         await tx.update(benutzer).set({ anmeldedatenGeaendertAm: sql`clock_timestamp()`, twoFactorEnabled: true, updatedAt: new Date() }).where(eq(benutzer.id, akteur.id));
         await tx.delete(verifizierung).where(eq(verifizierung.identifier, NEU_KENNUNG(akteur.id)));
         const weg = andereSitzungenBeenden ? await tx.delete(sitzung).where(and(eq(sitzung.userId, akteur.id), ne(sitzung.id, aktuelleId))).returning({ id: sitzung.id }) : [];
@@ -275,7 +280,7 @@ export function kontoSicherheitRouten(db: Db, auth: Auth, konfig: Konfiguration,
     .post("/recovery-codes", pruefe("json", mitPasswort), async (c) => {
       const akteur = nurPerson(c);
       if (!akteur.zweiFaktorAktiv) throw new Fachfehler(400, "two_factor_disabled", "The second factor is not set up.");
-      await bestaetigePasswort(c, akteur.id, c.req.valid("json").password);
+      await bestaetigePasswortOderSitzung(c, akteur.id, c.req.valid("json").password);
       const zeile = await zweiFaktorZeile(akteur.id);
       if (!zeile) throw new Fachfehler(400, "two_factor_disabled", "The second factor is not set up.");
       const codes = codeListe();

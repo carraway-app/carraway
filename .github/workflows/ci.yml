@@ -22,14 +22,19 @@ env:
 
 jobs:
   ci:
-    name: lint, typecheck, build, test
-    runs-on: ubuntu-latest
+    name: ${{ matrix.arch == 'amd64' && 'lint, typecheck, build, test' || 'Release image (arm64)' }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/') && '["amd64", "arm64"]' || '["amd64"]') }}
     timeout-minutes: 45
     permissions:
       contents: read
     services:
       postgres:
-        image: postgres:18-alpine
+        # Only the regular test suite needs a separate PostgreSQL service.
+        image: ${{ matrix.arch == 'amd64' && 'postgres:18-alpine' || '' }}
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -57,33 +62,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Migrationen geordnet
-        run: pnpm migrationen:pruefen
-
-      - name: Lint
-        run: pnpm lint
-
-      - name: Typecheck
-        # GitHub-Runner haben wenig Speicher; die Pakete nacheinander und mit größerem Heap prüfen.
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
-        run: pnpm -r --workspace-concurrency=1 typecheck
-
-      - name: Build
-        run: pnpm build
-
-      - name: Prepare test database
-        run: pnpm --filter @carraway/db setup:test
-
-      - name: Test
-        # Leistungstests messen Zeiten und sind auf geteilten GitHub-Runnern nicht aussagekräftig.
-        env:
-          SKIP_PERF: "1"
-        run: pnpm test
-
       - name: Build the release image
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
-        run: docker build --tag carraway:release-candidate .
+        run: docker build --platform linux/${{ matrix.arch }} --tag carraway:release-candidate .
 
       - name: Install Chromium for release checks
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
@@ -99,6 +80,37 @@ jobs:
         if: always() && steps.browser.conclusion != 'skipped' && steps.browser.conclusion != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-abnahme-kern
+          name: browser-abnahme-kern-${{ matrix.arch }}
           path: ${{ runner.temp }}/browser-abnahme-kern/
+          overwrite: true
           retention-days: 14
+
+      - name: Migrationen geordnet
+        if: matrix.arch == 'amd64'
+        run: pnpm migrationen:pruefen
+
+      - name: Lint
+        if: matrix.arch == 'amd64'
+        run: pnpm lint
+
+      - name: Typecheck
+        if: matrix.arch == 'amd64'
+        # GitHub-Runner haben wenig Speicher; die Pakete nacheinander und mit größerem Heap prüfen.
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: pnpm -r --workspace-concurrency=1 typecheck
+
+      - name: Build
+        if: matrix.arch == 'amd64'
+        run: pnpm build
+
+      - name: Prepare test database
+        if: matrix.arch == 'amd64'
+        run: pnpm --filter @carraway/db setup:test
+
+      - name: Test
+        if: matrix.arch == 'amd64'
+        # Leistungstests messen Zeiten und sind auf geteilten GitHub-Runnern nicht aussagekräftig.
+        env:
+          SKIP_PERF: "1"
+        run: pnpm test

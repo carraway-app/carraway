@@ -31,15 +31,16 @@
 .app-gitter-aussen { border: 1px solid var(--cw-line); border-radius: var(--r-m); overflow: hidden; }
 .app-gitter { --app-schnell-luecke: 2px; --app-gitter-aktion: calc(5 * var(--h-xs) + 4 * var(--app-schnell-luecke) + 2 * var(--s-1)); --app-gitter-schatten: color-mix(in srgb, var(--cw-text) 30%, transparent); position: relative; overflow: auto; overscroll-behavior-x: contain; }
 .app-gitter__scroll { display: flex; flex-direction: column; }
-/* Der Zeilentrenner liegt an jeder Zelle (nicht an der Zeile): die deckenden, klebenden Zellen tragen ihn selbst, so läuft die Linie ohne Versatz durch. */
-.app-gitter__zeile { display: grid; align-items: center; background: var(--cw-bg); }
-.app-gitter__zeile > * { border-bottom: 1px solid var(--cw-line); }
+/* Auch leere Randzellen füllen die Rasterspur bis zur durchgehenden Zeilenlinie. */
+.app-gitter__zeile { display: grid; grid-template-rows: minmax(0, 1fr); align-items: stretch; border-bottom: 1px solid var(--cw-line); background: var(--cw-bg); }
+/* Die Fußzeile zeichnet die Abschlusslinie. Der transparente Rahmen hält die Zellen gleich hoch. */
+.app-gitter__zeile[data-letzte-zeile] { border-bottom-color: transparent; }
 .app-gitter__zeile:not(.app-gitter__kopf):hover { background: var(--cw-hover); }
 /* Die Auswahl ist eine deckende, neutrale Fläche (die klebenden Zellen erben den Grund der Zeile), dazu die Linie im Akzent an der ersten Zelle. */
 .app-gitter__zeile[data-gewaehlt] { background: var(--cw-selected); }
 .app-gitter__zeile[data-gewaehlt] > :first-child { box-shadow: inset 2px 0 0 var(--cw-accent); }
 .app-gitter__kopf { position: sticky; top: 0; z-index: 5; min-height: var(--zeile); background: var(--cw-surface); font-size: var(--fs-beschriftung); font-weight: 500; letter-spacing: 0.04em; color: var(--cw-text-muted); }
-.app-gitter__kopfzelle { position: relative; z-index: 0; display: flex; align-items: center; min-width: 0; height: 100%; padding: 0 var(--s-1); }
+.app-gitter__kopfzelle { position: relative; z-index: 0; display: flex; align-items: center; min-width: 0; padding: 0 var(--s-1); }
 .app-gitter__sortieren { display: inline-flex; align-items: center; gap: var(--s-0); min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 span.app-gitter__sortieren { cursor: default; }
 /* Spalten im Kopf verschieben: gezogener Kopf halbtransparent, Einfügemarke in Akzentfarbe zwischen den Köpfen. */
@@ -69,7 +70,7 @@ span.app-gitter__sortieren { cursor: default; }
   .app-gitter__auswahl.app-gitter__links { position: static; }
   .app-gitter__zelle.app-gitter__erste, .app-gitter__kopfzelle.app-gitter__erste { left: 0; }
 }
-.app-gitter__zelle { position: relative; z-index: 0; display: flex; align-items: center; min-width: 0; height: 100%; padding: 0 var(--s-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-text); }
+.app-gitter__zelle { position: relative; z-index: 0; display: flex; align-items: center; min-width: 0; padding: 0 var(--s-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-text); }
 .app-gitter__zelle > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .app-gitter__zelle:focus-visible, .app-gitter__zelle[data-aktiv]:focus-within { outline: 2px solid var(--cw-focus); outline-offset: -2px; }
 .app-gitter__zelle[aria-readonly="true"] { cursor: default; }

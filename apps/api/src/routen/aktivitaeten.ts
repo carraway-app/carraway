@@ -10,6 +10,7 @@ import { Fachfehler } from "../fehler";
 import { aktivitaetMitHerkunft } from "../postfach/abgleich";
 import { protokollSicht } from "../postfach/sync";
 import { hatBereich } from "../rechte/bereiche";
+import { fristAktivitaetSichtbar } from "../rechte/fristen-sicht";
 import { dealSichtbar } from "../rechte/sichtbarkeit";
 import { heute, idParam, ladeDeal, ladeOrganisation, ladePerson, optionalerText, schreibe, textEingabe } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
@@ -50,7 +51,7 @@ export function aktivitaetRouten(db: Db) {
             .select(aktivitaetMitHerkunft(akteur.id))
             .from(aktivitaet)
             .leftJoin(aktivitaetSync, eq(aktivitaetSync.aktivitaetId, aktivitaet.id))
-            .where(and(sourceActive("note", aktivitaet.id), dealId ? eq(aktivitaet.dealId, dealId) : undefined, personId ? or(eq(aktivitaet.personId, personId), sql`${aktivitaetSync.personIds} @> ${JSON.stringify([personId])}::jsonb`) : undefined, organisationId
+            .where(and(sourceActive("note", aktivitaet.id), fristAktivitaetSichtbar(akteur.id, aktivitaet.id), dealId ? eq(aktivitaet.dealId, dealId) : undefined, personId ? or(eq(aktivitaet.personId, personId), sql`${aktivitaetSync.personIds} @> ${JSON.stringify([personId])}::jsonb`) : undefined, organisationId
                 ? or(eq(aktivitaet.organisationId, organisationId), inArray(aktivitaet.dealId, tx.select({ id: deal.id }).from(deal).where(eq(deal.organisationId, organisationId))))
                 : undefined,
               // Aktivitäten zu Deals fremder Fonds bleiben unsichtbar.
@@ -112,8 +113,9 @@ export function aktivitaetRouten(db: Db) {
     })
     .post("/:id/complete", pruefeKontakt("param", idParam), async (c) => {
       const { id } = c.req.valid("param");
+      const akteurId = aktuellerAkteur(c).id;
       const neu = await schreibe(db, c, async (tx, protokoll) => {
-        const [vorher] = await tx.select().from(aktivitaet).where(eq(aktivitaet.id, id)).for("update");
+        const [vorher] = await tx.select().from(aktivitaet).where(and(eq(aktivitaet.id, id), fristAktivitaetSichtbar(akteurId, aktivitaet.id))).for("update");
         if (!vorher) throw new Fachfehler(404, "activity_not_found", "Activity not found.");
         if (!vorher.wiedervorlage || vorher.wiedervorlageErledigtAm) return vorher;
         const [nachher] = await tx.update(aktivitaet).set({ wiedervorlageErledigtAm: new Date() }).where(eq(aktivitaet.id, id)).returning();
@@ -125,8 +127,9 @@ export function aktivitaetRouten(db: Db) {
     .post("/:id/reschedule", pruefeKontakt("param", idParam), pruefeKontakt("json", z.object({ datum: z.iso.date() })), async (c) => {
       const { id } = c.req.valid("param");
       const { datum } = c.req.valid("json");
+      const akteurId = aktuellerAkteur(c).id;
       const neu = await schreibe(db, c, async (tx, protokoll) => {
-        const [vorher] = await tx.select().from(aktivitaet).where(eq(aktivitaet.id, id)).for("update");
+        const [vorher] = await tx.select().from(aktivitaet).where(and(eq(aktivitaet.id, id), fristAktivitaetSichtbar(akteurId, aktivitaet.id))).for("update");
         if (!vorher) throw new Fachfehler(404, "activity_not_found", "Activity not found.");
         if (!vorher.wiedervorlage || vorher.wiedervorlageErledigtAm) throw new Fachfehler(409, "no_follow_up", "There is no open follow-up.");
         if (datum < heute()) throw new Fachfehler(400, "invalid_input", "The input is invalid.", { felder: [{ feld: "datum", code: "too_small", meldung: "The date is in the past" }] });
@@ -148,6 +151,7 @@ const tage = (iso: string, n: number) => {
 async function ladeWiedervorlagen(tx: Tx, c: Context, bis: string, zustaendigId?: string) {
   const dealsichtbar = dealSichtbar(c);
   const heuteIso = heute();
+  const lesende = aktuellerAkteur(c).id;
   const zeilen = await tx
     .select({
       id: aktivitaet.id,
@@ -167,6 +171,7 @@ async function ladeWiedervorlagen(tx: Tx, c: Context, bis: string, zustaendigId?
     .where(
       and(
         sourceActive("note", aktivitaet.id),
+        fristAktivitaetSichtbar(lesende, aktivitaet.id),
         isNotNull(aktivitaet.wiedervorlage),
         lte(aktivitaet.wiedervorlage, bis),
         isNull(aktivitaet.wiedervorlageErledigtAm),

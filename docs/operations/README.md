@@ -71,10 +71,16 @@ Back up first. Update `DB_APP_PASSWORD` and `DB_OWNER_PASSWORD` in `.env` and up
 
 Migrations run **forward only**.
 
+Check the platform of both the upgrade and rollback images when moving an installation to another architecture. New core releases contain
+`linux/amd64` and `linux/arm64` under the same version tag. Version `0.6.0` contains only `linux/amd64`, and older tags retain their original platforms.
+To check a specific tag, run `docker buildx imagetools inspect ghcr.io/carraway-app/carraway:VERSION`.
+
 1. Back up with `./sicherung.sh`. Record the installed version by image tag or digest so you can restore it.
 2. When switching from the old service names for the first time, stop the stack with `docker compose down` before changing versions and keep the volumes. Update under the same project name with `git pull --ff-only && docker compose pull && docker compose up -d`. For a local source build, add the build override file from the installation guide. `carraway-migrate` sets up and migrates the database; `carraway` and `carraway-worker` start only after it succeeds.
-   The stack builds the core (see [Open core](../open-core.md)). Deployments with extensions on Rehlytics managed hosting pull the full image from a private registry (`CARRAWAY_IMAGE`). The `.env` keys are `CARRAWAY_UMGEBUNG` and `CARRAWAY_IMAGE`.
+   The stack builds the core (see [Open core](../open-core.md)). Deployments with extensions on Rehlytics managed hosting pull the full image from a private registry (`CARRAWAY_IMAGE`). Set `CARRAWAY_ENVIRONMENT` in `.env`. Existing installations can keep using `CARRAWAY_UMGEBUNG` as a fallback.
 3. Check `docker compose ps`, `curl -s http://127.0.0.1:8787/api/v1/health` and Administration → Operations.
+
+If `postgres` or `carraway-migrate` exits because a required setting is missing, `docker compose logs postgres carraway-migrate` shows which variable to set in `.env`.
 
 **Version check.** At startup, the API and worker check that the database has exactly the migrations the code knows about. On a mismatch, they exit with a line such as `api startet nicht: Migrationsstand passt nicht zum Code` or its `worker …` equivalent, and give the reason.
 
@@ -96,7 +102,7 @@ Administration → Operations (global admins only) shows the database, migration
 
 ## Image and OCR verification (arm64, Docker 29, separate Compose project)
 
-All roles use **one** image (API with the web app, worker, migration). The command selects the role. Building from the checkout with `docker build -t carraway:lokal .` succeeded without changes and included OCR.
+All roles use **one** image (API with the web app, worker, migration). The command selects the role. These measurements are from a local ARM64 source build with `docker build -t carraway:lokal .`, including OCR.
 
 | Component | Size in the image |
 |---|---|

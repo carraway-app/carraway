@@ -11,6 +11,8 @@ export const buchhaltungFehlerEn: typeof buchhaltungFehlerDe = {
   voucher_exists: "There is already a voucher for this transaction.",
   voucher_status_invalid: "The voucher is already approved and can no longer be changed.",
   voucher_reversed: "The voucher is cancelled and can no longer be changed.",
+  assignment_exists: "This source is already assigned to a transaction. Remove the assignment first.",
+  assignment_not_proposed: "The transaction is no longer among the suggestions for this source. Please reload the suggestions.",
   voucher_not_approved: "Only an approved voucher can be cancelled.",
   voucher_stage_wrong: "This is not the next stage of the voucher.",
   voucher_required_field_missing: "Mandatory fields are missing. Add the details and refill the voucher.",

@@ -133,6 +133,7 @@ export const EXPORT_TABELLEN: readonly Tabelle[] = [
   { name: "beleg", ordnung: ["id"] },
   { name: "beleg_stufe", ordnung: ["id"] },
   { name: "beleg_nummernkreis", ordnung: ["fonds_id"] },
+  { name: "vorgang_zuordnung", ordnung: ["id"] },
   { name: "sachkonto", ordnung: ["id"] },
   { name: "gliederung_position", ordnung: ["id"] },
   { name: "kontenregel", ordnung: ["id"] },

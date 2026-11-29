@@ -47,6 +47,9 @@ beforeAll(async () => {
     INSERT INTO bericht (id, art, format, fonds_id, stichtag, sprache, status, freigabestufen, naechste_stufe, erstellt_von, datei_name, datei_schluessel, datei_sha256, datei_groesse)
     VALUES ('00000000-0000-4000-8000-0000000000e1', 'fondsbericht', 'pdf', ${fonds.id}, '2026-09-30', 'de', 'freigegeben', '["a","b"]'::jsonb, 2, 'test', 'b.pdf', ${`berichte/00000000-0000-4000-8000-0000000000e1/${hash}.pdf`}, ${hash}, ${berichtsdatei.length})`);
 
+  // eine bestätigte Zuordnung (Bankumsatz zu Vorgang), damit die Tabelle im Export mit einer Zeile vorkommt
+  await db.execute(sql`INSERT INTO vorgang_zuordnung (fonds_id, vorgang_id, quelle_art, quelle_schluessel, valuta, betrag, gruende, bestaetigt_von)
+    SELECT b.fonds_id, v.id, 'bankumsatz', 'export-test-schluessel', '2026-01-15', 123.45, '["amount"]'::jsonb, 'test' FROM vorgang v JOIN beteiligung b ON b.id = v.beteiligung_id ORDER BY v.id LIMIT 1`);
   const [company] = await db.select({ organizationId: organisation.id }).from(organisation).limit(1);
   const source = { ...company!, provider: "example", sourceUrl: "https://fixture.example/funding", retrievedAt: new Date() };
   await db.insert(providerSuggestion).values({ ...source, reference: "fixture", field: "sector", value: "Software" });
@@ -104,6 +107,14 @@ describe("Vollexport", () => {
       expect(manifest().tabellen[name]).toBe(1);
       expect(zip.get(`tabellen/${name}.csv`)!.toString()).toContain("https://fixture.example/funding");
     }
+  });
+
+  it("enthält die bestätigten Zuordnungen von Bankumsätzen und Belegen mit Manifesteintrag", () => {
+    expect(zip.has("tabellen/vorgang_zuordnung.csv")).toBe(true);
+    expect(manifest().tabellen.vorgang_zuordnung).toBe(1);
+    const csv = zip.get("tabellen/vorgang_zuordnung.csv")!.toString("utf8");
+    expect(csv.split("\n")[0]).toContain("quelle_schluessel");
+    expect(csv).toContain("export-test-schluessel");
   });
 
   it("Manifest: Schemaversion, Zeitpunkt, Zeilenzahlen gegen die Datenbank, SHA-256 gegen den Inhalt", async () => {

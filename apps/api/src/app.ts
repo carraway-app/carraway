@@ -173,11 +173,13 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
   const anmeldeanbieter = anmeldeanbieterAus(erweiterungen, konfig);
   const nachAenderung = erweiterungen.flatMap((e) => (e.nachAnmeldedatenAenderung ? [e.nachAnmeldedatenAenderung({ db, konfig })] : []));
   const nachAnmeldedatenAenderung: NachAnmeldedatenAenderung = async (aenderung) => {
-    const fehler: unknown[] = [];
     for (const haken of nachAenderung) {
-      try { await haken(aenderung); } catch (ursache) { fehler.push(ursache); }
+      try {
+        await haken(aenderung);
+      } catch (ursache) {
+        (logger ?? standardLogger)("error", "Widerruf nach Änderung der Anmeldedaten fehlgeschlagen", { ...aenderung, ...fehlerFelder(ursache) });
+      }
     }
-    if (fehler.length) throw new AggregateError(fehler, "Credential change hooks failed.");
   };
   const auth = erstelleAuth(db, konfig, anmeldeanbieter, nachAnmeldedatenAenderung);
   const dateiSpeicher = speicher ?? erstelleStandardSpeicher();

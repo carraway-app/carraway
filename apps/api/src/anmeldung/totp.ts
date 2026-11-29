@@ -2,8 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
  * Zeitbasierte Einmalcodes nach RFC 6238 (SHA-1, sechs Stellen, 30 Sekunden) wie Better Auth sie für den zweiten Faktor nutzt: Der Schlüssel
- * sind die Bytes des gespeicherten Geheimnisses, in der Einrichtungsadresse steht es als Base32. Hier nur für die Neueinrichtung
- * (`routen/konto-sicherheit.ts`), wo das neue Geheimnis erst nach einem gültigen Code das alte ersetzt.
+ * sind die Bytes des gespeicherten Geheimnisses, in der Einrichtungsadresse steht es als Base32. Der passende Zeitschritt wird für die erneute Bestätigung der Anmeldung gespeichert.
  */
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

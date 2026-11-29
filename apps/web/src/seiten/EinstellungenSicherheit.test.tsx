@@ -98,6 +98,7 @@ describe("Einstellungen: Reiter Sicherheit", () => {
     rendereApp("/settings/mailbox?tab=security");
     const karte = within(await letzteRegion("Zweiter Faktor"));
     await nutzer.click(await karte.findByRole("button", { name: "Neu einrichten" }));
+    expect(karte.getByText(/Zur Bestätigung ist das aktuelle Passwort nötig/)).toBeTruthy();
     fireEvent.change(karte.getByLabelText("Aktuelles Passwort"), { target: { value: "geheim-geheim-1" } });
     await nutzer.click(karte.getByRole("button", { name: "Weiter" }));
     expect(await karte.findByText("aaaaa-11111")).toBeTruthy();
@@ -110,6 +111,26 @@ describe("Einstellungen: Reiter Sicherheit", () => {
     await waitFor(() => expect(api.anfragen("POST", "/api/v1/account/two-factor/restart/confirm")).toHaveLength(1));
     expect(api.anfragen("POST", "/api/v1/account/two-factor/restart/confirm")[0]!.koerper).toEqual({ code: "123456", endOtherSessions: false });
     expect(await karte.findByText("Der zweite Faktor ist eingerichtet.")).toBeTruthy();
+  });
+
+  it.each([
+    [false, "Einrichten", "/auth/two-factor/enable", "melden Sie sich über Ihren Anmeldeanbieter an.", "Bitte melden Sie sich erneut über Ihren Anmeldeanbieter an."],
+    [true, "Neu einrichten", "/account/two-factor/restart", "oder bestätigen Sie Ihre Anmeldung mit einem Code Ihres bisherigen zweiten Faktors.", "Bitte melden Sie sich erneut über Ihren Anmeldeanbieter an oder bestätigen Sie Ihre Anmeldung mit einem Code Ihres bisherigen zweiten Faktors."],
+  ] as const)("erklärt die nötige Bestätigung ohne Passwort bei aktivem Faktor %s", async (aktiv, aktion, pfad, einleitung, hinweis) => {
+    const nutzer = userEvent.setup();
+    spieleApi({
+      ...grundlage,
+      [SICHERHEIT]: { koerper: { ...uebersicht, passwortVorhanden: false, passwortGeaendertAm: null, anbieter: ["google"], zweiFaktorAktiv: aktiv } },
+      [`POST /api/v1${pfad}`]: fehler(403, "reauthentication_required"),
+    });
+    rendereApp("/settings/mailbox?tab=security");
+    const karte = within(await letzteRegion("Zweiter Faktor"));
+    await nutzer.click(await karte.findByRole("button", { name: aktion }));
+    expect(karte.getByText(einleitung, { exact: false })).toBeTruthy();
+    expect(karte.queryByText(/aktuelles Passwort/i)).toBeNull();
+    expect(karte.queryByLabelText("Aktuelles Passwort")).toBeNull();
+    await nutzer.click(karte.getByRole("button", { name: "Weiter" }));
+    expect(await karte.findByText(hinweis)).toBeTruthy();
   });
 
   it("ohne Passwort-Zugang entfallen die Passwortabfragen", async () => {

@@ -16,7 +16,7 @@ All three roles run the same image (`Dockerfile` in the repository). Released re
 
 ## Prerequisites
 
-- Docker with the Compose plugin (Compose 2.20 or newer), a server in the country your contract with the customer requires.
+- Docker with the Compose plugin 2.20.0 or newer (tested with 2.20.0, 2.29.7, 2.38.2 and 5.6.0), and a server in the country your contract with the customer requires.
 - A DNS name and a reverse proxy with a TLS certificate in front (see below). The API itself does not speak TLS.
 - As a rule of thumb 2 GB of memory and 2 CPU cores per customer; PDF reports are rendered by Typst inside the API process.
   Measure the real need under load (`/metriken`).
@@ -31,7 +31,9 @@ docker compose up -d
 docker compose ps -a    # all services "healthy", carraway-migrate "exited (0)"
 ```
 
-The Compose file in each public release pulls its matching core image from GHCR. The published image supports **linux/amd64** only.
+The Compose file in each public release pulls its matching core image from GHCR. New core releases support **linux/amd64** and
+**linux/arm64** under the same version tag. Docker selects the platform automatically. Image `0.6.0` supports **linux/amd64** only,
+and older tags retain their original platforms.
 Set `CARRAWAY_IMAGE` to override the image. For a local source build, add
 `COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml` to `.env` on Linux or macOS and run `docker compose up -d --build`.
 Existing installations can keep their German environment variable names. A nonempty English setting takes precedence.
@@ -250,6 +252,7 @@ passwords themselves are hashed and stay valid.
 | Observation | Cause and remedy |
 |---|---|
 | `docker compose` reports a missing variable | a required variable is missing in `.env` (name in the message and in `.env.example`) |
+| `postgres` or `carraway-migrate` exits with `Set … in .env` | `docker compose logs postgres carraway-migrate` shows the missing setting and its German alias. |
 | `carraway` does not start: `BETTER_AUTH_SECRET … Pflicht` | secret too short (at least 32 characters) or not set for an `https` address |
 | sign-in fails with `origin_invalid` | `APP_ORIGIN` does not match the address in the browser (scheme, host, port) |
 | many failed attempts, lockout for everyone behind the proxy | `TRUST_PROXY=1` missing, the API only sees the proxy's address |

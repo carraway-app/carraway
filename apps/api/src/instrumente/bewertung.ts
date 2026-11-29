@@ -193,6 +193,8 @@ export interface EntwurfAenderung {
   lokal?: { wertLokal: string; kurs: string; kursId: string | null } | null | undefined;
   methode?: Methode | undefined;
   begruendung?: string | null | undefined;
+  /** Die Begründung stammt aus Dokumenten (KI-Entwurf): Das Änderungsprotokoll hält dann nur ihre Länge fest, nie den Text. */
+  begruendungNurMetadaten?: boolean | undefined;
 }
 
 /**
@@ -225,7 +227,8 @@ export async function aendereEntwurf(tx: Tx, protokoll: Protokollant, bewertungI
     .where(eq(bewertung.id, bewertungId))
     .returning();
   if (!nachher) throw new Error("Bewertung nicht geändert");
-  await protokoll("aendern", "bewertung", bewertungId, vorher, nachher);
+  const ohneText = <T extends { begruendung: string | null }>(z: T) => (e.begruendungNurMetadaten ? { ...z, begruendung: z.begruendung ? { zeichen: z.begruendung.length } : null } : z);
+  await protokoll("aendern", "bewertung", bewertungId, ohneText(vorher), ohneText(nachher));
   return nachher;
 }
 

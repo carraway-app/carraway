@@ -177,6 +177,7 @@ export function AktivitaetenListe({ aktivitaeten }: { aktivitaeten: Aktivitaet[]
                   ) : null}
                 </p>
               ) : null}
+              {a.art === "mail" && a.sync?.eigene && a.sync.richtung === "eingehend" && darf("bearbeiter") ? alle("mailAktion").map((Aktion, i) => <Aktion key={i} aktivitaetId={a.id} />) : null}
               {a.sync?.eigene && darf("betrachter") ? (
                 <p className="app-zeitstrahl__wiedervorlage">
                   {a.art === "mail" && (a.sync.anbieter === "microsoft" || a.sync.anbieter === "google") ? (

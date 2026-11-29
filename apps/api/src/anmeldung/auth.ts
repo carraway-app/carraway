@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx } from "better-auth/api";
+import { symmetricDecrypt } from "better-auth/crypto";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { and, eq, gt, like, ne, sql } from "drizzle-orm";
@@ -8,6 +9,7 @@ import { benutzer, konto, sitzung, verifizierung, zweiFaktor, type Db } from "@c
 import { schreibe } from "../schreiben";
 import type { Anmeldeanbieter, NachAnmeldedatenAenderung } from "../erweiterung";
 import type { Konfiguration } from "../konfiguration";
+import { totpSchritt } from "./totp";
 import { sitzungFrischBestaetigt } from "./bestaetigung";
 import { IP_KOPF, fehlversuche, merkeFehlversuch, reserviereVersuch } from "./begrenzung";
 
@@ -50,6 +52,16 @@ export function erstelleAuth(db: Db, konfig: Konfiguration, oidc: Anmeldeanbiete
   const passwortVersuche = new WeakMap<object, () => Promise<void>>();
   const basis = konfig.appOrigins[0]!;
   const sicher = basis.startsWith("https://");
+  async function merkeTotpSchritt(benutzerId: string, code: string, key: Parameters<typeof symmetricDecrypt>[0]["key"]) {
+    const [faktor] = await db.select({ id: zweiFaktor.id, secret: zweiFaktor.secret }).from(zweiFaktor).where(eq(zweiFaktor.userId, benutzerId));
+    if (!faktor) return;
+    const geheimnis = await symmetricDecrypt({ key, data: faktor.secret });
+    const schritt = totpSchritt(geheimnis, code);
+    if (schritt === null) return;
+    // Gleichzeitige Bestätigungen dürfen den gespeicherten Schritt weder zurücksetzen noch auf einen Ersatzschlüssel übertragen.
+    await db.update(zweiFaktor).set({ letzterBestaetigungsschritt: sql`GREATEST(${zweiFaktor.letzterBestaetigungsschritt}, ${schritt})` })
+      .where(and(eq(zweiFaktor.id, faktor.id), eq(zweiFaktor.secret, faktor.secret)));
+  }
   const faktor = twoFactor({ issuer: "Carraway", allowPasswordless: true });
   // Better Auth prüft den zweiten Faktor von Haus aus nur bei der Passwortanmeldung.
   // Auch OIDC verwendet denselben signierten Zwischenzustand und dieselbe TOTP-Prüfung.
@@ -173,10 +185,15 @@ export function erstelleAuth(db: Db, konfig: Konfiguration, oidc: Anmeldeanbiete
           if (!(ctx.context.returned instanceof APIError)) await passwortVersuche.get(ctx.request ?? ctx.context)?.();
           return;
         }
-        // Änderungen der Anmeldedaten über Better Auth selbst (Passwort ändern, Sitzungen beenden): Zugänge, die an die Anmeldung gebunden sind, enden mit.
+        // Nach dem Passwortwechsel den Widerruf auslösen. Anbieterwechsel und Ersteinrichtung des Faktors laufen über die Datenbankhaken.
         if (!(ctx.context.returned instanceof APIError)) {
           const benutzerId = ctx.path === "/change-password" ? ctx.context.session?.user.id : undefined;
           if (typeof benutzerId === "string") await nachAenderung({ benutzerId, art: "passwort_geaendert" });
+        }
+        if (ctx.path === "/two-factor/verify-totp" && !(ctx.context.returned instanceof APIError)) {
+          // Die erfolgreiche Antwort nennt auch bei der Anmeldung die Person, deren Code geprüft wurde.
+          const antwort = ctx.context.returned as { user?: { id: string } } | null;
+          if (antwort?.user) await merkeTotpSchritt(antwort.user.id, ctx.body.code, ctx.context.secretConfig);
         }
         const schluessel = await begrenzungsSchluessel(ctx);
         if (schluessel.length > 0 && ctx.context.returned instanceof APIError) await merkeFehlversuch(db, schluessel, konfig.anmeldeLimit.fensterMs);
