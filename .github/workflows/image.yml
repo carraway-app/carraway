@@ -1,9 +1,10 @@
 name: Image
 
-# Build the core image on native runners. A push of a v* tag publishes the image index to GHCR.
+# Test image publication on release branches and publish the index to GHCR on version tags.
 # Diese Datei stammt aus scripts/oss/oeffentlich/ des privaten Repos und wird beim Export ersetzt.
 on:
   push:
+    branches: ["release/**"]
     tags: ["v*"]
   pull_request:
     paths:
@@ -41,6 +42,7 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
+          flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
             type=sha,format=short,enable=${{ !startsWith(github.ref, 'refs/tags/v') }}
@@ -57,6 +59,8 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          provenance: false
+          sbom: false
           outputs: ${{ github.event_name == 'push' && format('type=oci,oci-artifact=false,dest={0}/image.tar', runner.temp) || '' }}
 
       - name: Record the image digest
@@ -81,16 +85,54 @@ jobs:
           overwrite: true
           retention-days: 7
 
-  publish:
-    name: Publish core image
-    if: github.event_name == 'push'
+  test-publish:
+    name: Test core image publication
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       actions: read
+      contents: read
+    services:
+      registry:
+        image: registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+        ports:
+          - "127.0.0.1:5000:5000"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Download both images from this run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name core-image-amd64 --name core-image-arm64 --dir "$RUNNER_TEMP/images"
+
+      - name: Publish both digests to the local registry and verify the image index
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-connrefused http://127.0.0.1:5000/v2/
+          bash scripts/ci/publish-core-image.sh 127.0.0.1:5000/carraway 0.0.0 "$RUNNER_TEMP/images"
+
+  publish:
+    name: Publish core image
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
       packages: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
       - name: Download both images from this run
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -106,31 +148,4 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish both digests and verify the image index
-        shell: bash
-        run: |
-          set -euo pipefail
-          version=${GITHUB_REF_NAME#v}
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
-          refs=()
-          for arch in amd64 arm64; do
-            artifact="$RUNNER_TEMP/images/core-image-$arch"
-            digest=$(cat "$artifact/digest")
-            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
-            ref="$IMAGE@$digest"
-            skopeo copy --all --preserve-digests --dest-authfile "$HOME/.docker/config.json" \
-              "oci-archive:$artifact/image.tar" "docker://$ref"
-            refs+=("$ref")
-          done
-
-          version_ref="$IMAGE:$version"
-          docker buildx imagetools create --tag "$version_ref" "${refs[@]}"
-          # BuildKit can include provenance manifests alongside the runnable images.
-          docker buildx imagetools inspect --raw "$version_ref" | jq -e '
-            [.manifests[]
-              | select(.annotations["vnd.docker.reference.type"] != "attestation-manifest")
-              | .platform | "\(.os)/\(.architecture)"]
-            | sort == ["linux/amd64", "linux/arm64"]'
-
-          if [[ "$version" != *-* ]]; then
-            docker buildx imagetools create --tag "$IMAGE:${version%.*}" --tag "$IMAGE:latest" "$version_ref"
-          fi
+        run: bash scripts/ci/publish-core-image.sh "$IMAGE" "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/images"

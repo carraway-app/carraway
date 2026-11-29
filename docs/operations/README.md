@@ -73,7 +73,9 @@ Migrations run **forward only**.
 
 Check the platform of both the upgrade and rollback images when moving an installation to another architecture. New core releases contain
 `linux/amd64` and `linux/arm64` under the same version tag. Version `0.6.0` contains only `linux/amd64`, and older tags retain their original platforms.
-To check a specific tag, run `docker buildx imagetools inspect ghcr.io/carraway-app/carraway:VERSION`.
+The release branch tests publication in a local registry. The public version tag triggers publication to GHCR.
+Before upgrading, confirm that the target version is available and includes your platform with
+`docker buildx imagetools inspect ghcr.io/carraway-app/carraway:VERSION`.
 
 1. Back up with `./sicherung.sh`. Record the installed version by image tag or digest so you can restore it.
 2. When switching from the old service names for the first time, stop the stack with `docker compose down` before changing versions and keep the volumes. Update under the same project name with `git pull --ff-only && docker compose pull && docker compose up -d`. For a local source build, add the build override file from the installation guide. `carraway-migrate` sets up and migrates the database; `carraway` and `carraway-worker` start only after it succeeds.
