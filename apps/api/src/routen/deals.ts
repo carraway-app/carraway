@@ -213,6 +213,23 @@ function istEindeutigkeitsfehler(fehler: unknown): boolean {
   return false;
 }
 
+export type NeuerDealEingabe = z.infer<typeof neuerDeal>;
+
+/** Legt einen Deal mit Startphase an (Organisation vorhanden oder neu, Zuständigkeiten geprüft). Der Weg der Route `POST /deals` und der Übernahme eines Deal-Vorschlags aus einer Mail. */
+export async function legeDealAn(tx: Tx, protokoll: Protokollant, akteur: Akteur, eingabe: NeuerDealEingabe) {
+  const { organisationId, organisation: neueOrg, dubletteBestaetigt, selbstUebernehmen, ...werte } = eingabe;
+  if (selbstUebernehmen) werte.investmentmanagerId = akteur.id;
+  if (werte.fondsId) await ladeFonds(tx, werte.fondsId);
+  await pruefeDealZuordnung(tx, akteur, werte, werte.fondsId);
+  const org = organisationId ? await ladeOrganisation(tx, organisationId) : await legeOrganisationAn(tx, protokoll, neueOrg!, dubletteBestaetigt);
+  const [neu] = await tx.insert(deal).values({ ...werte, organisationId: org.id }).returning();
+  if (!neu) throw new Error("Deal nicht angelegt");
+  await protokoll("anlegen", "deal", neu.id, null, neu);
+  const [start] = await tx.insert(dealPhasenwechsel).values({ dealId: neu.id, vonPhase: null, nachPhase: neu.phase, am: neu.eingangsdatum }).returning();
+  await protokoll("anlegen", "deal_phasenwechsel", start!.id, null, start);
+  return { ...neu, organisation: org };
+}
+
 export function dealRouten(db: Db) {
   return new Hono()
     .get(
@@ -331,23 +348,9 @@ export function dealRouten(db: Db) {
       return kontaktJson(c, neu, 200);
     })
     .post("/", pruefeKontakt("json", neuerDeal), async (c) => {
-      const { organisationId, organisation: neueOrg, dubletteBestaetigt, selbstUebernehmen, ...werte } = c.req.valid("json");
       const akteur = aktuellerAkteur(c);
-      if (selbstUebernehmen) werte.investmentmanagerId = akteur.id;
-      const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
-        if (werte.fondsId) await ladeFonds(tx, werte.fondsId);
-        await pruefeDealZuordnung(tx, akteur, werte, werte.fondsId);
-        const org = organisationId ? await ladeOrganisation(tx, organisationId) : await legeOrganisationAn(tx, protokoll, neueOrg!, dubletteBestaetigt);
-        const [neu] = await tx.insert(deal).values({ ...werte, organisationId: org.id }).returning();
-        if (!neu) throw new Error("Deal nicht angelegt");
-        await protokoll("anlegen", "deal", neu.id, null, neu);
-        const [start] = await tx
-          .insert(dealPhasenwechsel)
-          .values({ dealId: neu.id, vonPhase: null, nachPhase: neu.phase, am: neu.eingangsdatum })
-          .returning();
-        await protokoll("anlegen", "deal_phasenwechsel", start!.id, null, start);
-        return { ...neu, organisation: org };
-      });
+      const eingabe = c.req.valid("json");
+      const ergebnis = await schreibe(db, c, (tx, protokoll) => legeDealAn(tx, protokoll, akteur, eingabe));
       return kontaktJson(c, ergebnis, 201);
     })
     .patch("/:id", pruefeKontakt("param", idParam), pruefeKontakt("json", aenderungDeal), async (c) => {

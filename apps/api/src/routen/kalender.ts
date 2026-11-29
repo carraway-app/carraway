@@ -7,6 +7,7 @@ import type { Konfiguration } from "../konfiguration";
 import { lese } from "../zeitlimit";
 import { KALENDER_TOKEN_FORM, kalenderTokenHash } from "./einstellungen";
 import { hatBereichSql } from "../rechte/aufloesung";
+import { fristAktivitaetSichtbar } from "../rechte/fristen-sicht";
 import { merke, zaehle, zuViele } from "./extern";
 
 /**
@@ -129,7 +130,7 @@ export function kalenderOeffentlichRouten(db: Db, konfig: Pick<Konfiguration, "e
         .from(aktivitaet)
         .leftJoin(deal, eq(deal.id, aktivitaet.dealId))
         .leftJoin(organisation, eq(organisation.id, sql`coalesce(${aktivitaet.organisationId}, ${deal.organisationId})`))
-        .where(and(isNotNull(aktivitaet.wiedervorlage), isNull(aktivitaet.wiedervorlageErledigtAm), eq(aktivitaet.zustaendig, t.benutzerId), dealBedingung))
+        .where(and(isNotNull(aktivitaet.wiedervorlage), isNull(aktivitaet.wiedervorlageErledigtAm), eq(aktivitaet.zustaendig, t.benutzerId), fristAktivitaetSichtbar(t.benutzerId, aktivitaet.id), dealBedingung))
         .orderBy(asc(aktivitaet.wiedervorlage), asc(aktivitaet.id))
         .limit(1000);
       return { tokenId: t.id, zeilen };

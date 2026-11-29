@@ -152,6 +152,22 @@ describe("Eigene Sicherheit: zweiter Faktor", () => {
     expect(JSON.stringify(await protokoll("wiederherstellungscodes_erneuern"))).not.toContain(antwort.recoveryCodes[0]);
   });
 
+  it("erneuert Wiederherstellungscodes ohne Passwort nur mit frischer Bestätigung derselben Sitzung", async () => {
+    const t = erstelleTestApp(db);
+    const [a, b] = await zwei(t);
+    await db.execute(sql`DELETE FROM konto WHERE user_id = (SELECT id FROM benutzer WHERE email = ${anna.email})`);
+    const erneuern = (cookie: string) => mit(t, "/account/recovery-codes", cookie, {});
+    expect((await erneuern(a)).status).toBe(200);
+    await db.execute(sql`UPDATE sitzung SET created_at = now() - interval '1 hour'`);
+    const alt = await erneuern(a);
+    expect(alt.status).toBe(403);
+    expect((await json(alt)).error.code).toBe("reauthentication_required");
+    expect(await protokoll("wiederherstellungscodes_erneuern")).toHaveLength(1);
+    expect((await mit(t, "/account/confirm", a, { code: totpCode(TESTGEHEIMNIS, 1) })).status).toBe(200);
+    expect((await erneuern(b)).status).toBe(403);
+    expect((await json(await erneuern(a))).recoveryCodes).toHaveLength(10);
+  });
+
   it("Neueinrichtung: das alte Geheimnis gilt bis zum gültigen Code des neuen; danach nur noch das neue und die neuen Codes", async () => {
     const t = erstelleTestApp(db);
     const [a] = await zwei(t);
@@ -174,6 +190,7 @@ describe("Eigene Sicherheit: zweiter Faktor", () => {
     const code = eigenerCode(String.fromCharCode(...base32Dekodieren(neu)), Date.now());
     const ok = await mit(t, "/account/two-factor/restart/confirm", a, { code });
     expect(ok.status).toBe(200);
+    expect((await json(await mit(t, "/account/confirm", a, { code }))).error.code).toBe("code_invalid");
     // Jetzt gilt das neue Geheimnis (mit der unabhängigen Testimplementierung gerechnet), das alte nicht mehr.
     expect((await pruefeCode(await anmelden(), totpCode(TESTGEHEIMNIS))).status).toBe(401);
     expect((await pruefeCode(await anmelden(), totpCode(neu))).status).toBe(200);

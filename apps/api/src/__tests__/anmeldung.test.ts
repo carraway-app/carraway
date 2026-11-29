@@ -337,9 +337,11 @@ describe("Zweiter Faktor (TOTP)", () => {
     expect(falsch.status).toBe(401);
     expect((await roh(t, "/funds", { cookie })).status).toBe(403);
 
-    const richtig = await roh(t, "/auth/two-factor/verify-totp", { body: { code: totpCode(geheimnis) }, cookie });
+    const einrichtungscode = totpCode(geheimnis);
+    const richtig = await roh(t, "/auth/two-factor/verify-totp", { body: { code: einrichtungscode }, cookie });
     expect(richtig.status).toBe(200);
     cookie = cookieKopf(richtig.headers.getSetCookie());
+    expect((await json(await roh(t, "/account/confirm", { body: { code: einrichtungscode }, cookie }))).error.code).toBe("code_invalid");
     expect(await json(await roh(t, "/me", { cookie }))).toMatchObject({ twoFactorEnabled: true, twoFactorSetupRequired: false });
     expect((await roh(t, "/funds", { cookie })).status).toBe(200);
 
@@ -351,8 +353,10 @@ describe("Zweiter Faktor (TOTP)", () => {
     expect(await json(anmeldung)).toMatchObject({ twoFactorRedirect: true });
     const zwischen = cookieKopf(anmeldung.headers.getSetCookie());
     expect((await roh(t, "/funds", { cookie: zwischen })).status).toBe(401); // noch keine Sitzung
-    const mitCode = await roh(t, "/auth/two-factor/verify-totp", { body: { code: totpCode(geheimnis) }, cookie: zwischen });
+    const anmeldecode = totpCode(geheimnis, 1);
+    const mitCode = await roh(t, "/auth/two-factor/verify-totp", { body: { code: anmeldecode }, cookie: zwischen });
     expect(mitCode.status).toBe(200);
+    expect((await json(await roh(t, "/account/confirm", { body: { code: anmeldecode }, cookie: cookieKopf(mitCode.headers.getSetCookie()) }))).error.code).toBe("code_invalid");
     expect(await einrichtungssitzungen()).toEqual([{ faktor_einrichtung: true }, { faktor_einrichtung: false }]);
     expect((await roh(t, "/funds", { cookie: cookieKopf(mitCode.headers.getSetCookie()) })).status).toBe(200);
   });

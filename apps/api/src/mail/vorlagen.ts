@@ -11,6 +11,8 @@ export interface VorlagenParameter {
   testmail: Record<string, never>;
   kennzahl_abfrage: { unternehmen: string; periodeBeginn: string; periodeEnde: string; faelligAm: string; link: string; hinweis?: string | null };
   esg_abfrage: { unternehmen: string; jahr: string; faelligAm: string; link: string; hinweis?: string | null };
+  /** Bitte um den Quartalsbericht oder Abschluss eines Zeitraums (Antwort per Mail); `erinnerung` ist 0 bei der ersten Anforderung, sonst die Nummer der Erinnerung. Kein Link, keine Beträge. */
+  bericht_anforderung: { unternehmen: string; art: "kpi_bericht" | "abschluss"; periodeBeginn: string; periodeEnde: string; faelligAm: string; erinnerung: number; hinweis?: string | null };
   lp_mitteilung: { fonds: string; art: "abruf" | "ausschuettung"; link: string };
   bericht_freigegeben: { bericht: string; fonds: string | null; link: string };
   /** Nur Unternehmensname, Art des Ereignisses und Link; kein Registerinhalt. */
@@ -21,7 +23,7 @@ export interface VorlagenParameter {
   einladung: { name: string; link: string; gueltigStunden: number };
 }
 export type Vorlage = keyof VorlagenParameter;
-export const VORLAGEN: readonly Vorlage[] = ["testmail", "kennzahl_abfrage", "esg_abfrage", "lp_mitteilung", "bericht_freigegeben", "register_ereignis", "passwort_zuruecksetzen", "einladung"];
+export const VORLAGEN: readonly Vorlage[] = ["testmail", "kennzahl_abfrage", "esg_abfrage", "bericht_anforderung", "lp_mitteilung", "bericht_freigegeben", "register_ereignis", "passwort_zuruecksetzen", "einladung"];
 
 export interface Gerendert {
   betreff: string;
@@ -140,6 +142,31 @@ const TEXTE: { [V in Vorlage]: Bauer<V> } = {
       link: { adresse: p.link, beschriftung: s === "de" ? "Zum Fragebogen" : "Open the questionnaire" },
       fuss: FUSS[s],
     }),
+  bericht_anforderung: (p, s) => {
+    const was = p.art === "kpi_bericht" ? (s === "de" ? "den KPI-Bericht" : "the KPI report") : s === "de" ? "den Abschluss" : "the financial statements";
+    const mahnung = p.erinnerung > 0;
+    return baue({
+      betreff:
+        s === "de"
+          ? `${mahnung ? "Erinnerung: " : ""}${p.art === "kpi_bericht" ? "KPI-Bericht" : "Abschluss"} ${datum(p.periodeEnde, s)}: ${einzeilig(p.unternehmen, 80)}`
+          : `${mahnung ? "Reminder: " : ""}${p.art === "kpi_bericht" ? "KPI report" : "Financial statements"} ${datum(p.periodeEnde, s)}: ${einzeilig(p.unternehmen, 80)}`,
+      absaetze:
+        s === "de"
+          ? [
+              "Guten Tag,",
+              mahnung ? `wir erinnern an ${was} von ${p.unternehmen} für den Zeitraum ${datum(p.periodeBeginn, s)} bis ${datum(p.periodeEnde, s)}, fällig bis zum ${datum(p.faelligAm, s)}.` : `bitte senden Sie uns ${was} von ${p.unternehmen} für den Zeitraum ${datum(p.periodeBeginn, s)} bis ${datum(p.periodeEnde, s)} bis zum ${datum(p.faelligAm, s)}.`,
+              ...(p.hinweis ? [`Hinweis: ${p.hinweis}`] : []),
+              "Antworten Sie dazu einfach auf die Mail, an die wir bisher geschrieben haben, oder senden Sie die Datei an Ihre gewohnte Ansprechperson.",
+            ]
+          : [
+              "Hello,",
+              mahnung ? `this is a reminder for ${was} of ${p.unternehmen} for the period ${datum(p.periodeBeginn, s)} to ${datum(p.periodeEnde, s)}, due by ${datum(p.faelligAm, s)}.` : `please send us ${was} of ${p.unternehmen} for the period ${datum(p.periodeBeginn, s)} to ${datum(p.periodeEnde, s)} by ${datum(p.faelligAm, s)}.`,
+              ...(p.hinweis ? [`Note: ${p.hinweis}`] : []),
+              "Please send the file to your usual contact person.",
+            ],
+      fuss: FUSS[s],
+    });
+  },
   lp_mitteilung: (p, s) =>
     baue({
       betreff: s === "de" ? `Neue Mitteilung im Portal: ${einzeilig(p.fonds, 80)}` : `New notice in the portal: ${einzeilig(p.fonds, 80)}`,

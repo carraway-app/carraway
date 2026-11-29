@@ -106,6 +106,8 @@ export interface WebErweiterung {
   dokumentAktion?: ComponentType<{ dokument: { id: string; dateiname: string; textStatus: string; vertraulich: boolean; mime: string }; darfSchreiben: boolean }>;
   /** Zusätzliche Aktion für einen Anhang einer eingehenden Mail. */
   anhangAktion?: ComponentType<{ aktivitaetId: string; anhangId: string }>;
+  /** Zusätzliche Aktion für eine eingehende Mail als Ganzes (zum Beispiel ein Deal-Vorschlag aus einem Pitch); erscheint über der Liste der Anhänge. */
+  mailAktion?: ComponentType<{ aktivitaetId: string }>;
   /** Abschnitt auf der Seite einer Person oder eines Unternehmens (z. B. KI-Vorschläge für Felder); bekommt Objekt, ID und ob die Person schreiben darf. */
   datensatzErgaenzung?: ComponentType<{ objekt: "person" | "organisation"; id: string; darfSchreiben: boolean }>;
   /** Karte in den persönlichen Einstellungen unter Postfach und Kalender (z. B. Freigabe des eigenen Postfachs für eine KI-Funktion). */

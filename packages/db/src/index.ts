@@ -98,9 +98,12 @@ export type NeuesDokument = typeof schema.dokument.$inferInsert;
 export type DokumentVerknuepfung = typeof schema.dokumentVerknuepfung.$inferSelect;
 export type DokumentSeite = typeof schema.dokumentSeite.$inferSelect;
 export type Auslesung = typeof schema.auslesung.$inferSelect;
+export type KiEntwurf = typeof schema.kiEntwurf.$inferSelect;
+export type BerichtAnforderung = typeof schema.berichtAnforderung.$inferSelect;
 export type WertQuelle = typeof schema.wertQuelle.$inferSelect;
 
 export type Beleg = typeof schema.beleg.$inferSelect;
+export type VorgangZuordnung = typeof schema.vorgangZuordnung.$inferSelect;
 export type BelegArtEigen = typeof schema.belegArtEigen.$inferSelect;
 export type BelegVorlage = typeof schema.belegVorlage.$inferSelect;
 export type Sachkonto = typeof schema.sachkonto.$inferSelect;

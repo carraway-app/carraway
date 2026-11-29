@@ -31,7 +31,9 @@ docker compose up -d
 docker compose ps -a    # all services "healthy", carraway-migrate "exited (0)"
 ```
 
-The Compose file in each public release pulls its matching core image from GHCR. The published image supports **linux/amd64** only.
+The Compose file in each public release pulls its matching core image from GHCR. New core releases support **linux/amd64** and
+**linux/arm64** under the same version tag. Docker selects the platform automatically. Image `0.6.0` supports **linux/amd64** only,
+and older tags retain their original platforms.
 Set `CARRAWAY_IMAGE` to override the image. For a local source build, add
 `COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml` to `.env` on Linux or macOS and run `docker compose up -d --build`.
 Existing installations can keep their German environment variable names. A nonempty English setting takes precedence.

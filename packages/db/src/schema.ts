@@ -2029,6 +2029,27 @@ export const berichtVariante = pgTable(
   (t) => [uniqueIndex("bericht_variante_bericht_organisation_uq").on(t.berichtId, t.organisationId), index("bericht_variante_organisation_idx").on(t.organisationId)],
 );
 
+/**
+ * Ausdrückliche Freigabe eines Berichts für eine KI-Funktion und einen genau benannten Empfänger (Anbieter, Region, Modell). Berichte tragen keine Vertraulichkeitsstufe; bis zu
+ * dieser Freigabe gilt jeder Bericht als unklassifiziert und geht nie als Text an einen Anbieter (Fragen im LP-Portal). Wechselt der Empfänger, gilt die Freigabe nicht mehr,
+ * eine neue ist nötig. Das Widerrufen löscht die Zeile. Nie Inhalt.
+ */
+export const berichtKiFreigabe = pgTable(
+  "bericht_ki_freigabe",
+  {
+    id: id(),
+    berichtId: uuid("bericht_id").notNull().references(() => bericht.id),
+    /** Schlüssel der Funktion im Register (`portal_questions`). */
+    funktion: text("funktion").notNull(),
+    /** `Anbieter|Region|Modell` der Zuordnung zum Zeitpunkt der Freigabe. */
+    empfaenger: text("empfaenger").notNull(),
+    freigegebenVon: text("freigegeben_von").notNull(),
+    freigegebenVonName: text("freigegeben_von_name"),
+    freigegebenAm: timestamp("freigegeben_am", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("bericht_ki_freigabe_uq").on(t.berichtId, t.funktion, t.empfaenger), index("bericht_ki_freigabe_bericht_idx").on(t.berichtId)],
+);
+
 /** Vorlage je Fonds und Berichtsart (Abschnitte, Reihenfolge, Kennzahlzeilen, Einheit); Aufbau prüft Zod in `packages/berichte`. */
 export const berichtVorlage = pgTable(
   "bericht_vorlage",
@@ -2399,7 +2420,7 @@ export const dokumentSeite = pgTable(
   (t) => [primaryKey({ columns: [t.dokumentId, t.seite] }), index("dokument_seite_suche_idx").using("gin", t.suchvektor), check("dokument_seite_nr", sql`${t.seite} >= 1`), check("dokument_seite_quelle", sql`${t.quelle} IN ('text', 'ocr')`), check("dokument_seite_konfidenz", sql`${t.konfidenz} IS NULL OR (${t.konfidenz} >= 0 AND ${t.konfidenz} <= 100)`)],
 );
 
-export const auslesungArt = pgEnum("auslesung_art", ["beteiligungsvertrag", "darlehensvertrag", "bewertungsnachweis", "registerauszug", "kennzahlenbericht", "captable", "pitchdeck", "esg_bericht"]);
+export const auslesungArt = pgEnum("auslesung_art", ["beteiligungsvertrag", "darlehensvertrag", "bewertungsnachweis", "registerauszug", "kennzahlenbericht", "captable", "pitchdeck", "esg_bericht", "vertragsfristen", "konditionspruefung", "pitchanfrage"]);
 /** `wartend` (angelegt, im Ausgangskorb) → `eingereiht` (bei pg-boss) → `laeuft` → `bereit` (Vorschläge liegen vor) oder `fehlgeschlagen`; danach `bestaetigt` oder `verworfen` durch eine Person. */
 export const auslesungStatus = pgEnum("auslesung_status", ["wartend", "eingereiht", "laeuft", "bereit", "fehlgeschlagen", "bestaetigt", "verworfen"]);
 
@@ -2418,6 +2439,10 @@ export const auslesung = pgTable(
     /** Seitennummern, deren Text an den Anbieter geht. */
     seiten: jsonb("seiten").notNull().default(sql`'[]'::jsonb`),
     vertraulichErlaubt: boolean("vertraulich_erlaubt").notNull().default(false),
+    /** Empfänger, die beim Start der Auslesung galten (`[{ rolle, anbieter, region, modell }]`): Die Freigabe eines vertraulichen Dokuments gilt für genau diese. Ändert sich die Liste bis zum Senden, verlangt der Worker eine neue Freigabe. Nie Inhalt. */
+    empfaenger: jsonb("empfaenger"),
+    /** Woher die Auslesung kommt: `mailanhang` (direkt am Anhang einer Mail, Modul „Agenten und Entwürfe“); leer bei einem Dokument, das jemand selbst hochgeladen hat. Ohne das Modul läuft und gilt eine solche Auslesung nicht. */
+    herkunft: text("herkunft"),
     angefordertVon: text("angefordert_von").notNull(),
     angefordertVonName: text("angefordert_von_name"),
     angefordertAm: timestamp("angefordert_am", { withTimezone: true }).notNull().defaultNow(),
@@ -2426,6 +2451,8 @@ export const auslesung = pgTable(
     modell: text("modell"),
     /** Vorschläge: `[{ feld, wert, seite, zitat, sicherheit, zitatBelegt }]`. */
     felder: jsonb("felder"),
+    /** Metadaten je Stufe des Laufs (Vorprüfung, Auslesung, Aussagenprüfung, Zweitprüfung): `[{ stufe, anbieter, modell, dauerMs, tokensEin, tokensAus, anzahl, status ("ok" oder "error"), fehlerCode }]`. Nie Dokumentinhalt. */
+    stufen: jsonb("stufen"),
     /** Kurzer Fehlercode des Laufs (ohne Inhalt der Anfrage oder Antwort). */
     fehlerCode: text("fehler_code"),
     fertigAm: timestamp("fertig_am", { withTimezone: true }),
@@ -2436,6 +2463,124 @@ export const auslesung = pgTable(
     ergebnis: jsonb("ergebnis"),
   },
   (t) => [index("auslesung_dokument_idx").on(t.dokumentId, t.angefordertAm), index("auslesung_status_idx").on(t.status)],
+);
+
+export const VERTRAGSFRIST_ARTEN = ["wandlungsfrist", "zinsstichtag", "meilenstein", "kuendigungsrecht"] as const;
+
+/**
+ * Bestätigte Frist aus einem Vertrag (Modul „Agenten und Entwürfe“). Die Fundstelle (Seite, Zitat) bleibt hier und im Dokument: Die Wiedervorlagen im Kalender nennen sie nicht,
+ * weil sie für mehr Personen lesbar sind als der Vertrag. `schluessel` ist ein Hash aus Seite, Zitat und vorgeschlagenem Wert der Auslesung; derselbe Beleg ergibt dieselbe Zeile,
+ * ein Wiederholungslauf legt keine zweite Frist an. `termin_aktivitaet_id` liegt am Fristtag im Kalender, `erinnerung_aktivitaet_id` `vorlauf_tage` davor (leer ohne Erinnerung).
+ */
+export const vertragsfrist = pgTable(
+  "vertragsfrist",
+  {
+    id: id(),
+    dokumentId: uuid("dokument_id").notNull().references(() => dokument.id),
+    auslesungId: uuid("auslesung_id").notNull().references(() => auslesung.id),
+    schluessel: text("schluessel").notNull(),
+    art: text("art").notNull(),
+    datum: date("datum").notNull(),
+    bezeichnung: text("bezeichnung").notNull(),
+    seite: integer("seite").notNull(),
+    zitat: text("zitat").notNull(),
+    organisationId: uuid("organisation_id").notNull().references(() => organisation.id),
+    beteiligungId: uuid("beteiligung_id").references(() => beteiligung.id),
+    vorlaufTage: integer("vorlauf_tage"),
+    zustaendig: uuid("zustaendig").references(() => benutzer.id),
+    terminAktivitaetId: uuid("termin_aktivitaet_id").references(() => aktivitaet.id),
+    erinnerungAktivitaetId: uuid("erinnerung_aktivitaet_id").references(() => aktivitaet.id),
+    bestaetigtVon: text("bestaetigt_von").notNull(),
+    erstelltAm: erstelltAm(),
+  },
+  (t) => [
+    uniqueIndex("vertragsfrist_beleg_uq").on(t.dokumentId, t.schluessel),
+    index("vertragsfrist_dokument_idx").on(t.dokumentId),
+    index("vertragsfrist_organisation_idx").on(t.organisationId, t.datum),
+    check("vertragsfrist_art", sql`${t.art} IN ('wandlungsfrist', 'zinsstichtag', 'meilenstein', 'kuendigungsrecht')`),
+    check("vertragsfrist_vorlauf", sql`${t.vorlaufTage} IS NULL OR (${t.vorlaufTage} >= 1 AND ${t.vorlaufTage} <= 365)`),
+  ],
+);
+
+/**
+ * Deal-Vorschlag aus einer eingegangenen Mail (Pitch, Modul „Agenten und Entwürfe“). Eine Mail hat höchstens einen Vorschlag (`aktivitaet_id` eindeutig): Ein wiederholter Abruf liefert denselben.
+ * Herkunft bleiben die Mail (`aktivitaet_id`) und ein Deck (`dokument_id`, `auslesung_id`). `deal_id` ist gesetzt, sobald eine Person den Vorschlag übernommen hat; ein verworfener oder übernommener Vorschlag lebt nicht wieder auf.
+ */
+export const dealVorschlag = pgTable(
+  "deal_vorschlag",
+  {
+    id: id(),
+    /** Die Mail; fällt beim Entfernen der synchronisierten Mail weg (`NULL`), der Vorschlag und ein daraus übernommener Deal bleiben. */
+    aktivitaetId: uuid("aktivitaet_id").references(() => aktivitaet.id, { onDelete: "set null" }),
+    dokumentId: uuid("dokument_id").references(() => dokument.id),
+    auslesungId: uuid("auslesung_id").references(() => auslesung.id),
+    organisationId: uuid("organisation_id").references(() => organisation.id),
+    status: text("status").notNull().default("offen"),
+    dealId: uuid("deal_id").references(() => deal.id),
+    angelegtVon: uuid("angelegt_von").notNull().references(() => benutzer.id),
+    entschiedenVon: uuid("entschieden_von").references(() => benutzer.id),
+    entschiedenAm: timestamp("entschieden_am", { withTimezone: true }),
+    erstelltAm: erstelltAm(),
+  },
+  (t) => [
+    uniqueIndex("deal_vorschlag_mail_uq").on(t.aktivitaetId),
+    uniqueIndex("deal_vorschlag_deal_uq").on(t.dealId),
+    check("deal_vorschlag_status", sql`${t.status} IN ('offen', 'uebernommen', 'verworfen')`),
+    check("deal_vorschlag_deal_nur_uebernommen", sql`(${t.status} = 'uebernommen') = (${t.dealId} IS NOT NULL)`),
+  ],
+);
+
+/**
+ * Nutzungsprotokoll der KI: eine Zeile je Aufruf eines Anbieters (Stufe einer Funktion). Es enthält nie Dokumentinhalt, Prompts, Antworten oder Schlüssel,
+ * nur Zeitpunkt, Funktion, Stufe, Anbieter, Region, Modell, Verbrauch, Dauer und Ausgang. `funktion` und `stufe` sind Text (Schlüssel des Funktionsregisters),
+ * damit eine neue Funktion keine Migration braucht. Fehlende Angaben des Anbieters zum Verbrauch stehen als NULL (unbekannt), nie als 0.
+ * `mandant` ist die Kennung der Installation (ein Stack je Kunde); ohne Hosting-Erweiterung bleibt sie leer.
+ */
+export const kiNutzung = pgTable(
+  "ki_nutzung",
+  {
+    id: id(),
+    zeitpunkt: timestamp("zeitpunkt", { withTimezone: true }).notNull().defaultNow(),
+    mandant: uuid("mandant"),
+    funktion: text("funktion").notNull(),
+    stufe: text("stufe").notNull(),
+    anbieter: text("anbieter").notNull(),
+    region: text("region"),
+    modell: text("modell").notNull(),
+    tokensEin: integer("tokens_ein"),
+    tokensAus: integer("tokens_aus"),
+    dauerMs: integer("dauer_ms").notNull(),
+    status: text("status").notNull(),
+    /** Fester Fehlercode des Anbieteraufrufs (ohne Inhalt der Anfrage oder Antwort). */
+    fehlerCode: text("fehler_code"),
+  },
+  (t) => [
+    index("ki_nutzung_zeitpunkt_idx").on(t.zeitpunkt),
+    index("ki_nutzung_funktion_idx").on(t.funktion, t.zeitpunkt),
+    check("ki_nutzung_status", sql`${t.status} IN ('ok', 'fehler', 'rate_limit', 'abbruch')`),
+    check("ki_nutzung_tokens", sql`(${t.tokensEin} IS NULL OR ${t.tokensEin} >= 0) AND (${t.tokensAus} IS NULL OR ${t.tokensAus} >= 0) AND ${t.dauerMs} >= 0`),
+  ],
+);
+
+/**
+ * Tarif je Modell für die Kostenberechnung der Betreiberansicht: Preis in Euro je Million Tokens (Eingabe und Ausgabe), gültig ab einem Datum. Tarife sind Konfiguration:
+ * Das Repository trägt keine Preise ein. Die Kosten einer Nutzung rechnet die Auswertung mit dem jüngsten Tarif, der zum Zeitpunkt der Nutzung galt; sie werden nicht gespeichert.
+ */
+export const kiTarif = pgTable(
+  "ki_tarif",
+  {
+    id: id(),
+    anbieter: text("anbieter").notNull(),
+    modell: text("modell").notNull(),
+    gueltigAb: date("gueltig_ab").notNull(),
+    preisEinProMillion: numeric("preis_ein_pro_million", { precision: 14, scale: 4 }).notNull(),
+    preisAusProMillion: numeric("preis_aus_pro_million", { precision: 14, scale: 4 }).notNull(),
+    erstelltAm: erstelltAm(),
+  },
+  (t) => [
+    uniqueIndex("ki_tarif_modell_ab_idx").on(t.anbieter, t.modell, t.gueltigAb),
+    check("ki_tarif_preise", sql`${t.preisEinProMillion} >= 0 AND ${t.preisAusProMillion} >= 0`),
+  ],
 );
 
 /**
@@ -2674,6 +2819,43 @@ export const belegNummernkreis = pgTable("beleg_nummernkreis", {
   fondsId: uuid("fonds_id").primaryKey().references(() => fonds.id),
   letzte: integer("letzte").notNull().default(0),
 });
+
+/**
+ * Bestätigte Zuordnung eines Bankumsatzes oder Belegs zu einem Vorgang (Vorschlag und Bestätigung durch eine Person, `ee/api/src/zuordnung/`). Nur die Bestätigung wird
+ * gespeichert, nie ein Vorschlag. Die Zeile hält fest, WAS zugeordnet wurde (Art und Schlüssel der Quelle, Buchungstag, Betrag, Gründe als feste Kennungen), nie den Text der Quelle:
+ * Der Verwendungszweck eines Bankumsatzes steht nicht in der Datenbank, der Schlüssel eines Umsatzes ist ein Hash. Je Fonds und Quelle gibt es höchstens eine Zuordnung (eindeutiger Index, der Schlüssel gilt je Fonds, nie fondsübergreifend);
+ * ein Wiederholungslauf legt keine zweite an und überschreibt keine bestehende. Aufheben (Zeile löschen) ist eine ausdrückliche Handlung, im Änderungsprotokoll am Vorgang vermerkt.
+ */
+export const vorgangZuordnung = pgTable(
+  "vorgang_zuordnung",
+  {
+    id: id(),
+    /** Fonds des Vorgangs, zum Zeitpunkt der Bestätigung festgehalten. */
+    fondsId: uuid("fonds_id").notNull().references(() => fonds.id),
+    vorgangId: uuid("vorgang_id").notNull().references(() => vorgang.id),
+    /** `bankumsatz` oder `beleg`. */
+    quelleArt: text("quelle_art").notNull(),
+    /** Beleg: die Beleg-ID. Bankumsatz: SHA-256 über die Referenz des Umsatzes oder über Buchungstag, Betrag und Verwendungszweck (nie der Text selbst). */
+    quelleSchluessel: text("quelle_schluessel").notNull(),
+    belegId: uuid("beleg_id").references(() => beleg.id),
+    valuta: date("valuta").notNull(),
+    /** Betrag der Quelle ohne Vorzeichen. */
+    betrag: betrag("betrag").notNull(),
+    /** Gründe des Vorschlags als feste Kennungen: `amount`, `contractNumber`, `purpose`, `date`, `voucherReference`. */
+    gruende: jsonb("gruende").$type<string[]>().notNull(),
+    bestaetigtVon: text("bestaetigt_von").notNull(),
+    bestaetigtVonName: text("bestaetigt_von_name"),
+    bestaetigtAm: timestamp("bestaetigt_am", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("vorgang_zuordnung_quelle_uq").on(t.fondsId, t.quelleArt, t.quelleSchluessel),
+    index("vorgang_zuordnung_vorgang_idx").on(t.vorgangId),
+    index("vorgang_zuordnung_fonds_idx").on(t.fondsId),
+    check("vorgang_zuordnung_quelle_art", sql`${t.quelleArt} IN ('bankumsatz', 'beleg')`),
+    check("vorgang_zuordnung_beleg", sql`(${t.quelleArt} = 'beleg') = (${t.belegId} IS NOT NULL)`),
+    check("vorgang_zuordnung_betrag", sql`${t.betrag} > 0`),
+  ],
+);
 
 export const sachkontoArt = pgEnum("sachkonto_art", ["aktiv", "passiv", "aufwand", "ertrag"]);
 export const gliederungSicht = pgEnum("gliederung_sicht", ["bilanz", "guv", "liquiditaet", "mittelverwendung", "portfolio"]);
@@ -3372,6 +3554,93 @@ export const kontaktKiVorschlag = pgTable(
   ],
 );
 
+/**
+ * Anforderung eines Quartalsberichts (`kpi_bericht`) oder Abschlusses (`abschluss`) bei einem Portfoliounternehmen, je Beteiligung, Art und Zeitraum genau eine. Sie hält fest, wann angefordert und
+ * zuletzt erinnert wurde (Erinnerungen laufen bis zum Eingang). Der Eingang ist ein Dokument (`dokument_id`), das eine Person der Anforderung zugeordnet hat; mit der Zuordnung enden die Erinnerungen.
+ * Die Auslesung des Eingangs (`auslesung_id`) legt Kennzahlen nur als Vorschläge mit Fundstelle vor, bestätigt werden sie in der Auslesung.
+ */
+export const berichtAnforderung = pgTable(
+  "bericht_anforderung",
+  {
+    id: id(),
+    beteiligungId: uuid("beteiligung_id").notNull().references(() => beteiligung.id),
+    art: text("art").notNull(),
+    periodeBeginn: date("periode_beginn").notNull(),
+    periodeEnde: date("periode_ende").notNull(),
+    faelligAm: date("faellig_am").notNull(),
+    sprache: text("sprache").notNull().default("de"),
+    empfaengerPersonId: uuid("empfaenger_person_id").references(() => person.id, { onDelete: "set null" }),
+    status: text("status").notNull().default("offen"),
+    /** Zahl der gesendeten Erinnerungen und der Zeitpunkt der letzten; `naechste_erinnerung_am` ist das Datum, ab dem die nächste fällig ist (leer = keine mehr). */
+    /** Zeitpunkt, an dem die erste Anforderung als Mail in den Ausgangskorb gelegt wurde; Erinnerungen gibt es erst danach. */
+    erstversandAm: timestamp("erstversand_am", { withTimezone: true }),
+    erinnerungen: integer("erinnerungen").notNull().default(0),
+    letzteErinnerungAm: timestamp("letzte_erinnerung_am", { withTimezone: true }),
+    naechsteErinnerungAm: date("naechste_erinnerung_am"),
+    dokumentId: uuid("dokument_id").references(() => dokument.id),
+    auslesungId: uuid("auslesung_id").references(() => auslesung.id),
+    zugeordnetVon: text("zugeordnet_von"),
+    zugeordnetAm: timestamp("zugeordnet_am", { withTimezone: true }),
+    beendetVon: text("beendet_von"),
+    beendetAm: timestamp("beendet_am", { withTimezone: true }),
+    erstelltVon: text("erstellt_von").notNull(),
+    erstelltAm: erstelltAm(),
+  },
+  (t) => [
+    check("bericht_anforderung_art", sql`${t.art} IN ('kpi_bericht', 'abschluss')`),
+    check("bericht_anforderung_status", sql`${t.status} IN ('offen', 'eingegangen', 'beendet')`),
+    check("bericht_anforderung_zeitraum", sql`${t.periodeBeginn} <= ${t.periodeEnde}`),
+    uniqueIndex("bericht_anforderung_zeitraum_uq").on(t.beteiligungId, t.art, t.periodeBeginn, t.periodeEnde),
+    // Ein Dokument schließt höchstens eine Anforderung (parallele Zuordnungen).
+    uniqueIndex("bericht_anforderung_dokument_uq").on(t.dokumentId).where(sql`${t.dokumentId} IS NOT NULL`),
+    index("bericht_anforderung_status_idx").on(t.status, t.naechsteErinnerungAm),
+  ],
+);
+
+/**
+ * Entwurf eines Textes mit Fundstellen (Gerüst für Erklärungen von Abweichungen, Bewertungsmemos, Berichtskommentare, Übersetzungen und Hinweise zu Meldeläufen). Ein Entwurf schreibt nie in
+ * Geschäftsdaten: Er bleibt `entwurf` (oder `offen`, wenn die Quellen keinen Beleg lieferten und der Text leer bleibt), bis eine berechtigte Person ihn bearbeitet und `freigegeben` setzt.
+ * `schluessel` bestimmt den Gegenstand (je Art genau ein lebender Entwurf); `eingabe_hash` fasst die berechneten Zahlen zusammen, aus denen er entstand. Ein Wiederholungslauf ersetzt nur
+ * Entwürfe, die niemand bearbeitet oder freigegeben hat. `belege` hält je Aussage Fundstelle (Dokument, Seite, Zitat) oder Rechenweg; `text_ki` ist der unveränderte Vorschlag.
+ * Eine Übersetzung verweist mit `quelle_entwurf_id` auf die freigegebene Fassung, aus der sie entstand, und gilt als `veraltet`, wenn sich diese ändert.
+ */
+export const kiEntwurf = pgTable(
+  "ki_entwurf",
+  {
+    id: id(),
+    art: text("art").notNull(),
+    schluessel: text("schluessel").notNull(),
+    fondsId: uuid("fonds_id").notNull().references(() => fonds.id),
+    beteiligungId: uuid("beteiligung_id").references(() => beteiligung.id),
+    bezugId: uuid("bezug_id"),
+    stichtag: date("stichtag"),
+    sprache: text("sprache").notNull().default("de"),
+    status: text("status").notNull().default("entwurf"),
+    text: text("text").notNull().default(""),
+    textKi: text("text_ki").notNull().default(""),
+    bearbeitet: boolean("bearbeitet").notNull().default(false),
+    belege: jsonb("belege").notNull().default(sql`'[]'::jsonb`),
+    pruefung: jsonb("pruefung").notNull().default(sql`'{}'::jsonb`),
+    eingabeHash: text("eingabe_hash").notNull(),
+    quelleEntwurfId: uuid("quelle_entwurf_id").references((): AnyPgColumn => kiEntwurf.id),
+    anbieter: text("anbieter"),
+    modell: text("modell"),
+    erstelltVon: text("erstellt_von").notNull(),
+    erstelltAm: erstelltAm(),
+    bearbeitetVon: text("bearbeitet_von"),
+    bearbeitetAm: timestamp("bearbeitet_am", { withTimezone: true }),
+    freigegebenVon: text("freigegeben_von"),
+    freigegebenAm: timestamp("freigegeben_am", { withTimezone: true }),
+  },
+  (t) => [
+    check("ki_entwurf_art", sql`${t.art} IN ('abweichung', 'bewertungsmemo', 'berichtskommentar', 'uebersetzung', 'meldehinweis')`),
+    check("ki_entwurf_status", sql`${t.status} IN ('entwurf', 'offen', 'freigegeben', 'verworfen', 'veraltet')`),
+    uniqueIndex("ki_entwurf_lebend_uq").on(t.art, t.schluessel).where(sql`${t.status} <> 'verworfen'`),
+    index("ki_entwurf_fonds_idx").on(t.fondsId, t.art),
+    index("ki_entwurf_beteiligung_idx").on(t.beteiligungId),
+  ],
+);
+
 /** Link für das Kalenderabonnement (ICS) einer Person: wie die Links der Kennzahlen-Abfrage nur als Hash gespeichert, widerrufbar. */
 export const kalenderToken = pgTable(
   "kalender_token",
@@ -4026,3 +4295,239 @@ export const externalFundingRound = pgTable("external_funding_round", {
   reviewedBy: text("reviewed_by"),
   retrievedAt: timestamp("retrieved_at", { withTimezone: true }).notNull(),
 }, t => [uniqueIndex("external_round_identity").on(t.organizationId, t.provider, t.externalId)]);
+
+export type DealVorschlag = typeof dealVorschlag.$inferSelect;
+
+export type Vertragsfrist = typeof vertragsfrist.$inferSelect;
+
+// KI-Modul „Agenten und Entwürfe“ (Deal-Prüfung, Entwürfe, Gremien, Frühwarnung, Nachtlauf) ---------------------------------
+// Neue Tabellen dieses Moduls sind englisch benannt (wie `provider_*`), damit die Schnittstelle ohne Übersetzungsschicht englisch bleibt.
+
+/**
+ * Investmentkriterien eines Fonds, gegen die ein Deal geprüft wird (eine Zeile je Fonds). `focus` und `regions` sind Listen von Begriffen (Sektoren, Orte oder Länder),
+ * `ticket_min` und `ticket_max` begrenzen das Ticket in Fondswährung. Die Förderfähigkeit verlangt ein Förderprogramm; die Grenzen für Alter und Beschäftigte sind optional.
+ * Fehlt eine Angabe, ist das Kriterium für den Fonds nicht gesetzt und wird nicht geprüft.
+ */
+export const fundCriteria = pgTable(
+  "fund_criteria",
+  {
+    fundId: uuid("fund_id").primaryKey().references(() => fonds.id),
+    focus: jsonb("focus").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    ticketMin: betrag("ticket_min"),
+    ticketMax: betrag("ticket_max"),
+    regions: jsonb("regions").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    fundingProgramId: uuid("funding_program_id").references(() => foerderprogramm.id),
+    fundingMaxAgeYears: integer("funding_max_age_years"),
+    fundingMaxEmployees: integer("funding_max_employees"),
+    changedBy: text("changed_by").notNull(),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("fund_criteria_ticket", sql`(${t.ticketMin} IS NULL OR ${t.ticketMin} >= 0) AND (${t.ticketMax} IS NULL OR ${t.ticketMax} >= 0) AND (${t.ticketMin} IS NULL OR ${t.ticketMax} IS NULL OR ${t.ticketMax} >= ${t.ticketMin})`),
+    check("fund_criteria_funding", sql`(${t.fundingMaxAgeYears} IS NULL OR ${t.fundingMaxAgeYears} >= 0) AND (${t.fundingMaxEmployees} IS NULL OR ${t.fundingMaxEmployees} >= 0)`),
+  ],
+);
+
+/**
+ * Entwurf eines Investment-Memos oder einer Gremienvorlage zu einem Deal. Je Deal und Art höchstens ein offener Entwurf (`draft`); ein freigegebener (`released`) ändert sich nicht mehr.
+ * `sections` hält je Abschnitt den bearbeitbaren Text und die belegten Aussagen mit Fundstelle, `calculations` die berechneten Zahlen mit Rechenweg. Modell, Anbieter und Region stehen als
+ * Herkunft am Entwurf, nie Prompt oder Antwort des Modells.
+ */
+export const dealDraft = pgTable(
+  "deal_draft",
+  {
+    id: id(),
+    dealId: uuid("deal_id").notNull().references(() => deal.id),
+    fundId: uuid("fund_id").references(() => fonds.id),
+    kind: text("kind").notNull(),
+    status: text("status").notNull().default("draft"),
+    sections: jsonb("sections").notNull(),
+    calculations: jsonb("calculations").notNull().default(sql`'[]'::jsonb`),
+    /** Alle Quellen, deren Text an das Modell ging (`{ type: "document" | "note", id }`). Eine Aussage des Modells gilt als aus allen Eingaben abgeleitet: Gelesen wird sie nur, wer alle lesen darf. */
+    inputs: jsonb("inputs").notNull().default(sql`'[]'::jsonb`),
+    version: integer("version").notNull().default(1),
+    edited: boolean("edited").notNull().default(false),
+    provider: text("provider"),
+    model: text("model"),
+    region: text("region"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    changedBy: text("changed_by"),
+    changedAt: timestamp("changed_at", { withTimezone: true }),
+    releasedBy: text("released_by"),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("deal_draft_kind", sql`${t.kind} IN ('memo', 'committee_paper')`),
+    check("deal_draft_status", sql`${t.status} IN ('draft', 'released')`),
+    check("deal_draft_released", sql`(${t.status} = 'released') = (${t.releasedAt} IS NOT NULL)`),
+    uniqueIndex("deal_draft_open_uq").on(t.dealId, t.kind).where(sql`${t.status} = 'draft'`),
+    index("deal_draft_deal_idx").on(t.dealId, t.createdAt),
+  ],
+);
+
+/** Beschluss eines Gremiums einer Beteiligung (Board, Beirat, Aufsichtsrat), von einer Person aus einem Vorschlag oder von Hand übernommen; mit Fundstelle, wenn er aus einem Protokoll stammt. */
+export const boardResolution = pgTable(
+  "board_resolution",
+  {
+    id: id(),
+    investmentId: uuid("investment_id").notNull().references(() => beteiligung.id),
+    body: text("body").notNull(),
+    date: date("date").notNull(),
+    text: text("text").notNull(),
+    documentId: uuid("document_id").references(() => dokument.id),
+    page: integer("page"),
+    quote: text("quote"),
+    proposalId: uuid("proposal_id"),
+    recordedBy: text("recorded_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("board_resolution_investment_idx").on(t.investmentId, t.date), uniqueIndex("board_resolution_proposal_uq").on(t.proposalId).where(sql`${t.proposalId} IS NOT NULL`)],
+);
+
+/**
+ * Vorschlag für einen Beschluss oder eine Aufgabe aus einem Protokoll, mit Seite und Zitat. Er schreibt nichts: Erst die Übernahme durch eine Person legt `board_resolution` oder
+ * `aufgabe` an. `quote_hash` macht einen Wiederholungslauf folgenlos: derselbe Beleg erzeugt keinen zweiten Vorschlag und eine Entscheidung bleibt bestehen.
+ */
+export const boardProposal = pgTable(
+  "board_proposal",
+  {
+    id: id(),
+    investmentId: uuid("investment_id").notNull().references(() => beteiligung.id),
+    fundId: uuid("fund_id").notNull().references(() => fonds.id),
+    documentId: uuid("document_id").notNull().references(() => dokument.id),
+    kind: text("kind").notNull(),
+    text: text("text").notNull(),
+    assignee: text("assignee"),
+    dueDate: date("due_date"),
+    body: text("body"),
+    meetingDate: date("meeting_date"),
+    page: integer("page").notNull(),
+    quote: text("quote").notNull(),
+    quoteHash: text("quote_hash").notNull(),
+    source: text("source").notNull().default("text"),
+    status: text("status").notNull().default("open"),
+    decidedBy: uuid("decided_by").references(() => benutzer.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    resultType: text("result_type"),
+    resultId: uuid("result_id"),
+    provider: text("provider"),
+    model: text("model"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("board_proposal_kind", sql`${t.kind} IN ('resolution', 'task')`),
+    check("board_proposal_status", sql`${t.status} IN ('open', 'accepted', 'discarded')`),
+    uniqueIndex("board_proposal_quote_uq").on(t.documentId, t.investmentId, t.kind, t.quoteHash),
+    index("board_proposal_investment_idx").on(t.investmentId, t.status),
+  ],
+);
+
+/**
+ * Regel der Frühwarnung je Fonds, optional für eine Beteiligung. Ohne Zeile gelten die Vorgaben im Code (Runway unter 6 Monaten, Bericht überfällig, verfehlte Tranche, Registerereignis,
+ * neue Runde, Down Round, Insolvenz). Eine Zeile mit `active = false` schaltet die Art ab; `covenant` gibt es nur als Zeile (Kennzahl, Richtung `min` oder `max` und Schwelle).
+ */
+export const earlyWarningRule = pgTable(
+  "early_warning_rule",
+  {
+    id: id(),
+    fundId: uuid("fund_id").notNull().references(() => fonds.id),
+    investmentId: uuid("investment_id").references(() => beteiligung.id),
+    kind: text("kind").notNull(),
+    active: boolean("active").notNull().default(true),
+    metricKey: text("metric_key"),
+    direction: text("direction"),
+    threshold: numeric("threshold", { precision: 24, scale: 6 }),
+    toleranceDays: integer("tolerance_days"),
+    label: text("label"),
+    changedBy: text("changed_by").notNull(),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("early_warning_rule_kind", sql`${t.kind} IN ('runway', 'missing_report', 'covenant', 'milestone', 'register_event', 'new_round', 'down_round', 'insolvency')`),
+    check("early_warning_rule_direction", sql`${t.direction} IS NULL OR ${t.direction} IN ('min', 'max')`),
+    check("early_warning_rule_covenant", sql`${t.kind} <> 'covenant' OR (${t.investmentId} IS NOT NULL AND ${t.metricKey} IS NOT NULL AND ${t.direction} IS NOT NULL AND ${t.threshold} IS NOT NULL)`),
+    check("early_warning_rule_runway", sql`${t.kind} <> 'runway' OR ${t.active} = false OR ${t.threshold} IS NOT NULL`),
+    check("early_warning_rule_days", sql`${t.toleranceDays} IS NULL OR ${t.toleranceDays} >= 0`),
+    uniqueIndex("early_warning_rule_uq").on(t.fundId, sql`coalesce(${t.investmentId}, '00000000-0000-0000-0000-000000000000'::uuid)`, t.kind, sql`coalesce(${t.metricKey}, '')`),
+  ],
+);
+
+/**
+ * Befund der Frühwarnung oder Anlass für eine Bewertung an einer Beteiligung. Der natürliche Schlüssel (`investment_id`, `kind`, `dedupe_key`) verhindert Dubletten; `trigger` hält
+ * Auslöser mit Quelle, Werten und Rechenweg fest, `trigger_at` den Zeitpunkt des Auslösers (Stichtag, Fälligkeit, Datum des Ereignisses), `detected_at` den der Erkennung. Eine
+ * Kenntnisnahme (`acknowledged`) setzt ein Wiederholungslauf nie zurück.
+ */
+export const earlyWarningFinding = pgTable(
+  "early_warning_finding",
+  {
+    id: id(),
+    investmentId: uuid("investment_id").notNull().references(() => beteiligung.id),
+    fundId: uuid("fund_id").notNull().references(() => fonds.id),
+    category: text("category").notNull(),
+    kind: text("kind").notNull(),
+    dedupeKey: text("dedupe_key").notNull(),
+    ruleId: uuid("rule_id").references(() => earlyWarningRule.id, { onDelete: "set null" }),
+    trigger: jsonb("trigger").notNull(),
+    triggerAt: date("trigger_at").notNull(),
+    detectedAt: timestamp("detected_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    status: text("status").notNull().default("open"),
+    acknowledgedBy: uuid("acknowledged_by").references(() => benutzer.id, { onDelete: "set null" }),
+    acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
+    note: text("note"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("early_warning_finding_category", sql`${t.category} IN ('warning', 'valuation_trigger')`),
+    check("early_warning_finding_status", sql`${t.status} IN ('open', 'acknowledged', 'resolved')`),
+    uniqueIndex("early_warning_finding_uq").on(t.investmentId, t.kind, t.dedupeKey),
+    index("early_warning_finding_fund_idx").on(t.fundId, t.status),
+  ],
+);
+
+/** Lauf der nächtlichen Prüfung je Stichtag (Berliner Datum); ein Wiederholungslauf desselben Tages ersetzt die Einträge der Morgenliste, ohne Dubletten. */
+export const nightlyRun = pgTable(
+  "nightly_run",
+  {
+    id: id(),
+    day: date("day").notNull(),
+    status: text("status").notNull().default("running"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    counts: jsonb("counts").notNull().default(sql`'{}'::jsonb`),
+    errorCode: text("error_code"),
+  },
+  (t) => [check("nightly_run_status", sql`${t.status} IN ('running', 'done', 'failed')`), uniqueIndex("nightly_run_day_uq").on(t.day)],
+);
+
+/**
+ * Eintrag der Morgenliste: Befund des nächtlichen Laufs mit Ziel in der Oberfläche (`path`). Die Rechte der lesenden Person gelten beim Lesen (Fonds und Bereich am Eintrag),
+ * nicht beim Erzeugen. `params` trägt nur Kennungen und Werte der Fachdaten für die Anzeige, nie Dokumentinhalt.
+ */
+export const morningListEntry = pgTable(
+  "morning_list_entry",
+  {
+    id: id(),
+    day: date("day").notNull(),
+    kind: text("kind").notNull(),
+    code: text("code").notNull(),
+    dedupeKey: text("dedupe_key").notNull(),
+    fundId: uuid("fund_id").references(() => fonds.id),
+    area: text("area").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    path: text("path").notNull(),
+    dueOn: date("due_on"),
+    severity: text("severity").notNull().default("info"),
+    params: jsonb("params").notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("morning_list_entry_kind", sql`${t.kind} IN ('data_quality', 'approval', 'deadline', 'register_event', 'early_warning')`),
+    check("morning_list_entry_severity", sql`${t.severity} IN ('info', 'warning')`),
+    uniqueIndex("morning_list_entry_uq").on(t.day, t.kind, t.dedupeKey),
+    index("morning_list_entry_day_idx").on(t.day, t.fundId),
+  ],
+);

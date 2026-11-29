@@ -37,7 +37,7 @@ export interface AnmeldedatenAenderung {
   art: "passwort_zuruecksetzen" | "passwort_geaendert" | "sitzungen_beendet" | "zwei_faktor_neu" | "anmeldeanbieter_geaendert";
 }
 
-/** Läuft nach der Änderung (der Aufrufer wartet darauf; ein Fehler bricht die Anfrage mit 500 ab, damit nichts stillschweigend bestehen bleibt). */
+/** Läuft nach der gespeicherten Änderung. Fehler werden protokolliert. Die Zeitgrenze für Codes und Token gilt bereits mit dem Commit. */
 export type NachAnmeldedatenAenderung = (aenderung: AnmeldedatenAenderung) => Promise<void>;
 
 /** Was eine Erweiterung im Worker bekommt. */

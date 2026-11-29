@@ -1,0 +1,1 @@
+ALTER TABLE "auslesung" ADD COLUMN "stufen" jsonb;

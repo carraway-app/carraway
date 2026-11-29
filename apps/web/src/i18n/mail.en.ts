@@ -163,7 +163,7 @@ export const mailEn: typeof mailDe = {
       alle: "All",
       status: { wartend: "Waiting", gesendet: "Sent", fehlgeschlagen: "Failed" } as Record<string, string>,
       spalten: { empfaenger: "Recipient", vorlage: "Template", betreff: "Subject", status: "Status", versuche: "Attempts", fehler: "Error", angelegt: "Created", gesendet: "Sent" },
-      vorlagen: { testmail: "Test mail", kennzahl_abfrage: "Key figures request", esg_abfrage: "ESG questionnaire", lp_mitteilung: "Notice in the portal", bericht_freigegeben: "Report released", register_ereignis: "Register event", passwort_zuruecksetzen: "Password reset", einladung: "Invitation" } as Record<string, string>,
+      vorlagen: { testmail: "Test mail", kennzahl_abfrage: "Key figures request", esg_abfrage: "ESG questionnaire", bericht_anforderung: "Report request", lp_mitteilung: "Notice in the portal", bericht_freigegeben: "Report released", register_ereignis: "Register event", passwort_zuruecksetzen: "Password reset", einladung: "Invitation" } as Record<string, string>,
       hinweis: "Contents and links never appear in this view and are deleted after sending.",
     },
   },

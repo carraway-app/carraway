@@ -3,7 +3,8 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { dokument, dokumentKlassifikation, dokumentSeite, dokumentVerknuepfung, type Db, type Dokument } from "@carraway/db";
-import { aktuellerAkteur, type Akteur } from "../anmeldung/akteur";
+import { aktuellerAkteur, fuerBereich, type Akteur } from "../anmeldung/akteur";
+import { hatBereich } from "../rechte/bereiche";
 import type { Speicher } from "../berichte/speicher";
 import { ausstehendeLoeschungen } from "../dokumente/aufbewahrung";
 import { STANDARD_AUFBEWAHRUNG_TAGE } from "../konfiguration";
@@ -64,6 +65,25 @@ export async function ladeSichtbaresDokument(tx: Tx, akteur: Akteur, id: string,
   if (d.status === "geloescht" || d.status === "endgueltig_geloescht") {
     const [v] = await tx.select({ id: dokument.id }).from(dokument).where(and(eq(dokument.id, id), dokumentSichtbar(akteur, sql`${dokument.id}`, "verwalter")));
     if (!v) throw nicht();
+  }
+  return d;
+}
+
+/**
+ * Gemeinsame Dokumentprüfung für alles, was Inhalte eines Dokuments zeigt oder daraus Daten anlegt (Auslesung, Fristen, Konditionsabgleich, Pitch): der Rechtebereich „dokumente“ gilt, und ein
+ * vertrauliches Dokument verlangt Verwalterrechte an jedem seiner Ziele (wie das Übergeben an die KI). Wer das nicht darf, bekommt dasselbe 404 wie bei einem unsichtbaren Dokument.
+ */
+export async function ladeGeschuetztesDokument(tx: Tx, akteur: Akteur, id: string, sperren = false): Promise<Dokument> {
+  if (!hatBereich(akteur, "dokumente")) throw nicht();
+  const sicht = fuerBereich(akteur, "dokumente");
+  const d = await ladeSichtbaresDokument(tx, sicht, id, sperren);
+  if (d.vertraulich) {
+    try {
+      await verlangeZiele(tx, sicht, await verknuepfungenVon(tx, id), "verwalter");
+    } catch (fehler) {
+      if (fehler instanceof Fachfehler) throw nicht();
+      throw fehler;
+    }
   }
   return d;
 }

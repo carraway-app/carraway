@@ -10,6 +10,8 @@ export const buchhaltungFehlerDe = {
   voucher_exists: "Für diesen Vorfall gibt es schon einen Beleg.",
   voucher_status_invalid: "Der Beleg ist schon freigegeben und lässt sich nicht mehr ändern.",
   voucher_reversed: "Der Beleg ist storniert und lässt sich nicht mehr ändern.",
+  assignment_exists: "Diese Quelle ist schon einem Vorgang zugeordnet. Heben Sie die Zuordnung zuerst auf.",
+  assignment_not_proposed: "Der Vorgang gehört nicht mehr zu den Vorschlägen für diese Quelle. Bitte laden Sie die Vorschläge neu.",
   voucher_not_approved: "Nur ein freigegebener Beleg lässt sich stornieren.",
   voucher_stage_wrong: "Das ist nicht die nächste Stufe des Belegs.",
   voucher_required_field_missing: "Pflichtfelder fehlen. Angaben nachtragen und den Beleg neu befüllen.",

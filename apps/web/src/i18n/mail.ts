@@ -161,7 +161,7 @@ export const mailDe = {
       alle: "Alle",
       status: { wartend: "Wartet", gesendet: "Gesendet", fehlgeschlagen: "Fehlgeschlagen" } as Record<string, string>,
       spalten: { empfaenger: "Empfänger", vorlage: "Vorlage", betreff: "Betreff", status: "Status", versuche: "Versuche", fehler: "Fehler", angelegt: "Angelegt", gesendet: "Gesendet" },
-      vorlagen: { testmail: "Testmail", kennzahl_abfrage: "Kennzahlen-Abfrage", esg_abfrage: "ESG-Fragebogen", lp_mitteilung: "Mitteilung im Portal", bericht_freigegeben: "Bericht freigegeben", register_ereignis: "Registerereignis", passwort_zuruecksetzen: "Passwort zurücksetzen", einladung: "Einladung" } as Record<string, string>,
+      vorlagen: { testmail: "Testmail", kennzahl_abfrage: "Kennzahlen-Abfrage", esg_abfrage: "ESG-Fragebogen", bericht_anforderung: "Berichtsanforderung", lp_mitteilung: "Mitteilung im Portal", bericht_freigegeben: "Bericht freigegeben", register_ereignis: "Registerereignis", passwort_zuruecksetzen: "Passwort zurücksetzen", einladung: "Einladung" } as Record<string, string>,
       hinweis: "Inhalte und Links stehen nie in dieser Ansicht und werden nach dem Versand gelöscht.",
     },
   },
