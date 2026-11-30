@@ -119,6 +119,7 @@ function InstrumentZinsen({ zins: i, faelligAm, schreiben, onErfassen }: { zins:
       {i.fehler ? <Hinweis>{a.fehlerBerechnung}</Hinweis> : null}
       {i.status !== "aktiv" ? <p className="app-leer-text">{a.nichtAktiv}</p> : null}
       <Kennwerte
+        ebene={3}
         gedaempft={i.status !== "aktiv"}
         gruppen={[
           ...(k

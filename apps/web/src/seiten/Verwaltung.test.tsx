@@ -72,6 +72,68 @@ describe("Verwaltung: Zugang", () => {
   });
 });
 
+it.each([
+  ["de", "Wechselkurse", "Liste der Wechselkurse"],
+  ["en", "Exchange rates", "List of exchange rates"],
+])("benennt den Bereich und den Tabellenrahmen der Wechselkurse eindeutig (%s)", async (sprache, titel, tabellenName) => {
+  localStorage.setItem("carraway.sprache", sprache);
+  verwaltungApi({
+    "/api/v1/exchange-rates": {
+      koerper: {
+        data: [{ id: "kurs-1", date: "2026-11-02", base: "EUR", quote: "USD", rate: "1.10", source: "manual", recordedAt: "2026-11-02T10:00:00Z", current: true }],
+      },
+    },
+  });
+  rendereApp("/administration?tab=exchange-rates");
+
+  const abschnitt = within(await karteInnen(titel));
+  expect(abschnitt.getByRole("heading", { level: 2, name: titel })).toBeTruthy();
+  await abschnitt.findByRole("table");
+  expect(screen.getAllByRole("region", { name: titel })).toHaveLength(1);
+  expect(within(abschnitt.getByRole("region", { name: tabellenName })).getByRole("table")).toBeTruthy();
+});
+
+it("bearbeitet die CRM-Zuordnung über beschriftete Felder und eine gemeinsame Formulargruppe", async () => {
+  const anfragen = verwaltungApi({
+    "/api/v1/integrations": { koerper: { data: [], customFields: [], providers: ["attio", "affinity"], syncAvailable: false } },
+    "PUT /api/v1/integrations/affinity": { koerper: { saved: true } },
+  });
+  rendereApp("/administration?tab=integrationen");
+  const nutzer = userEvent.setup();
+  const anbieter = await screen.findByRole("combobox", { name: "Anbieter" });
+  expect(anbieter.classList.contains("cw-feld__eingabe")).toBe(true);
+  await nutzer.selectOptions(anbieter, "affinity");
+  const gruppe = within(screen.getByRole("group", { name: "Feldzuordnung" }));
+  await nutzer.click(gruppe.getByRole("button", { name: "Feld zuordnen" }));
+  await nutzer.type(gruppe.getByRole("textbox", { name: "Quellattribut" }), "name");
+  await nutzer.click(gruppe.getByRole("checkbox", { name: "Deals übernehmen" }));
+  await nutzer.click(gruppe.getByRole("button", { name: "Phase hinzufügen" }));
+  await nutzer.type(gruppe.getByRole("textbox", { name: "Phase im CRM" }), "Neu");
+  expect(gruppe.getAllByRole("button", { name: "Entfernen" })).toHaveLength(2);
+  expect(anfragen.anfragen("PUT", "/api/v1/integrations/affinity")).toHaveLength(0);
+  await nutzer.type(gruppe.getByLabelText("API-Schlüssel oder Zugriffstoken"), "demo-token");
+  await nutzer.click(gruppe.getByRole("button", { name: "Verbindung speichern" }));
+  await waitFor(() => expect(anfragen.anfragen("PUT", "/api/v1/integrations/affinity")[0]?.koerper).toMatchObject({
+    credential: "demo-token",
+    mapping: { deals: false, fields: [{ resource: "organization", source: "name", target: "name" }], stages: { Neu: "inbound" } },
+  }));
+});
+
+it("führt Datenanbieter als Überschriften der zweiten Ebene auf", async () => {
+  verwaltungApi({
+    "/api/v1/data-providers": {
+      koerper: {
+        month: "2026-11",
+        data: [{ id: "beispiel", label: "Beispieldaten", configured: false, checkedAt: null, lastError: null, monthlyLimit: null, calls: 0 }],
+      },
+    },
+  });
+  rendereApp("/administration?tab=data-providers");
+
+  const bereich = within(await screen.findByRole("tabpanel", { name: "Datenanbieter" }));
+  expect(await bereich.findByRole("heading", { level: 2, name: "Beispieldaten" })).toBeTruthy();
+});
+
 describe("Verwaltung: Benutzer", () => {
   it("listet Personen (ohne technische Benutzer) und legt eine Person mit Startpasswort an", async () => {
     const api = verwaltungApi({ "POST /api/v1/users": { status: 201, koerper: { id: "n1", name: "Neue Person", email: "neu@beispiel.example", aktiv: true, globalVerwalter: false } } });
@@ -324,40 +386,67 @@ describe("Verwaltung: Periodensperre", () => {
   });
 });
 
-describe("Verwaltung: Sprache", () => {
-  it("steht auf Englisch; die Bereiche stehen gegliedert in der Seitenleiste und lassen sich mit Tab und Enter öffnen", async () => {
+describe("Verwaltung: Navigation", () => {
+  it("zeigt sieben englisch beschriftete Orte und wechselt Orte und Reiter mit der Tastatur", async () => {
     localStorage.setItem("carraway.sprache", "en");
     verwaltungApi();
     const { router } = rendereApp("/administration");
     const nutzer = userEvent.setup();
-    expect(await screen.findByRole("heading", { name: new RegExp(en.verwaltung.titel, "i") })).toBeTruthy();
-    const leiste = within(await screen.findByRole("navigation", { name: "Main navigation" }));
-    for (const gruppe of ["Access", "Business rules", "Operations"]) expect(leiste.getByRole("button", { name: gruppe })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: en.verwaltung.titel })).toBeTruthy();
+    const leiste = within(screen.getByRole("navigation", { name: "Main navigation" }));
+    const links = leiste.getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(Object.values(en.verwaltung.orte));
+    expect(links.every((link) => link.querySelector('svg[data-glyph]:not([data-glyph^="Caret"])[aria-hidden="true"]'))).toBe(true);
     expect(screen.getByRole("link", { name: "All areas" }).getAttribute("href")).toBe("/funds");
-    expect(leiste.getByRole("link", { name: "Users" }).getAttribute("aria-current")).toBe("page");
-    const eintrag = leiste.getByRole("link", { name: "Roles and groups" });
-    eintrag.focus();
+
+    const benutzer = leiste.getByRole("link", { name: "Users and permissions", current: "page" });
+    benutzer.focus();
+    await nutzer.keyboard("{ArrowDown}");
+    const zugaenge = leiste.getByRole("link", { name: "Access methods" });
+    expect(document.activeElement).toBe(zugaenge);
     await nutzer.keyboard("{Enter}");
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "rechte" }));
-    await waitFor(() => expect(leiste.getByRole("link", { name: "Roles and groups" }).getAttribute("aria-current")).toBe("page"));
-    await nutzer.click(leiste.getByRole("link", { name: "Roles per fund" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "schluessel" }));
+    expect(zugaenge.getAttribute("aria-current")).toBe("page");
+
+    await nutzer.click(benutzer);
+    const reiter = within(await screen.findByRole("tablist", { name: "Users and permissions" }));
+    reiter.getByRole("tab", { name: "Users", selected: true }).focus();
+    await nutzer.keyboard("{End}{Enter}");
     await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "rollen" }));
-    expect(await screen.findByRole("region", { name: "Roles per fund" })).toBeTruthy();
+    expect(await screen.findByRole("tabpanel", { name: "Roles per fund" })).toBeTruthy();
+    expect(benutzer.getAttribute("aria-current")).toBe("page");
   });
 
-  it("gliedert die Bereiche des Kerns in Zugänge, fachliche Vorgaben und Betrieb und öffnet die bisherigen Adressen", async () => {
+  it.each([
+    ["users", "Benutzer und Rechte", "Benutzer"],
+    ["permissions", "Benutzer und Rechte", "Rollen und Gruppen"],
+    ["roles", "Benutzer und Rechte", "Rollen je Fonds"],
+    ["metrics", "Kennzahlen und Meldewesen", "Kennzahlen"],
+    ["reporting", "Kennzahlen und Meldewesen", "Meldewesen"],
+    ["exchange-rates", "Kennzahlen und Meldewesen", "Wechselkurse"],
+    ["contact-sync", "Kontakte und Anbindungen", "Kontakte aus Postfach"],
+    ["integrations", "Kontakte und Anbindungen", "CRM-Anbindungen"],
+    ["data-providers", "Kontakte und Anbindungen", "Datenanbieter"],
+    ["lock", "Betrieb", "Periodensperre"],
+    ["data", "Betrieb", "Export und API"],
+    ["operations", "Betrieb", "Betrieb"],
+  ])("öffnet ?tab=%s im Ort %s und wählt %s", async (adresse, ort, name) => {
     verwaltungApi();
-    rendereApp("/administration?tab=lock");
-    const nav = await screen.findByRole("navigation", { name: "Hauptnavigation" });
-    const namen = (gruppe: string) => {
-      const kopf = within(nav).getByRole("button", { name: gruppe });
-      return within(document.getElementById(kopf.getAttribute("aria-controls")!)!).getAllByRole("link").map((k) => k.textContent);
-    };
-    await waitFor(() => expect(namen("Zugänge")).toEqual(["Benutzer", "Rollen und Gruppen", "Rollen je Fonds", "API-Schlüssel"]));
-    expect(namen("Fachliche Vorgaben")).toEqual(["Kennzahlen", "Meldewesen", "Manager-Profil", "Wechselkurse", "Kontakte aus Postfach", "CRM-Anbindungen", "Datenanbieter"]);
-    expect(namen("Betrieb")).toEqual(["Periodensperre", "Export und API", "Betrieb", "Mailversand"]);
-    expect(within(nav).getByRole("link", { name: "Periodensperre" }).getAttribute("aria-current")).toBe("page");
-    expect(await screen.findByRole("region", { name: "Periodensperre" })).toBeTruthy();
+    rendereApp(`/administration?tab=${adresse}`);
+    expect(await screen.findByRole("tabpanel", { name })).toBeTruthy();
+    const leiste = within(screen.getByRole("navigation", { name: "Hauptnavigation" }));
+    expect(leiste.getByRole("link", { name: ort, current: "page" })).toBeTruthy();
+  });
+
+  it.each([
+    ["keys", "Zugangswege", de.verwaltung.schluessel.titel],
+    ["profile", "Stammdaten", "Manager-Profil"],
+    ["mail", "Anmeldung und Mail", de.mail.versand.status.titel],
+  ])("öffnet ?tab=%s im Ort %s mit der Überschrift %s", async (adresse, ort, titel) => {
+    verwaltungApi();
+    rendereApp(`/administration?tab=${adresse}`);
+    expect(await screen.findByRole("heading", { name: titel })).toBeTruthy();
+    expect(within(screen.getByRole("navigation", { name: "Hauptnavigation" })).getByRole("link", { name: ort, current: "page" })).toBeTruthy();
   });
 });
 
@@ -429,7 +518,7 @@ describe("Verwaltung: Export und API", () => {
     rendereApp("/administration?section=data");
     expect(await screen.findByRole("link", { name: en.datenuebernahme.export.knopf })).toBeTruthy();
     expect(screen.getByRole("link", { name: en.datenuebernahme.api.doku })).toBeTruthy();
-    expect(screen.getByRole("link", { name: en.verwaltung.reiter.daten }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("tab", { name: en.verwaltung.reiter.daten, selected: true })).toBeTruthy();
   });
 });
 
@@ -483,21 +572,22 @@ describe("Verwaltung: Betrieb", () => {
     const tabelle = within(await screen.findByRole("region", { name: en.verwaltung.betrieb.tabelle }));
     expect(tabelle.getByText("Last heartbeat 4 s ago")).toBeTruthy();
     expect(tabelle.getByText(en.verwaltung.betrieb.smtp.an)).toBeTruthy();
-    expect(screen.getByRole("link", { name: en.verwaltung.reiter.betrieb }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("tab", { name: en.verwaltung.reiter.betrieb, selected: true })).toBeTruthy();
   });
 });
 
 describe("Verwaltung: Einladung per Mail", () => {
-  const MIT_MAIL = { koerper: { umgebung: "echt", einrichtungOffen: false, anmeldung: { zweiFaktorPflicht: true, registrierungOffen: false, anbieter: [], passwortZuruecksetzen: true } } };
+  const MIT_MAIL = { koerper: { umgebung: "echt", einrichtungOffen: false, anmeldung: { zweiFaktorPflicht: true, registrierungOffen: false, anbieter: [], passwortZuruecksetzen: true, einladungsmail: true } } };
   const eingeladen = person("e1", "Emil Eingeladen", { einladungOffen: true, zweiFaktorAktiv: false });
 
-  it("ohne Mailversand gibt es nur das Startpasswort", async () => {
+  it("ohne Mandantenserver erklärt der Dialog die Einrichtung und bietet die vertrauliche Linkübergabe", async () => {
     verwaltungApi();
     rendereApp("/administration");
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Benutzer anlegen" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Benutzer anlegen" }));
-    expect(dialog.queryByLabelText(de.verwaltung.einladung.zugang)).toBeNull();
+    expect(dialog.getByRole("link", { name: de.mail.versand.einrichten }).getAttribute("href")).toContain("tab=mail");
+    expect(dialog.getByRole("option", { name: de.mail.versand.linkWeitergeben })).toBeTruthy();
     expect(dialog.getByLabelText("Startpasswort")).toBeTruthy();
   });
 

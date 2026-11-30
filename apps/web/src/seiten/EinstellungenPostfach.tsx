@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { Auswahl, Button, Etikett, Feld, Hinweis, Segment, Status } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Etikett, Feld, Hinweis, Segment, Status } from "@carraway/ui";
 import {
   kalenderLinkStatus,
   mailEinstellungen,
@@ -137,12 +137,12 @@ function MailEinstellungenKarte() {
             />
           </div>
           <label className="app-schalter">
-            <input type="checkbox" checked={abfrage.data.mailBerichtFreigegeben} disabled={aendern.isPending} onChange={(ev) => speichern({ mailBerichtFreigegeben: ev.target.checked })} />
+            <Kontrollfeld checked={abfrage.data.mailBerichtFreigegeben} disabled={aendern.isPending} onChange={(ev) => speichern({ mailBerichtFreigegeben: ev.target.checked })} />
             <span>{m.berichtOptIn}</span>
           </label>
           <p className="app-leer-text">{m.berichtHilfe}</p>
           <label className="app-schalter">
-            <input type="checkbox" checked={abfrage.data.mailRegisterEreignis} disabled={aendern.isPending} onChange={(ev) => speichern({ mailRegisterEreignis: ev.target.checked })} />
+            <Kontrollfeld checked={abfrage.data.mailRegisterEreignis} disabled={aendern.isPending} onChange={(ev) => speichern({ mailRegisterEreignis: ev.target.checked })} />
             <span>{m.registerOptIn}</span>
           </label>
           <p className="app-leer-text">{m.registerHilfe}</p>
@@ -176,7 +176,7 @@ function PostfachKarte() {
         </ul>
       </Hinweis>
       <label className="app-schalter">
-        <input type="checkbox" checked={zugestimmt} onChange={(ev) => setZugestimmt(ev.target.checked)} />
+        <Kontrollfeld checked={zugestimmt} onChange={(ev) => setZugestimmt(ev.target.checked)} />
         <span>{p.zustimmung}</span>
       </label>
       {abfrage.isPending ? <Skelettzeilen /> : null}
@@ -245,7 +245,7 @@ function BereichZeile({
           {bereich === "mail" ? (
             <>
               <label className="app-schalter">
-                <input type="checkbox" checked={verbindung.inhaltSpeichern} disabled={inhalt.isPending} onChange={(ev) => inhalt.mutate({ id: verbindung.id, inhaltSpeichern: ev.target.checked })} />
+                <Kontrollfeld checked={verbindung.inhaltSpeichern} disabled={inhalt.isPending} onChange={(ev) => inhalt.mutate({ id: verbindung.id, inhaltSpeichern: ev.target.checked })} />
                 <span>{p.inhalt}</span>
               </label>
               <p className="app-leer-text">{p.inhaltHilfe}</p>

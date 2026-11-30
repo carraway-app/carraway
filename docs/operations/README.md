@@ -2,6 +2,40 @@
 
 Runbook for the Compose stack in `deploy/`. See the [self-hosting guide](../../deploy/README.en.md) for installation, proxy and role details. Run commands from `deploy/` unless stated otherwise.
 
+See [Move an existing installation to the self-hosted core](self-hosting-handover.md) for the cutover procedure, key transfer and verification.
+
+## Recover an administrator invitation
+
+1. In the full build, sign in at `/operator` and open **Invitations**. Enter the first administrator’s name and address, then choose **Send invitation**. **Copy** the link shown next to the form and give it to the intended recipient through a confidential channel. With SMTP configured, the same link is queued for email. Without SMTP, use the link directly.
+2. If the email does not arrive, select **Refresh list** under **Open invitations**. **Queued** includes automatic retries. **Failed** shows the final error code. Correct the transport problem and choose **Resend** to email the link to the invited person. **New link** is available only for the first administrator’s invitation. Either action invalidates earlier password links. Even if an older email arrives later, use the newest link.
+3. The recipient opens the link and sets a password within 72 hours. The portal cannot retrieve a previously issued link. Both audit logs record each disclosure as `administrator_invite_link_shown` with the account ID. Keep the link out of tickets and logs.
+4. Further administrator requests await confirmation under **Administration → Administrator invitations**. If nobody can confirm a request, recover the first account’s invitation. **Delete request** removes an unnecessary pending request and records the deletion. Confirmable requests remain available for tenant review.
+
+## Eine Administrator-Einladung wiederherstellen
+
+1. Im Vollbuild unter `/operator` anmelden und **Einladungen** öffnen. Name und E-Mail-Adresse des ersten Administrators eingeben und **Einladung senden** wählen. Den Link am Formular mit **Kopieren** übernehmen und über einen vertraulichen Kanal an die eingeladene Person weitergeben. Bei eingerichtetem SMTP steht derselbe Link in der E-Mail. Ohne SMTP erfolgt die Übergabe direkt.
+2. Fehlt die E-Mail, unter **Offene Einladungen** die **Liste aktualisieren**. **Wartend** umfasst automatische Wiederholungen. Bei **Fehlgeschlagen** erscheint der endgültige Fehlercode. Nach Behebung des Versandfehlers **Erneut senden** wählen, um der eingeladenen Person den Link per E-Mail zu schicken. **Neuer Link** steht nur für die Ersteinladung zur Verfügung. Beide Aktionen machen frühere Passwortlinks ungültig. Auch bei verspäteter Zustellung gilt der neueste Link.
+3. Die eingeladene Person öffnet den Link und legt innerhalb von 72 Stunden ihr Passwort fest. Ein ausgegebener Link lässt sich im Portal nicht erneut abrufen. Betreiberereignisse und Änderungsprotokoll vermerken jede Ausgabe als `administrator_invite_link_shown` mit der Benutzer-ID. Der Link gehört weder in Tickets noch in Protokolle.
+4. Weitere Anfragen warten unter **Verwaltung → Administrator-Einladungen** auf Bestätigung. Wenn niemand bestätigen kann, zuerst die Einladung zum ersten Konto erneuern. **Anfrage löschen** entfernt eine überflüssige wartende Anfrage und vermerkt die Löschung. Bestätigbare Anfragen verbleiben zur Entscheidung in der Mandantenverwaltung.
+
+## Outgoing mail channels
+
+1. Set the installation encryption key (`SECRET_KEY` in Compose) for the API and worker. Configure operator SMTP and its sender through deployment settings or **Operator portal → Mail**. Restart the API and worker after changing operator startup settings.
+2. As a global tenant administrator, open **Administration → Mail**. Enter the SMTP host, port, TLS mode, credentials, sender address and optional display name. Save and send a test to your own address. The worker uses saved settings for its next delivery. Both From and Reply-To use the channel's sender. A blank password retains the saved password for the same server, port, TLS mode and username. Changing these requires re-entering the credentials.
+3. Use STARTTLS or implicit TLS in production. Tenant SMTP targets normally require public addresses. To allow a trusted relay on a private network, set `MAIL_MANDANT_PRIVATES_RELAY` in the deployment to its exact `host:port` and restart the worker. For a timeout, check DNS, port and firewall. For a rejected login, re-enter credentials. For an envelope rejection, check the provider's allowed sender and the recipient address.
+4. Under **Operator portal → Mail**, check pending and failed jobs for each channel. Preview a notice in the intended language before sending it to this installation’s active administrators. The history records the subject, time and number queued. The hourly limit defaults to 200 per channel, with a maximum of 50 per recipient domain and channel. Excess jobs remain queued. Failure counts reflect final delivery errors observed by the worker.
+
+Migration `0115` keeps existing SMTP settings and encrypted outbox messages. It assigns existing password resets and identifiable operator invitations to the operator channel and other jobs to the tenant channel. In the core, deployment SMTP can carry tenant notifications until the tenant saves a server. In managed hosting this fallback is off by default. To continue an existing shared transport deliberately, enable `MAIL_MANDANT_RUECKFALL=1` before upgrading or configure tenant SMTP before resuming the worker. Tenant-created user invitations require a dedicated tenant server. Without one, administrators can hand over the new account's one-time link confidentially. Password resets go only to active human accounts and use the operator channel until the tenant configures SMTP.
+
+## Mailkanäle
+
+1. Den Installationsschlüssel (`SECRET_KEY` in Compose) für API und Worker setzen. SMTP-Zugang und Absender des Betreibers im Deployment oder unter **Betreiberportal → Mail** einrichten. Nach geänderten Startwerten API und Worker neu starten.
+2. Als Verwalter unter **Verwaltung → Mail** Server, Port, TLS, Zugangsdaten, Absender und optionalen Anzeigenamen eintragen. Speichern und eine Testmail an die eigene Adresse senden. Die Einstellungen gelten beim nächsten Versand. Absender und Antwortadresse stammen aus dem jeweiligen Kanal. Ein leeres Passwortfeld behält das gespeicherte Passwort bei, solange Server, Port, TLS und Benutzer gleich bleiben. Nach einem Wechsel dieser Angaben das Passwort erneut eingeben.
+3. Im Echtbetrieb STARTTLS oder direktes TLS verwenden. Der Mandantenserver muss normalerweise öffentlich erreichbar sein. Für ein vertrauenswürdiges privates Relay im Deployment genau dessen `host:port` in `MAIL_MANDANT_PRIVATES_RELAY` eintragen und den Worker neu starten. Bei Zeitüberschreitung DNS, Port und Firewall prüfen. Bei abgelehnter Anmeldung Zugangsdaten neu eingeben. Bei abgelehnter Adresse den freigegebenen Absender und die Empfängeradresse prüfen.
+4. Unter **Betreiberportal → Mail** stehen wartende und endgültig fehlgeschlagene Aufträge je Kanal. Bei einer Mitteilung die gewünschte Sprache wählen, die Vorschau prüfen und an die aktiven Administratoren dieser Installation senden. Das Protokoll hält Betreff, Zeitpunkt und Anzahl eingereihter Empfänger fest. Pro Kanal gelten standardmäßig 200 Versandversuche pro Stunde, davon höchstens 50 je Empfängerdomäne. Weitere Aufträge warten im Ausgangskorb. Die Fehlerzahl umfasst vom Worker festgestellte endgültige Versandfehler.
+
+Migration `0115` erhält die bestehenden SMTP-Werte und verschlüsselten Nachrichten. Bisherige Passwort-Resets und erkennbare Betreiber-Einladungen werden dem Betreiberkanal zugeordnet, die übrigen Aufträge dem Mandantenkanal. Im Kern kann die Deployment-Konfiguration den Mandantenversand bis zur Einrichtung übernehmen. Im Managed Hosting ist der Rückfall standardmäßig aus. Wer dort einen bisherigen gemeinsamen Transport weiterverwenden möchte, setzt vor dem Upgrade bewusst `MAIL_MANDANT_RUECKFALL=1` oder richtet vor dem Wiederanlauf des Workers Mandanten-SMTP ein. Benutzer-Einladungen des Mandanten benötigen einen eigenen Server. Ohne ihn kann der Verwalter den einmaligen Link eines neuen Kontos vertraulich weitergeben. Passwort-Resets gehen nur an aktive persönliche Konten und nutzen den Betreiberkanal bis zur Einrichtung des eigenen Servers.
+
 ## What makes up an installation
 
 | Component | Location | Included in the backup |
@@ -61,18 +95,31 @@ Then verify the following.
 
 ### `BETTER_AUTH_SECRET`
 
-Changing this secret invalidates every second factor because it encrypts the TOTP secrets. Everyone must set up their second factor again. Rotate only if disclosure is suspected and inform the admins beforehand. Passwords remain valid because they are hashed.
+Changing this secret invalidates existing session cookies. It also makes stored second factors unreadable until they are re-encrypted with the new secret or set up again. The [handover procedure](self-hosting-handover.md#export-restore-and-sign-in) describes offline re-encryption on a restored database. Passwords remain valid because they are hashed.
 
 ### Database passwords
 
 Back up first. Update `DB_APP_PASSWORD` and `DB_OWNER_PASSWORD` in `.env` and update the Postgres roles (`ALTER ROLE … PASSWORD …` as an admin). Then run `docker compose up -d`.
 
+## Verify the release image
+
+Sign in with the GitHub CLI and replace `X.Y.Z` with the version you intend to run. The first command verifies the build provenance of the image index. The second verifies the signed SPDX software bills of materials (SBOMs) for that index.
+
+```bash
+gh attestation verify oci://ghcr.io/carraway-app/carraway:X.Y.Z --repo carraway-app/carraway
+gh attestation verify oci://ghcr.io/carraway-app/carraway:X.Y.Z --repo carraway-app/carraway \
+  --predicate-type https://spdx.dev/Document/v2.3
+```
+
+Download `carraway-linux-amd64.spdx.json` or `carraway-linux-arm64.spdx.json` from the corresponding GitHub Release. To compare the file with the signed SBOM, add `--format json` to the second command and compare the file's JSON with the matching `verificationResult.statement.predicate`.
+
 ## Upgrade with migrations
 
 Migrations run **forward only**.
 
-Check the platform of both the upgrade and rollback images when moving an installation to another architecture. New core releases contain
-`linux/amd64` and `linux/arm64` under the same version tag. Version `0.6.0` contains only `linux/amd64`, and older tags retain their original platforms.
+Check the platform of both the upgrade and rollback images when moving an installation to another architecture. Core images from
+`0.8.1` onward support `linux/amd64` and `linux/arm64` under the same version tag. Images tagged `0.6.0` or earlier are available
+for `linux/amd64` only. No image was published for `0.8.0`.
 The release branch tests publication in a local registry. The public version tag triggers publication to GHCR.
 Before upgrading, confirm that the target version is available and includes your platform with
 `docker buildx imagetools inspect ghcr.io/carraway-app/carraway:VERSION`.

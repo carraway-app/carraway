@@ -146,6 +146,7 @@
 .cw-dialog:has(> .app-suchpalette__eingabe) > .cw-dialog__fuss {
   flex: none;
   justify-content: flex-start;
+  margin-block-start: auto;
   padding: var(--s-1) var(--s-3);
   border-top: 1px solid var(--cw-line);
   color: var(--cw-text-muted);

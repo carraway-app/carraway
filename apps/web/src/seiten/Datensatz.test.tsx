@@ -55,6 +55,7 @@ describe("Datensatzseiten (CRM)", () => {
     const nutzer = userEvent.setup();
     // Der Bereich des Verzeichnisses trägt den Namen des Eintrags und umschließt den Aufgabenabschnitt, der denselben Namen hat.
     const bereich = (await screen.findAllByRole("region", { name: "Aufgaben" }))[0]!;
+    expect(within(bereich).getByRole("heading", { level: 2, name: "Aufgaben" })).toBeTruthy();
     expect(await within(bereich).findByText("Unterlagen anfordern")).toBeTruthy();
     expect(within(bereich).getByText("Überfällig")).toBeTruthy();
     expect(within(bereich).getByRole("button", { name: /^Vera Beispiel: Zuständigkeit ändern/ })).toBeTruthy();
@@ -109,9 +110,11 @@ describe("Datensatzseiten (CRM)", () => {
     });
     rendereApp(`/organizations/${ORG_A}?tab=linked`);
     const eingehend = await screen.findByRole("region", { name: "Verweisen auf diesen Datensatz" });
+    expect(within(eingehend).getByRole("heading", { level: 2, name: "Verweisen auf diesen Datensatz" })).toBeTruthy();
     expect(within(eingehend).getByRole("link", { name: "Beta Medizin" }).getAttribute("href")).toBe(`/organizations/${ORG_B}`);
     expect(within(eingehend).getByText(/Erwähnung in einer Notiz/)).toBeTruthy();
     const ausgehend = screen.getByRole("region", { name: "Dieser Datensatz verweist auf" });
+    expect(within(ausgehend).getByRole("heading", { level: 2, name: "Dieser Datensatz verweist auf" })).toBeTruthy();
     expect(within(ausgehend).getByRole("link", { name: "Anna Berger" }).getAttribute("href")).toBe("/people/p1");
   });
 
@@ -137,7 +140,8 @@ describe("Datensatzseiten (CRM)", () => {
     await nutzer.click(screen.getByRole("button", { name: "Unternehmen verknüpfen" }));
     const dialog = await screen.findByRole("dialog", { name: "Unternehmen verknüpfen" });
     await nutzer.type(within(dialog).getByLabelText("Unternehmen suchen"), "bet");
-    await nutzer.click(await within(dialog).findByRole("button", { name: /^Beta Medizin/ }));
+    const treffer = within(await within(dialog).findByRole("listbox", { name: "Treffer für Unternehmen suchen" }));
+    await nutzer.click(treffer.getByRole("option", { name: "Beta Medizin Unternehmen · Berlin" }));
     await nutzer.type(within(dialog).getByLabelText("Funktion"), "Beirätin");
     await nutzer.selectOptions(within(dialog).getByLabelText("Rolle (optional)"), "berater");
     await nutzer.click(within(dialog).getByRole("button", { name: "Verknüpfen" }));
@@ -156,6 +160,7 @@ describe("Datensatzseiten (CRM)", () => {
     rendereApp("/deals/d1?tab=contacts");
     const nutzer = userEvent.setup();
     const bereich = await screen.findByRole("region", { name: "Kontakte des Deals" });
+    expect(within(bereich).getByRole("heading", { level: 2, name: "Kontakte des Deals" })).toBeTruthy();
     expect(await within(bereich).findByRole("link", { name: "Anna Berger" })).toBeTruthy();
     expect(within(bereich).getByRole("link", { name: "E-Mail an Anna Berger" })).toBeTruthy();
     await nutzer.type(within(bereich).getByRole("combobox", { name: "Kontakt suchen" }), "jon");
@@ -181,7 +186,8 @@ describe("Notizen mit Erwähnungen", () => {
     await nutzer.type(within(dialog).getByLabelText("Notiz"), "Gespräch mit");
     await nutzer.click(within(dialog).getByRole("button", { name: "Datensatz erwähnen" }));
     await nutzer.type(within(dialog).getByLabelText("Unternehmen, Kontakt oder Deal suchen"), "bet");
-    await nutzer.click(await within(dialog).findByRole("button", { name: /^Beta Medizin/ }));
+    const treffer = within(await within(dialog).findByRole("listbox", { name: "Treffer für Unternehmen, Kontakt oder Deal suchen" }));
+    await nutzer.click(treffer.getByRole("option", { name: "Beta Medizin Unternehmen" }));
     expect((within(dialog).getByLabelText("Notiz") as HTMLTextAreaElement).value).toBe(`Gespräch mit @[Beta Medizin](organisation:${ORG_B}) `);
     await nutzer.click(within(dialog).getByRole("button", { name: "Aktivität speichern" }));
     await waitFor(() => expect(api.anfragen("POST", "/api/v1/aktivitaeten")).toHaveLength(1));

@@ -1,6 +1,6 @@
 import "../../crm.css";
 import { useState } from "react";
-import { Button, PlusIcon, TrashIcon } from "@carraway/ui";
+import { Auswahl, Feld as Eingabefeld, Formulargruppe, Kontrollfeld, Button, PlusIcon, TrashIcon } from "@carraway/ui";
 import { istGruppe, type Bedingung, type Feld, type Gruppe } from "../../api/crm";
 import { useT, type Texte } from "../../i18n";
 import { normalisiereZahl } from "./Zelle";
@@ -35,37 +35,36 @@ function Wert({ feld, operator, wert, onChange, beschriftung, t }: WertProps) {
     if (MEHRERE.has(operator)) {
       const gewaehlt = Array.isArray(wert) ? (wert as string[]) : [];
       return (
-        <fieldset className="app-fed__optionen">
+        <Formulargruppe className="app-fed__optionen">
           <legend className="cw-nur-lesen">{beschriftung}</legend>
           {optionen.map((o) => (
             <label key={o.schluessel}>
-              <input type="checkbox" checked={gewaehlt.includes(o.schluessel)} onChange={(e) => onChange(e.target.checked ? [...gewaehlt, o.schluessel] : gewaehlt.filter((x) => x !== o.schluessel))} />
+              <Kontrollfeld checked={gewaehlt.includes(o.schluessel)} onChange={(e) => onChange(e.target.checked ? [...gewaehlt, o.schluessel] : gewaehlt.filter((x) => x !== o.schluessel))} />
               {o.label}
             </label>
           ))}
-        </fieldset>
+        </Formulargruppe>
       );
     }
     return (
-      <select className="app-auswahl" aria-label={beschriftung} value={typeof wert === "string" ? wert : ""} onChange={(e) => onChange(e.target.value)}>
+      <Auswahl label={beschriftung} labelVersteckt value={typeof wert === "string" ? wert : ""} onChange={(e) => onChange(e.target.value)}>
         <option value="">{t.crm.waehlen}</option>
         {optionen.map((o) => (
           <option key={o.schluessel} value={o.schluessel}>
             {o.label}
           </option>
         ))}
-      </select>
+      </Auswahl>
     );
   }
   const zahlenartig = feld.typ === "zahl" || feld.typ === "betrag";
   const eingabeart = feld.typ === "datum" ? "date" : "text";
   const einzel = (w: unknown, i: number | null) => (
-    <input
+    <Eingabefeld
       key={i ?? 0}
-      className="app-fed__eingabe"
       type={eingabeart}
       inputMode={zahlenartig ? "decimal" : undefined}
-      aria-label={i === null ? beschriftung : `${beschriftung} ${i + 1}`}
+      label={i === null ? beschriftung : `${beschriftung} ${i + 1}`} labelVersteckt
       value={typeof w === "string" ? w : ""}
       onChange={(e) => {
         const v = zahlenartig ? normalisiereZahl(e.target.value) : e.target.value;
@@ -81,11 +80,11 @@ function Wert({ feld, operator, wert, onChange, beschriftung, t }: WertProps) {
   if (operator === "zwischen") {
     const paar = Array.isArray(wert) ? (wert as string[]) : ["", ""];
     return (
-      <span className="app-fed__zwischen">
+      <div className="app-fed__zwischen">
         {einzel(paar[0], 0)}
         <span aria-hidden="true">–</span>
         {einzel(paar[1], 1)}
-      </span>
+      </div>
     );
   }
   return einzel(wert, null);
@@ -106,10 +105,10 @@ function GruppeEditor({ felder, gruppe, onChange, onEntfernen, tiefe }: GruppePr
   return (
     <div className="app-fed__gruppe" role="group" aria-label={tiefe === 1 ? t.crm.filterBedingungen : t.crm.filterGruppe}>
       <div className="app-fed__kopf">
-        <select className="app-auswahl app-auswahl--klein" aria-label={t.crm.filterVerknuepfung} value={gruppe.verknuepfung} onChange={(e) => onChange({ ...gruppe, verknuepfung: e.target.value as "und" | "oder" })}>
+        <Auswahl kompakt label={t.crm.filterVerknuepfung} labelVersteckt value={gruppe.verknuepfung} onChange={(e) => onChange({ ...gruppe, verknuepfung: e.target.value as "und" | "oder" })}>
           <option value="und">{t.crm.filterUnd}</option>
           <option value="oder">{t.crm.filterOder}</option>
-        </select>
+        </Auswahl>
         {onEntfernen ? <Button variante="ruhig" icon={<TrashIcon />} aria-label={t.crm.filterGruppeEntfernen} onClick={onEntfernen} /> : null}
       </div>
       {gruppe.elemente.map((e, i) => {
@@ -119,9 +118,8 @@ function GruppeEditor({ felder, gruppe, onChange, onEntfernen, tiefe }: GruppePr
         const nr = i + 1;
         return (
           <div key={i} className="app-fed__bedingung">
-            <select
-              className="app-auswahl app-auswahl--klein"
-              aria-label={t.crm.filterFeld(nr)}
+            <Auswahl kompakt
+              label={t.crm.filterFeld(nr)} labelVersteckt
               value={feld.schluessel}
               onChange={(ev) => {
                 const neu = felder.find((f) => f.schluessel === ev.target.value)!;
@@ -134,10 +132,9 @@ function GruppeEditor({ felder, gruppe, onChange, onEntfernen, tiefe }: GruppePr
                   {feldName(f, t)}
                 </option>
               ))}
-            </select>
-            <select
-              className="app-auswahl app-auswahl--klein"
-              aria-label={t.crm.filterOperator(nr)}
+            </Auswahl>
+            <Auswahl kompakt
+              label={t.crm.filterOperator(nr)} labelVersteckt
               value={e.operator}
               onChange={(ev) => setze(i, { feld: e.feld, operator: ev.target.value, ...(OHNE_WERT.has(ev.target.value) ? {} : { wert: MEHRERE.has(ev.target.value) ? [] : "" }) })}
             >
@@ -146,7 +143,7 @@ function GruppeEditor({ felder, gruppe, onChange, onEntfernen, tiefe }: GruppePr
                   {(t.crm.operatoren as Record<string, string>)[o] ?? o}
                 </option>
               ))}
-            </select>
+            </Auswahl>
             <Wert feld={feld} operator={e.operator} wert={e.wert} onChange={(w) => setze(i, { ...e, wert: w })} beschriftung={t.crm.filterWert(nr)} t={t} />
             <Button variante="ruhig" icon={<TrashIcon />} aria-label={t.crm.filterBedingungEntfernen(nr)} onClick={() => entferne(i)} />
           </div>

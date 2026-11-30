@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Auswahl, Button, Feld, Hinweis } from "@carraway/ui";
+import { Formulargruppe, Auswahl, Button, Feld, Hinweis } from "@carraway/ui";
 import { beteiligungSchluessel, useSchluesselSetzen, type BeteiligungSchluessel } from "../api/buchhaltung";
 import { foerderprogramme } from "../api/meldewesen";
 import { formatZeitpunkt } from "../lib/zeit";
@@ -23,8 +23,8 @@ export function SchluesselAbschnitt({ beteiligungId, fondsId, lesend = false }: 
   const s = t.foerderSchluessel;
   const { data, error, isPending } = useQuery(beteiligungSchluessel(beteiligungId));
   return (
-    <section className="app-karte" aria-labelledby="abschnitt-schluessel">
-      <h2 id="abschnitt-schluessel" className="cw-t-untertitel app-karte__titel">
+    <section className="app-karte">
+      <h2 className="cw-t-untertitel app-karte__titel">
         {s.titel}
       </h2>
       <p className="app-leer-text">{s.einleitung}</p>
@@ -76,7 +76,7 @@ function SchluesselFormular({ daten, beteiligungId, fondsId, lesend }: { daten: 
       }}
     >
       {aenderbar ? null : <p className="app-leer-text">{s.lesen}</p>}
-      <fieldset className="app-kz-auswahl cw-formularraster" disabled={!aenderbar || pending}>
+      <Formulargruppe className="app-kz-auswahl cw-formularraster" disabled={!aenderbar || pending}>
         <legend className="cw-nur-lesen">{s.titel}</legend>
         <Auswahl breit label={s.felder.foerderprogramm} hilfe={s.programmeHinweis} {...feld("foerderprogramm")} fehler={feldText(t, speichern.error, "foerderprogramm")}>
           <option value="">{s.keinProgramm}</option>
@@ -92,7 +92,7 @@ function SchluesselFormular({ daten, beteiligungId, fondsId, lesend }: { daten: 
         <Feld label={s.felder.vertragsnummer} {...feld("vertragsnummer")} fehler={feldText(t, speichern.error, "vertragsnummer")} />
         <Feld label={s.felder.partnernummer} {...feld("partnernummer")} fehler={feldText(t, speichern.error, "partnernummer")} />
         <Feld label={s.felder.buchungskreis} {...feld("buchungskreis")} fehler={feldText(t, speichern.error, "buchungskreis")} />
-      </fieldset>
+      </Formulargruppe>
       <p className="app-leer-text">
         {s.stammdaten.titel}: {s.stammdaten.land} {daten.sitzland ?? s.stammdaten.keine}, {s.stammdaten.region} {daten.region ?? s.stammdaten.keine}
         {" · "}

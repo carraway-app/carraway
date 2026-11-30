@@ -5,7 +5,7 @@ export const verwaltungDe = {
   titel: "Benutzer, Rechte und Sperren",
   bereiche: "Bereiche der Verwaltung",
   reiter: { datenanbieter: "Datenanbieter", integrationen: "CRM-Anbindungen", benutzer: "Benutzer", rollen: "Rollen je Fonds", rechte: "Rollen und Gruppen", schluessel: "API-Schlüssel", sperre: "Periodensperre", kennzahlen: "Kennzahlen", daten: "Export und API", meldewesen: "Meldewesen", profil: "Manager-Profil", kurse: "Wechselkurse", kontaktabgleich: "Kontakte aus Postfach", betrieb: "Betrieb", mail: "Mailversand" },
-  gruppen: { zugaenge: "Zugänge", vorgaben: "Fachliche Vorgaben", betrieb: "Betrieb" },
+  orte: { benutzerrechte: "Benutzer und Rechte", zugangswege: "Zugangswege", anmeldung: "Anmeldung und Mail", kennzahlen: "Kennzahlen und Meldewesen", kontakte: "Kontakte und Anbindungen", stammdaten: "Stammdaten", betrieb: "Betrieb" },
   fonds: "Fonds",
   einladung: {
     zugang: "Zugang einrichten",
@@ -56,6 +56,7 @@ export const verwaltungDe = {
     fonds: {
       zeichnungen: {
         titel: "LP-Zeichnungen",
+        tabelle: "LP-Zeichnungen des Fonds",
         anlegen: "LP-Zeichnungen erfassen",
         zusage: "Zusage",
         anteil: "Anteil",

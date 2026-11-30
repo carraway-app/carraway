@@ -449,6 +449,7 @@ describe("Kennzahlen-Abfrage: Link per Mail", () => {
     let sendbar = false;
     const api = spieleApi({
       ...abfrageAntworten({ id: "a1", status: "offen", faelligAm: "2099-10-15", erinnerung: null, abgelaufen: false }),
+      "/api/v1/settings": { koerper: { language: "de", mailAvailable: false } },
       "POST /api/v1/kennzahlen/abfragen/a1/per-mail": () => (sendbar ? { koerper: { abfrage: { id: "a1" }, link: { token, pfad: `/external/requests/${token}`, ablauf: "2099-12-01T10:00:00.000Z" } } } : fehler(409, "mail_not_configured")),
     });
     rendereApp(`/funds/${FONDS_ID}/metrics`);
@@ -456,6 +457,7 @@ describe("Kennzahlen-Abfrage: Link per Mail", () => {
     await nutzer.click(await screen.findByRole("button", { name: "Link für Alpha Energie per Mail senden" }));
     await dialog().findByLabelText("Empfänger");
     await nutzer.click(dialog().getByRole("button", { name: "Per Mail senden" }));
+    expect(await dialog().findByText(de.mail.versand.fehlt, { exact: false })).toBeTruthy();
     expect(await dialog().findByText(de.mail.fehler.mail_not_configured!)).toBeTruthy();
     expect(api.anfragen("POST", "/api/v1/kennzahlen/abfragen/a1/per-mail")[0]!.koerper).toEqual({ personId: "p1" });
     sendbar = true;
@@ -502,7 +504,7 @@ describe("Mitteilungen freigeben: ohne Portal", () => {
 
 describe("Verwaltung: Mailversand", () => {
   const MAIL = "/administration?tab=mail";
-  const status = (extra: Record<string, unknown> = {}) => ({ konfiguriert: true, host: "smtp.example.org", port: 587, tls: "starttls", absender: "carraway@example.org", mitAnmeldung: true, limitProStunde: 200, schluesselVorhanden: true, ausgangskorb: { wartend: 2, fehlgeschlagen: 1, gesendetLetzteStunde: 7 }, ...extra });
+  const status = (extra: Record<string, unknown> = {}) => ({ konfiguriert: true, host: "smtp.example.org", port: 587, tls: "starttls", absender: "carraway@example.org", mitAnmeldung: true, limitProStunde: 200, schluesselVorhanden: true, legal: { imprintUrl: "", privacyUrl: "", line: "" }, ausgangskorb: { wartend: 2, fehlgeschlagen: 1, gesendetLetzteStunde: 7 }, ...extra });
   const auftrag = (id: string, extra: Record<string, unknown> = {}) => ({
     id,
     empfaenger: "anna@alpha.example.com",
@@ -530,10 +532,10 @@ describe("Verwaltung: Mailversand", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Benutzer, Rechte und Sperren" })).toBeTruthy();
     expect(await screen.findByText("smtp.example.org:587")).toBeTruthy();
     expect(screen.getByText("carraway@example.org")).toBeTruthy();
-    expect(screen.getByText("STARTTLS")).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/passwort|secret/i);
+    expect(screen.getByText("STARTTLS", { selector: "dd" })).toBeTruthy();
+    expect((screen.getByLabelText("Passwort") as HTMLInputElement).value).toBe("");
     const tabelle = within(await screen.findByRole("region", { name: de.mail.versand.korb.tabelle }));
-    expect(tabelle.getByRole("row", { name: /SMTP_ECONNECTION/ }).textContent).toContain("Fehlgeschlagen");
+    expect(tabelle.getByRole("row", { name: /Verbindung zum Mailserver/ }).textContent).toContain("Fehlgeschlagen");
     expect(tabelle.getAllByText("Kennzahlen-Abfrage")).toHaveLength(2);
     expect(screen.getByText(de.mail.versand.korb.hinweis)).toBeTruthy();
 
@@ -546,8 +548,45 @@ describe("Verwaltung: Mailversand", () => {
     expect(api.anfragen("POST", "/api/v1/mail/test")[0]!.koerper).toBeUndefined(); // kein Empfänger im Körper
   });
 
+  it("richtet den eigenen Server über das Formular ein, auch wenn nur der Rückfall verfügbar ist", async () => {
+    const api = spieleApi({
+      "/api/v1/mail/status": { koerper: status({ konfiguriert: false, fallbackAvailable: true, host: "betreiber.example.org", absender: "betreiber@example.org" }) },
+      "/api/v1/mail/auftraege": { koerper: { daten: [] } },
+      "PUT /api/v1/mail/configuration": { status: 204, koerper: null },
+    });
+    rendereApp(MAIL);
+    const nutzer = userEvent.setup();
+    const host = await screen.findByLabelText(de.mail.versand.status.host);
+    expect((host as HTMLInputElement).value).toBe("");
+    expect(document.body.textContent).not.toContain("betreiber.example.org");
+    await nutzer.type(host, "mandant.example.org");
+    await nutzer.type(screen.getByLabelText(de.mail.versand.status.absender), "post@example.org");
+    await nutzer.click(screen.getByRole("button", { name: de.mail.versand.form.speichern }));
+    expect(await screen.findByText(de.mail.versand.form.gespeichert)).toBeTruthy();
+    expect(api.anfragen("PUT", "/api/v1/mail/configuration")[0]?.koerper).toMatchObject({ host: "mandant.example.org", port: 587, sender: "post@example.org" });
+  });
+
+  it("trägt die eigenen Verweise der Mail-Fußzeile ein; die Angaben des Betreibers erscheinen nicht", async () => {
+    const api = spieleApi({
+      "/api/v1/mail/status": { koerper: status({ legal: { imprintUrl: "https://verwaltung.example.org/impressum", privacyUrl: "", line: "" } }) },
+      "/api/v1/mail/auftraege": { koerper: { daten: [] } },
+      "PUT /api/v1/mail/legal": { status: 204, koerper: null },
+    });
+    rendereApp(MAIL);
+    const nutzer = userEvent.setup();
+    const impressum = await screen.findByLabelText(de.mail.versand.rechtliches.impressum);
+    expect((impressum as HTMLInputElement).value).toBe("https://verwaltung.example.org/impressum");
+    const datenschutz = screen.getByLabelText(de.mail.versand.rechtliches.datenschutz);
+    expect((datenschutz as HTMLInputElement).value).toBe("");
+    await nutzer.type(datenschutz, "https://verwaltung.example.org/datenschutz");
+    await nutzer.type(screen.getByLabelText(de.mail.versand.rechtliches.zeile), "Musterverwaltung");
+    await nutzer.click(screen.getByRole("button", { name: de.mail.versand.rechtliches.speichern }));
+    expect(await screen.findByText(de.mail.versand.rechtliches.gespeichert)).toBeTruthy();
+    expect(api.anfragen("PUT", "/api/v1/mail/legal")[0]?.koerper).toEqual({ imprintUrl: "https://verwaltung.example.org/impressum", privacyUrl: "https://verwaltung.example.org/datenschutz", line: "Musterverwaltung" });
+  });
+
   it("ohne Einrichtung steht der Hinweis da und es gibt keine Testmail", async () => {
-    spieleApi({ "/api/v1/mail/status": { koerper: { konfiguriert: false, schluesselVorhanden: false, ausgangskorb: { wartend: 0, fehlgeschlagen: 0, gesendetLetzteStunde: 0 } } }, "/api/v1/mail/auftraege": { koerper: { daten: [] } } });
+    spieleApi({ "/api/v1/mail/status": { koerper: { konfiguriert: false, schluesselVorhanden: false, legal: { imprintUrl: "", privacyUrl: "", line: "" }, ausgangskorb: { wartend: 0, fehlgeschlagen: 0, gesendetLetzteStunde: 0 } } }, "/api/v1/mail/auftraege": { koerper: { daten: [] } } });
     rendereApp(MAIL);
     expect(await screen.findByText(de.mail.versand.status.aus)).toBeTruthy();
     expect(screen.queryByRole("button", { name: de.mail.versand.test.knopf })).toBeNull();

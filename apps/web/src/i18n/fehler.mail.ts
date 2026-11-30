@@ -1,6 +1,8 @@
 /** Fehlertexte der API zum Bereich „mail“ (Codes); eigenes Modul, damit sie ohne den ganzen Bereich geladen werden können (`fehlertexte`). */
 
 export const mailFehlerDe = {
+  mail_tls_required: "Wählen Sie für diese Installation STARTTLS oder TLS.",
+  mail_credentials_required: "Geben Sie Benutzername und Passwort für diesen Mailserver ein.",
   mail_not_configured: "Der Mailversand ist nicht eingerichtet.",
   mail_address_invalid: "Die Mailadresse ist ungültig.",
   mail_recipient_invalid: "Die Person gehört nicht zum Unternehmen oder hat keine Mailadresse.",

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Hinweis, Seitenpanel, Segment, Tabelle, type TabelleSpalte } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, Auswahl, Button, Feld, Hinweis, Seitenpanel, Segment, Tabelle, type TabelleSpalte } from "@carraway/ui";
 import { fondsListe } from "../api/abfragen";
 import {
   benutzerListe,
@@ -172,17 +172,17 @@ function Gruppen({ stand, onBearbeiten }: { stand: RechteStand; onBearbeiten: (g
 /** Mehrfachauswahl als Haken in einem Formularraster. */
 function Haken({ legende, optionen, gewaehlt, onChange }: { legende: string; optionen: { id: string; label: string }[]; gewaehlt: string[]; onChange: (ids: string[]) => void }) {
   return (
-    <fieldset className="app-gruppe">
+    <Formulargruppe className="app-gruppe">
       <legend className="cw-feld__label">{legende}</legend>
       <div className="cw-formularraster">
         {optionen.map((o) => (
           <label key={o.id} className="app-haken">
-            <input type="checkbox" checked={gewaehlt.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...gewaehlt, o.id] : gewaehlt.filter((x) => x !== o.id))} />
+            <Kontrollfeld checked={gewaehlt.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...gewaehlt, o.id] : gewaehlt.filter((x) => x !== o.id))} />
             <span>{o.label}</span>
           </label>
         ))}
       </div>
-    </fieldset>
+    </Formulargruppe>
   );
 }
 
@@ -217,7 +217,7 @@ function RolleFormular({ stand, rolle, onSchliessen }: { stand: RechteStand; rol
         </div>
         <Haken legende={v.bereicheLegende} optionen={stand.bereiche.map((b) => ({ id: b, label: aufzaehlung(v.bereiche, b) }))} gewaehlt={bereiche} onChange={setBereiche} />
         {bereiche.length ? (
-          <fieldset className="app-gruppe">
+          <Formulargruppe className="app-gruppe">
             <legend className="cw-feld__label">{v.grenze}</legend>
             <p className="app-leer-text">{v.grenzeHilfe}</p>
             <div className="cw-formularraster">
@@ -234,7 +234,7 @@ function RolleFormular({ stand, rolle, onSchliessen }: { stand: RechteStand; rol
                   </Auswahl>
                 ))}
             </div>
-          </fieldset>
+          </Formulargruppe>
         ) : null}
         <div className="app-aktionen__knoepfe">
           <Button type="submit" disabled={speichern.isPending || !name.trim()}>
@@ -298,7 +298,7 @@ function GruppeFormular({ stand, gruppe, onSchliessen }: { stand: RechteStand; g
         </div>
         <Haken legende={v.rollenLegende} optionen={stand.rollen.map((r) => ({ id: r.id, label: r.name }))} gewaehlt={rollenIds} onChange={setRollenIds} />
         <label className="app-schalter">
-          <input type="checkbox" checked={beschraenkt} onChange={(e) => setBeschraenkt(e.target.checked)} />
+          <Kontrollfeld checked={beschraenkt} onChange={(e) => setBeschraenkt(e.target.checked)} />
           <span>{v.fondsBeschraenkt}</span>
         </label>
         {!beschraenkt && stand.fondsOffen ? (
@@ -307,7 +307,7 @@ function GruppeFormular({ stand, gruppe, onSchliessen }: { stand: RechteStand; g
           <Haken legende={v.fondsLegende} optionen={(fonds ?? []).map((f) => ({ id: f.id, label: f.name }))} gewaehlt={fondsIds} onChange={setFondsIds} />
         )}
         <label className="app-schalter">
-          <input type="checkbox" checked={jeFonds} onChange={(e) => setJeFonds(e.target.checked)} />
+          <Kontrollfeld checked={jeFonds} onChange={(e) => setJeFonds(e.target.checked)} />
           <span>{v.bereicheJeFonds}</span>
         </label>
         <p className="app-leer-text">{v.bereicheJeFondsHilfe}</p>

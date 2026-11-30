@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Feld as Eingabe, PencilSimpleIcon, Segment, Status, Textbereich, XIcon, formatDatum } from "@carraway/ui";
+import { Kontrollfeld, Button, Feld as Eingabe, PencilSimpleIcon, Segment, Status, Textbereich, XIcon, formatDatum } from "@carraway/ui";
 import { crmAufgaben, crmDatensatz, crmVerknuepfungen, useAufgabeAendern, useAufgabeAnlegen, useAufgabeErledigen, useDatensatzAendern, type Aufgabe, type Feld, type Objekt } from "../../api/crm";
 import { FehlerHinweis } from "../FehlerHinweis";
 import { useSprache, useT } from "../../i18n";
@@ -152,7 +152,7 @@ export function VerknuepftAbschnitt({ objekt, id }: { objekt: Objekt; id: string
   const { eingehend, ausgehend } = abfrage.data;
   const liste = (zeilen: typeof eingehend, titel: string) => (
     <section className="app-karte" aria-label={titel}>
-      <h3 className="cw-t-untertitel app-karte__titel">{titel}</h3>
+      <h2 className="cw-t-untertitel app-karte__titel app-karte__titel--kompakt">{titel}</h2>
       {zeilen.length === 0 ? (
         <p className="app-leer-text">{t.crm.keineVerknuepfungen}</p>
       ) : (
@@ -212,7 +212,7 @@ function AufgabeZeile({ a, schreiben, heute, mitBezug }: { a: Aufgabe; schreiben
   return (
     <li data-erledigt={erledigt || undefined}>
       <label>
-        <input type="checkbox" checked={erledigt} disabled={!schreiben || erledigen.isPending} aria-label={t.crm.aufgabeErledigt(a.titel)} onChange={(e) => erledigen.mutate({ id: a.id, erledigt: e.target.checked })} />
+        <Kontrollfeld checked={erledigt} disabled={!schreiben || erledigen.isPending} aria-label={t.crm.aufgabeErledigt(a.titel)} onChange={(e) => erledigen.mutate({ id: a.id, erledigt: e.target.checked })} />
         <span className="app-aufgaben__titel">{a.titel}</span>
       </label>
       <span className="app-dubletten__info">{a.faellig ? formatDatum(a.faellig, sprache) : t.crm.ohneFaelligkeit}</span>
@@ -294,7 +294,7 @@ export function AufgabenAbschnitt({ bezug, fondsId }: { bezug: Bezug; fondsId?: 
   return (
     <section className="app-karte" aria-label={t.crm.aufgaben}>
       <div className="app-karte__kopf">
-        <h3 className="cw-t-untertitel app-karte__titel">{t.crm.aufgaben}</h3>
+        <h2 className="cw-t-untertitel app-karte__titel app-karte__titel--kompakt">{t.crm.aufgaben}</h2>
         <AufgabenFilterWahl wert={zustaendigFilter} onChange={setZustaendigFilter} />
       </div>
       <FehlerHinweis fehler={offen.error ?? anlegen.error} />

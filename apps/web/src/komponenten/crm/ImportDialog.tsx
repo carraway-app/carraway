@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Hinweis, Seitenpanel, Textbereich } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Hinweis, Seitenpanel, Textbereich } from "@carraway/ui";
 import { crmFelder, importVorschau, ladeKopfzeile, useCrmImport, type ImportEingabe, type ImportErgebnis } from "../../api/crm";
 import { DateiDropzone } from "../DateiDropzone";
 import { FehlerHinweis } from "../FehlerHinweis";
@@ -145,7 +145,7 @@ export function ImportDialog({ vorgabe, onSchliessen }: { vorgabe: Ziel; onSchli
           </Auswahl>
           {objekt === "person" ? (
             <label className="app-schalter">
-              <input type="checkbox" checked={unternehmenAnlegen} onChange={(e) => setUnternehmenAnlegen(e.target.checked)} />
+              <Kontrollfeld checked={unternehmenAnlegen} onChange={(e) => setUnternehmenAnlegen(e.target.checked)} />
               {t.crm.importUnternehmenAnlegen}
             </label>
           ) : null}

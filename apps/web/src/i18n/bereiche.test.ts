@@ -118,13 +118,13 @@ describe("Laden mit der Seite", () => {
 });
 
 describe("Adressen und Bereiche", () => {
-  it("ordnet die Seiten ihren Bereichen zu; unbekannte Adressen brauchen nur die allgemeinen Fehlertexte", () => {
-    expect(bereicheFuerPfad("/reports")).toEqual(["berichte", "stamm", "fehlertexte"]);
-    expect(bereicheFuerPfad("/reports/templates")).toEqual(["berichte", "kennzahlen", "stamm", "fehlertexte"]);
-    expect(bereicheFuerPfad("/reports/abc")).toEqual(["berichte", "stamm", "fehlertexte"]);
+  it("ordnet die Seiten ihren Bereichen zu; unbekannte Adressen brauchen nur die Einrichtungsliste des Rahmens und die allgemeinen Fehlertexte", () => {
+    expect(bereicheFuerPfad("/reports")).toEqual(["berichte", "stamm", "onboarding", "fehlertexte"]);
+    expect(bereicheFuerPfad("/reports/templates")).toEqual(["berichte", "kennzahlen", "stamm", "onboarding", "fehlertexte"]);
+    expect(bereicheFuerPfad("/reports/abc")).toEqual(["berichte", "stamm", "onboarding", "fehlertexte"]);
     expect(bereicheFuerPfad("/funds/abc")).toContain("kennzahlen");
-    expect(bereicheFuerPfad("/funds/abc/journal")).toEqual(["buchhaltung", "instrumente", "journal", "stamm", "fehlertexte"]);
+    expect(bereicheFuerPfad("/funds/abc/journal")).toEqual(["buchhaltung", "instrumente", "journal", "stamm", "onboarding", "fehlertexte"]);
     expect(bereicheFuerPfad("/administration")).toContain("verwaltung");
-    expect(bereicheFuerPfad("/gibt-es-nicht")).toEqual(["fehlertexte"]);
+    expect(bereicheFuerPfad("/gibt-es-nicht")).toEqual(["onboarding", "fehlertexte"]);
   });
 });

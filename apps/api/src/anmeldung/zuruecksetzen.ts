@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { benutzer, benutzerEinstellung, konto, verifizierung, type Db } from "@carraway/db";
 import { Fachfehler } from "../fehler";
+import { eigenerKanal, mailFehlt, kanalFuer } from "../mail/kanaele";
 import { legeMailAn, verlangeMail, type MailKontext } from "../mail/auftraege";
 import type { Sprache } from "../mail/vorlagen";
 import { pruefe } from "../pruefung";
@@ -117,6 +118,7 @@ export function passwortRouten(db: Db, auth: Auth, konfig: Konfiguration) {
   return new Hono().post("/forgot", pruefe("json", anfrage), async (c) => {
     const kontext = c.get("mail");
     verlangeMail(kontext);
+    if (!kontext.konfig && !await eigenerKanal(db)) throw mailFehlt();
     const { email, language: sprache } = c.req.valid("json");
     const start = performance.now();
     // Jede Anfrage zählt, ob es die Adresse gibt oder nicht; sonst ließe sich an der Sperre erkennen, welche Adressen es gibt.
@@ -135,21 +137,30 @@ export function passwortRouten(db: Db, auth: Auth, konfig: Konfiguration) {
   });
 }
 
+/** Einladungslink und Konto werden in derselben Transaktion angelegt. Nur der Hash bleibt gespeichert. */
+export async function neuerEinladungslink(tx: Tx, basis: string, id: string) {
+  const token = neuesToken();
+  const hash = createHash("sha256").update(KENNUNG(token)).digest("base64url");
+  await tx.delete(verifizierung).where(and(eq(verifizierung.value, id), like(verifizierung.identifier, `${RESET_KENNUNG_PRAEFIX}%`)));
+  await tx.insert(verifizierung).values({ identifier: RESET_KENNUNG_PRAEFIX + hash, value: id,
+    expiresAt: new Date(Date.now() + EINLADUNG_SEKUNDEN * 1000) });
+  return passwortLink(basis, token);
+}
+
 /** Einladung (Verwalter): Token mit 72 Stunden und Mail in den Ausgangskorb, in der Transaktion des Aufrufers. */
 export async function stelleEinladungAus(
   tx: Tx,
-  db: Db,
-  auth: Auth,
   protokoll: Parameters<typeof legeMailAn>[1],
   kontext: MailKontext,
   e: { benutzerId: string; name: string; email: string; sprache: Sprache },
 ): Promise<void> {
-  const token = await legeTokenAn(db, auth, e.benutzerId, EINLADUNG_SEKUNDEN);
+  await kanalFuer(tx, kontext, "einladung");
+  const link = await neuerEinladungslink(tx, kontext.appBasis, e.benutzerId);
   await legeMailAn(tx, protokoll, kontext, {
     an: e.email,
     sprache: e.sprache,
     vorlage: "einladung",
-    parameter: { name: e.name, link: passwortLink(kontext.appBasis, token), gueltigStunden: EINLADUNG_SEKUNDEN / 3600 },
+    parameter: { name: e.name, link, gueltigStunden: EINLADUNG_SEKUNDEN / 3600 },
     bezug: { art: "benutzer", id: e.benutzerId },
   });
   await protokoll("einladen", "benutzer", e.benutzerId, null, { ablaufSekunden: EINLADUNG_SEKUNDEN });

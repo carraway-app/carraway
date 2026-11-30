@@ -1,6 +1,6 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Feld } from "@carraway/ui";
+import { Feld, Trefferliste, trefferoptionId, type Trefferoption } from "@carraway/ui";
 import { suchfeldTreffer, wertVorschlaege, type OrganisationArt, type SuchfeldZiel, type VorschlagsFeld } from "../api/abfragen";
 import { useT } from "../i18n";
 import { useEntprellt } from "./formular";
@@ -12,22 +12,14 @@ export interface SuchfeldTreffer {
   info?: string | undefined;
 }
 
-interface Option {
-  id: string;
-  label: string;
-  info?: string | undefined;
-  /** Exakter Treffer der Eingabe (Wertfeld). */
-  exakt?: boolean;
-  /** „Neu anlegen“ und ähnliche Einträge unter den Treffern. */
-  aktion?: boolean;
-  wahl: () => void;
-}
-
 interface ComboboxProps {
   label: string;
   text: string;
   onText: (text: string) => void;
-  optionen: Option[];
+  optionen: Trefferoption[];
+  /** Bleibt als Vorschlagsliste im Formular sichtbar und zeigt die bestätigte Wahl. */
+  dauerhaft?: boolean;
+  gewaehlt?: string | null | undefined;
   laedt?: boolean;
   /** Text unter dem Feld, solange die Liste offen ist und nichts passt. */
   leerText?: string | undefined;
@@ -43,41 +35,48 @@ interface ComboboxProps {
  * Eingabefeld mit Vorschlagsliste nach dem ARIA-Combobox-Muster: `aria-expanded`, `aria-controls`, `aria-activedescendant`; Pfeiltasten
  * bewegen die Markierung, Enter wählt, Escape schließt die Liste. Der Fokus bleibt im Feld. Passwortmanager bieten hier nichts an.
  */
-export function Combobox({ label, text, onText, optionen, laedt, leerText, hilfe, fehler, required, disabled, name, onVerlassen }: ComboboxProps) {
+export function Combobox({ label, text, onText, optionen, dauerhaft = false, gewaehlt, laedt, leerText, hilfe, fehler, required, disabled, name, onVerlassen }: ComboboxProps) {
   const t = useT();
   const basis = useId();
+  const anker = useRef<HTMLDivElement>(null);
   const [offen, setOffen] = useState(false);
-  const [aktiv, setAktiv] = useState(0);
+  const [aktiv, setAktiv] = useState<number | null>(null);
   const listeId = `${basis}-liste`;
-  const optionId = (i: number) => `${basis}-o${i}`;
-  const markiert = Math.min(aktiv, Math.max(0, optionen.length - 1));
-  const sichtbar = offen && (optionen.length > 0 || laedt || leerText !== undefined);
+  const markiert = offen && optionen.length > 0
+    ? Math.min(aktiv ?? (dauerhaft ? -1 : 0), optionen.length - 1)
+    : -1;
+  const sichtbar = dauerhaft || offen;
 
-  function waehle(o: Option) {
+  function waehle(o: Trefferoption) {
     o.wahl();
-    setOffen(false);
+    if (!dauerhaft) setOffen(false);
   }
 
   function taste(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "ArrowDown") {
-      if (!offen) setOffen(true);
-      else setAktiv(Math.min(optionen.length - 1, markiert + 1));
-    } else if (e.key === "ArrowUp") {
-      setAktiv(Math.max(0, markiert - 1));
-    } else if (e.key === "Enter" && offen && optionen[markiert]) {
-      waehle(optionen[markiert]);
-    } else if (e.key === "Escape" && offen) {
-      // Schließt nur die Liste, nicht den umgebenden Dialog.
+    if (e.nativeEvent.isComposing) return;
+    const option = optionen[markiert];
+    if (e.key === "ArrowDown" && optionen.length > 0) {
+      if (offen || dauerhaft) setAktiv(Math.min(optionen.length - 1, markiert + 1));
+      setOffen(true);
+    } else if (e.key === "ArrowUp" && optionen.length > 0) {
+      setAktiv(markiert < 0 ? optionen.length - 1 : Math.max(0, markiert - 1));
+      setOffen(true);
+    } else if (e.key === "Enter" && option) {
+      waehle(option);
+    } else if (e.key === "Escape" && offen && (!dauerhaft || markiert >= 0)) {
+      // Die umgebende Überlagerung bleibt offen.
       e.stopPropagation();
       setOffen(false);
+      setAktiv(null);
     } else return;
     e.preventDefault();
   }
 
   return (
-    <div className="app-suchfeld">
+    <div className="app-suchfeld" ref={anker}>
       <Feld
         label={label}
+        type={dauerhaft ? "search" : undefined}
         name={name}
         required={required}
         disabled={disabled}
@@ -88,42 +87,32 @@ export function Combobox({ label, text, onText, optionen, laedt, leerText, hilfe
         aria-autocomplete="list"
         aria-expanded={sichtbar && optionen.length > 0}
         aria-controls={listeId}
-        aria-activedescendant={sichtbar && optionen.length > 0 ? optionId(markiert) : undefined}
+        aria-activedescendant={markiert >= 0 ? trefferoptionId(listeId, markiert) : undefined}
         spellCheck={false}
         onChange={(e) => {
           onText(e.target.value);
-          setAktiv(0);
+          setAktiv(null);
           setOffen(true);
         }}
         onFocus={() => setOffen(true)}
         onBlur={() => {
           setOffen(false);
+          setAktiv(null);
           onVerlassen?.();
         }}
         onKeyDown={taste}
       />
-      <ul id={listeId} role="listbox" aria-label={t.auswahl.trefferZu(label)} className="app-suchfeld__liste" hidden={!sichtbar || optionen.length === 0}>
-        {optionen.map((o, i) => (
-          <li
-            key={o.id}
-            id={optionId(i)}
-            role="option"
-            aria-selected={i === markiert}
-            className="app-suchfeld__option"
-            data-aktiv={i === markiert || undefined}
-            data-exakt={o.exakt || undefined}
-            data-aktion={o.aktion || undefined}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => waehle(o)}
-          >
-            <span className="app-suchfeld__name">{o.label}</span>
-            {o.info ? <span className="app-suchfeld__info">{o.info}</span> : null}
-          </li>
-        ))}
-      </ul>
-      {sichtbar && optionen.length === 0 ? (
-        <p className="app-suchfeld__leer" role="status">{laedt ? "…" : leerText}</p>
-      ) : null}
+      <Trefferliste
+        id={listeId}
+        label={t.auswahl.trefferZu(label)}
+        optionen={optionen.map((o) => ({ ...o, wahl: () => waehle(o) }))}
+        aktiv={markiert >= 0 ? markiert : undefined}
+        gewaehlt={dauerhaft ? gewaehlt ?? null : undefined}
+        laedt={laedt}
+        leerText={leerText}
+        sichtbar={sichtbar}
+        popupAnker={dauerhaft ? undefined : anker}
+      />
     </div>
   );
 }
@@ -173,7 +162,7 @@ export function VerknuepfungsFeld({ label, wert, onWahl, ziel, art, fondsId, aus
           : ziel === "beteiligung"
             ? abfrage.data.beteiligungen.map((b) => ({ id: b.id, label: b.organisation.name, info: [t.instrument[b.instrument], b.organisation.ort].filter(Boolean).join(" · ") }))
             : abfrage.data.deals.map((d) => ({ id: d.id, label: d.titel, info: d.organisation.name }));
-  const optionen: Option[] = treffer
+  const optionen: Trefferoption[] = treffer
     .filter((x) => !ausschliessen?.has(x.id))
     .map((x) => ({ ...x, wahl: () => onWahl(x) }));
   if (onNeu && suchtext.length >= 2 && !abfrage.isFetching && q === suchtext) {
@@ -226,7 +215,7 @@ export function VorschlagFeld({ label, value, onChange, feld, fehler, name }: Vo
   const q = useEntprellt(value.trim(), 200);
   const abfrage = useQuery(wertVorschlaege(feld, q));
   const vergleich = value.trim().toLocaleLowerCase();
-  const optionen: Option[] = (abfrage.data ?? [])
+  const optionen: Trefferoption[] = (abfrage.data ?? [])
     .filter((v) => v.wert !== value)
     .map((v) => ({ id: v.wert, label: v.wert, exakt: v.wert.toLocaleLowerCase() === vergleich, info: v.wert.toLocaleLowerCase() === vergleich ? t.auswahl.vorhanden : undefined, wahl: () => onChange(v.wert) }))
     .sort((a, b) => Number(Boolean(b.exakt)) - Number(Boolean(a.exakt)));

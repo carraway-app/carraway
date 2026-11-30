@@ -1,14 +1,13 @@
-import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import type { KeyboardEvent, RefObject } from "react";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useNavigate, type NavigateOptions } from "@tanstack/react-router";
-import { ArrowRightIcon, BankIcon, BuildingsIcon, BriefcaseIcon, Button, Dialog, FileTextIcon, IconButton, MagnifyingGlassIcon, OHNE_PASSWORTMANAGER, UserCircleIcon, XIcon } from "@carraway/ui";
-import { fondsListe, suche } from "../api/abfragen";
+import { ArrowRightIcon, BankIcon, BuildingsIcon, BriefcaseIcon, Button, FileTextIcon, UserCircleIcon } from "@carraway/ui";
+import { suche } from "../api/abfragen";
+import { fondsListe } from "../api/abfragen-kern";
 import { crmListen } from "../api/crm";
 import { useRechte } from "../lib/rechte";
 import { aufzaehlung, useT } from "../i18n";
 import { Schnellaktionen } from "./crm/Zelle";
-import { useEntprellt } from "./formular";
-import "./SuchDialog.css";
 
 type Ziel = { to: "/organizations/$id" | "/people/$id" | "/deals/$id" | "/documents/$id"; id: string; seite?: number } | { to: "/funds"; fondsId: string };
 interface Eintrag {
@@ -23,7 +22,6 @@ interface Eintrag {
   kontaktName?: string;
 }
 
-const MAX_SUCHBEGRIFF = 100;
 const gruppenIcons = { fonds: BankIcon, organisationen: BuildingsIcon, personen: UserCircleIcon, deals: BriefcaseIcon, dokumente: FileTextIcon };
 
 /** Ein Ort der Seitenleiste oder ein Reiter, den die Suche findet (Name, Zusammenhang, Ziel). */
@@ -33,21 +31,31 @@ export interface SuchOrt {
   ziel: NavigateOptions;
 }
 
+export function waermeSuchdatenVor(queryClient: QueryClient, kontakteLesen: boolean) {
+  void queryClient.prefetchQuery(fondsListe());
+  if (kontakteLesen) void queryClient.prefetchQuery(crmListen());
+}
+
 /**
  * Globale Suche und Navigation: Datensätze (serverseitig gerankt und nach Rechten gefiltert), die Orte der Seitenleiste und ihre Reiter.
  * Aktionen (Anlegen, Importieren) stehen sichtbar auf den Seiten, nicht hier. Mit Pfeiltasten wählen, mit Eingabe öffnen.
  */
-export default function SuchDialog({ onSchliessen, orte = [] }: { onSchliessen: () => void; orte?: readonly SuchOrt[] }) {
+export default function SuchDialog({ onSchliessen, orte, eingabe, q, aendereEingabe, feld, liste, trefferKnoepfe, fokussiereTreffer }: {
+  onSchliessen: () => void;
+  orte: readonly SuchOrt[];
+  eingabe: string;
+  q: string;
+  aendereEingabe: (wert: string) => void;
+  feld: RefObject<HTMLInputElement | null>;
+  liste: RefObject<HTMLUListElement | null>;
+  trefferKnoepfe: () => HTMLElement[];
+  fokussiereTreffer: (treffer: HTMLElement | undefined) => void;
+}) {
   const t = useT();
   const navigate = useNavigate();
-  const [eingabe, setEingabe] = useState("");
   const suchbegriff = eingabe.trim();
-  const q = useEntprellt(suchbegriff, 200);
   const sucheAktuell = q === suchbegriff && q.length >= 2;
   const abfrage = useQuery({ ...suche(q), enabled: sucheAktuell });
-  const feld = useRef<HTMLInputElement>(null);
-  const liste = useRef<HTMLUListElement>(null);
-  const hinweisId = useId();
   const daten = sucheAktuell ? abfrage.data : undefined;
   const fonds = useQuery(fondsListe());
   const normalisiert = suchbegriff.toLowerCase();
@@ -89,8 +97,6 @@ export default function SuchDialog({ onSchliessen, orte = [] }: { onSchliessen: 
   const passt = (x: { label: string }) => x.label.toLowerCase().includes(normalisiert);
   const befehle = [...alleBefehle.filter((x) => x.schluessel.startsWith("ort-") && passt(x)).slice(0, 30), ...alleBefehle.filter((x) => !x.schluessel.startsWith("ort-") && passt(x)).slice(0, 14)];
 
-  // Mit den Pfeiltasten wandert der Fokus über die Treffer; die Schnellaktionen daneben erreicht man mit dem Tabulator.
-  const knoepfe = () => Array.from(liste.current?.querySelectorAll<HTMLElement>("button.app-auswahlliste__knopf") ?? []);
   function oeffne({ ziel }: Eintrag) {
     if (ziel.to === "/funds") {
       void (darf("betrachter", ziel.fondsId, "portfolio") ? geheZu({ to: "/funds/$fundId", params: { fundId: ziel.fondsId }, search: {} }) : geheZu({ to: ziel.to, search: { fondsId: ziel.fondsId } }));
@@ -99,35 +105,25 @@ export default function SuchDialog({ onSchliessen, orte = [] }: { onSchliessen: 
     }
   }
 
-  function beiEingabeTaste(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.nativeEvent.isComposing) return;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      knoepfe()[0]?.focus();
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      knoepfe()[0]?.click();
-    }
-  }
-
+  // Die Pfeiltasten wechseln zwischen Treffern, der Tabulator erreicht auch die Schnellaktionen.
   function beiListenTaste(e: KeyboardEvent<HTMLUListElement>) {
     if (e.nativeEvent.isComposing) return;
-    const alle = knoepfe();
+    const alle = trefferKnoepfe();
     const i = alle.indexOf(document.activeElement as HTMLElement);
     if (i < 0) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      if (e.key === "ArrowDown") alle[Math.min(i + 1, alle.length - 1)]?.focus();
-      else if (i === 0) feld.current?.focus();
-      else alle[i - 1]?.focus();
+      if (e.key === "ArrowDown") fokussiereTreffer(alle[Math.min(i + 1, alle.length - 1)]);
+      else if (i === 0) feld.current?.focus({ preventScroll: true });
+      else fokussiereTreffer(alle[i - 1]);
     } else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      feld.current?.focus();
-      setEingabe((wert) => wert.length < MAX_SUCHBEGRIFF ? wert + e.key : wert);
+      feld.current?.focus({ preventScroll: true });
+      aendereEingabe(eingabe + e.key);
     } else if (e.key === "Backspace") {
       e.preventDefault();
-      feld.current?.focus();
-      setEingabe((wert) => Array.from(wert).slice(0, -1).join(""));
+      feld.current?.focus({ preventScroll: true });
+      aendereEingabe(Array.from(eingabe).slice(0, -1).join(""));
     }
   }
 
@@ -153,28 +149,12 @@ export default function SuchDialog({ onSchliessen, orte = [] }: { onSchliessen: 
               : "";
 
   return (
-    <Dialog titel={t.suche.titel} onSchliessen={onSchliessen} breit aktionen={<span className="app-suchpalette__hinweis" id={hinweisId}>{t.suche.hinweis}</span>}>
-      <div className="app-suchpalette__eingabe">
-        <MagnifyingGlassIcon />
-        <input
-          ref={feld}
-          type="search"
-          aria-label={t.suche.feld}
-          aria-describedby={hinweisId}
-          placeholder={t.suche.eingabePlatzhalter}
-          maxLength={MAX_SUCHBEGRIFF}
-          {...OHNE_PASSWORTMANAGER}
-          value={eingabe}
-          onChange={(e) => setEingabe(e.target.value.slice(0, MAX_SUCHBEGRIFF))}
-          onKeyDown={beiEingabeTaste}
-        />
-      </div>
-      <IconButton className="app-suchpalette__schliessen" variante="ruhig" icon={<XIcon />} aria-label={t.gemeinsam.schliessen} onClick={onSchliessen} />
+    <>
       <div className="app-suchpalette__status">
         <span role="status">{status}</span>
         {!offline && !laedt && fehler.length > 0 ? (
           <Button variante="sekundaer" onClick={() => {
-            feld.current?.focus();
+            feld.current?.focus({ preventScroll: true });
             for (const quelle of fehler) void quelle.refetch();
           }}>{t.suche.erneut}</Button>
         ) : null}
@@ -218,6 +198,6 @@ export default function SuchDialog({ onSchliessen, orte = [] }: { onSchliessen: 
           </li>
         ) : null}
       </ul>
-    </Dialog>
+    </>
   );
 }

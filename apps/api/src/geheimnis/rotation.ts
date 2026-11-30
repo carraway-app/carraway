@@ -1,3 +1,4 @@
+import { passwortAad } from "../mail/kanaele";
 import { credentialAad } from "../integrationen/connection";
 import { sql } from "drizzle-orm";
 import type { Db } from "@carraway/db";
@@ -26,6 +27,7 @@ interface Ziel {
 const ZIELE: Ziel[] = [
   { tabelle: "provider_connection", spalte: "credential", aad: credentialAad },
   { tabelle: "postfach_verbindung", spalte: "zugang_verschluesselt", aad: zugangAad },
+  { tabelle: "mandant_mail", spalte: "passwort_verschluesselt", aad: () => passwortAad },
   { tabelle: "mail_auftrag", spalte: "inhalt_verschluesselt", aad: (id) => `mail_auftrag:${id}` },
   { tabelle: "oauth_zustand", spalte: "verifier_verschluesselt", aad: verifierAad },
   { tabelle: "webhook", spalte: "geheimnis_verschluesselt", aad: geheimnisAad },

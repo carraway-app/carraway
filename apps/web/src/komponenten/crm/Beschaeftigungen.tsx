@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Feld as Eingabe } from "@carraway/ui";
-import { crmDealKontakte, useDealKontaktHinzufuegen } from "../../api/crm";
+import { Button, Feld as Eingabe, Tabelle, type TabelleSpalte } from "@carraway/ui";
+import { crmDealKontakte, useDealKontaktHinzufuegen, type DealKontakt } from "../../api/crm";
 import { FehlerHinweis } from "../FehlerHinweis";
 import { PersonSuchfeld } from "../NeuAnlegenFelder";
 import type { SuchfeldTreffer } from "../Suchfeld";
 import { useT } from "../../i18n";
 import { Datensatzlink } from "./Datensatzlink";
-import { Schnellaktionen } from "./Zelle";
+import { schnellaktionenSpalte } from "./Zelle";
+
+const kontaktName = (k: DealKontakt) => `${k.vorname} ${k.nachname}`;
 
 /** Kontakte eines Deals (neben dem Unternehmen) mit Rolle und Schnellaktionen. */
 export function DealKontakteAbschnitt({ dealId, schreiben }: { dealId: string; schreiben: boolean }) {
@@ -17,20 +19,20 @@ export function DealKontakteAbschnitt({ dealId, schreiben }: { dealId: string; s
   const [gewaehlt, setGewaehlt] = useState<SuchfeldTreffer | null>(null);
   const [rolle, setRolle] = useState("");
   const zeilen = abfrage.data ?? [];
+  const spalten: TabelleSpalte<DealKontakt>[] = [
+    { schluessel: "name", kopf: t.crm.spalteKontakt, zelle: (k) => <Datensatzlink objekt="person" id={k.personId}>{kontaktName(k)}</Datensatzlink> },
+    schnellaktionenSpalte(t.crm.schnellaktionen, kontaktName),
+    { schluessel: "rolle", kopf: t.crm.rolle, zelle: (k) => k.rolle ?? t.gemeinsam.keinWert },
+    { schluessel: "funktion", kopf: t.crm.funktion, zelle: (k) => k.funktion ?? t.gemeinsam.keinWert },
+  ];
   return (
     <section className="app-karte" aria-label={t.crm.dealKontakte}>
-      <h3 className="cw-t-untertitel app-karte__titel">{t.crm.dealKontakte}</h3>
+      <h2 className="cw-t-untertitel app-karte__titel app-karte__titel--kompakt">{t.crm.dealKontakte}</h2>
       <FehlerHinweis fehler={abfrage.error ?? hinzufuegen.error} />
       {abfrage.data && zeilen.length === 0 ? <p className="app-leer-text">{t.crm.keineDealKontakte}</p> : null}
-      <ul className="app-verknuepfungen">
-        {zeilen.map((k) => (
-          <li key={k.personId}>
-            <Datensatzlink objekt="person" id={k.personId}>{`${k.vorname} ${k.nachname}`}</Datensatzlink>
-            <Schnellaktionen werte={{ email: k.email, telefon: k.telefon }} name={`${k.vorname} ${k.nachname}`} />
-            <span className="app-dubletten__info">{[k.rolle, k.funktion].filter(Boolean).join(" · ")}</span>
-          </li>
-        ))}
-      </ul>
+      {abfrage.isPending || zeilen.length > 0 ? (
+        <Tabelle dicht beschriftung={t.crm.tabKontakte} festeSpalten={0} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(k) => k.personId} laedt={abfrage.isPending} />
+      ) : null}
       {schreiben ? (
         <form
           className="app-formular"

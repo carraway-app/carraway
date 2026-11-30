@@ -9,13 +9,17 @@ import type { Texte } from "./i18n";
  * meldet die Erweiterungen mit `meldeErweiterungAn` an, bevor er die Anwendung startet. Ohne Erweiterung zeigt der Kern keinen ihrer Einträge.
  */
 
-/** Ein Bereich eines Fonds in der Seitenleiste (Gruppe Portfolio) mit eigener Adresse unter `/funds/$fundId/<pfad>`. */
+/** Ein Bereich eines Fonds in der Seitenleiste mit eigener Adresse unter `/funds/$fundId/<pfad>`. */
 export interface FondsReiter {
   id: string;
   /** Teil der Adresse nach `/funds/$fundId/`; die Route dazu bringt `routen` mit. */
   pfad: string;
   label: (t: Texte) => string;
   gruppe: { id: string; label: (t: Texte) => string };
+  navGruppe?: "portfolio" | "finanzen";
+  einerDerBereiche?: readonly string[];
+  icon?: IconKomponente;
+  weitereBereiche?: readonly string[];
   /** Bereich des Rechtemodells (`lib/bereiche.ts`); ohne Bereich immer sichtbar. */
   bereich?: string;
 }
@@ -26,6 +30,7 @@ export interface BeteiligungReiter {
   gruppe: string;
   tab: string;
   unter?: string;
+  icon?: IconKomponente;
   label: (t: Texte) => string;
   bereich?: string;
   inhalt: (k: { beteiligungId: string; organisationId: string; fondsId: string; name: string; lesend: boolean }) => ReactNode;
@@ -43,11 +48,17 @@ export interface EinstellungenReiter {
 }
 
 /** Ein Bereich der Verwaltung (globale Verwalter). */
+export type VerwaltungsOrt = "benutzerrechte" | "zugangswege" | "anmeldung" | "kennzahlen" | "kontakte" | "stammdaten" | "betrieb";
+
 export interface VerwaltungBereich {
   id: string;
-  /** Gruppe in der Seitenleiste der Verwaltung (`zugaenge`, `vorgaben`, `betrieb`) und der Eintrag des Kerns, hinter dem er steht. */
+  /** Bisherige Gruppe. Sie bestimmt den Ort, wenn der Eintrag hinter `nach` fehlt und kein `ort` angegeben ist. */
   gruppe: "zugaenge" | "vorgaben" | "betrieb";
+  /** Eintrag, hinter dem dieser Reiter steht. Ohne passenden Eintrag steht er am Ende des Ortes. */
   nach: string;
+  /** Ort in der Verwaltung. Ohne Angabe wird der Ort von `nach` verwendet. */
+  ort?: VerwaltungsOrt;
+  icon?: IconKomponente;
   label: (t: Texte) => string;
   inhalt: () => ReactNode;
   /**
@@ -93,6 +104,13 @@ export interface WebErweiterung {
   texte?: readonly Textbereich[];
   fondsReiter?: readonly FondsReiter[];
   beteiligungReiter?: readonly BeteiligungReiter[];
+  /** Weitere Einträge im Inhaltsverzeichnis eines Deals. */
+  dealAbschnitte?: readonly {
+    id: string;
+    icon?: IconKomponente;
+    label: (t: Texte) => string;
+    inhalt: ComponentType<{ dealId: string; fondsId: string | null; schreiben: boolean }>;
+  }[];
   einstellungenReiter?: readonly EinstellungenReiter[];
   verwaltungBereiche?: readonly VerwaltungBereich[];
   betriebZeilen?: (angaben: Record<string, Record<string, unknown>>, t: Texte) => BetriebZeileZusatz[];
@@ -114,6 +132,10 @@ export interface WebErweiterung {
   postfachEinstellungen?: ComponentType;
   /** Berichtsarten der Erweiterung: im Auswahlfeld beim Anlegen, mit optionalem Inhaltsreiter auf der Seite des Berichts. */
   berichtsarten?: readonly { art: string; inhalt?: ComponentType<{ b: BerichtDetail; person: (id: string | null | undefined) => string | null }> }[];
+  /** Ergänzungen eines Meldelaufs als Reiter. */
+  meldelaufReiter?: readonly { id: string; label: (t: Texte) => string; inhalt: ComponentType<{ laufId: string; fondsId: string }> }[];
+  /** Hinweise über den Positionen eines Zinslaufs. */
+  zinslaufHinweis?: ComponentType<{ laufId: string; fondsId: string }>;
   /** Zusätzliche Anmeldewege auf der Anmeldeseite (Single Sign-On). */
   anmeldung?: ComponentType<{ weiter: string | undefined; laeuft: boolean; ausfuehren: (schritt: () => Promise<void>) => Promise<void> }>;
   einstiege?: readonly Einstieg[];

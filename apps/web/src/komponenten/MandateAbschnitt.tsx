@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Auswahl, Button, Feld, Seitenpanel, Status, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Feld, Seitenpanel, Status, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
 import { beteiligungMandate, fondsMandate, useMandatAendern, useMandatAnlegen, useMandatLoeschen, type Gremium, type Mandat, type MandatRolle } from "../api/mandate";
 import { feldText } from "../i18n/fehler";
 import { aufzaehlung, useSprache, useT } from "../i18n";
@@ -109,7 +109,7 @@ export function FondsMandate({ fondsId }: { fondsId: string }) {
           {g.fondsTitel}
         </h2>
         <label className="app-haken">
-          <input type="checkbox" checked={nurLaufende} onChange={(e) => setNurLaufende(e.target.checked)} />
+          <Kontrollfeld checked={nurLaufende} onChange={(e) => setNurLaufende(e.target.checked)} />
           <span>{g.nurLaufende}</span>
         </label>
       </div>

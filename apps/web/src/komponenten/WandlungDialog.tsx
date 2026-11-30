@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Auswahl, Button, Feld, Hinweis, Segment, Tabelle, formatDatum, type HerkunftProps, type TabelleSpalte } from "@carraway/ui";
+import { Formulargruppe, Auswahl, Button, Feld, Hinweis, Segment, Tabelle, formatDatum, type HerkunftProps, type TabelleSpalte } from "@carraway/ui";
 import { anteilsklassen, finanzierungsrunden } from "../api/abfragen";
 import { heuteIso } from "../api/datum";
 import { useWandlung, useWandlungVorschau, type WandlungEingabe } from "../api/mutationen";
@@ -273,7 +273,7 @@ export function WandlungDialog({ beteiligungId, organisationId, instrumentId, vo
               <BetragFeld label={f.obergrenzeAnteile} inputMode="numeric" {...feld("obergrenzeAnteile", fehler("preisregel.bewertungsobergrenze.anteileVorRunde"))} />
             </div>
 
-            <fieldset className="app-gruppe">
+            <Formulargruppe className="app-gruppe">
               <legend className="cw-feld__label">{f.abweichung}</legend>
               <p className="app-leer-text">{f.abweichungHilfe}</p>
               <div className="app-feldgruppe">
@@ -292,9 +292,9 @@ export function WandlungDialog({ beteiligungId, organisationId, instrumentId, vo
                   </>
                 )}
               </div>
-            </fieldset>
+            </Formulargruppe>
 
-            <fieldset className="app-gruppe">
+            <Formulargruppe className="app-gruppe">
               <legend className="cw-feld__label">{f.runde}</legend>
               <Segment<Modus>
                 aria-label={f.runde}
@@ -305,7 +305,7 @@ export function WandlungDialog({ beteiligungId, organisationId, instrumentId, vo
                   { wert: "neu", label: f.rundeNeu },
                 ]}
               />
-            </fieldset>
+            </Formulargruppe>
             {modus === "bestehend" ? (
               frei.length === 0 && runden.length === 0 ? (
                 <Hinweis>{f.keineRunde}</Hinweis>

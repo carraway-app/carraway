@@ -12,6 +12,7 @@ import { formatMeldeWert } from "../lib/meldewerte";
 import { useNamen } from "../lib/namen";
 import { useRechte } from "../lib/rechte";
 import { formatZeitpunkt } from "../lib/zeit";
+import { alle } from "../erweiterung";
 import { merkeFonds } from "../zustand";
 import { LAUF_STATUS, zeitraumText } from "./Meldungen";
 
@@ -42,10 +43,11 @@ export function MeldelaufSeite() {
   const fondsName = fonds.find((f) => f.id === lauf.fondsId)?.name ?? "";
   const waehrung = fonds.find((f) => f.id === lauf.fondsId)?.waehrung ?? "EUR";
   const person = useNamen([lauf.erstelltVon, ...lauf.protokoll.map((p) => p.akteur), ...lauf.werte.map((w) => w.geaendertVon), ...lauf.befunde.map((b) => b.kommentar?.von)]);
-  const { tab, setzeTab } = useTabs(route.useSearch(), route.useNavigate(), ["freigabe", "inhalt", "datei", "protokoll"] as const);
+  const { darf } = useRechte();
+  const zusatz = darf("betrachter", lauf.fondsId, "meldewesen") ? alle("meldelaufReiter") : [];
+  const { tab, setzeTab } = useTabs(route.useSearch(), route.useNavigate(), ["freigabe", "inhalt", "datei", "protokoll", ...zusatz.map((z) => z.id)]);
   const neueFassung = useLaufAnlegen();
   const navigate = useNavigate();
-  const { darf } = useRechte();
   const [herkunft, setHerkunft] = useState<{ schluessel: string; titel: string } | null>(null);
   useEffect(() => merkeFonds(lauf.fondsId), [lauf.fondsId]);
   const name = sprache === "de" ? lauf.meta.bezeichnungDe : lauf.meta.bezeichnungEn;
@@ -146,6 +148,9 @@ export function MeldelaufSeite() {
             ),
           },
           { id: "datei", icon: FolderOpenIcon, label: t.tabs.datei, inhalt: () => <Dateien lauf={lauf} /> },
+          ...zusatz.map(({ id, label, inhalt: Inhalt }) => ({
+            id, icon: ListMagnifyingGlassIcon, label: label(t), inhalt: () => <Inhalt key={lauf.id} laufId={lauf.id} fondsId={lauf.fondsId} />,
+          })),
           { id: "protokoll", icon: ListMagnifyingGlassIcon, label: t.tabs.protokoll, zaehler: lauf.protokoll.length, inhalt: () => <Protokoll lauf={lauf} person={person} /> },
         ]}
       />

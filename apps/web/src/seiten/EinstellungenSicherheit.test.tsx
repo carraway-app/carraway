@@ -1,4 +1,4 @@
-import { waitFor, within, fireEvent } from "@testing-library/react";
+import { waitFor, within, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { fehler, rendereApp, spieleApi, letzteRegion } from "../test/hilfen";
@@ -22,7 +22,10 @@ describe("Einstellungen: Reiter Sicherheit", () => {
     const uebersichtKarte = within(await letzteRegion("Übersicht"));
     expect(await uebersichtKarte.findByText("7 Codes übrig")).toBeTruthy();
     expect(uebersichtKarte.getByText("Aktiv")).toBeTruthy();
-    const tabelle = within(await letzteRegion("Aktive Anmeldungen"));
+    const karte = within(await screen.findByRole("region", { name: "Aktive Anmeldungen" }));
+    expect(karte.getByRole("heading", { level: 2, name: "Aktive Anmeldungen" })).toBeTruthy();
+    const tabelle = within(await karte.findByRole("region", { name: "Liste der aktiven Anmeldungen" }));
+    expect(tabelle.getByRole("table")).toBeTruthy();
     expect(await tabelle.findByText(/Safari auf macOS/)).toBeTruthy();
     expect(tabelle.getByText(/Chrome auf Windows/)).toBeTruthy();
     expect(tabelle.getByText("Diese Anmeldung")).toBeTruthy();
@@ -34,7 +37,7 @@ describe("Einstellungen: Reiter Sicherheit", () => {
     const nutzer = userEvent.setup();
     const api = spieleApi({ ...grundlage, [`DELETE ${SITZUNGEN}/${sitzungen[1]!.id}`]: { status: 204, koerper: null } });
     rendereApp("/settings/mailbox?tab=security");
-    const karte = within(await letzteRegion("Aktive Anmeldungen"));
+    const karte = within(await screen.findByRole("region", { name: "Aktive Anmeldungen" }));
     await nutzer.click(await karte.findByRole("button", { name: "Anmeldung beenden: Chrome auf Windows" }));
     expect(api.anfragen("DELETE", `${SITZUNGEN}/${sitzungen[1]!.id}`)).toHaveLength(0);
     await nutzer.click(karte.getByRole("button", { name: "Anmeldung beenden: Chrome auf Windows" }));
@@ -130,6 +133,37 @@ describe("Einstellungen: Reiter Sicherheit", () => {
     expect(karte.queryByText(/aktuelles Passwort/i)).toBeNull();
     expect(karte.queryByLabelText("Aktuelles Passwort")).toBeNull();
     await nutzer.click(karte.getByRole("button", { name: "Weiter" }));
+    expect(await karte.findByText(hinweis)).toBeTruthy();
+  });
+
+  it("Wiederherstellungscodes erneuern: mit Passwort bleibt der Hinweis zum Passwort", async () => {
+    const nutzer = userEvent.setup();
+    spieleApi(grundlage);
+    rendereApp("/settings/mailbox?tab=security");
+    const karte = within(await letzteRegion("Zweiter Faktor"));
+    await nutzer.click(await karte.findByRole("button", { name: "Wiederherstellungscodes erneuern" }));
+    expect(karte.getByText(/Zur Bestätigung ist das aktuelle Passwort nötig/)).toBeTruthy();
+    expect(karte.getByLabelText("Aktuelles Passwort")).toBeTruthy();
+  });
+
+  it.each([
+    ["de", "Wiederherstellungscodes erneuern", "Neue Codes erzeugen", "Zweiter Faktor", /melden Sie sich über Ihren Anmeldeanbieter an oder bestätigen Sie Ihre Anmeldung mit einem Code/, "Bitte melden Sie sich erneut über Ihren Anmeldeanbieter an oder bestätigen Sie Ihre Anmeldung mit einem Code Ihres bisherigen zweiten Faktors.", /aktuelle Passwort/i],
+    ["en", "Renew recovery codes", "Create new codes", "Second factor", /sign in through your provider or use a code from your current second factor/, "Please sign in again through your provider or confirm your sign-in with a code from your current second factor.", /current password/i],
+  ] as const)("Wiederherstellungscodes erneuern ohne Passwort (%s): Einleitung und Hinweis ohne Passwort", async (sprache, aktion, absenden, region, einleitung, hinweis, passwortText) => {
+    localStorage.setItem("carraway.sprache", sprache);
+    const nutzer = userEvent.setup();
+    spieleApi({
+      ...grundlage,
+      [SICHERHEIT]: { koerper: { ...uebersicht, passwortVorhanden: false, passwortGeaendertAm: null, anbieter: ["google"] } },
+      "POST /api/v1/account/recovery-codes": fehler(403, "reauthentication_required"),
+    });
+    rendereApp("/settings/mailbox?tab=security");
+    const karte = within(await letzteRegion(region));
+    await nutzer.click(await karte.findByRole("button", { name: aktion }));
+    expect(karte.getByText(einleitung)).toBeTruthy();
+    expect(karte.queryByText(passwortText)).toBeNull();
+    expect(karte.queryByLabelText(/Aktuelles Passwort|Current password/)).toBeNull();
+    await nutzer.click(karte.getByRole("button", { name: absenden }));
     expect(await karte.findByText(hinweis)).toBeTruthy();
   });
 

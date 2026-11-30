@@ -51,6 +51,7 @@ export const crmBereichEn: typeof crmBereichDe = {
     spaltenbreite: (name: string) => `Change column width: ${name}`,
     importieren: "Import",
     exportCsv: "Export as CSV",
+    schnellaktionen: "Quick actions",
     schnellaktionenFuer: (name: string) => `Quick actions: ${name}`,
     mailAn: (name: string) => `E-mail ${name}`,
     mailKopieren: (name: string) => `Copy e-mail address: ${name}`,

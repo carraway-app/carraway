@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { beobachtePopup, positionierePopup } from "@carraway/ui";
 import type { Feld } from "../../api/crm";
 import { useT } from "../../i18n";
 import { BenutzerSuche, DatensatzSuche } from "./Sucheingabe";
@@ -24,7 +25,6 @@ export function ZellenAuswahl({ feld, beschriftung, anzeige, hatWert, onFertig }
   const t = useT();
   const anker = useRef<HTMLSpanElement>(null);
   const flaeche = useRef<HTMLDivElement>(null);
-  const [lage, setLage] = useState<{ top: number; left: number } | null>(null);
   const fertig = useRef(false);
   const beende = (wert: string | null | undefined) => {
     if (fertig.current) return;
@@ -34,20 +34,14 @@ export function ZellenAuswahl({ feld, beschriftung, anzeige, hatWert, onFertig }
 
   // Die Fläche folgt der Zelle, wenn die Tabelle oder die Seite scrollt; verschwindet die Zelle aus dem Bild, schließt sie.
   useLayoutEffect(() => {
-    const messe = () => {
-      const r = anker.current?.getBoundingClientRect();
-      if (!r) return;
+    const el = anker.current;
+    const popup = flaeche.current;
+    if (!el || !popup) return;
+    return beobachtePopup(el, popup, () => {
+      const r = el.getBoundingClientRect();
       if (r.bottom < 0 || r.top > window.innerHeight) return beende(undefined);
-      const breite = 280;
-      setLage({ top: r.bottom + 2, left: Math.max(8, Math.min(r.left, window.innerWidth - breite - 8)) });
-    };
-    messe();
-    window.addEventListener("resize", messe);
-    window.addEventListener("scroll", messe, true);
-    return () => {
-      window.removeEventListener("resize", messe);
-      window.removeEventListener("scroll", messe, true);
-    };
+      positionierePopup(el, popup);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -67,18 +61,16 @@ export function ZellenAuswahl({ feld, beschriftung, anzeige, hatWert, onFertig }
       <span ref={anker} className="app-zellenanker">
         {anzeige || t.gemeinsam.keinWert}
       </span>
-      {lage
-        ? createPortal(
-            <div ref={flaeche} role="group" aria-label={beschriftung} className="app-zellenpopover" style={{ top: lage.top, left: lage.left }}>
-              {feld.typ === "benutzer" ? (
-                <BenutzerSuche onWaehlen={wahl} onAbbrechen={() => beende(undefined)} extras={extras} />
-              ) : (
-                <DatensatzSuche ziel={feld.ziel ?? "organisation"} onWaehlen={wahl} onAbbrechen={() => beende(undefined)} extras={extras} />
-              )}
-            </div>,
-            document.body,
-          )
-        : null}
+      {createPortal(
+        <div ref={flaeche} role="group" aria-label={beschriftung} className="app-zellenpopover">
+          {feld.typ === "benutzer" ? (
+            <BenutzerSuche onWaehlen={wahl} onAbbrechen={() => beende(undefined)} extras={extras} />
+          ) : (
+            <DatensatzSuche ziel={feld.ziel ?? "organisation"} onWaehlen={wahl} onAbbrechen={() => beende(undefined)} extras={extras} />
+          )}
+        </div>,
+        document.body,
+      )}
     </>
   );
 }

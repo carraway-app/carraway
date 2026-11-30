@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Hinweis, Segment, Seitenpanel, Status, Tabelle, formatDatum, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
+import { Formulargruppe, Auswahl, Button, Feld, Hinweis, Segment, Seitenpanel, Status, Tabelle, formatDatum, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
 import { fondsListe, kapitaltabelle, uebertragungen, type KapitalZeile, type Uebertragung } from "../api/abfragen";
 import { heuteIso } from "../api/datum";
 import { useUebertragungAnlegen, useUebertragungStorno, type NeueUebertragung } from "../api/mutationen";
@@ -68,9 +68,9 @@ export function UebertragungenAbschnitt({ beteiligungId, organisationId, fondsId
   const aktionen = (x: Uebertragung): MenueEintrag[] => (x.reversedAt ? [] : [{ id: "storno", label: u.stornierenFuer(formatDatum(x.date, sprache), formatAnzahl(x.shares, sprache)), onClick: () => setDialog({ art: "storno", zeile: x }) }]);
   return (
     <>
-      <section className="app-karte" aria-labelledby="uebertragungen-titel">
+      <section className="app-karte">
         <div className="app-karte__kopf">
-          <h2 id="uebertragungen-titel" className="cw-t-untertitel app-karte__titel">
+          <h2 className="cw-t-untertitel app-karte__titel">
             {u.titel}
           </h2>
           {darfSchreiben ? <Button onClick={() => setDialog({ art: "neu" })}>{u.erfassen}</Button> : null}
@@ -151,7 +151,7 @@ function UebertragungDialog({ beteiligungId, organisationId, onSchliessen }: { b
             ))}
           </Auswahl>
         )}
-        <fieldset className="app-gruppe">
+        <Formulargruppe className="app-gruppe">
           <legend className="cw-feld__label">{f.kaeufer}</legend>
           <Segment<"fonds" | "investor">
             aria-label={f.kaeufer}
@@ -174,7 +174,7 @@ function UebertragungDialog({ beteiligungId, organisationId, onSchliessen }: { b
           ) : (
             <VehikelAuswahl label={f.investor} gewaehlt={investor} onWaehlen={setInvestor} ausser={organisationId} fehler={fehler("buyerVehicleId") ?? fehler("buyerOrganizationId")} />
           )}
-        </fieldset>
+        </Formulargruppe>
         <BetragFeld label={f.anzahl} inputMode="numeric" {...feld("shares", fehler("shares"))} />
         <BetragFeld label={f.preis} hilfe={f.preisHilfe} {...feld("preis", fehler("pricePerShare"))} />
         <BetragFeld label={f.kaufpreisFonds} hilfe={f.kaufpreisFondsHilfe} {...feld("kaufpreisFonds", fehler("purchasePriceFundCurrency"))} />

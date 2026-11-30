@@ -133,10 +133,16 @@ export const mailEn: typeof mailDe = {
   },
   versand: {
     titel: "Mail delivery",
-    beschreibung: "Set-up of outgoing mail for this installation (status only, never secrets) and the outbox without contents.",
+    beschreibung: "Set up the sender and mail server for your organisation.",
+    form: { titel: "Tenant mail server", port: "Port", benutzer: "Username", passwort: "Password", name: "Sender name", speichern: "Save mail settings", gespeichert: "Mail settings saved.", behalten: "Leave blank to keep the current password for this server and username." },
+    rechtliches: { titel: "Email footer", beschreibung: "Links to your legal notice and privacy policy appear in the footer of your organisation's emails. Only your own entries apply; leaving a field empty leaves the line out.", impressum: "Legal notice (address)", datenschutz: "Privacy policy (address)", zeile: "Line about the organisation", httpsHinweis: "Addresses starting with https:// only.", speichern: "Save footer", gespeichert: "Footer saved." },
+    fehlt: "Tenant mail is not set up. Ask an administrator to set up a mail server under Administration → Mail.",
+    einrichten: "Set up mail", linkWeitergeben: "Share invitation link", linkHilfe: "Copy this one-time link and give it to the invited person through a confidential channel.",
+    rueckfall: "The deployment mail server is available for tenant mail.",
+    versandfehler: { SMTP_ZIEL_VERBOTEN: "This server address is blocked. Use a public mail server or ask the operator to allow your private relay.", SMTP_ZIEL_NICHT_AUFLOESBAR: "The server name could not be resolved.", SMTP_ETIMEDOUT: "The mail server did not respond in time.", SMTP_EAUTH: "The mail server rejected the credentials.", SMTP_EENVELOPE: "The mail server rejected the sender or recipient address.", SMTP_ECONNECTION: "The connection to the mail server failed.", SMTP_ESOCKET: "The connection to the mail server failed." } as Record<string, string>,
     status: {
       titel: "Status",
-      aus: "Outgoing mail is not set up. An administrator sets SMTP_HOST and the related values in the environment.",
+      aus: "No tenant mail server has been set up.",
       host: "Server",
       absender: "Sender",
       tls: "Encryption",

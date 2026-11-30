@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import type { MailKonfiguration } from "./konfiguration";
+import { STANDARD_ANZEIGENAME } from "./rahmen";
 
 /**
  * Versand über einen austauschbaren `Mailer`. Der SMTP-Adapter nutzt nodemailer; Tests und die Demo-Umgebung ohne SMTP nutzen den `FakeMailer`.
@@ -29,12 +30,13 @@ export interface Mailer {
 
 export class SmtpMailer implements Mailer {
   readonly #transport;
-  readonly #von: string;
+  readonly #von: { name: string; address: string };
 
-  constructor(k: MailKonfiguration) {
-    this.#von = k.absender;
+  constructor(k: MailKonfiguration, ziel = k.host) {
+    this.#von = { name: k.absenderName || STANDARD_ANZEIGENAME, address: k.absender };
     this.#transport = nodemailer.createTransport({
-      host: k.host,
+      host: ziel,
+      tls: { servername: k.host },
       port: k.port,
       secure: k.tls === "tls",
       requireTLS: k.tls === "starttls",
@@ -50,7 +52,7 @@ export class SmtpMailer implements Mailer {
 
   async senden(n: Nachricht): Promise<void> {
     try {
-      await this.#transport.sendMail({ from: this.#von, to: n.an, subject: n.betreff, text: n.text, html: n.html, headers: { "Auto-Submitted": "auto-generated" } });
+      await this.#transport.sendMail({ from: this.#von, replyTo: this.#von, to: n.an, subject: n.betreff, text: n.text, html: n.html, headers: { "Auto-Submitted": "auto-generated" } });
     } catch (fehler) {
       const antwortCode = (fehler as { responseCode?: number }).responseCode;
       const code = (fehler as { code?: string }).code;

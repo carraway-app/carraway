@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Hinweis, Tabelle, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Button, Hinweis, Tabelle, type TabelleSpalte } from "@carraway/ui";
 import { useOrganisationenVorschau, useOrganisationenZusammenfuehren, usePersonenVorschau, usePersonenZusammenfuehren } from "../api/mutationen";
 import { useT } from "../i18n";
 import { Seitenpanel } from "@carraway/ui";
@@ -79,7 +79,7 @@ export function ZusammenfuehrenDialog({ art, id, name, vorschlaege, onSchliessen
           <span className="app-knoepfe">
             {(["ziel", "quelle"] as const).map((seite) => (
               <label key={seite} className="app-haken">
-                <input
+                <Kontrollfeld
                   type="radio"
                   name={`wahl-${f.feld}`}
                   checked={gilt(f) === seite}

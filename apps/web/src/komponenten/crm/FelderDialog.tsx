@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld as Eingabe, PlusIcon, Seitenpanel, TrashIcon } from "@carraway/ui";
+import { Formulargruppe, Auswahl, Button, Feld as Eingabe, PlusIcon, Seitenpanel, TrashIcon } from "@carraway/ui";
 import { zusatzDefinitionen, alsCrmFeld, PORTFOLIO_OBJEKTE, type PortfolioObjekt } from "../../api/zusatzfelder";
 import { crmFelder, useFeldAendern, useFeldAnlegen, useFeldArchivieren, type Feld, type FeldTyp, type Objekt, type Option } from "../../api/crm";
 import { FehlerHinweis } from "../FehlerHinweis";
@@ -123,7 +123,7 @@ export function FelderDialog({ objekt, listeId, onSchliessen }: { objekt: Objekt
           ) : null}
           {entwurf.typ === "betrag" ? <WaehrungAuswahl label={t.crm.feldWaehrung} value={entwurf.waehrung} disabled={entwurf.id !== null} onChange={(e) => setEntwurf({ ...entwurf, waehrung: e.target.value })} /> : null}
           {entwurf.typ === "auswahl" || entwurf.typ === "mehrfachauswahl" ? (
-            <fieldset className="app-gruppe">
+            <Formulargruppe className="app-gruppe">
               <legend className="cw-t-beschriftung">{t.crm.feldOptionen}</legend>
               {entwurf.optionen.map((o, i) => (
                 <div key={i} className="app-optionszeile">
@@ -147,7 +147,7 @@ export function FelderDialog({ objekt, listeId, onSchliessen }: { objekt: Objekt
               <Button variante="sekundaer" icon={<PlusIcon />} onClick={() => setEntwurf({ ...entwurf, optionen: [...entwurf.optionen, { schluessel: "", label: "", farbe: FARBEN[entwurf.optionen.length % FARBEN.length]! }] })}>
                 {t.crm.optionHinzufuegen}
               </Button>
-            </fieldset>
+            </Formulargruppe>
           ) : null}
           <div className="app-fed__fuss">
             <Button type="submit" disabled={anlegen.isPending || aendern.isPending}>

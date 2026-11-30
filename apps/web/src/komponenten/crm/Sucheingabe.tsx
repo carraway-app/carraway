@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { OHNE_PASSWORTMANAGER } from "@carraway/ui";
+import { OHNE_PASSWORTMANAGER, Trefferliste, trefferoptionId } from "@carraway/ui";
 import { suche } from "../../api/abfragen";
 import { crmZustaendige, type Objekt } from "../../api/crm";
 import { useT } from "../../i18n";
@@ -40,11 +40,12 @@ export function Sucheingabe({ label, treffer, laedt, leerText, onSuche, onWaehle
   const [aktiv, setAktiv] = useState(0);
   const eingabe = useRef<HTMLInputElement>(null);
   const alle = [...treffer.map((x) => ({ ...x, wahl: () => onWaehlen(x) })), ...extras.map((x) => ({ id: x.id, label: x.label, info: undefined, wahl: x.onWaehlen }))];
-  const optionId = (i: number) => `${basis}-o${i}`;
+  const listeId = `${basis}-liste`;
   const markiert = Math.min(aktiv, Math.max(0, alle.length - 1));
 
   function taste(e: KeyboardEvent) {
-    if (e.key === "ArrowDown") setAktiv(Math.min(alle.length - 1, markiert + 1));
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "ArrowDown") setAktiv(Math.min(Math.max(0, alle.length - 1), markiert + 1));
     else if (e.key === "ArrowUp") setAktiv(Math.max(0, markiert - 1));
     else if (e.key === "Home" && e.ctrlKey) setAktiv(0);
     else if (e.key === "End" && e.ctrlKey) setAktiv(Math.max(0, alle.length - 1));
@@ -66,8 +67,8 @@ export function Sucheingabe({ label, treffer, laedt, leerText, onSuche, onWaehle
         aria-label={label}
         placeholder={label}
         aria-expanded={alle.length > 0}
-        aria-controls={`${basis}-liste`}
-        aria-activedescendant={alle.length > 0 ? optionId(markiert) : undefined}
+        aria-controls={listeId}
+        aria-activedescendant={alle.length > 0 ? trefferoptionId(listeId, markiert) : undefined}
         aria-autocomplete="list"
         {...OHNE_PASSWORTMANAGER}
         autoFocus={autoFokus}
@@ -79,31 +80,15 @@ export function Sucheingabe({ label, treffer, laedt, leerText, onSuche, onWaehle
         }}
         onKeyDown={taste}
       />
-      <ul id={`${basis}-liste`} role="listbox" aria-label={label} className="app-sucheingabe__liste">
-        {alle.map((x, i) => (
-          <li
-            key={x.id}
-            id={optionId(i)}
-            role="option"
-            aria-selected={i === markiert}
-            className="app-sucheingabe__treffer"
-            data-aktiv={i === markiert || undefined}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => x.wahl()}
-          >
-            <span>{x.label}</span>
-            {x.info ? <span className="app-dubletten__info">{x.info}</span> : null}
-          </li>
-        ))}
-      </ul>
+      <Trefferliste
+        id={listeId}
+        label={label}
+        optionen={alle}
+        aktiv={alle.length ? markiert : undefined}
+        laedt={laedt}
+        leerText={leerText}
+      />
       {gewaehlt ? <p className="app-leer-text">{gewaehlt}</p> : null}
-      {laedt ? (
-        <p className="app-leer-text" role="status">
-          …
-        </p>
-      ) : leerText && alle.length === 0 ? (
-        <p className="app-leer-text">{leerText}</p>
-      ) : null}
     </div>
   );
 }

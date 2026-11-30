@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Feld, Hinweis } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, Auswahl, Feld, Hinweis } from "@carraway/ui";
 import { zusatzDefinitionen, type PortfolioObjekt, type ZusatzDefinition } from "../api/zusatzfelder";
 import { useT } from "../i18n";
 import { normalisiereZahl } from "./crm/Zelle";
@@ -45,7 +45,7 @@ export function FelderEingabe({ objekt, onChange }: { objekt: PortfolioObjekt; o
     onChange(felderFuerApi(felder, neu));
   };
   return (
-    <fieldset className="app-gruppe app-felderformular">
+    <Formulargruppe className="app-gruppe app-felderformular">
       <legend className="cw-t-beschriftung">{z.formular}</legend>
       <Hinweis>{z.formularHinweis}</Hinweis>
       {felder.map((d) => {
@@ -63,23 +63,23 @@ export function FelderEingabe({ objekt, onChange }: { objekt: PortfolioObjekt; o
           );
         if (d.typ === "mehrfachauswahl")
           return (
-            <fieldset key={d.id} className="app-zellenmehrfach app-zellenmehrfach--formular">
+            <Formulargruppe key={d.id} className="app-zellenmehrfach app-zellenmehrfach--formular">
               <legend className="cw-t-beschriftung">{d.name}</legend>
               {(d.optionen.optionen ?? []).map((o) => {
                 const gewaehlt = Array.isArray(wert) ? wert : [];
                 return (
                   <label key={o.schluessel}>
-                    <input type="checkbox" checked={gewaehlt.includes(o.schluessel)} onChange={(e) => setze(d.id, e.target.checked ? [...gewaehlt, o.schluessel] : gewaehlt.filter((x) => x !== o.schluessel))} />
+                    <Kontrollfeld checked={gewaehlt.includes(o.schluessel)} onChange={(e) => setze(d.id, e.target.checked ? [...gewaehlt, o.schluessel] : gewaehlt.filter((x) => x !== o.schluessel))} />
                     {o.label}
                   </label>
                 );
               })}
-            </fieldset>
+            </Formulargruppe>
           );
         if (d.typ === "kontrollkaestchen")
           return (
             <label key={d.id} className="app-kontrollkaestchen">
-              <input type="checkbox" checked={wert === true} onChange={(e) => setze(d.id, e.target.checked)} />
+              <Kontrollfeld checked={wert === true} onChange={(e) => setze(d.id, e.target.checked)} />
               {d.name}
             </label>
           );
@@ -90,6 +90,6 @@ export function FelderEingabe({ objekt, onChange }: { objekt: PortfolioObjekt; o
         const art = d.typ === "email" ? "email" : d.typ === "url" ? "url" : d.typ === "telefon" ? "tel" : "text";
         return <Feld key={d.id} label={d.name} type={art} value={typeof wert === "string" ? wert : ""} onChange={(e) => setze(d.id, e.target.value)} />;
       })}
-    </fieldset>
+    </Formulargruppe>
   );
 }

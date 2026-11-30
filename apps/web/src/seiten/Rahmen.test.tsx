@@ -1,13 +1,34 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { BERICHT_ID, FONDS_ID, ICH_ID, ZL_ID, alsRolle, beteiligungDaten, fondsDaten, ichDaten, rendereApp, spieleApi, uebersichtDaten, waehleFonds } from "../test/hilfen";
+import { BERICHT_ID, BET_ID, DEAL_ID, FONDS_ID, ICH_ID, ORG_A, ZL_ID, alsRolle, beteiligungDaten, fondsDaten, ichDaten, rendereApp, spieleApi, uebersichtDaten, waehleFonds } from "../test/hilfen";
 
 const url = `/funds/${FONDS_ID}`;
 const NAV_SCHLUESSEL = `carraway.nav.${ICH_ID}`;
 
 /** Rahmen der Anwendung (Etappe 19): Seitenleiste mit Gruppen, Schmal-Modus, Konto unten links, Pfad in der Kopfzeile. */
 describe("Rahmen: Seitenleiste", () => {
+  it.each([
+    ["/administration", "Benutzer und Rechte", "Users"],
+    [`/deals/${DEAL_ID}`, "Übersicht", "House"],
+    [`/investments/${BET_ID}`, "Übersicht", "House"],
+    [`/organizations/${ORG_A}`, "Kontakte", "Users"],
+    ["/people/p1", "Unternehmen", "Buildings"],
+  ])("zeigt in %s Symbole an allen Zielen und Chevrons an Gruppenköpfen", async (pfad, name, glyph) => {
+    spieleApi({
+      "/api/v1/personen/p1": { koerper: { id: "p1", vorname: "Anna", nachname: "Berger", email: "anna@beispiel.example", funktion: null, organisation: null, zusammengefuehrtIn: null, rollen: [], letzteAktivitaet: null } },
+    });
+    rendereApp(pfad);
+    await waitFor(() => expect(screen.getByRole("complementary", { name: "Seitenleiste" }).getAttribute("data-kontext")).toBe("objekt"));
+    const nav = within(screen.getByRole("navigation", { name: "Hauptnavigation" }));
+    const links = nav.getAllByRole("link");
+    expect(links.every((link) => link.querySelector('svg[data-glyph]:not([data-glyph^="Caret"])[aria-hidden="true"]'))).toBe(true);
+    expect(nav.getByRole("link", { name: new RegExp(`^${name}(?:\\s*\\d+)?$`), current: "page" }).querySelector(`svg[data-glyph="${glyph}"]`)).toBeTruthy();
+    for (const kopf of nav.queryAllByRole("button", { expanded: true })) {
+      expect(kopf.querySelector('svg[data-glyph="CaretDown"]')).toBeTruthy();
+    }
+  });
+
   it("wechselt in den Fondskontext: Rückweg, Fonds mit Umschalter, Orte des Fonds mit Zeichen", async () => {
     spieleApi();
     rendereApp(url);
@@ -284,6 +305,29 @@ describe("Rahmen: Bereiche des Fonds in der Seitenleiste", () => {
 });
 
 describe("Rahmen: schmale Fenster", () => {
+  it("nennt nach dem Wechsel zu Investoren oder Buchhaltung den vollständigen Ort in der Kopfzeile", async () => {
+    spieleApi();
+    const nutzer = userEvent.setup();
+    rendereApp(url);
+    const menue = await screen.findByRole("button", { name: "Menü öffnen" });
+    const pfad = within(await screen.findByRole("navigation", { name: "Pfad" }));
+
+    for (const ort of ["Investoren", "Buchhaltung"]) {
+      menue.focus();
+      await nutzer.keyboard("{Enter}");
+      const navigation = within(screen.getByRole("navigation", { name: "Hauptnavigation" }));
+      const link = navigation.getByRole("link", { name: ort });
+      link.focus();
+      await nutzer.keyboard("{Enter}");
+      await waitFor(() => {
+        const aktuell = pfad.getByRole("listitem", { current: "page" });
+        expect(aktuell.textContent).toBe(ort);
+        expect(aktuell.getAttribute("title")).toBe(ort);
+        expect(menue.getAttribute("aria-expanded")).toBe("false");
+      });
+    }
+  });
+
   it("die Seitenleiste ist ein Menü: Knopf in der Kopfzeile öffnet und schließt sie, Escape schließt", async () => {
     spieleApi();
     const nutzer = userEvent.setup();

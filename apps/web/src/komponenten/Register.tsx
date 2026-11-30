@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Auswahl, Button, Feld, Hinweis, Markdown, Status, Tabelle, Textbereich, formatBetrag, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Feld, Hinweis, Markdown, Status, Tabelle, Textbereich, formatBetrag, formatDatum, type TabelleSpalte } from "@carraway/ui";
 import {
   registerHinweise,
   registerMeldungen,
@@ -241,7 +241,7 @@ export function RegisterAbschnitt({ organisationId }: { organisationId: string }
 
       <h3 className="app-gruppen-titel">{r.beobachtung.titel}</h3>
       <label className="app-schalter">
-        <input type="checkbox" checked={data.beobachtung.aktiv} disabled={!darf("verwalter") || beobachtung.isPending} onChange={(e) => beobachtung.mutate(e.target.checked)} />
+        <Kontrollfeld checked={data.beobachtung.aktiv} disabled={!darf("verwalter") || beobachtung.isPending} onChange={(e) => beobachtung.mutate(e.target.checked)} />
         <span>{r.beobachtung.label}</span>
       </label>
       <p className="app-leer-text">{r.beobachtung.erklaerung}</p>

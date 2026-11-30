@@ -13,7 +13,7 @@ describe("Globale Suchpalette", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Suche" }));
     const feld = dialog.getByRole<HTMLInputElement>("searchbox", { name: "Suchbegriff" });
     expect(document.activeElement).toBe(feld);
-    expect(dialog.getByRole("button", { name: "Heute: Aufgaben und Termine" })).toBeTruthy();
+    await dialog.findByRole("button", { name: "Heute: Aufgaben und Termine" });
 
     await nutzer.keyboard("z");
     expect(dialog.queryByRole("button", { name: "Heute: Aufgaben und Termine" })).toBeNull();
@@ -84,7 +84,7 @@ describe("Globale Suchpalette", () => {
     await nutzer.click(await screen.findByRole("button", { name: /^Suchen/ }));
     const dialog = within(await screen.findByRole("dialog", { name: "Suche" }));
     const feld = dialog.getByRole<HTMLInputElement>("searchbox");
-    const status = dialog.getByRole("status");
+    const status = await dialog.findByRole("status");
     await nutzer.type(feld, "q");
     expect(status.textContent).toContain("mindestens zwei Zeichen");
     await nutzer.type(feld, "xx");
@@ -102,9 +102,9 @@ describe("Globale Suchpalette", () => {
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: /^Suchen/ }));
     const dialog = within(await screen.findByRole("dialog", { name: "Suche" }));
+    await dialog.findByRole("button", { name: "Dealflow & CRM · Kontakte" });
     expect(dialog.queryByRole("button", { name: /^Kontakte importieren/ })).toBeNull();
     expect(dialog.queryByRole("button", { name: "Neues Unternehmen anlegen" })).toBeNull();
-    expect(dialog.getByRole("button", { name: "Dealflow & CRM · Kontakte" })).toBeTruthy();
   });
 
   it("übergibt den Fokus an ein Zielformular und schließt bei Escape nur die obere Ebene", async () => {

@@ -388,6 +388,8 @@ export type Fehlercode =
   | "reporting_value_not_found"
   | "reporting_finding_not_found"
   // Mail und Kalender (Etappe 17)
+  | "mail_tls_required"
+  | "mail_credentials_required"
   | "mail_not_configured"
   | "mail_address_invalid"
   | "mail_recipient_invalid"

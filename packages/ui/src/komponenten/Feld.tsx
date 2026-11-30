@@ -5,6 +5,9 @@ import { OHNE_PASSWORTMANAGER } from "./ohnePasswortmanager";
 export interface FeldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "children"> {
   label: ReactNode;
   hilfe?: ReactNode;
+  /** Ergänzende Anzeige oder Aktion neben der Beschriftung. */
+  zusatz?: ReactNode;
+  einheit?: string;
   /** Fehlermeldung; ersetzt den Hilfetext und markiert das Feld als ungültig. */
   fehler?: ReactNode;
   /** Zahlenfeld in Mono mit festen Ziffernbreiten. */
@@ -23,25 +26,34 @@ export interface FeldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "
   zugang?: boolean;
 }
 
-export function Feld({ label, hilfe, fehler, zahl, labelVersteckt, kompakt, breit, zugang, id, className, ...rest }: FeldProps) {
+export function Feld({ label, hilfe, zusatz, einheit, fehler, zahl, labelVersteckt, kompakt, breit, zugang, id, className, ...rest }: FeldProps) {
   const erzeugt = useId();
   const feldId = id ?? erzeugt;
   const meldung = fehler ?? hilfe;
   const meldungId = `${feldId}-meldung`;
   const ungueltig = fehler !== undefined && fehler !== null && fehler !== false;
-  return (
-    <div className={klassen("cw-feld", ungueltig && "cw-feld--fehler", kompakt && "cw-feld--kompakt", breit && "cw-feld--breit", className)}>
-      <label className={klassen("cw-feld__label", labelVersteckt && "cw-nur-lesen")} htmlFor={feldId}>
+  const beschriftung = (
+    <label className={klassen("cw-feld__label", labelVersteckt && "cw-nur-lesen")} htmlFor={feldId}>
         {label}
       </label>
-      <input
+  );
+  const eingabe = (
+    <input
         {...(zugang ? {} : OHNE_PASSWORTMANAGER)}
         {...rest}
         id={feldId}
         className={klassen("cw-feld__eingabe", zahl && "cw-feld__eingabe--zahl")}
         aria-invalid={ungueltig || undefined}
-        aria-describedby={meldung ? meldungId : undefined}
+        aria-describedby={[einheit && `${feldId}-einheit`, meldung && meldungId].filter(Boolean).join(" ") || undefined}
       />
+  );
+  return (
+    <div className={klassen("cw-feld", ungueltig && "cw-feld--fehler", kompakt && "cw-feld--kompakt", breit && "cw-feld--breit", className)}>
+      {zusatz ? <div className="cw-feld__kopfzeile">{beschriftung}{zusatz}</div> : beschriftung}
+
+      {einheit ? <div className="cw-feld__einheit-position">
+        {eingabe}<span id={`${feldId}-einheit`}>{einheit}</span>
+      </div> : eingabe}
       {meldung ? (
         <div id={meldungId} className="cw-feld__hilfe">
           {meldung}

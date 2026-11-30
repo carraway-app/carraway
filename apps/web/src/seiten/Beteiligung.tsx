@@ -1,9 +1,9 @@
 import { StichtagMenue } from "../komponenten/StichtagMenue";
 import { BelegPanel, useBelegMoeglich } from "../komponenten/BelegKnopf";
-import { lazy, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { lazy, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { AddressBookIcon, Auswahl, BuildingsIcon, ChartPieSliceIcon, Fakten, FileTextIcon, Hinweis, HouseIcon, KanbanIcon, Karte, Kennzahl, KennzahlenReihe, ListIcon, ScalesIcon, Seitenkopf, Seitenpanel, SprungAbschnitt, Sprungmarken, StackIcon, Status, Tabs, formatBetrag, formatDatum, formatMultiple, formatProzent, type StatusVariante, type TabelleSpalte, type MenueEintrag } from "@carraway/ui";
+import { ArrowsClockwiseIcon, Auswahl, BriefcaseIcon, BuildingsIcon, ChartLineUpIcon, ChartPieSliceIcon, CoinsIcon, PercentIcon, UsersIcon, Fakten, FileTextIcon, Hinweis, HouseIcon, Karte, Kennzahl, KennzahlenReihe, ListIcon, ScalesIcon, Seitenkopf, Seitenpanel, SprungAbschnitt, Sprungmarken, StackIcon, Status, Tabs, formatBetrag, formatDatum, formatMultiple, formatProzent, type IconKomponente, type StatusVariante, type TabelleSpalte, type MenueEintrag } from "@carraway/ui";
 import { beteiligungDetail, finanzierungsrunden, fondsUebersicht, type BeteiligungDetail } from "../api/abfragen";
 import { BewertungenAbschnitt } from "../komponenten/BewertungenAbschnitt";
 import { DokumenteAbschnitt } from "../komponenten/DokumenteAbschnitt";
@@ -58,6 +58,7 @@ interface BereichSicht {
   id: string;
   recht?: string;
   label: string;
+  icon?: IconKomponente;
   zaehler?: number | undefined;
   inhalt: () => ReactNode;
 }
@@ -66,7 +67,7 @@ interface BereichSicht {
 interface Ort {
   id: string;
   label: string;
-  icon: ReactNode;
+  icon: ReactElement;
   zaehler?: number | undefined;
   sichten: BereichSicht[];
   /** Sichten untereinander mit Sprungmarken statt als Reiter. */
@@ -316,13 +317,14 @@ export function BeteiligungSeite() {
 
   // Gliederung: sieben Orte in der Seitenleiste; gleichrangige Sichten eines Ortes sind Reiter (eigene Adresse über `unter`),
   // Abschnitte, die man zusammen liest, stehen untereinander mit Sprungmarken. Einträge anderer Bereiche fallen ohne Recht weg (`lib/bereiche.ts`).
-  const zusatz = alleErweiterungen("beteiligungReiter");
+  const zusatz = alleErweiterungen("beteiligungReiter").filter((r) => !r.bereich || darf("betrachter", d.fonds.id, r.bereich));
   const reiterZusatz = (ort: string): BereichSicht[] =>
-    zusatz.filter((r) => r.gruppe === ort).map((r) => ({ id: r.unter ?? r.id, recht: r.id, label: r.label(t), inhalt: () => r.inhalt({ beteiligungId: d.beteiligung.id, organisationId: d.organisation.id, fondsId: d.fonds.id, name: d.organisation.name, lesend }) }));
+    zusatz.filter((r) => r.gruppe === ort).map((r) => ({ id: r.unter ?? r.id, recht: r.id, label: r.label(t), ...(r.icon ? { icon: r.icon } : {}), inhalt: () => r.inhalt({ beteiligungId: d.beteiligung.id, organisationId: d.organisation.id, fondsId: d.fonds.id, name: d.organisation.name, lesend }) }));
   const finanzierung: BereichSicht[] = [
-    { id: "runden", label: t.tabs.finanzierungsrunden, zaehler: rundenAnzahl || undefined, inhalt: () => <RundenAbschnitt organisationId={d.organisation.id} fondsId={d.fonds.id} lesend={lesend} rundeId={suche.rundeId} onRunde={(id) => void navigate({ search: (alt) => ({ ...alt, rundeId: id }) })} onFelder={(r) => setFelderPanel({ objekt: "runde", id: r.id, titel: t.zusatzfelder.felderVon(r.bezeichnung) })} /> },
+    { id: "runden", icon: CoinsIcon, label: t.tabs.finanzierungsrunden, zaehler: rundenAnzahl || undefined, inhalt: () => <RundenAbschnitt organisationId={d.organisation.id} fondsId={d.fonds.id} lesend={lesend} rundeId={suche.rundeId} onRunde={(id) => void navigate({ search: (alt) => ({ ...alt, rundeId: id }) })} onFelder={(r) => setFelderPanel({ objekt: "runde", id: r.id, titel: t.zusatzfelder.felderVon(r.bezeichnung) })} /> },
     {
       id: "instrumente",
+      icon: FileTextIcon,
       label: t.tabs.instrumente,
       zaehler: d.instrumente.length > 1 ? d.instrumente.length : undefined,
       inhalt: () => (
@@ -335,23 +337,24 @@ export function BeteiligungSeite() {
         />
       ),
     },
-    { id: "transaktionen", label: t.tabs.transaktionen, inhalt: transaktionen },
-    ...(haltZinsen ? [{ id: "zinsen", label: t.tabs.zinsen, inhalt: () => <ZinsenAbschnitt beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} stand={stand} schreiben={!lesend && schreiben} /> }] : []),
+    { id: "transaktionen", icon: ArrowsClockwiseIcon, label: t.tabs.transaktionen, inhalt: transaktionen },
+    ...(haltZinsen ? [{ id: "zinsen", icon: PercentIcon, label: t.tabs.zinsen, inhalt: () => <ZinsenAbschnitt beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} stand={stand} schreiben={!lesend && schreiben} /> }] : []),
   ];
   const captable: BereichSicht[] = haltAnteile
     ? [
-        { id: "anteile", label: t.tabs.anteile, inhalt: () => <KapitalAbschnitt beteiligungId={d.beteiligung.id} organisationId={d.organisation.id} fondsId={d.fonds.id} stichtag={d.stichtag} lesend={lesend} /> },
-        { id: "wasserfall", label: t.tabs.exitSzenario, inhalt: () => <ExitSzenario beteiligungId={d.beteiligung.id} postMoney={d.runden.at(-1)?.postMoney ?? null} /> },
+        { id: "anteile", icon: ChartPieSliceIcon, label: t.tabs.anteile, inhalt: () => <KapitalAbschnitt beteiligungId={d.beteiligung.id} organisationId={d.organisation.id} fondsId={d.fonds.id} stichtag={d.stichtag} lesend={lesend} /> },
+        { id: "wasserfall", icon: StackIcon, label: t.tabs.exitSzenario, inhalt: () => <ExitSzenario beteiligungId={d.beteiligung.id} postMoney={d.runden.at(-1)?.postMoney ?? null} /> },
       ]
     : [];
   const bewertung: BereichSicht[] = [
-    { id: "bewertungen", label: t.tabs.bewertungen, inhalt: () => <BewertungenAbschnitt waehrung={d.fonds.waehrung} bewertungId={suche.bewertungId} stand={stand} beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} lesend={lesend} /> },
-    { id: "verlauf", label: t.tabs.bewertungsverlauf, inhalt: () => <Bewertungsverlauf reihe={verlauf} /> },
-    { id: "waehrung", label: t.tabs.waehrung, inhalt: () => <WaehrungsAbschnitt beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} stand={stand} vergleich={suche.vergleich} lesend={lesend} /> },
+    { id: "bewertungen", icon: ScalesIcon, label: t.tabs.bewertungen, inhalt: () => <BewertungenAbschnitt waehrung={d.fonds.waehrung} bewertungId={suche.bewertungId} stand={stand} beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} lesend={lesend} /> },
+    { id: "verlauf", icon: ChartLineUpIcon, label: t.tabs.bewertungsverlauf, inhalt: () => <Bewertungsverlauf reihe={verlauf} /> },
+    ...reiterZusatz("bewertung"),
+    { id: "waehrung", icon: ArrowsClockwiseIcon, label: t.tabs.waehrung, inhalt: () => <WaehrungsAbschnitt beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} stand={stand} vergleich={suche.vergleich} lesend={lesend} /> },
   ];
   const unternehmen: BereichSicht[] = [
-    { id: "werte", label: t.tabs.kennzahlen, inhalt: () => <KennzahlenTab beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} lesend={lesend} /> },
-    { id: "gremien", label: t.tabs.gremien, inhalt: () => <MandateAbschnitt beteiligungId={d.beteiligung.id} schreiben={!lesend && schreiben} /> },
+    { id: "werte", icon: ChartLineUpIcon, label: t.tabs.kennzahlen, inhalt: () => <KennzahlenTab beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} lesend={lesend} /> },
+    { id: "gremien", icon: UsersIcon, label: t.tabs.gremien, inhalt: () => <MandateAbschnitt beteiligungId={d.beteiligung.id} schreiben={!lesend && schreiben} /> },
     ...reiterZusatz("unternehmen"),
   ];
   const stammdaten: BereichSicht[] = [
@@ -367,7 +370,7 @@ export function BeteiligungSeite() {
   const frei = (liste: BereichSicht[]) => liste.filter((x) => erlaubt.has(x.recht ?? x.id));
   const orte: Ort[] = [
     { id: "uebersicht", label: t.tabs.uebersicht, icon: <HouseIcon />, sichten: [{ id: "uebersicht", label: t.tabs.uebersicht, inhalt: uebersicht }] },
-    { id: "finanzierung", label: t.tabs.finanzierung, icon: <StackIcon />, zaehler: rundenAnzahl || undefined, sichten: frei(finanzierung) },
+    { id: "finanzierung", label: t.tabs.finanzierung, icon: <CoinsIcon />, zaehler: rundenAnzahl || undefined, sichten: frei(finanzierung) },
     { id: "kapitaltabelle", label: t.tabs.kapitaltabelle, icon: <ChartPieSliceIcon />, sichten: frei(captable) },
     { id: "bewertung", label: t.tabs.bewertung, icon: <ScalesIcon />, sichten: frei(bewertung) },
     { id: "unternehmen", label: t.tabs.gruppeUnternehmen, icon: <BuildingsIcon />, sichten: frei(unternehmen) },
@@ -407,7 +410,7 @@ export function BeteiligungSeite() {
         aria-label={ort.label}
         aktiv={aktiveSicht?.id ?? ""}
         onWechsel={(x) => setzeOrt(ort.id, x === ort.sichten[0]?.id ? undefined : x)}
-        tabs={ort.sichten.map((x) => ({ id: x.id, label: x.label, zaehler: x.zaehler, inhalt: x.inhalt }))}
+        tabs={ort.sichten.map((x) => ({ id: x.id, label: x.label, ...(x.icon ? { icon: x.icon } : {}), zaehler: x.zaehler, inhalt: x.inhalt }))}
       />
     );
   };
@@ -494,8 +497,8 @@ export function BeteiligungSeite() {
             id: "verknuepft",
             label: t.tabs.verknuepft,
             eintraege: [
-              ...(d.deal ? [{ id: "deal", label: d.deal.titel, icon: <KanbanIcon />, ziel: { to: "/deals/$id", params: { id: d.deal.id } } as never, inhalt: inhaltDesOrtes }] : []),
-              { id: "organisation", label: d.organisation.name, icon: <AddressBookIcon />, ziel: { to: "/organizations/$id", params: { id: d.organisation.id } } as never, inhalt: inhaltDesOrtes },
+              ...(d.deal ? [{ id: "deal", label: d.deal.titel, icon: <BriefcaseIcon />, ziel: { to: "/deals/$id", params: { id: d.deal.id } } as never, inhalt: inhaltDesOrtes }] : []),
+              { id: "organisation", label: d.organisation.name, icon: <BuildingsIcon />, ziel: { to: "/organizations/$id", params: { id: d.organisation.id } } as never, inhalt: inhaltDesOrtes },
             ],
           },
         ]}

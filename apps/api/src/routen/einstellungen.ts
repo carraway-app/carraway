@@ -1,6 +1,7 @@
 import { einmaligeAntwort } from "../idempotenz";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
+import { mandantVerfuegbar } from "../mail/kanaele";
 import { Hono } from "hono";
 import { z } from "zod";
 import { benutzerEinstellung, kalenderToken, type Db } from "@carraway/db";
@@ -31,7 +32,7 @@ export function einstellungenRouten(db: Db) {
     .get("/", async (c) => {
       const { id } = aktuellerAkteur(c);
       const k = c.get("mail");
-      return c.json({ ...(await lade(id)), mailAvailable: Boolean(k?.konfig && k.ring) }, 200);
+      return c.json({ ...(await lade(id)), mailAvailable: await mandantVerfuegbar(db, k) }, 200);
     })
     .put("/", pruefe("json", aendern), async (c) => {
       const { id } = aktuellerAkteur(c);

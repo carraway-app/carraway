@@ -6,7 +6,7 @@ export const verwaltungEn: Texte["verwaltung"] = {
   titel: "Users, permissions and locks",
   bereiche: "Areas of administration",
   reiter: { datenanbieter: "Data providers", integrationen: "CRM integrations", benutzer: "Users", rollen: "Roles per fund", rechte: "Roles and groups", schluessel: "API keys", sperre: "Period lock", kennzahlen: "Key figures", daten: "Export and API", meldewesen: "Reporting", profil: "Manager profile", kurse: "Exchange rates", kontaktabgleich: "Contacts from mailbox", betrieb: "Operations", mail: "Mail delivery" },
-  gruppen: { zugaenge: "Access", vorgaben: "Business rules", betrieb: "Operations" },
+  orte: { benutzerrechte: "Users and permissions", zugangswege: "Access methods", anmeldung: "Sign-in and email", kennzahlen: "Key figures and reporting", kontakte: "Contacts and integrations", stammdaten: "Master data", betrieb: "Operations" },
   fonds: "Fund",
   einladung: {
     zugang: "Set up access",
@@ -57,6 +57,7 @@ export const verwaltungEn: Texte["verwaltung"] = {
     fonds: {
       zeichnungen: {
         titel: "LP subscriptions",
+        tabelle: "LP subscriptions for this fund",
         anlegen: "Set up LP subscriptions",
         zusage: "Commitment",
         anteil: "Share",

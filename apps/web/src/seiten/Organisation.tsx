@@ -7,7 +7,7 @@ import { alle as erweiterungsPunkt } from "../erweiterung";
 import { KontaktHerkunft } from "../komponenten/KontakteAusPostfach";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Button, Hinweis, Seitenkopf, Status, Tabelle, formatBetrag, formatDatum, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
+import { BriefcaseIcon, Button, CalendarCheckIcon, ChartPieSliceIcon, ClockIcon, CoinsIcon, FileTextIcon, HandshakeIcon, Hinweis, LinkSimpleIcon, ListChecksIcon, Seitenkopf, StackIcon, Status, TableIcon, Tabelle, UsersIcon, formatBetrag, formatDatum, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
 import { dublettenSuche, organisationAktivitaeten, organisationDetail, type Organisation } from "../api/abfragen";
 import { AktivitaetDialog, AktivitaetenListe } from "../komponenten/Aktivitaeten";
 import { NaechsteTermine } from "../komponenten/NaechsteTermine";
@@ -40,6 +40,7 @@ const BETEILIGUNG_STATUS: Record<string, StatusVariante> = { aktiv: "freigegeben
 interface Eintrag {
   id: string;
   label: string;
+  icon: React.ReactElement;
   zaehler?: number | undefined;
   inhalt: () => React.ReactNode;
   gruppe: string;
@@ -107,13 +108,14 @@ export function OrganisationSeite() {
 
   const unternehmen = o.art === "unternehmen";
   const alle: Eintrag[] = [
-    { gruppe: "unternehmen", id: "kontakte", tab: "uebersicht", label: t.crm.tabKontakte, zaehler: verbindungen.length, inhalt: () => <Verbindungen seite="organisation" id={o.id} rollen={o.rollen} altePersonen={o.personen} schreiben={schreiben} /> },
-    { gruppe: "unternehmen", id: "beziehungen", tab: "uebersicht", unter: "beziehungen", label: t.crm.tabBeziehungen, zaehler: o.beziehungen.length, inhalt: () => <BeziehungenAbschnitt organisationId={o.id} zeilen={o.beziehungen} /> },
+    { gruppe: "unternehmen", id: "kontakte", tab: "uebersicht", icon: <UsersIcon />, label: t.crm.tabKontakte, zaehler: verbindungen.length, inhalt: () => <Verbindungen seite="organisation" id={o.id} rollen={o.rollen} altePersonen={o.personen} schreiben={schreiben} /> },
+    { gruppe: "unternehmen", id: "beziehungen", tab: "uebersicht", unter: "beziehungen", icon: <HandshakeIcon />, label: t.crm.tabBeziehungen, zaehler: o.beziehungen.length, inhalt: () => <BeziehungenAbschnitt organisationId={o.id} zeilen={o.beziehungen} /> },
     {
       gruppe: "engagement",
       id: "deals",
       tab: "engagement",
       unter: "deals",
+      icon: <BriefcaseIcon />,
       label: t.tabs.deals,
       zaehler: o.deals.length,
       inhalt: () => (
@@ -127,6 +129,7 @@ export function OrganisationSeite() {
       id: "beteiligungen",
       tab: "engagement",
       unter: "beteiligungen",
+      icon: <ChartPieSliceIcon />,
       label: t.tabs.beteiligungen,
       zaehler: o.beteiligungen.length,
       inhalt: () => (
@@ -137,15 +140,16 @@ export function OrganisationSeite() {
     },
     // Vehikel nur bei Investoren (und bei Organisationen, die aus dem Bestand schon Vehikel haben).
     ...(o.art === "investor" || o.vehikelAnzahl > 0
-      ? [{ gruppe: "engagement", id: "vehikel", tab: "engagement", unter: "vehikel", label: t.finanzierungsrunden.vehikel.titel, zaehler: o.vehikelAnzahl, inhalt: () => <VehikelAbschnitt organisationId={o.id} schreiben={schreiben} /> }]
+      ? [{ gruppe: "engagement", id: "vehikel", tab: "engagement", unter: "vehikel", icon: <StackIcon />, label: t.finanzierungsrunden.vehikel.titel, zaehler: o.vehikelAnzahl, inhalt: () => <VehikelAbschnitt organisationId={o.id} schreiben={schreiben} /> }]
       : []),
-    ...(unternehmen ? [{ gruppe: "kapital", id: "runden", tab: "runden", label: t.tabs.runden, inhalt: () => <RundenMitFondswahl organisationId={o.id} /> }] : []),
-    ...(unternehmen && !weg ? [{ gruppe: "kapital", id: "register", tab: "register", label: t.tabs.register, inhalt: () => <><Suspense fallback={null}><CompanyProviders id={o.id} name={o.name} edit={schreiben} targets={o.beteiligungen.filter(b => darf("bearbeiter", b.fonds.id, "kennzahlen")).map(b => ({ id: b.id, label: b.fonds.name + " · " + b.erstinvestment }))} /></Suspense><RegisterAbschnitt organisationId={o.id} /></> }] : []),
+    ...(unternehmen ? [{ gruppe: "kapital", id: "runden", tab: "runden", icon: <CoinsIcon />, label: t.tabs.runden, inhalt: () => <RundenMitFondswahl organisationId={o.id} /> }] : []),
+    ...(unternehmen && !weg ? [{ gruppe: "kapital", id: "register", tab: "register", icon: <TableIcon />, label: t.tabs.register, inhalt: () => <><Suspense fallback={null}><CompanyProviders id={o.id} name={o.name} edit={schreiben} targets={o.beteiligungen.filter(b => darf("bearbeiter", b.fonds.id, "kennzahlen")).map(b => ({ id: b.id, label: b.fonds.name + " · " + b.erstinvestment }))} /></Suspense><RegisterAbschnitt organisationId={o.id} /></> }] : []),
     {
       gruppe: "zusammenarbeit",
       id: "aktivitaeten",
       tab: "aktivitaet",
       unter: "aktivitaeten",
+      icon: <ClockIcon />,
       label: t.tabs.aktivitaeten,
       zaehler: aktivitaeten.length,
       inhalt: () => (
@@ -161,10 +165,10 @@ export function OrganisationSeite() {
         </Abschnitt>
       ),
     },
-    { gruppe: "zusammenarbeit", id: "termine", tab: "aktivitaet", unter: "termine", label: t.tabs.termine, inhalt: () => <NaechsteTermine filter={{ organisationId: o.id }} /> },
-    { gruppe: "zusammenarbeit", id: "aufgaben", tab: "aufgaben", label: t.crm.tabAufgaben, inhalt: () => <AufgabenAbschnitt bezug={{ organisationId: o.id }} /> },
-    { gruppe: "ablage", id: "dokumente", tab: "dokumente", label: t.tabs.dokumente, inhalt: () => <DokumenteAbschnitt zielTyp="organisation" zielId={o.id} fondsId={null} /> },
-    { gruppe: "ablage", id: "verknuepft", tab: "verknuepft", label: t.crm.tabVerknuepft, inhalt: () => <VerknuepftAbschnitt objekt="organisation" id={o.id} /> },
+    { gruppe: "zusammenarbeit", id: "termine", tab: "aktivitaet", unter: "termine", icon: <CalendarCheckIcon />, label: t.tabs.termine, inhalt: () => <NaechsteTermine filter={{ organisationId: o.id }} /> },
+    { gruppe: "zusammenarbeit", id: "aufgaben", tab: "aufgaben", icon: <ListChecksIcon />, label: t.crm.tabAufgaben, inhalt: () => <AufgabenAbschnitt bezug={{ organisationId: o.id }} /> },
+    { gruppe: "ablage", id: "dokumente", tab: "dokumente", icon: <FileTextIcon />, label: t.tabs.dokumente, inhalt: () => <DokumenteAbschnitt zielTyp="organisation" zielId={o.id} fondsId={null} /> },
+    { gruppe: "ablage", id: "verknuepft", tab: "verknuepft", icon: <LinkSimpleIcon />, label: t.crm.tabVerknuepft, inhalt: () => <VerknuepftAbschnitt objekt="organisation" id={o.id} /> },
   ];
   // Abschnitte anderer Bereiche (Deals, Beteiligungen, Runden, Dokumente) erscheinen nur mit dem Bereich (`lib/bereiche.ts`).
   const eintraege = useSichtbar("organisation", alle);

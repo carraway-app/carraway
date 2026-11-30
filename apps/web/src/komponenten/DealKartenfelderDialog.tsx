@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Seitenpanel } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, Button, Seitenpanel } from "@carraway/ui";
 import { crmDatensatz, type Feld, type Zeile } from "../api/crm";
 import { useDealKartenfelderSpeichern } from "../api/dealflow";
 import { useSprache, useT } from "../i18n";
@@ -71,15 +71,14 @@ export function DealKartenfelderDialog({ katalog, aktiv, vorschauId, onSchliesse
       }}>
         <FehlerHinweis fehler={speichern.error} />
         <p>{f.kartenfelderHilfe}</p>
-        <fieldset className="app-dealflow__felder" disabled={speichern.isPending}>
+        <Formulargruppe className="app-dealflow__felder" disabled={speichern.isPending}>
           <legend className="cw-nur-lesen">{f.kartenfelder}</legend>
           {katalog.map((feld) => {
             const id = feld.schluessel;
             const gewaehlt = felder.includes(id);
             return (
               <label key={id} className="app-dealflow__kontrollfeld">
-                <input
-                  type="checkbox"
+                <Kontrollfeld
                   checked={gewaehlt}
                   disabled={!gewaehlt && felder.length >= MAX_KARTENFELDER}
                   onChange={(e) => setFelder(e.target.checked ? [...felder, id] : felder.filter((k) => k !== id))}
@@ -88,7 +87,7 @@ export function DealKartenfelderDialog({ katalog, aktiv, vorschauId, onSchliesse
               </label>
             );
           })}
-        </fieldset>
+        </Formulargruppe>
         {felder.length >= MAX_KARTENFELDER ? <p role="status">{f.kartenfelderGrenze(MAX_KARTENFELDER)}</p> : null}
         <section className="app-dealflow__vorschau" aria-label={f.kartenvorschau}>
           <h3>{f.kartenvorschau}</h3>

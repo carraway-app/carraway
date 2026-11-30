@@ -1,7 +1,7 @@
 import "../seiten/Portfolio.css";
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { Tabs } from "@carraway/ui";
+import { ClockIcon, PercentIcon, StackIcon, Tabs, TrayIcon } from "@carraway/ui";
 import { useT } from "../i18n";
 import { useSichtbar } from "../lib/bereiche";
 import { useRechte } from "../lib/rechte";
@@ -20,8 +20,9 @@ const KERN_TABS: readonly KernTab[] = ["uebersicht", "kennzahlen", "zinsen", "zi
 export function FondsBereiche({ aktiv, fondsId, children }: { aktiv: FondsTab; fondsId: string; children: ReactNode }) {
   const t = useT();
   const router = useRouter();
-  const { ich } = useRechte();
-  const zusatz = alle("fondsReiter");
+  const { ich, darf } = useRechte();
+  const zusatz = alle("fondsReiter").filter((r) => [r.bereich, ...(r.weitereBereiche ?? [])].every((b) => darf("betrachter", fondsId, b))
+    && (!r.einerDerBereiche || r.einerDerBereiche.some((b) => darf("betrachter", fondsId, b))));
   const sichtbar = useSichtbar("fonds", [...KERN_TABS, ...zusatz.map((r) => r.id)].map((id) => ({ id })));
   const erlaubt = sichtbar.some((e) => e.id === aktiv);
   useEffect(() => {
@@ -36,8 +37,8 @@ export function FondsBereiche({ aktiv, fondsId, children }: { aktiv: FondsTab; f
         aktiv={aktiv}
         onWechsel={(id) => void router.navigate({ to: id === "reserven" ? "/funds/$fundId/reserves" : "/funds/$fundId/scenarios", params: { fundId: fondsId } })}
         tabs={[
-          { id: "szenarien", label: t.fondsTabs.szenarien },
-          { id: "reserven", label: t.fondsTabs.reserven },
+          { id: "szenarien", icon: StackIcon, label: t.fondsTabs.szenarien },
+          { id: "reserven", icon: TrayIcon, label: t.fondsTabs.reserven },
         ]}
       >
         {children}
@@ -59,8 +60,8 @@ export function ZinsReiter({ aktiv, fondsId, children }: { aktiv: "zinslaeufe" |
       aktiv={aktiv}
       onWechsel={(id) => void (id === "zinsstand" ? router.navigate({ to: "/funds/$fundId/interest", params: { fundId: fondsId } }) : router.navigate({ to: "/interest-runs", search: { fondsId } }))}
       tabs={[
-        { id: "zinslaeufe", label: t.nav.zinslaeufe },
-        { id: "zinsstand", label: t.nav.zinsstand },
+        { id: "zinslaeufe", icon: ClockIcon, label: t.nav.zinslaeufe },
+        { id: "zinsstand", icon: PercentIcon, label: t.nav.zinsstand },
       ]}
     >
       {children}

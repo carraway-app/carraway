@@ -12,10 +12,16 @@ describe("Kennwerte", () => {
         ]}
       />,
     );
-    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Kapital", "Konditionen"]);
+    expect(screen.getByRole("heading", { level: 2, name: "Kapital" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Konditionen" })).toBeTruthy();
     expect(container.querySelectorAll("dt")).toHaveLength(3);
     expect(container.querySelector(".cw-kennwerte__eintrag--primaer dt")?.textContent).toBe("Buchwert");
     expect(container.querySelector(".cw-kennwerte__eintrag--ruhig .cw-kennwerte__hinweis")?.textContent).toBe("keine");
+  });
+
+  it("verwendet die angegebene Überschriftenebene für Gruppentitel", () => {
+    render(<Kennwerte ebene={3} gruppen={[{ titel: "Konditionen", eintraege: [{ label: "Zins", wert: "6 % fest" }] }]} />);
+    expect(screen.getByRole("heading", { level: 3, name: "Konditionen" })).toBeTruthy();
   });
 
   it("kennt Kompakt und gedämpft", () => {

@@ -30,14 +30,32 @@ export interface NavLeisteProps extends Omit<HTMLAttributes<HTMLElement>, "child
   onGruppe?: (id: string, eingeklappt: boolean) => void;
   /** Schmale Leiste: nur Zeichen, Namen als Tooltip (title) und für Screenreader. */
   schmal?: boolean;
+  /** Lange Namen in der breiten Leiste umbrechen. */
+  zeilenumbruch?: boolean;
 }
 
 /** Gruppierte Navigation mit einklappbaren Gruppen und Zeichen; Gruppen ohne Namen zeigen ihre Einträge ohne Kopf. */
-export function NavLeiste({ gruppen, eingeklappt = [], onGruppe, schmal, className, "aria-label": ariaLabel, ...rest }: NavLeisteProps) {
+export function NavLeiste({ gruppen, eingeklappt = [], onGruppe, schmal, zeilenumbruch, className, onKeyDown, "aria-label": ariaLabel, ...rest }: NavLeisteProps) {
   const t = useUiTexte();
   const basis = useId();
   return (
-    <nav className={klassen("cw-nav", schmal && "cw-nav--schmal", className)} aria-label={ariaLabel ?? t.hauptnavigation} {...rest}>
+    <nav
+      className={klassen("cw-nav", schmal && "cw-nav--schmal", zeilenumbruch && "cw-nav--mehrzeilig", className)}
+      aria-label={ariaLabel ?? t.hauptnavigation}
+      {...rest}
+      onKeyDown={(e) => {
+        onKeyDown?.(e);
+        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
+        const elemente = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("a[href], button"));
+        const aktuell = elemente.indexOf(e.target as HTMLElement);
+        if (aktuell < 0) return;
+        const zuletzt = elemente.length - 1;
+        const ziel = { ArrowUp: aktuell === 0 ? zuletzt : aktuell - 1, ArrowDown: aktuell === zuletzt ? 0 : aktuell + 1, Home: 0, End: zuletzt }[e.key]!;
+        e.preventDefault();
+        elemente[ziel]?.focus();
+      }}
+    >
       {gruppen.map((g) => {
         const zu = !schmal && Boolean(g.label) && eingeklappt.includes(g.id);
         const listeId = `${basis}-${g.id}`;

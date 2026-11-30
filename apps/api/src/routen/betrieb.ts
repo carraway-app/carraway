@@ -6,7 +6,7 @@ import { pruefeMigrationszustand } from "@carraway/db/migrationen";
 import type { Speicher } from "../berichte/speicher";
 import { HERZSCHLAG_GRENZE_SEKUNDEN, leseBetriebszustand, type Betriebszustand } from "../beobachtung/betrieb";
 import type { ApiErweiterung } from "../erweiterung";
-import type { Konfiguration } from "../konfiguration";
+import { mandantVerfuegbar } from "../mail/kanaele";
 import { lese } from "../zeitlimit";
 
 /**
@@ -42,13 +42,13 @@ export async function speicherBeschreibbar(speicher: Speicher): Promise<boolean>
   }
 }
 
-export function betriebRouten(db: Db, speicher: Speicher, konfig: Pick<Konfiguration, "mail">, erweiterungen: readonly ApiErweiterung[] = []) {
+export function betriebRouten(db: Db, speicher: Speicher, erweiterungen: readonly ApiErweiterung[] = []) {
   return new Hono().get("/status", async (c) => {
     const datenbank = await lese(db, (tx) => tx.execute(sql`SELECT 1`)).then(
       () => true,
       () => false,
     );
-    const [migrationen, betrieb, beschreibbar] = await Promise.all([pruefeMigrationszustand(db), leseBetriebszustand(db), speicherBeschreibbar(speicher)]);
+    const [migrationen, betrieb, beschreibbar, smtp] = await Promise.all([pruefeMigrationszustand(db), leseBetriebszustand(db, "mandant"), speicherBeschreibbar(speicher), mandantVerfuegbar(db, c.get("mail")).catch(() => false)]);
     const rueckstaende = {
       snapshots: betrieb.ausgangskorb,
       mail: betrieb.mail,
@@ -72,7 +72,7 @@ export function betriebRouten(db: Db, speicher: Speicher, konfig: Pick<Konfigura
           warningSeconds: RUECKSTAND_WARNUNG_SEKUNDEN,
         },
         storage: { writable: beschreibbar },
-        smtp: { configured: konfig.mail !== undefined },
+        smtp: { configured: smtp },
         extensions: Object.fromEntries(erweiterungen.flatMap((e) => (e.betrieb ? [[e.name, e.betrieb()]] : []))) as Record<string, Record<string, unknown>>,
       },
       200,

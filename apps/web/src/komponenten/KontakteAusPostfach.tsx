@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Button, Hinweis, Segment, Textbereich } from "@carraway/ui";
+import { Kontrollfeld, Button, Hinweis, Segment, Textbereich } from "@carraway/ui";
 import {
   kontaktabgleichEinstellung,
   kontaktabgleichTeilnahme,
@@ -61,7 +61,7 @@ export function KontakteTeilnahmeKarte() {
             <Hinweis>{k.modusHinweis[d.modus]}</Hinweis>
             {!d.darfAnlegen ? <Hinweis>{k.ohneRecht}</Hinweis> : null}
             <label className="app-schalter">
-              <input type="checkbox" checked={teilnehmen} onChange={(ev) => setTeilnehmen(ev.target.checked)} />
+              <Kontrollfeld checked={teilnehmen} onChange={(ev) => setTeilnehmen(ev.target.checked)} />
               <span>{k.teilnehmen}</span>
             </label>
             <p className="app-leer-text">{k.teilnehmenHilfe}</p>

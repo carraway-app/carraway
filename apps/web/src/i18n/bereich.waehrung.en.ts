@@ -145,7 +145,7 @@ export const waehrungBereichEn: typeof waehrungBereichDe = {
       importieren: "Import rates",
       korrigieren: "Correct",
       korrigierenFuer: (paar: string, datum: string) => `Correct rate: ${paar} on ${datum}`,
-      tabelle: "Exchange rates",
+      tabellenBeschriftung: "List of exchange rates",
       spalten: { datum: "Day", paar: "Pair", kurs: "Rate", quelle: "Source", erfasst: "Recorded", aktion: "Action" },
       quelle: { manuell: "By hand", import: "File" },
       gilt: "valid",

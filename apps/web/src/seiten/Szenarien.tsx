@@ -2,7 +2,7 @@ import { Bereichskopf } from "../komponenten/Bereichskopf";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { Button, DotsThreeIcon, formatDatum, Menue, ScalesIcon, StackIcon, Status, Tabelle, Tabs, type MenueEintrag, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Button, DotsThreeIcon, formatDatum, Menue, ScalesIcon, StackIcon, Status, Tabelle, Tabs, type MenueEintrag, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
 import { useBerichtAnlegen } from "../api/mutationen";
 import { szenarienListe, szenarioBerichtUrl, szenarioDetail, szenarioVorlage, useSzenarioDuplizieren, useSzenarioFestschreiben, useSzenarioLoeschen, type SzenarioKopf } from "../api/szenarien";
 import { Seitenpanel } from "@carraway/ui";
@@ -57,7 +57,7 @@ export function SzenarienSeite() {
     {
       schluessel: "auswahl",
       kopf: <span className="cw-nur-lesen">{z.spalten.auswahl}</span>,
-      zelle: (s) => <input type="checkbox" aria-label={z.auswahlFuer(s.name)} checked={auswahl.includes(s.id)} disabled={!auswahl.includes(s.id) && maximal} onChange={() => umschalten(s.id)} />,
+      zelle: (s) => <Kontrollfeld aria-label={z.auswahlFuer(s.name)} checked={auswahl.includes(s.id)} disabled={!auswahl.includes(s.id) && maximal} onChange={() => umschalten(s.id)} />,
     },
     { schluessel: "name", kopf: z.spalten.name, zelle: (s) => s.name },
     { schluessel: "status", kopf: z.spalten.status, zelle: (s) => <Status variante={STATUS[s.status] ?? "entwurf"}>{aufzaehlung(z.status, s.status)}</Status> },
@@ -90,7 +90,7 @@ export function SzenarienSeite() {
                 {z.vergleich.export[format]}
               </a>
             ))}
-            {eintraege.length > 0 ? <Menue aria-label={`${z.zeilenmenue}: ${s.name}`} ausloeser={<DotsThreeIcon />} ausloeserKlasse="cw-button cw-button--ruhig cw-button--icon" eintraege={eintraege} /> : null}
+            {eintraege.length > 0 ? <Menue portal aria-label={`${z.zeilenmenue}: ${s.name}`} ausloeser={<DotsThreeIcon />} eintraege={eintraege} /> : null}
           </div>
         );
       },

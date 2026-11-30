@@ -44,7 +44,7 @@ async function versuche<T>(fn: () => Promise<T>): Promise<T | null> {
   }
 }
 
-export async function leseBetriebszustand(db: Db): Promise<Betriebszustand> {
+export async function leseBetriebszustand(db: Db, mailKanal?: "mandant"): Promise<Betriebszustand> {
   const worker = await versuche(() =>
     lese(db, async (tx) => {
       const { rows: da } = await tx.execute<{ ja: boolean }>(sql`SELECT to_regclass(${HERZSCHLAG_TABELLE}) IS NOT NULL AS ja`);
@@ -76,7 +76,8 @@ export async function leseBetriebszustand(db: Db): Promise<Betriebszustand> {
   const mail = await versuche(() =>
     lese(db, async (tx) => {
       const { rows } = await tx.execute<{ n: number; alter: number | null }>(
-        sql`SELECT count(*)::int AS n, EXTRACT(EPOCH FROM now() - min(naechster_versuch_am))::float8 AS alter FROM mail_auftrag WHERE status = 'wartend' AND naechster_versuch_am <= now()`,
+        sql`SELECT count(*)::int AS n, EXTRACT(EPOCH FROM now() - min(naechster_versuch_am))::float8 AS alter FROM mail_auftrag WHERE status = 'wartend' AND naechster_versuch_am <= now()
+          ${mailKanal ? sql`AND kanal = ${mailKanal}` : sql``}`,
       );
       return rueckstand(rows);
     }),

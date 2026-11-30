@@ -5,7 +5,7 @@ interface UmgebungApi {
   setupOpen: boolean;
   /** Aktive Module der Installation; im Kern leer. */
   modules: string[];
-  signIn: { twoFactorRequired: boolean; registrationOpen: boolean; providers: string[]; passwordResetAvailable: boolean };
+  signIn: { twoFactorRequired: boolean; registrationOpen: boolean; providers: string[]; invitationMailAvailable?: boolean; passwordResetAvailable: boolean };
 }
 
 export const umgebung = ({ environment: e, pseudonymized, setupOpen, modules, signIn: s }: UmgebungApi) => ({
@@ -13,5 +13,5 @@ export const umgebung = ({ environment: e, pseudonymized, setupOpen, modules, si
   pseudonymisiert: pseudonymized,
   einrichtungOffen: setupOpen,
   module: modules,
-  anmeldung: { zweiFaktorPflicht: s.twoFactorRequired, registrierungOffen: s.registrationOpen, anbieter: s.providers, passwortZuruecksetzen: s.passwordResetAvailable },
+  anmeldung: { zweiFaktorPflicht: s.twoFactorRequired, registrierungOffen: s.registrationOpen, anbieter: s.providers, einladungsmail: s.invitationMailAvailable === true, passwortZuruecksetzen: s.passwordResetAvailable },
 });

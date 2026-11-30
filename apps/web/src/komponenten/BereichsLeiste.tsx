@@ -1,13 +1,13 @@
-import { Suspense, useEffect, useRef, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, type ReactElement, type ReactNode } from "react";
 import type { NavigateOptions } from "@tanstack/react-router";
-import { CaretRightIcon, TabLaedt } from "@carraway/ui";
+import { TabLaedt } from "@carraway/ui";
 import { useObjektKontext } from "./kontextLeiste";
 import type { Brotkrume, Kontext } from "./navigation";
 
 export interface BereichsEintrag {
   id: string;
   label: string;
-  icon?: ReactNode;
+  icon: ReactElement;
   zaehler?: number | undefined;
   /** Adresse des Eintrags (dieselbe Seite mit `?tab=…`). */
   ziel: NavigateOptions;
@@ -25,7 +25,7 @@ export interface BereichsGruppe {
 
 /** Gruppen im Format des früheren Inhaltsverzeichnisses (`tab`/`unter` je Eintrag) mit ihren Adressen; der erste Eintrag steht ohne `tab`. */
 export function mitZielen(
-  gruppen: { id: string; label?: string; eintraege: { id: string; label: string; icon?: ReactNode; zaehler?: number | undefined; inhalt: () => ReactNode }[] }[],
+  gruppen: { id: string; label?: string; eintraege: Omit<BereichsEintrag, "ziel">[] }[],
   adressen: readonly { id: string; tab: string; unter?: string }[],
   basis: { to: string; params?: Record<string, string> },
 ): BereichsGruppe[] {
@@ -65,8 +65,7 @@ export function BereichsLeiste({ "aria-label": ariaLabel, gruppen, aktiv, zuruec
     gruppen: sichtbar.map((g) => ({
       id: g.id,
       label: g.label ?? "",
-      // Ohne eigenes Zeichen ein neutrales, damit die schmale Leiste nicht leer ist.
-      items: g.eintraege.map((e) => ({ id: e.id, label: e.label, icon: e.icon ?? <CaretRightIcon />, zaehler: e.zaehler, ziel: e.ziel, reiter: e.reiter, aktiv: () => false })),
+      items: g.eintraege.map((e) => ({ id: e.id, label: e.label, icon: e.icon, zaehler: e.zaehler, ziel: e.ziel, reiter: e.reiter, aktiv: () => false })),
     })),
   });
   const erstes = useRef(true);

@@ -3,13 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ANDERE_ID, FONDS_ID, ICH_ID, ZL_ID, alsRolle, fehler, fondsDaten, namenDaten, rendereApp, spieleApi, zinslaufDaten, zinslaufListeDaten, waehleFonds } from "../test/hilfen";
 
-/** Karte im Inhalt eines Bereichs: Der Inhaltsbereich selbst trägt als Region den Namen des Eintrags und wird hier übergangen. */
-const karteInnen = (name: string) =>
-  waitFor(() => {
-    const karte = screen.queryAllByRole("region", { name }).find((r) => !r.classList.contains("cw-sprungabschnitt"));
-    if (!karte) throw new Error(`Karte ${name} fehlt`);
-    return karte;
-  });
+async function einstellungsAbschnitt(name: string) {
+  const abschnitt = await screen.findByRole("region", { name });
+  await within(abschnitt).findByRole("heading", { name, level: 3 });
+  return abschnitt;
+}
 
 const schmal = (text: string | null) => (text ?? "").replace(/\s/g, " ");
 const dialog = () => within(screen.getByRole("dialog"));
@@ -758,9 +756,10 @@ describe("Buchhaltung: Einstellungen", () => {
     });
     rendereApp(buchhaltungUrl("einstellungen"));
     const nutzer = userEvent.setup();
-    const konfigKarte = within(await karteInnen("Konfiguration"));
-    fireEvent.change(konfigKarte.getByLabelText("Mandantennummer"), { target: { value: "777" } });
-    await nutzer.click(konfigKarte.getByRole("button", { name: "Speichern" }));
+    const konfigKarte = within(await einstellungsAbschnitt("Konfiguration"));
+    const mandantennummer = konfigKarte.getByLabelText("Mandantennummer");
+    fireEvent.change(mandantennummer, { target: { value: "777" } });
+    await nutzer.click(within(mandantennummer.closest("form")!).getByRole("button", { name: "Speichern" }));
     await waitFor(() => expect(api.anfragen("PUT", `/api/v1/funds/${FONDS_ID}/accounting`)).toHaveLength(1));
     expect(api.anfragen("PUT", `/api/v1/funds/${FONDS_ID}/accounting`)[0]!.koerper).toEqual({ advisorNumber: 1234567, clientNumber: 777, fiscalYearStart: 1, accountNumberLength: 4, voucherPrefix: "B" });
 
@@ -795,7 +794,7 @@ describe("Buchhaltung: Einstellungen", () => {
     expect(api.anfragen("POST", `/api/v1/funds/${FONDS_ID}/account-rules`)[0]!.koerper).toEqual({ view: "balance_sheet", accountFrom: "1300", itemKey: "aktiva.liquide", validFrom: "2026-10-01" });
 
     await nutzer.click(within(screen.getByRole("navigation", { name: "Einstellungen" })).getByRole("link", { name: "Belegvorlagen" }));
-    const vorlagen = within(await karteInnen("Belegvorlagen"));
+    const vorlagen = within(await einstellungsAbschnitt("Belegvorlagen"));
     // Betrag steht schon auf dem Beleg, Projektnummer ist nur im Katalog der verfügbaren Felder
     expect(vorlagen.queryByLabelText("Pflicht: Projektnummer")).toBeNull();
     await nutzer.click(vorlagen.getByRole("button", { name: "Feld hinzufügen: Projektnummer" }));
@@ -818,7 +817,7 @@ describe("Buchhaltung: Einstellungen", () => {
     });
     rendereApp("/accounting?tab=settings&subtab=templates");
     const nutzer = userEvent.setup();
-    const vorlagen = within(await karteInnen("Belegvorlagen"));
+    const vorlagen = within(await einstellungsAbschnitt("Belegvorlagen"));
     expect(vorlagen.getByText(/Eine Belegvorlage legt fest/)).toBeTruthy();
     const zeilen = () => within(vorlagen.getByRole("list", { name: /^Felder auf dem Beleg/ })).getAllByRole("listitem").map((li) => within(li).getByRole("button", { name: /^Feld verschieben: / }).getAttribute("aria-label")!.replace("Feld verschieben: ", ""));
     expect(zeilen()).toEqual(["Betrag", "Projektnummer"]);
@@ -854,7 +853,7 @@ describe("Buchhaltung: Einstellungen", () => {
       });
       rendereApp("/accounting?tab=settings&subtab=templates");
       const nutzer = userEvent.setup();
-      const vorlagen = within(await karteInnen("Belegvorlagen"));
+      const vorlagen = within(await einstellungsAbschnitt("Belegvorlagen"));
       await nutzer.click(vorlagen.getByRole("button", { name: "Eigene Belegart anlegen" }));
       // Pflicht: beide Namen
       await nutzer.click(vorlagen.getByRole("button", { name: "Belegart anlegen" }));
@@ -871,7 +870,7 @@ describe("Buchhaltung: Einstellungen", () => {
     it("ergänzt ein eigenes Betragsfeld mit Pflicht und zweisprachiger Beschriftung", async () => {
       const api = spieleApi({ ...basis, [url]: { koerper: { data: [eigene] } }, [`PUT ${url}/art-1`]: { koerper: eigene } });
       rendereApp("/accounting?tab=settings&subtab=templates");
-      const karte = within(await karteInnen("Belegvorlagen"));
+      const karte = within(await einstellungsAbschnitt("Belegvorlagen"));
       const nutzer = userEvent.setup();
       await nutzer.click(karte.getByRole("button", { name: "Eigenes Feld hinzufügen" }));
       await nutzer.type(karte.getByLabelText("Feldname (Deutsch)"), "Gebühr");
@@ -894,7 +893,7 @@ describe("Buchhaltung: Einstellungen", () => {
       });
       rendereApp("/accounting?tab=settings&subtab=templates");
       const nutzer = userEvent.setup();
-      const vorlagen = within(await karteInnen("Belegvorlagen"));
+      const vorlagen = within(await einstellungsAbschnitt("Belegvorlagen"));
       const auswahl = vorlagen.getByLabelText("Belegart");
       expect(within(auswahl).getAllByRole("option").map((o) => o.textContent)).toEqual(["Auszahlung (Standardvorlage)", "Abruf Sonderprogramm (eigene Belegart)"]);
       await nutzer.selectOptions(auswahl, "art-1");
@@ -918,7 +917,7 @@ describe("Buchhaltung: Einstellungen", () => {
     it("ohne Rolle Verwalter: keine Knöpfe zum Anlegen, Ändern und Löschen", async () => {
       spieleApi({ ...basis, "/api/v1/me": alsRolle("bearbeiter"), [url]: { koerper: { data: [zeile("auszahlung"), eigene] } } });
       rendereApp("/accounting?tab=settings&subtab=templates");
-      const vorlagen = within(await karteInnen("Belegvorlagen"));
+      const vorlagen = within(await einstellungsAbschnitt("Belegvorlagen"));
       expect(vorlagen.queryByRole("button", { name: "Eigene Belegart anlegen" })).toBeNull();
       await userEvent.setup().selectOptions(vorlagen.getByLabelText("Belegart"), "art-1");
       expect(vorlagen.queryByRole("button", { name: "Belegart löschen" })).toBeNull();

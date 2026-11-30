@@ -18,6 +18,7 @@ export function AuthHuelle() {
         <header className="app-auth__kopf">
           <Logo />
           <Segment<Sprache>
+            className="cw-segment--mobil"
             aria-label={t.kopf.sprache}
             value={sprache}
             onChange={setzeSprache}

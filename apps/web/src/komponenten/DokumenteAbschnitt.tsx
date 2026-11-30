@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Auswahl, Button, Dialog, Hinweis, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Dialog, Hinweis, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
 import { dokumenteZiel, dokumentDateiUrl, KLASSIFIKATIONEN, MAX_DOKUMENT, useDokumentErsetzen, useDokumentHochladen, useDokumentLoeschen, type DokumentZeile, type Klassifikation, type ZielTyp } from "../api/dokumente";
 import { ApiFehler } from "../api/client";
 import { fehlerText } from "../i18n/fehler";
@@ -210,8 +210,7 @@ export function DokumenteAbschnitt({ zielTyp, zielId, fondsId, lesend = false }:
               ))}
             </Auswahl>
             <label className="app-dokument-upload__vertraulich">
-              <input
-                type="checkbox"
+              <Kontrollfeld
                 checked={vertraulich}
                 disabled={laedt}
                 aria-labelledby={vertraulichId}

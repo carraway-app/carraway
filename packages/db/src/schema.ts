@@ -3242,6 +3242,36 @@ export const fondsOffenlegung = pgTable(
 
 // Mail und Kalender (Etappe 17) ---------------------------------------------------------------------------------------
 
+export const mailKanal = pgEnum("mail_kanal", ["mandant", "betreiber"]);
+
+/** Eine Installation hat genau einen Mandanten. Der Zugang wird mit dem Installationsschlüssel versiegelt. */
+export const mandantMail = pgTable("mandant_mail", {
+  id: integer("id").primaryKey().default(1),
+  host: text("host").notNull(),
+  port: integer("port").notNull(),
+  tls: text("tls").$type<"tls" | "starttls" | "keine">().notNull(),
+  benutzer: text("benutzer"),
+  passwortVerschluesselt: text("passwort_verschluesselt"),
+  absender: text("absender").notNull(),
+  absenderName: text("absender_name"),
+}, t => [
+  check("mandant_mail_installation", sql`${t.id} = 1`),
+  check("mandant_mail_port", sql`${t.port} BETWEEN 1 AND 65535`),
+  check("mandant_mail_tls", sql`${t.tls} IN ('tls', 'starttls', 'keine')`),
+]);
+
+/** Eigene Verweise des Mandanten für die Fußzeile seiner Mails (Impressum, Datenschutz, eine Zeile); unabhängig vom eigenen Zugang. Nur `https`. */
+export const mandantMailRechtliches = pgTable("mandant_mail_rechtliches", {
+  id: integer("id").primaryKey().default(1),
+  impressumUrl: text("impressum_url"),
+  datenschutzUrl: text("datenschutz_url"),
+  zeile: text("zeile"),
+}, t => [
+  check("mandant_mail_rechtliches_installation", sql`${t.id} = 1`),
+  check("mandant_mail_rechtliches_impressum", sql`${t.impressumUrl} IS NULL OR ${t.impressumUrl} LIKE 'https://%'`),
+  check("mandant_mail_rechtliches_datenschutz", sql`${t.datenschutzUrl} IS NULL OR ${t.datenschutzUrl} LIKE 'https://%'`),
+]);
+
 export const mailStatus = pgEnum("mail_status", ["wartend", "gesendet", "fehlgeschlagen"]);
 
 /**
@@ -3253,6 +3283,7 @@ export const mailAuftrag = pgTable(
   "mail_auftrag",
   {
     id: id(),
+    kanal: mailKanal("kanal").notNull().default("mandant"),
     empfaenger: text("empfaenger").notNull(),
     sprache: text("sprache").notNull().default("de"),
     vorlage: text("vorlage").notNull(),
@@ -3276,6 +3307,19 @@ export const mailAuftrag = pgTable(
     check("mail_auftrag_sprache", sql`${t.sprache} IN ('de', 'en')`),
   ],
 );
+
+/**
+ * Einrichtungsliste der Verwalter: Anzeige je Person. Der Fortschritt selbst steht nicht hier, er wird aus den Daten des Mandanten abgeleitet.
+ * `ausgeblendetBis`: „Später erinnern“; `geschlossen`: endgültig geschlossen (die Liste bleibt über Hilfe und Verwaltung wieder öffnbar);
+ * `willkommenGesehen`: das kurze Willkommen nach dem ersten Login wurde gezeigt.
+ */
+export const einrichtungZustand = pgTable("einrichtung_zustand", {
+  benutzerId: uuid("benutzer_id").primaryKey().references(() => benutzer.id, { onDelete: "cascade" }),
+  ausgeblendetBis: timestamp("ausgeblendet_bis", { withTimezone: true }),
+  geschlossen: boolean("geschlossen").notNull().default(false),
+  willkommenGesehen: boolean("willkommen_gesehen").notNull().default(false),
+  aktualisiertAm: timestamp("aktualisiert_am", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /** Einstellungen je Person (Mail-Sprache, Thema der Oberfläche, Opt-in für interne Benachrichtigungen). */
 export const benutzerEinstellung = pgTable(

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Outlet, useParams, useRouter, useRouterState, useSearch, type NavigateOptions } from "@tanstack/react-router";
 import { ListIcon, MagnifyingGlassIcon, type NavGruppe } from "@carraway/ui";
 import { KontextLeisteKontext, type ObjektKontext } from "./kontextLeiste";
@@ -12,29 +12,10 @@ import { Umgebungsbanner } from "./Umgebungsbanner";
 import { useT } from "../i18n";
 import { wirksamerFonds } from "../lib/fonds";
 import { ladeNavZustand, speichereNavZustand, type NavZustand } from "../zustand";
+import { SuchDialogRahmen, bereiteSuchDialogVor } from "./SuchDialogRahmen";
 
-// Bei Fokus oder Annäherung lädt die Palette vor. Der Einstieg bleibt ein eigener Chunk.
-const ladeSuchDialog = () => import("./SuchDialog");
-const bereiteSucheVor = () => { void ladeSuchDialog().catch(() => {}); };
-const SuchDialog = lazy(ladeSuchDialog);
 // Das Thema der Person kommt vom Server, sobald die Anmeldung steht; der Abgleich lädt nach dem ersten Zeichnen (Budget des Anfangsumfangs).
 const ThemaAbgleich = lazy(() => import("./ThemaAbgleich"));
-
-/** Während das Suchmodul lädt, bleibt der Fokus am Auslöser. Escape bricht das Öffnen ab. */
-function LadeSuche({ onAbbrechen }: { onAbbrechen: () => void }) {
-  const t = useT();
-  useEffect(() => {
-    const abbrechen = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onAbbrechen();
-      }
-    };
-    document.addEventListener("keydown", abbrechen, true);
-    return () => document.removeEventListener("keydown", abbrechen, true);
-  }, [onAbbrechen]);
-  return <span className="app-suche-laedt" role="status">{t.gemeinsam.laedt}</span>;
-}
 
 /** `true`, solange das Fenster schmal ist (bis 807 px): Dann ist die Seitenleiste ein Menü über dem Inhalt. */
 function useSchmalesFenster(): boolean {
@@ -88,6 +69,22 @@ export function AnwendungsHuelle() {
   const menueAusloeser = useRef<HTMLButtonElement>(null);
   const [mobilOffen, setMobilOffen] = useState(false);
   const [sucheOffen, setSucheOffen] = useState(false);
+  const queryClient = useQueryClient();
+  const nutzerId = ich?.id ?? "";
+  const bereiteSucheVor = useCallback(() => {
+    if (nutzerId) bereiteSuchDialogVor(queryClient, nutzerId);
+  }, [queryClient, nutzerId]);
+
+  useEffect(() => {
+    if (!nutzerId) return;
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(bereiteSucheVor, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(bereiteSucheVor, 250);
+    return () => window.clearTimeout(id);
+  }, [bereiteSucheVor, nutzerId]);
+
   const schliesseSuche = useCallback(() => setSucheOffen(false), []);
   // Tastenkürzel: Strg+K oder Cmd+K öffnet die Suche, von überall.
   useEffect(() => {
@@ -137,7 +134,6 @@ export function AnwendungsHuelle() {
   }
 
   // Zustand der Seitenleiste je Person; auf schmalen Fenstern ist sie ein Menü und nie schmal.
-  const nutzerId = ich?.id ?? "";
   const [nav, setNav] = useState<NavZustand>(() => ladeNavZustand(nutzerId));
   const aendereNav = (neu: NavZustand) => {
     setNav(neu);
@@ -228,7 +224,11 @@ export function AnwendungsHuelle() {
               <nav aria-label={t.nav.pfad}>
                 <ol className="app-pfad">
                   {krumen.map((k, i) => (
-                    <li key={`${i}-${k.label}`} aria-current={i === krumen.length - 1 ? "page" : undefined}>
+                    <li
+                      key={`${i}-${k.label}`}
+                      aria-current={i === krumen.length - 1 ? "page" : undefined}
+                      title={i === krumen.length - 1 ? k.label : undefined}
+                    >
                       {k.ziel ? (
                         <a href={linkAn(k.ziel).href} onClick={linkAn(k.ziel).onClick} className="app-pfad__link">
                           {k.label}
@@ -266,9 +266,7 @@ export function AnwendungsHuelle() {
       </div>
     </div>
     {sucheOffen ? (
-      <Suspense fallback={<LadeSuche onAbbrechen={schliesseSuche} />}>
-        <SuchDialog onSchliessen={schliesseSuche} orte={[...leistenZiele(kontext), ...(kontext.art === "global" ? [] : leistenZiele({ art: "global", gruppen: globaleNavigation(t, ich), pfad: [] }))]} />
-      </Suspense>
+      <SuchDialogRahmen onSchliessen={schliesseSuche} orte={[...leistenZiele(kontext), ...(kontext.art === "global" ? [] : leistenZiele({ art: "global", gruppen: globaleNavigation(t, ich), pfad: [] }))]} />
     ) : null}
     {ich ? (
       <Suspense fallback={null}>

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Hinweis, SortierbareListe, Tabelle } from "@carraway/ui";
+import { Formulargruppe, Auswahl, Button, Feld, Hinweis, SortierbareListe, Tabelle } from "@carraway/ui";
 import { BeteiligungsWahl } from "../komponenten/BeteiligungsWahl";
 import { fondsUebersicht } from "../api/abfragen";
 import {
@@ -414,7 +414,7 @@ function BuchungsregelZeile({ fondsId, quelle, regel, aenderbar }: { fondsId: st
         setzen.mutate({ konto: w.konto.trim(), gegenkonto: w.gegenkonto.trim(), richtung: w.richtung, buSchluessel: w.buSchluessel.trim() === "" ? null : w.buSchluessel.trim(), buchungstext: w.buchungstext.trim() });
       }}
     >
-      <fieldset className="app-kz-auswahl" disabled={!aenderbar}>
+      <Formulargruppe className="app-kz-auswahl" disabled={!aenderbar}>
         <legend>{`${name}${regel ? "" : ` (${b.nochNicht})`}`}</legend>
         <FehlerHinweis fehler={setzen.error} bekannt={["konto", "gegenkonto", "buSchluessel", "buchungstext"]} />
         <Feld label={`${b.konto}: ${name}`} inputMode="numeric" value={w.konto} onChange={(ev) => setW({ ...w, konto: ev.target.value })} fehler={feldText(t, setzen.error, "konto")} />
@@ -433,7 +433,7 @@ function BuchungsregelZeile({ fondsId, quelle, regel, aenderbar }: { fondsId: st
             </Button>
           </div>
         ) : null}
-      </fieldset>
+      </Formulargruppe>
     </form>
   );
 }

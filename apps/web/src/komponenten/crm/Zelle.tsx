@@ -1,6 +1,6 @@
 import "../../crm.css";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { CopyIcon, EnvelopeSimpleIcon, GlobeSimpleIcon, LinkedinLogoIcon, PhoneIcon } from "@carraway/ui";
+import { CopyIcon, EnvelopeSimpleIcon, GlobeSimpleIcon, LinkedinLogoIcon, PhoneIcon, type TabelleSpalte } from "@carraway/ui";
 import type { Feld, Objekt } from "../../api/crm";
 import { useSprache, useT, type Texte } from "../../i18n";
 import { sichereUrl } from "../../lib/sichereUrl";
@@ -26,8 +26,10 @@ export async function kopiere(text: string): Promise<boolean> {
   }
 }
 
+type Schnellwerte = Partial<Record<"email" | "telefon" | "linkedin" | "website", unknown>>;
+
 /** Mail, Telefon, LinkedIn, Website eines Datensatzes als Schnellaktionen: Mail öffnen oder kopieren, anrufen, Adresse öffnen. */
-export function Schnellaktionen({ werte, name, raster = false }: { werte: Record<string, unknown>; name: string; raster?: boolean }) {
+export function Schnellaktionen({ werte, name, raster = false }: { werte: Schnellwerte | Record<string, unknown>; name: string; raster?: boolean }) {
   const t = useT();
   const mail = typeof werte.email === "string" && werte.email ? werte.email : null;
   const telefon = typeof werte.telefon === "string" && werte.telefon ? werte.telefon : null;
@@ -83,6 +85,18 @@ export function Schnellaktionen({ werte, name, raster = false }: { werte: Record
       </span>
     </span>
   );
+}
+
+export function schnellaktionenSpalte<T extends Schnellwerte>(kopf: string, name: (zeile: T) => string): TabelleSpalte<T> {
+  return {
+    schluessel: "schnellaktionen",
+    kopf: <span className="cw-nur-lesen">{kopf}</span>,
+    zelle: (zeile) => (
+      <div className="app-schnellspalte">
+        <Schnellaktionen raster werte={zeile} name={name(zeile)} />
+      </div>
+    ),
+  };
 }
 
 interface AnzeigeProps {

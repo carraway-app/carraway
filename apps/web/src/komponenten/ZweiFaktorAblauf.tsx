@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, CodeEingabe, Feld, Hinweis } from "@carraway/ui";
+import { Kontrollfeld, Button, CodeEingabe, Feld, Hinweis } from "@carraway/ui";
 import { ApiFehler } from "../api/client";
 import { zweiFaktorErst, zweiFaktorNeu, type ZweiFaktorAnsatz } from "../api/sicherheit";
 import { useT } from "../i18n";
@@ -128,7 +128,7 @@ export function ZweiFaktorAblauf({ modus, passwortNoetig, onFertig, onAbbrechen 
           <Hinweis titel={z.codesTitel}>{z.codesText}</Hinweis>
           <CodeListe codes={ansatz.backupCodes} beschriftung={z.codesTitel} />
           <label className="app-haken">
-            <input type="checkbox" checked={gesichert} onChange={(e) => setGesichert(e.target.checked)} />
+            <Kontrollfeld checked={gesichert} onChange={(e) => setGesichert(e.target.checked)} />
             <span>{z.gesichert}</span>
           </label>
         </li>
@@ -139,7 +139,7 @@ export function ZweiFaktorAblauf({ modus, passwortNoetig, onFertig, onAbbrechen 
           <CodeEingabe label={z.code} ziffer={t.anmeldung.ziffer} name="zf-code" value={code} onChange={setCode} />
           {modus === "neu" ? (
             <label className="app-haken">
-              <input type="checkbox" checked={andere} onChange={(e) => setAndere(e.target.checked)} />
+              <Kontrollfeld checked={andere} onChange={(e) => setAndere(e.target.checked)} />
               <span>{z.andere}</span>
             </label>
           ) : null}

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowsClockwiseIcon, Auswahl, Button, CaretLeftIcon, CaretRightIcon, Fakten, Feld, Hinweis, InfoIcon, ListIcon, QuestionIcon, Segment, StackIcon, Status, Tabelle, UnterTabs, formatBetrag, formatDatum, formatProzent, type Sprache, type TabelleSpalte, type MenueEintrag } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, ArrowsClockwiseIcon, Auswahl, Button, CaretLeftIcon, CaretRightIcon, Fakten, Feld, Hinweis, InfoIcon, ListIcon, QuestionIcon, Segment, StackIcon, Status, Tabelle, UnterTabs, formatBetrag, formatDatum, formatProzent, type Sprache, type TabelleSpalte, type MenueEintrag } from "@carraway/ui";
 import { anteilsklassen, finanzierungsrunden, fondsListe, mitarbeiterpools, rundentransaktionen, rundenVorschau, vehikelDesInvestors, type Rundentransaktionen, type Finanzierungsrunde, type RundenPosition, type RundenVorschauEingabe } from "../api/abfragen";
 import { ApiFehler } from "../api/client";
 import { heuteIso } from "../api/datum";
@@ -934,7 +934,7 @@ function NeueRundeDialog({ organisationId, fondsId, onAngelegt, onSchliessen }: 
             <BetragFeld label={f.postMoney} {...feld("postMoney", fehler("postMoney"))} />
             <Feld label={f.anteileGesamt} zahl inputMode="numeric" {...feld("anteileGesamt", fehler("anteileGesamtNach"))} />
 
-            <fieldset className="app-gruppe">
+            <Formulargruppe className="app-gruppe">
               <legend className="cw-feld__label">{f.investoren}</legend>
               {eintraege.length === 0 ? <p className="app-leer-text">{f.keinePositionen}</p> : <Tabelle beschriftung={f.tabelle} spalten={spalten} zeilen={eintraege} zeilenSchluessel={(e) => e.schluessel} />}
               <Segment<string>
@@ -1013,7 +1013,7 @@ function NeueRundeDialog({ organisationId, fondsId, onAngelegt, onSchliessen }: 
                   </div>
                 </>
               ) : null}
-            </fieldset>
+            </Formulargruppe>
 
             <PoolShuffle
               organisationId={organisationId}
@@ -1127,7 +1127,7 @@ function AbschliessenDialog({ runde, onSchliessen }: { runde: Finanzierungsrunde
           {eigene.map((p) => {
             const w = wuensche[p.id]!;
             return (
-              <fieldset key={p.id} className="app-gruppe">
+              <Formulargruppe key={p.id} className="app-gruppe">
                 <legend className="cw-feld__label">{a.eigenePosition(p.investor.name, formatBetragCent(p.betrag, sprache))}</legend>
                 {p.instrumentId ? (
                   <p className="app-leer-text">{a.instrumentVorhanden}</p>
@@ -1142,7 +1142,7 @@ function AbschliessenDialog({ runde, onSchliessen }: { runde: Finanzierungsrunde
                     </Auswahl>
                     <Feld label={a.instrumentBezeichnung} value={w.bezeichnung} onChange={(e) => aendere(p.id, { bezeichnung: e.target.value, bezeichnungGeaendert: true })} />
                     <label className="app-haken">
-                      <input type="checkbox" checked={w.zusage} onChange={(e) => aendere(p.id, { zusage: e.target.checked })} /> {a.zusage(formatBetragCent(p.betrag, sprache))}
+                      <Kontrollfeld checked={w.zusage} onChange={(e) => aendere(p.id, { zusage: e.target.checked })} /> {a.zusage(formatBetragCent(p.betrag, sprache))}
                     </label>
                   </>
                 )}
@@ -1162,7 +1162,7 @@ function AbschliessenDialog({ runde, onSchliessen }: { runde: Finanzierungsrunde
                     {a.auszahlungHinzu}
                   </Button>
                 </div>
-              </fieldset>
+              </Formulargruppe>
             );
           })}
           <div>

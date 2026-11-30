@@ -2,7 +2,7 @@ import { KeinFonds } from "./Platzhalter";
 import { useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { Auswahl, Button, ButtonLink, Feld, Hinweis, Seitenkopf, SprungAbschnitt, Sprungmarken, Status, Tabelle, Tabs, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, Auswahl, Button, ButtonLink, ChartLineUpIcon, DownloadSimpleIcon, Feld, GearIcon, ListIcon, Hinweis, Seitenkopf, SprungAbschnitt, Sprungmarken, Status, Tabelle, Tabs, formatDatum, type TabelleSpalte } from "@carraway/ui";
 import { fondsBewegungen, fondsListe, zinslaufListe } from "../api/abfragen";
 import {
   abstimmung,
@@ -100,6 +100,7 @@ function BuchhaltungFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsNa
   merkeFonds(fondsId);
   // Vier Reiter (Saldenlisten, Export, Auswertung, Einstellungen), je mit eigener Adresse; die Einstellungen stehen untereinander mit Sprungmarken.
   const reiter = ["saldenlisten", "export", "auswertung", "einstellungen"] as const;
+  const icons = { saldenlisten: ListIcon, export: DownloadSimpleIcon, auswertung: ChartLineUpIcon, einstellungen: GearIcon };
   const tab = (reiter as readonly string[]).includes(suche.tab ?? "") ? (suche.tab as (typeof reiter)[number]) : "saldenlisten";
   const unterZiel = EINSTELLUNGEN_UNTER.includes(suche.unter as EinstellungenUnter) ? suche.unter : undefined;
   const inhalt = (): React.ReactNode => {
@@ -137,7 +138,7 @@ function BuchhaltungFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsNa
         aria-label={s.bereiche}
         aktiv={tab}
         onWechsel={(id) => void navigate({ search: (alt) => ({ ...alt, tab: id === "saldenlisten" ? undefined : id, unter: undefined }) })}
-        tabs={reiter.map((id) => ({ id, label: id === "einstellungen" ? s.gruppen.einstellungen : s.reiter[id] }))}
+        tabs={reiter.map((id) => ({ id, icon: icons[id], label: id === "einstellungen" ? s.gruppen.einstellungen : s.reiter[id] }))}
       >
         {inhalt()}
       </Tabs>
@@ -543,18 +544,18 @@ function Buchungsexport({ fondsId }: { fondsId: string }) {
             ) : bewegungen.length === 0 ? (
               <p className="app-leer-text">{d.keineBewegungen}</p>
             ) : (
-              <fieldset className="app-kz-auswahl">
+              <Formulargruppe className="app-kz-auswahl">
                 <legend>{d.bewegungen}</legend>
                 {bewegungen.map((b) => (
                   <label key={b.id} className="app-kz-schalter">
-                    <input type="checkbox" checked={bewegungIds.includes(b.id)} onChange={(e) => setBewegungIds((alt) => (e.target.checked ? [...alt, b.id] : alt.filter((x) => x !== b.id)))} />
+                    <Kontrollfeld checked={bewegungIds.includes(b.id)} onChange={(e) => setBewegungIds((alt) => (e.target.checked ? [...alt, b.id] : alt.filter((x) => x !== b.id)))} />
                     <span>{d.bewegung(aufzaehlung(d.bewegungArt, b.art), formatDatum(b.valuta, sprache), formatBetragCent(b.betrag, sprache), b.istStorno ? d.storno : b.storniert ? d.storniert : null)}</span>
                   </label>
                 ))}
-              </fieldset>
+              </Formulargruppe>
             )}
             <label className="app-kz-schalter">
-              <input type="checkbox" checked={wiederholung} onChange={(e) => setWiederholung(e.target.checked)} />
+              <Kontrollfeld checked={wiederholung} onChange={(e) => setWiederholung(e.target.checked)} />
               <span>
                 {d.wiederholung} <span className="app-leer-text">{d.wiederholungHilfe}</span>
               </span>
@@ -674,7 +675,7 @@ function KonfigKarte({ fondsId, aenderbar }: { fondsId: string; aenderbar: boole
   );
   const zahl = (w: string) => (w.trim() === "" ? null : Number(w));
   return (
-    <section className="app-karte" aria-label={e.konfiguration}>
+    <section className="app-karte">
       <h3 className="app-gruppen-titel">{e.konfiguration}</h3>
       <form
         className="app-formular"
@@ -750,7 +751,7 @@ function MittelartenKarte({ fondsId, aenderbar }: { fondsId: string; aenderbar: 
       >
         <FehlerHinweis fehler={setzen.error} bekannt={["gueltigAb"]} />
         {zeilen.map((z, i) => (
-          <fieldset key={i} className="app-kz-auswahl" disabled={!aenderbar}>
+          <Formulargruppe key={i} className="app-kz-auswahl" disabled={!aenderbar}>
             <legend>{`${e.mittelarten} ${i + 1}`}</legend>
             <Feld label={e.schluessel} value={z.schluessel} onChange={(ev) => aendern(i, "schluessel", ev.target.value)} />
             <Feld label={e.bezeichnungDe} value={z.bezeichnungDe} onChange={(ev) => aendern(i, "bezeichnungDe", ev.target.value)} />
@@ -772,7 +773,7 @@ function MittelartenKarte({ fondsId, aenderbar }: { fondsId: string; aenderbar: 
                 </option>
               ))}
             </Auswahl>
-          </fieldset>
+          </Formulargruppe>
         ))}
         {aenderbar ? (
           <>

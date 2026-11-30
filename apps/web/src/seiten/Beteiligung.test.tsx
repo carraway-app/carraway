@@ -65,6 +65,7 @@ describe("Beteiligung", () => {
     expect(within(kopf).getByText("Aktiv")).toBeTruthy();
 
     const kennzahlen = screen.getByRole("region", { name: "Kennzahlen" });
+    expect(await screen.findByRole("heading", { level: 2, name: "Kapitalbewegung" })).toBeTruthy();
     for (const titel of ["Investiert", "Rückflüsse", "Bewertung", "Multiple", "IRR"]) expect(within(kennzahlen).getByText(titel)).toBeTruthy();
     const text = schmal(kennzahlen.textContent);
     expect(text).toContain("1,0 Mio. €");
@@ -430,6 +431,10 @@ describe("Beteiligung", () => {
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
     await waitFor(() => expect(aktiv()).toEqual(["Anteile"]));
     expect(verzeichnis().getByRole("link", { name: "Captable" }).getAttribute("aria-current")).toBe("page");
+    for (const name of ["Anteilsübertragungen", "Anteilsklassen", "Mitarbeiterbeteiligung"]) {
+      await screen.findByRole("heading", { name, level: 2 });
+      expect(screen.getByRole("region", { name })).toBeTruthy();
+    }
   });
 
   it("lädt Inhalte erst mit dem Reiter (träge)", async () => {

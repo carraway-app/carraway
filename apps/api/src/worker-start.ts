@@ -14,8 +14,12 @@ import { verlangeMigrationsstandBeimStart } from "./migrationsstand";
 import { erstelleRegisterAnbieter } from "./register/anbieter";
 import { pruefeBeobachtung, REGISTER_PRUEFUNG } from "./register/beobachtung";
 import { ladeSchluesselring } from "./geheimnis/krypto";
-import { ladeMailKonfiguration } from "./mail/konfiguration";
-import { SmtpMailer } from "./mail/mailer";
+import { ladeRechtliches } from "./mail/rahmen";
+import { mailStundenlimit, mandantRueckfall, ladeMailKonfiguration } from "./mail/konfiguration";
+import { transportFuer } from "./mail/kanaele";
+import { pruefeImapZiel } from "./postfach/ziel";
+import { PostfachFehler } from "./postfach/typen";
+import { MailFehler, SmtpMailer } from "./mail/mailer";
 import { verarbeiteMailAuftraege } from "./mail/auftraege";
 import { ladePostfachKonfiguration } from "./postfach/konfiguration";
 import { erstelleAnbieterFabrik } from "./postfach/anbieter";
@@ -66,6 +70,8 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
   const umgebung = process.env.CARRAWAY_UMGEBUNG ?? "demo";
   const mailKonfig = ladeMailKonfiguration(process.env, umgebung);
   const ring = ladeSchluesselring(process.env, umgebung);
+  const mail = { konfig: mailKonfig, rueckfall: mandantRueckfall(process.env), ring,
+    appBasis: (process.env.APP_ORIGIN ?? "http://localhost:5173").split(",")[0]!.trim(), rechtlich: ladeRechtliches(process.env) };
   // Registerbeobachtung: aus, solange kein Plan (`REGISTER_PRUEFUNG_CRON`, z. B. `0 5 * * *`) und kein Anbieter eingerichtet sind.
   const adapter = [northData, companiesHouse].find(p => p.id === process.env.REGISTER_ANBIETER);
   const registerAnbieter = adapter ? { name: adapter.id, refresh: (id: string) => refreshLinked(db, ring, adapter, id) } : erstelleRegisterAnbieter();
@@ -73,7 +79,7 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
   if (registerAnbieter && registerPlan) {
     await boss.schedule(REGISTER_PRUEFUNG, registerPlan, {});
     await boss.work(REGISTER_PRUEFUNG, { pollingIntervalSeconds: 30, localConcurrency: 1 }, async () => {
-      const ergebnis = await pruefeBeobachtung(db, registerAnbieter, { max: Number(process.env.REGISTER_ABRUFE_PRO_LAUF ?? 20), pauseMs: Number(process.env.REGISTER_PAUSE_MS ?? 3000), mail: { konfig: mailKonfig, ring, appBasis: (process.env.APP_ORIGIN ?? "http://localhost:5173").split(",")[0]!.trim() } });
+      const ergebnis = await pruefeBeobachtung(db, registerAnbieter, { max: Number(process.env.REGISTER_ABRUFE_PRO_LAUF ?? 20), pauseMs: Number(process.env.REGISTER_PAUSE_MS ?? 3000), mail });
       logger("info", "Registerbeobachtung gelaufen", { ...ergebnis });
     });
   }
@@ -115,7 +121,23 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
 
   // Mail-Ausgang und Postfach-Abgleich laufen in eigenen Takten, damit ein langsamer SMTP-Server oder Anbieter die Snapshots nicht aufhält.
   const postfachKonfig = ladePostfachKonfiguration(process.env);
-  const mailer = mailKonfig ? new SmtpMailer(mailKonfig) : null;
+  const limitProStunde = mailStundenlimit(process.env);
+  const mailer = async (kanal: "mandant" | "betreiber") => {
+    const { konfig, eigenesZiel } = await transportFuer(db, kanal, mail, limitProStunde);
+    if (!konfig) throw new MailFehler("MAIL_NICHT_EINGERICHTET", false);
+    let ziel = konfig.host;
+    if (eigenesZiel) {
+      const privatesRelay = process.env.MAIL_MANDANT_PRIVATES_RELAY === `${konfig.host}:${konfig.port}`;
+      try {
+        ziel = await pruefeImapZiel(konfig.host, konfig.port, privatesRelay);
+      } catch (e) {
+        if (e instanceof PostfachFehler) throw new MailFehler("SMTP_" + e.code, e.code === "ZIEL_VERBOTEN");
+        throw e;
+      }
+    }
+    if (eigenesZiel && umgebung === "echt" && konfig.tls === "keine") throw new MailFehler("SMTP_TLS", true);
+    return new SmtpMailer(konfig, ziel);
+  };
   const anbieterFabrik = erstelleAnbieterFabrik({
     konfig: postfachKonfig,
     abrufer: fetch,
@@ -125,9 +147,9 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
   });
   let mailLaeuft = false;
   const mailTakt = setInterval(() => {
-    if (mailLaeuft || !mailer || !mailKonfig || !ring) return;
+    if (mailLaeuft || !ring) return;
     mailLaeuft = true;
-    verarbeiteMailAuftraege(db, { mailer, ring, limitProStunde: mailKonfig.limitProStunde, logger })
+    verarbeiteMailAuftraege(db, { mailer, ring, limitProStunde, logger })
       .then((e) => {
         if (e.gesendet + e.wiederholt + e.fehlgeschlagen > 0) logger("info", "Mails verarbeitet", { gesendet: e.gesendet, wiederholt: e.wiederholt, fehlgeschlagen: e.fehlgeschlagen, begrenzt: e.begrenzt });
       })

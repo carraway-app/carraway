@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { mailAuftrag, type Db } from "@carraway/db";
+import { mailAuftrag, mandantMail, mandantMailRechtliches, type Db } from "@carraway/db";
 import { Fachfehler } from "../fehler";
 import type { Schluesselring } from "../geheimnis/krypto";
 import type { Logger } from "../beobachtung/protokoll";
 import { schreibe, type Protokollant } from "../schreiben";
 import type { Tx } from "../zeitlimit";
-import { ADRESSE, type MailKonfiguration } from "./konfiguration";
+import { kanalFuer, mailFehlt, type Kanal, type MailKontext } from "./kanaele";
+export type { MailKontext } from "./kanaele";
+import { ADRESSE } from "./konfiguration";
 import { MailFehler, type Mailer } from "./mailer";
+import { STANDARD_ANZEIGENAME, type Rahmen } from "./rahmen";
 import { rendereVorlage, type Sprache, type Vorlage, type VorlagenParameter } from "./vorlagen";
 
 /**
@@ -16,14 +19,6 @@ import { rendereVorlage, type Sprache, type Vorlage, type VorlagenParameter } fr
  * keine Mail für eine zurückgerollte Aktion gesendet. Ein Auftrag wird erst übernommen (kurze Transaktion), dann außerhalb jeder
  * Transaktion gesendet, dann abgeschlossen; so hält kein Sperr- oder Zeitlimit der Datenbank einen SMTP-Aufruf fest.
  */
-
-/** Zusammenfassung der Mail-Einstellungen für Routen, die Aufträge anlegen. */
-export interface MailKontext {
-  konfig: MailKonfiguration | undefined;
-  ring: Schluesselring | undefined;
-  /** Basisadresse der Oberfläche (`APP_ORIGIN`, ohne Pfad) für Links in Mails. */
-  appBasis: string;
-}
 
 declare module "hono" {
   interface ContextVariableMap {
@@ -47,20 +42,36 @@ export interface MailEingabe<V extends Vorlage> {
 }
 
 /** Prüft, dass Versand und Verschlüsselung eingerichtet sind; sonst 409 `mail_not_configured`. */
-export function verlangeMail(kontext: MailKontext | undefined): asserts kontext is MailKontext & { konfig: MailKonfiguration; ring: Schluesselring } {
-  if (!kontext?.konfig || !kontext.ring) throw new Fachfehler(409, "mail_not_configured", "Mail sending is not configured.");
+export function verlangeMail(kontext: MailKontext | undefined): asserts kontext is MailKontext & { ring: Schluesselring } {
+  if (!kontext?.ring) throw mailFehlt();
+}
+
+/**
+ * Rahmen einer Mail je Kanal: Der Betreiberkanal trägt Anzeigename und Rechtsverweise des Betreibers. Der Mandantenkanal trägt den Anzeigenamen des
+ * Mandantenzugangs (ohne eigenen Zugang den des genutzten Transports) und nur die Verweise, die der Mandant selbst eingetragen hat, nie die des Betreibers.
+ */
+export async function rahmenFuer(tx: Tx, kontext: MailKontext, kanal: Kanal): Promise<Rahmen> {
+  if (kanal === "betreiber") return { name: kontext.konfig?.absenderName || STANDARD_ANZEIGENAME, rechtliches: kontext.rechtlich ?? {} };
+  const [m] = await tx.select({ name: mandantMail.absenderName }).from(mandantMail);
+  const [r] = await tx.select().from(mandantMailRechtliches);
+  return {
+    name: (m ? m.name : kontext.konfig?.absenderName) || STANDARD_ANZEIGENAME,
+    rechtliches: { impressum: r?.impressumUrl ?? undefined, datenschutz: r?.datenschutzUrl ?? undefined, zeile: r?.zeile ?? undefined },
+  };
 }
 
 /** Legt einen Auftrag im Ausgangskorb an (in der Transaktion des Aufrufers) und gibt seine ID zurück. */
 export async function legeMailAn<V extends Vorlage>(tx: Tx, protokoll: Protokollant, kontext: MailKontext | undefined, e: MailEingabe<V>): Promise<string> {
   verlangeMail(kontext);
+  const kanal = await kanalFuer(tx, kontext, e.vorlage);
   const an = e.an.trim();
   if (!ADRESSE.test(an) || an.length > 254) throw new Fachfehler(400, "mail_address_invalid", "The email address is invalid.");
-  const gerendert = rendereVorlage(e.vorlage, e.sprache, e.parameter);
+  const gerendert = rendereVorlage(e.vorlage, e.sprache, e.parameter, await rahmenFuer(tx, kontext, kanal));
   const id = randomUUID();
   const inhalt = kontext.ring.verschluessele(JSON.stringify({ text: gerendert.text, html: gerendert.html }), `mail_auftrag:${id}`);
   await tx.insert(mailAuftrag).values({
     id,
+    kanal,
     empfaenger: an,
     sprache: e.sprache,
     vorlage: e.vorlage,
@@ -70,12 +81,13 @@ export async function legeMailAn<V extends Vorlage>(tx: Tx, protokoll: Protokoll
     inhaltVerschluesselt: inhalt,
     erstelltVon: protokoll.akteur,
   });
-  await protokoll("anlegen", "mail_auftrag", id, null, { empfaenger: an, vorlage: e.vorlage, bezugArt: e.bezug?.art ?? null, bezugId: e.bezug?.id ?? null });
+  await protokoll("anlegen", "mail_auftrag", id, null, { kanal, empfaenger: an, vorlage: e.vorlage, bezugArt: e.bezug?.art ?? null, bezugId: e.bezug?.id ?? null });
   return id;
 }
 
 export interface VerarbeitungsOptionen {
-  mailer: Mailer;
+  mailer: Mailer | ((kanal: Kanal) => Promise<Mailer>);
+  limitProDomaene?: number;
   ring: Schluesselring;
   limitProStunde: number;
   /** Zeitquelle (Tests). */
@@ -96,6 +108,7 @@ export interface VerarbeitungsErgebnis {
 }
 
 type Uebernommen = {
+  kanal: Kanal;
   id: string;
   empfaenger: string;
   vorlage: string;
@@ -114,29 +127,35 @@ export async function verarbeiteMailAuftraege(db: Db, opt: VerarbeitungsOptionen
   const grenze = new Date(jetzt().getTime() - (opt.aufbewahrungTage ?? 90) * 86_400_000);
   await schreibe(db, "system", (tx) => tx.execute(sql`DELETE FROM mail_auftrag WHERE status <> 'wartend' AND erstellt_am < ${grenze.toISOString()}`));
   const stundeZuvor = new Date(jetzt().getTime() - 3_600_000);
-  const frei = await schreibe(db, "system", async (tx) => {
-    const { rows } = await tx.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM mail_auftrag WHERE gesendet_am > ${stundeZuvor.toISOString()}`);
-    return opt.limitProStunde - (rows[0]?.n ?? 0);
-  });
-  if (frei <= 0) {
-    ergebnis.begrenzt = true;
-    return ergebnis;
-  }
-  const menge = Math.min(opt.max ?? 20, frei);
-  const start = jetzt();
-  const uebernommen = await schreibe(db, "system", async (tx) => {
-    const { rows } = await tx.execute<Uebernommen>(sql`
-      UPDATE mail_auftrag SET gesperrt_bis = ${new Date(start.getTime() + SPERRE_MS).toISOString()}, versuche = versuche + 1
-      WHERE id IN (
-        SELECT id FROM mail_auftrag
-        WHERE status = 'wartend' AND naechster_versuch_am <= ${new Date(start.getTime() + TOLERANZ_MS).toISOString()} AND (gesperrt_bis IS NULL OR gesperrt_bis < ${start.toISOString()})
-        ORDER BY naechster_versuch_am, erstellt_am LIMIT ${menge} FOR UPDATE SKIP LOCKED)
-      RETURNING id, empfaenger, vorlage, bezug_art, bezug_id, betreff, inhalt_verschluesselt, versuche`);
-    return rows;
-  });
-  if (uebernommen.length === menge && menge === frei) ergebnis.begrenzt = true;
-
-  for (const a of uebernommen) {
+  // Die Reservierung zählt auch laufende SMTP-Aufrufe. Die kurze Sperre serialisiert
+  // die Budgetvergabe mehrerer Worker, während SMTP außerhalb der Transaktion läuft.
+  for (let n = 0; n < (opt.max ?? 20); n++) {
+    const start = jetzt();
+    const a = await schreibe(db, "system", async tx => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('mail_auftrag:stundenlimit'))`);
+      const faellig = sql`status = 'wartend' AND naechster_versuch_am <= ${new Date(start.getTime() + TOLERANZ_MS).toISOString()}
+        AND (gesperrt_bis IS NULL OR gesperrt_bis < ${start.toISOString()})`;
+      const { rows } = await tx.execute<Uebernommen>(sql`
+        WITH belegt AS MATERIALIZED (
+          SELECT kanal, lower(split_part(empfaenger, '@', 2)) AS domaene FROM mail_auftrag
+          WHERE gesendet_am > ${stundeZuvor.toISOString()} OR gesperrt_bis >= ${start.toISOString()}
+          UNION ALL
+          SELECT (nachher->>'kanal')::mail_kanal, nachher->>'domaene' FROM aenderung
+          WHERE am > ${stundeZuvor.toISOString()} AND tabelle = 'mail_auftrag' AND aktion IN ('fehlgeschlagen', 'wiederholen')
+            AND nachher ? 'domaene'
+        ), kandidat AS (
+          SELECT id FROM mail_auftrag m WHERE ${faellig}
+          AND (SELECT count(*) FROM belegt b WHERE b.kanal = m.kanal) < ${opt.limitProStunde}
+          AND (SELECT count(*) FROM belegt b WHERE b.kanal = m.kanal
+            AND b.domaene = lower(split_part(m.empfaenger, '@', 2))) < ${opt.limitProDomaene ?? 50}
+          ORDER BY naechster_versuch_am, erstellt_am, id LIMIT 1 FOR UPDATE SKIP LOCKED
+        )
+        UPDATE mail_auftrag SET gesperrt_bis = ${new Date(start.getTime() + SPERRE_MS).toISOString()}, versuche = versuche + 1
+        FROM kandidat WHERE mail_auftrag.id = kandidat.id RETURNING mail_auftrag.*`);
+      if (!rows.length) ergebnis.begrenzt = Boolean((await tx.execute(sql`SELECT FROM mail_auftrag WHERE ${faellig} LIMIT 1`)).rowCount);
+      return rows[0];
+    });
+    if (!a) break;
     let fehler: MailFehler | null = null;
     try {
       if (!a.inhalt_verschluesselt) throw new MailFehler("INHALT_FEHLT", true);
@@ -146,13 +165,21 @@ export async function verarbeiteMailAuftraege(db: Db, opt: VerarbeitungsOptionen
       } catch {
         throw new MailFehler("GEHEIMNIS_FEHLER", true);
       }
-      await opt.mailer.senden({ an: a.empfaenger, betreff: a.betreff, text: inhalt.text, html: inhalt.html });
+      if (a.kanal === "betreiber" || a.vorlage === "passwort_zuruecksetzen") {
+        const admin = ["einladung", "administrator_einladung", "betreiber_mitteilung", "betreiber_testmail"].includes(a.vorlage);
+        if ((!admin && a.vorlage !== "passwort_zuruecksetzen") || !(await db.execute(sql`SELECT FROM benutzer
+          WHERE id::text = ${a.bezug_id} AND lower(email) = lower(${a.empfaenger}) AND aktiv AND NOT technisch
+          AND (NOT ${admin} OR global_verwalter)`)).rowCount) throw new MailFehler("EMPFAENGER_UNZULAESSIG", true);
+      }
+      const mailer = typeof opt.mailer === "function" ? await opt.mailer(a.kanal) : opt.mailer;
+      await mailer.senden({ an: a.empfaenger, betreff: a.betreff, text: inhalt.text, html: inhalt.html });
     } catch (e) {
       fehler = e instanceof MailFehler ? e : new MailFehler("SENDEN_FEHLGESCHLAGEN", false);
       // Nur Code und Klasse in den Log: Fehlertexte von SMTP-Servern und Anbietern können Adressen oder Inhalte enthalten.
       opt.logger?.("warn", "Mail nicht gesendet", { auftragId: a.id, code: fehler.code, versuche: a.versuche, ...(e instanceof MailFehler ? {} : { fehlerArt: e instanceof Error ? e.name : typeof e }) });
     }
     const bezug = { bezugArt: a.bezug_art, bezugId: a.bezug_id };
+    const budget = { kanal: a.kanal, domaene: a.empfaenger.split("@")[1]?.toLowerCase() };
     if (!fehler) {
       await schreibe(db, "system", async (tx, protokoll) => {
         await tx.execute(sql`UPDATE mail_auftrag SET status = 'gesendet', gesendet_am = ${jetzt().toISOString()}, inhalt_verschluesselt = NULL, gesperrt_bis = NULL, letzter_fehler = NULL WHERE id = ${a.id}`);
@@ -162,12 +189,13 @@ export async function verarbeiteMailAuftraege(db: Db, opt: VerarbeitungsOptionen
     } else if (fehler.dauerhaft || a.versuche >= MAX_VERSUCHE) {
       await schreibe(db, "system", async (tx, protokoll) => {
         await tx.execute(sql`UPDATE mail_auftrag SET status = 'fehlgeschlagen', inhalt_verschluesselt = NULL, gesperrt_bis = NULL, letzter_fehler = ${fehler!.code} WHERE id = ${a.id}`);
-        await protokoll("fehlgeschlagen", "mail_auftrag", a.id, null, { empfaenger: a.empfaenger, vorlage: a.vorlage, ...bezug, versuche: a.versuche, fehler: fehler!.code });
+        await protokoll("fehlgeschlagen", "mail_auftrag", a.id, null, { ...budget, empfaenger: a.empfaenger, vorlage: a.vorlage, ...bezug, versuche: a.versuche, fehler: fehler!.code });
       });
       ergebnis.fehlgeschlagen++;
     } else {
       const warte = WARTEZEIT_MINUTEN[Math.min(a.versuche - 1, WARTEZEIT_MINUTEN.length - 1)]!;
-      await schreibe(db, "system", async (tx) => {
+      await schreibe(db, "system", async (tx, protokoll) => {
+        await protokoll("wiederholen", "mail_auftrag", a.id, null, { ...budget, versuche: a.versuche, fehler: fehler!.code });
         await tx.execute(sql`UPDATE mail_auftrag SET gesperrt_bis = NULL, letzter_fehler = ${fehler!.code}, naechster_versuch_am = ${new Date(jetzt().getTime() + warte * 60_000).toISOString()} WHERE id = ${a.id}`);
       });
       ergebnis.wiederholt++;

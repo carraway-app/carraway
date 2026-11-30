@@ -149,6 +149,7 @@ function InstrumentKarte({ instrument: i, konditionen, schreiben, waehrung, onWa
           {[aufzaehlung(t.instrument, i.art), i.runde ? `${a.runde}: ${i.runde.bezeichnung}` : null, i.anteilsklasse ? `${a.klasse}: ${i.anteilsklasse.name}` : null].filter(Boolean).join(" · ")}
         </p>
         <Kennwerte
+          ebene={3}
           gedaempft={!aktiv}
           gruppen={[
             {
@@ -267,7 +268,7 @@ function KonditionenZeile({ aktuell, name, schreiben, onErfassen }: { aktuell: K
       />
     );
   }
-  return <Kennwerte gruppen={[{ titel: t.inst.konditionen.titel, eintraege: konditionenEintraege(aktuell, t, sprache) }]} />;
+  return <Kennwerte ebene={3} gruppen={[{ titel: t.inst.konditionen.titel, eintraege: konditionenEintraege(aktuell, t, sprache) }]} />;
 }
 
 function KonditionenVerlauf({ konditionen, aktuell, name }: { konditionen: Kondition[]; aktuell: Kondition | undefined; name: string }) {

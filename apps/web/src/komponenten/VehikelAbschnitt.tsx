@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Auswahl, Button, Feld, Seitenpanel, Status, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Feld, Seitenpanel, Status, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
 import { vehikelDesInvestors, type VehikelEintrag } from "../api/abfragen";
 import { useVehikelAendern, useVehikelAnlegen, useVehikelLoeschen } from "../api/mutationen";
 import { feldText } from "../i18n/fehler";
@@ -173,7 +173,7 @@ function VehikelDialog({ organisationId, vehikel, onSchliessen }: { organisation
         </Auswahl>
         {vehikel?.standard ? null : (
           <label className="app-haken">
-            <input type="checkbox" checked={standard} onChange={(e) => setStandard(e.target.checked)} />
+            <Kontrollfeld checked={standard} onChange={(e) => setStandard(e.target.checked)} />
             <span>{f.standard}</span>
           </label>
         )}

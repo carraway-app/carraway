@@ -806,6 +806,27 @@
       "when": 1795927477654,
       "tag": "0114_vorgang_zuordnung",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1795988054852,
+      "tag": "0115_mailkanaele",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1795994021431,
+      "tag": "0116_mailrechtliches",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1795994894293,
+      "tag": "0117_einrichtung_zustand",
+      "breakpoints": true
     }
   ]
 }

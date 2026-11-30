@@ -54,15 +54,23 @@ In the full build, the installation operator can edit settings under `/operator`
 
 Restart the API and worker after changing startup settings, then reload the web app for the new module selection. MCP reads its write setting on each request. Register monitoring picks up its rate limits on the worker distribution cycle. The worker memory setting records the desired container limit. Set the corresponding deployment limit and recreate the worker to apply it.
 
-SMTP transport and sign-in changes, including resets to deployment defaults, require approval by a signed-in global tenant administrator under **Administration → Mailtransport und Anmeldung**. The current configuration stays active until approval and the usual API or worker restart. Requests expire after 72 hours. Both logs record requests, approvals and rejections. This limits access through the application.
+Changes to sign-in settings require approval by a signed-in global tenant administrator. Requests expire after 72 hours. Operator SMTP belongs to the installation operator. The core includes the mail channels, queue, encryption and tenant SMTP form under **Administration → Mail**. The full build adds operator configuration, administrator invitations and notices to active administrators. [Configure outgoing mail](operations/README.md#outgoing-mail-channels)
+
+Über **Verwaltung → Mail** richtet ein Verwalter den Mailserver des Mandanten ein. Der Betreiber verwaltet seinen Kanal unter **Betreiberportal → Mail**. Der Reiter **Anmeldeeinstellungen** dient der Freigabe von Änderungen an der Anmeldung. Im Selbstbetrieb kann der Mandantenkanal vor der Einrichtung die Deployment-Konfiguration verwenden. Im Managed Hosting ist dieser Rückfall standardmäßig ausgeschaltet. [Mailkanäle einrichten](operations/README.md#mailkanäle)
 
 The operator can check AI connectivity with a read-only model catalogue request. This requires provider permission to list models. The local provider runs in process.
+
+### Administrator invitations / Administrator-Einladungen
+
+In the full build, open **Operator portal → Invitations** to invite the first tenant administrator. The portal shows the password link once, including when SMTP is unavailable. With mail configured, the invitation email contains the same link. Further requests require approval by a signed-in tenant administrator and expire after 72 hours. The operator can generate a new link for the first administrator’s open invitation. After tenant approval, resending is available by email only, and the link goes directly to the invited person. [Recover an invitation](operations/README.md#recover-an-administrator-invitation)
+
+Im Betreiberportal stehen die Grundeinstellungen in den Bereichen Zugang und Mandant, Mail, KI-Einrichtung, Module und Betrieb. Optionale Felder findest du unter **Weitere Einstellungen**. Unter **Erweitert** steht zusätzlich der jeweilige Variablenname für das Deployment. Die Hinweise im Formular zeigen, wann eine Änderung wirksam wird.
+
+Im Vollbuild lädt der Betreiber unter **Betreiberportal → Zugang und Mandant** den ersten Mandanten-Administrator ein. Das Portal zeigt den Link zum Festlegen des Passworts einmalig an, auch ohne SMTP. Bei eingerichtetem Versand enthält die Einladungsmail denselben Link. Weitere Anfragen erfordern die Bestätigung eines angemeldeten Mandanten-Administrators und verfallen nach 72 Stunden. Für die offene Ersteinladung kann der Betreiber einen neuen Link erstellen oder den Versand nach einem Fehler erneut anstoßen. Nach Mandantenbestätigung ist nur der erneute Versand per E-Mail möglich, und der Link geht direkt an die eingeladene Person. [Eine Einladung wiederherstellen](operations/README.md#eine-administrator-einladung-wiederherstellen)
 
 ### Tenant-authorized support access
 
 A tenant administrator selects read, write, or both under **Administration → Support-Zugriff**. The default is off. The grant stays in effect until changed locally. The administration page shows the active scope and identifies any current support session. This setting controls support access through the application. Server access, database access, and backups remain subject to deployment controls.
-
-After initial setup, additional administrator invitations from the operator require confirmation by a signed-in tenant administrator under **Administration → Administrator-Einladungen**. Unconfirmed requests expire after 72 hours without creating an account. Requests and confirmations appear in both audit logs.
 
 Under `/operator`, the authenticated operator can see the installation's grant and start a support session for a tenant user ID. The support workspace can list, retrieve, create, and update funds, people, organizations, and deals within that user's permissions and the session scope. Write-only sessions return a confirmation. Each session has a common identifier in the tenant and operator logs. Changing the grant, replacing the session, or ending the operator login invalidates the support credential.
 

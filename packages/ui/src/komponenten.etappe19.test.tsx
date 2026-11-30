@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { lazy, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { BellIcon, Dialog, Fakten, KennzahlenReihe, Kennzahl, Leer, Menue, Seitenpanel, Tabelle, Tabs, UnterTabs, UiSprache, Werkzeugleiste } from "./index";
@@ -182,6 +182,39 @@ describe("Menue", () => {
     fireEvent.click(screen.getByRole("button", { name: "Konto" }));
     fireEvent.mouseDown(screen.getByText("Daneben"));
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("scrollt bei Pfeil nach oben nur das geöffnete Portalmenü bis zum letzten Eintrag", () => {
+    render(<Seitenpanel titel="Verwaltung" onSchliessen={() => {}}><Menue portal aria-label="Aktionen" ausloeser="…" eintraege={eintraege} /></Seitenpanel>);
+    const dialog = screen.getByRole("dialog");
+    const ausloeser = within(dialog).getByRole("button", { name: "Aktionen" });
+    fireEvent.click(ausloeser);
+    const menue = within(dialog).getByRole("menu");
+    const letzter = within(menue).getByRole("menuitem", { name: "Abmelden" });
+    vi.spyOn(menue, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 40, 200, 60));
+    vi.spyOn(letzter, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 110, 200, 30));
+    Object.defineProperty(menue, "clientHeight", { value: 60 });
+    const inhalt = ausloeser.closest<HTMLElement>(".cw-dialog__inhalt")!;
+    inhalt.scrollTop = 20;
+
+    fireEvent.keyDown(ausloeser, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(letzter);
+    expect(menue.scrollTop).toBe(40);
+    expect(inhalt.scrollTop).toBe(20);
+  });
+
+  it("hält ein Portalmenü im Dialog und schließt bei Escape nur das Menü", () => {
+    const schliessen = vi.fn();
+    render(<Dialog titel="Verwaltung" onSchliessen={schliessen}><Menue portal aria-label="Aktionen" ausloeser="…" eintraege={eintraege} /></Dialog>);
+    const dialog = screen.getByRole("dialog");
+    const knopf = within(dialog).getByRole("button", { name: "Aktionen" });
+    fireEvent.click(knopf);
+    const menue = within(dialog).getByRole("menu", { name: "Aktionen" });
+    expect(menue.parentElement).toBe(dialog);
+    fireEvent.keyDown(within(menue).getByRole("menuitem", { name: "Einstellungen" }), { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(schliessen).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(knopf);
   });
 });
 

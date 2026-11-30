@@ -1,33 +1,38 @@
 import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { umgebungAbfrage } from "../api/anmeldung";
+import { umgebungAbfrage, type Umgebung } from "../api/anmeldung";
 import { useT } from "../i18n";
+import type { umgebungsTexte } from "../i18n/umgebung";
 
-/**
- * Band über der Anwendung in Demo- und Testumgebungen und in einer pseudonymisierten Kopie (Etappe 22); im Echtbestand erscheint nichts. Die Art steht im Text,
- * nicht nur in der Farbe. Das Band steht im Fluss über Seitenleiste und Kopf, deckt also nie Inhalt ab, und erscheint auch auf der Anmeldeseite.
- */
-export function Umgebungsbanner() {
-  const t = useT();
-  const { data } = useQuery(umgebungAbfrage());
+/** Das Band steht im Fluss über Inhalt und Kopf. Seine gemessene Höhe gilt auch bei Umbruch, Sprachwechsel und Schriftwechsel. */
+export function Umgebungsband({ daten, texte }: {
+  daten?: Pick<Umgebung, "umgebung" | "pseudonymisiert">;
+  texte: typeof umgebungsTexte.de;
+}) {
   const band = useRef<HTMLDivElement>(null);
-  const art = data && data.umgebung !== "echt" ? data.umgebung : null;
-  const sichtbar = Boolean(art || data?.pseudonymisiert);
-  // Seitenleiste und Kopfzeile kleben unter dem Band: Seine Höhe (0 ohne Band) steht als Variable bereit.
+  const art = daten && daten.umgebung !== "echt" ? daten.umgebung : null;
+  const sichtbar = Boolean(art || daten?.pseudonymisiert);
   useEffect(() => {
-    const setze = () => document.documentElement.style.setProperty("--umgebung-h", `${band.current?.offsetHeight ?? 0}px`);
+    const element = band.current;
+    if (!sichtbar || !element) return;
+    const wurzel = document.documentElement;
+    const setze = () => wurzel.style.setProperty("--umgebung-h", `${element.offsetHeight}px`);
     setze();
-    window.addEventListener("resize", setze);
+    const beobachter = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(setze);
+    beobachter?.observe(element);
+    if (!beobachter) window.addEventListener("resize", setze);
     return () => {
-      window.removeEventListener("resize", setze);
-      document.documentElement.style.removeProperty("--umgebung-h");
+      beobachter?.disconnect();
+      if (!beobachter) window.removeEventListener("resize", setze);
+      wurzel.style.removeProperty("--umgebung-h");
     };
   }, [sichtbar]);
-  if (!data || !sichtbar) return null;
-  const teile = [...(art ? [{ id: art, ...t.umgebung[art] }] : []), ...(data.pseudonymisiert ? [{ id: "pseudonymisiert", ...t.umgebung.pseudonymisiert }] : [])];
+  if (!daten || !sichtbar) return null;
+  const teile = [...(art ? [{ id: art, ...texte[art] }] : []),
+    ...(daten.pseudonymisiert ? [{ id: "pseudonymisiert", ...texte.pseudonymisiert }] : [])];
   return (
     <div ref={band} className="app-umgebung" role="status" data-umgebung={art ?? "pseudonymisiert"}>
-      {teile.map((teil) => (
+      {teile.map(teil => (
         <span key={teil.id} className="app-umgebung__teil" data-teil={teil.id}>
           <strong className="app-umgebung__titel">{teil.titel}</strong>
           <span>{teil.text}</span>
@@ -35,4 +40,10 @@ export function Umgebungsbanner() {
       ))}
     </div>
   );
+}
+
+export function Umgebungsbanner() {
+  const t = useT();
+  const { data } = useQuery(umgebungAbfrage());
+  return <Umgebungsband daten={data} texte={t.umgebung} />;
 }

@@ -2,7 +2,7 @@ import { KeinFonds } from "./Platzhalter";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Auswahl, Button, Feld, Hinweis, Segment, Seitenkopf, SortierbareListe, Status } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, Auswahl, Button, Feld, Hinweis, Segment, Seitenkopf, SortierbareListe, Status } from "@carraway/ui";
 import { berichtsvorlagen, fondsListe, freigabestufen, type Vorlage } from "../api/abfragen";
 import { kennzahlAuswahl } from "../api/kennzahlen";
 import { zusatzDefinitionen } from "../api/zusatzfelder";
@@ -329,7 +329,7 @@ function Auswahlliste({ titel, alle, gewaehlt, name, onChange }: { titel: string
   const v = t.vorlagen.vorlage;
   const uebrige = alle.filter((x) => !gewaehlt.includes(x));
   return (
-    <fieldset className="app-gruppe">
+    <Formulargruppe className="app-gruppe">
       <legend className="cw-feld__label">{titel}</legend>
       <span className="cw-feld__hilfe">{v.reihenfolgeHilfe}</span>
       <SortierbareListe
@@ -342,7 +342,7 @@ function Auswahlliste({ titel, alle, gewaehlt, name, onChange }: { titel: string
         texte={{ griff: v.griff, hinweis: v.bedienung, aufgenommen: v.aufgenommen, verschoben: v.verschoben, abgelegt: v.abgelegt, abgebrochen: v.abgebrochen }}
         zeile={(x) => (
           <label className="app-haken">
-            <input type="checkbox" checked onChange={() => onChange(gewaehlt.filter((g) => g !== x))} />
+            <Kontrollfeld checked onChange={() => onChange(gewaehlt.filter((g) => g !== x))} />
             <span>{name(x)}</span>
           </label>
         )}
@@ -351,12 +351,12 @@ function Auswahlliste({ titel, alle, gewaehlt, name, onChange }: { titel: string
         {uebrige.map((x) => (
           <li key={x} className="app-reihenfolge">
             <label className="app-haken">
-              <input type="checkbox" checked={false} onChange={() => onChange([...gewaehlt, x])} />
+              <Kontrollfeld checked={false} onChange={() => onChange([...gewaehlt, x])} />
               <span>{name(x)}</span>
             </label>
           </li>
         ))}
       </ul>
-    </fieldset>
+    </Formulargruppe>
   );
 }

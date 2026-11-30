@@ -9,8 +9,10 @@ import { fehlversuche, merkeFehlversuch } from "../anmeldung/begrenzung";
 import { clientIp } from "../anmeldung/schutz";
 import type { Konfiguration } from "../konfiguration";
 import { aktuellerAkteur, sichtbareFonds, type SchluesselScope } from "../anmeldung/akteur";
-import { MINDESTLAENGE_PASSWORT, type Auth } from "../anmeldung/auth";
-import { einladungOffen, stelleEinladungAus } from "../anmeldung/zuruecksetzen";
+import { MINDESTLAENGE_PASSWORT } from "../anmeldung/auth";
+import { einladungOffen, neuerEinladungslink, stelleEinladungAus } from "../anmeldung/zuruecksetzen";
+import { einmaligeAntwort } from "../idempotenz";
+import { eigenerKanal } from "../mail/kanaele";
 import { verlangeMail } from "../mail/auftraege";
 import { Fachfehler } from "../fehler";
 import { pruefe } from "../pruefung";
@@ -23,13 +25,14 @@ import { lese, type Tx } from "../zeitlimit";
 const neuerBenutzer = z.object({
   name: textEingabe(200),
   email: z.string().trim().toLowerCase().pipe(z.email().max(320)),
+  delivery: z.enum(["link", "mail"]).optional(),
   /** Startpasswort. Ohne Angabe (nur bei eingerichtetem Mailversand) bekommt die Person eine Einladung mit Link zum Festlegen des Passworts. */
   password: z.string().min(MINDESTLAENGE_PASSWORT).max(128).optional(),
   globalAdmin: z.boolean().default(false),
   /** Sprache der Einladung; Standard Deutsch. */
   language: z.enum(["de", "en"]).default("de"),
 });
-const einrichtung = neuerBenutzer.omit({ globalAdmin: true, language: true }).extend({ token: z.string().min(1).max(1024), password: z.string().min(MINDESTLAENGE_PASSWORT).max(128) });
+const einrichtung = neuerBenutzer.omit({ globalAdmin: true, language: true, delivery: true }).extend({ token: z.string().min(1).max(1024), password: z.string().min(MINDESTLAENGE_PASSWORT).max(128) });
 const einladungEingabe = z.object({ language: z.enum(["de", "en"]).default("de") });
 
 const aenderungBenutzer = z
@@ -89,7 +92,7 @@ export function einrichtungRouten(db: Db, konfig: Konfiguration) {
 }
 
 /** Benutzerverwaltung (globale Verwalter): Liste, Anlage mit Startpasswort oder Einladung, Sperren und Verwalter-Kennzeichen. */
-export function benutzerRouten(db: Db, auth: Auth) {
+export function benutzerRouten(db: Db) {
   return new Hono()
     /**
      * Anzeigenamen zu Benutzer-IDs (für Protokoll, Beschlüsse, Freigaben). Für jede angemeldete Person mit einer Rolle:
@@ -156,7 +159,9 @@ export function benutzerRouten(db: Db, auth: Auth) {
       const eingabe = c.req.valid("json");
       const einladung = eingabe.password === undefined;
       const mail = c.get("mail");
-      if (einladung) verlangeMail(mail);
+      const linkGewuenscht = eingabe.delivery === "link";
+      if (linkGewuenscht && (!einladung || c.get("akteur")?.quelle !== "sitzung")) throw new Fachfehler(403, "forbidden", "A local invitation is required.");
+      if (einladung && !linkGewuenscht) verlangeMail(mail);
       const hash = eingabe.password === undefined ? null : await hashPassword(eingabe.password);
       const neu = await schreibe(db, c, async (tx, protokoll) => {
         const [vorhanden] = await tx.select({ id: benutzer.id }).from(benutzer).where(eq(benutzer.email, eingabe.email));
@@ -168,10 +173,14 @@ export function benutzerRouten(db: Db, auth: Auth) {
         if (!zeile) throw new Error("Benutzer nicht angelegt");
         if (hash) await tx.insert(konto).values({ accountId: zeile.id, providerId: "credential", userId: zeile.id, password: hash });
         await protokoll("anlegen", "benutzer", zeile.id, null, { id: zeile.id, name: zeile.name, email: zeile.email, globalVerwalter: zeile.globalVerwalter, einladung });
-        if (einladung) await stelleEinladungAus(tx, db, auth, protokoll, mail!, { benutzerId: zeile.id, name: zeile.name, email: zeile.email, sprache: eingabe.language });
-        return zeile;
+        if (linkGewuenscht && await eigenerKanal(tx)) throw new Fachfehler(409, "invitation_not_possible", "Use the configured tenant mail channel.");
+        const link = linkGewuenscht ? await neuerEinladungslink(tx, mail!.appBasis, zeile.id) : undefined;
+        if (link) await protokoll("einladungslink_angezeigt", "benutzer", zeile.id, null, null);
+        if (einladung && !link) await stelleEinladungAus(tx, protokoll, mail!, { benutzerId: zeile.id, name: zeile.name, email: zeile.email, sprache: eingabe.language });
+        return { ...zeile, link };
       });
-      return c.json({ id: neu.id, name: neu.name, email: neu.email, active: neu.aktiv, globalAdmin: neu.globalVerwalter, invited: einladung }, 201);
+      if (neu.link) einmaligeAntwort(c);
+      return c.json({ ...(neu.link && { link: neu.link }), id: neu.id, name: neu.name, email: neu.email, active: neu.aktiv, globalAdmin: neu.globalVerwalter, invited: einladung }, 201);
     })
     /**
      * Wirksame Rechte einer Person zur Kontrolle in der Verwaltung: Stufe je Fonds (mit Herkunft: eigene Fondsrolle oder Gruppe) und Bereiche
@@ -209,7 +218,7 @@ export function benutzerRouten(db: Db, auth: Auth) {
         if (person.technisch || !person.aktiv || !(await einladungOffen(tx, id))) {
           throw new Fachfehler(409, "invitation_not_possible", "An invitation is only possible for active persons who have not set a password yet.");
         }
-        await stelleEinladungAus(tx, db, auth, protokoll, mail, { benutzerId: id, name: person.name, email: person.email, sprache });
+        await stelleEinladungAus(tx, protokoll, mail, { benutzerId: id, name: person.name, email: person.email, sprache });
       });
       return c.body(null, 204);
     })

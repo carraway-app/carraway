@@ -177,7 +177,7 @@ export function AktivitaetenListe({ aktivitaeten }: { aktivitaeten: Aktivitaet[]
                   ) : null}
                 </p>
               ) : null}
-              {a.art === "mail" && a.sync?.eigene && a.sync.richtung === "eingehend" && darf("bearbeiter") ? alle("mailAktion").map((Aktion, i) => <Aktion key={i} aktivitaetId={a.id} />) : null}
+              {a.art === "mail" && a.sync?.eigene && a.sync.richtung === "eingehend" && darf("bearbeiter", null, "dealflow") ? alle("mailAktion").map((Aktion, i) => <Aktion key={i} aktivitaetId={a.id} />) : null}
               {a.sync?.eigene && darf("betrachter") ? (
                 <p className="app-zeitstrahl__wiedervorlage">
                   {a.art === "mail" && (a.sync.anbieter === "microsoft" || a.sync.anbieter === "google") ? (
@@ -240,7 +240,7 @@ function AnhaengeDialog({ aktivitaet, onSchliessen }: { aktivitaet: Aktivitaet; 
                   {a.uebernehmen}
                 </Button>
               ) : null}
-              {!fertig[x.id] && aktivitaet.sync?.richtung === "eingehend" && darf("verwalter") && alle("anhangAktion").map((Aktion, i) => <Aktion key={i} aktivitaetId={aktivitaet.id} anhangId={x.id} />)}
+              {!fertig[x.id] && aktivitaet.sync?.richtung === "eingehend" && darf("verwalter", null, "dokumente") && alle("anhangAktion").map((Aktion, i) => <Aktion key={i} aktivitaetId={aktivitaet.id} anhangId={x.id} />)}
             </li>
           ))}
         </ul>

@@ -1,9 +1,9 @@
-import { lazyRouteComponent, Outlet, useRouterState } from "@tanstack/react-router";
-import type { ComponentType } from "react";
+import { Outlet, useRouterState } from "@tanstack/react-router";
+import { lazy, type ComponentType } from "react";
 import { AUTH_SEITEN } from "../api/anmeldung";
 import { alle } from "../erweiterung";
 
-const AuthHuelle = lazyRouteComponent(() => import("./AuthHuelle"), "AuthHuelle");
+const AuthHuelle = lazy(() => import("./AuthHuelle").then((m) => ({ default: m.AuthHuelle })));
 
 let anwendungsHuelle: ComponentType | undefined;
 
@@ -19,7 +19,9 @@ export function ladeAnwendungsHuelle(): Promise<void> {
 
 /** Wurzel: Anmelde- und Einrichtungsseiten haben einen schlichten Rahmen, alles andere den der Anwendung. */
 export function Huelle() {
-  const pfad = useRouterState({ select: (s) => s.location.pathname.replace(/\/$/, "") || "/" });
+  // Während der Zielpfad lädt, gehört der Rahmen noch zu der Route, die der Outlet zeichnet.
+  // Die Adresse kann schon weiter sein, bevor der Wächter die Anwendungshülle geladen hat.
+  const pfad = useRouterState({ select: (s) => s.matches.at(-1)?.pathname.replace(/\/$/, "") || "/" });
   const unbekannt = useRouterState({ select: (s) => s.matches.some((match) => match.routeId === "/$") });
   if (unbekannt) return <Outlet />;
   const Anwendung = anwendungsHuelle;

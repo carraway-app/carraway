@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Auswahl, Button, Dialog, Feld as Eingabe, SortierbareListe } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Dialog, Feld as Eingabe, SortierbareListe } from "@carraway/ui";
 import type { Ansicht, Feld, Konfig } from "../../api/crm";
 import { useT } from "../../i18n";
 import { feldName } from "./typen";
@@ -45,7 +45,7 @@ export function SpaltenDialog({ felder, spalten, onAendern, onSchliessen }: { fe
         }}
         zeile={(f) => (
           <label className="app-spaltenliste__name">
-            <input type="checkbox" checked disabled={sichtbar.length === 1} onChange={() => schalte(f, false)} />
+            <Kontrollfeld checked disabled={sichtbar.length === 1} onChange={() => schalte(f, false)} />
             {feldName(f, t)}
           </label>
         )}
@@ -58,7 +58,7 @@ export function SpaltenDialog({ felder, spalten, onAendern, onSchliessen }: { fe
           {ausgeblendet.map((f) => (
             <li key={f.schluessel}>
               <label className="app-spaltenliste__name">
-                <input type="checkbox" checked={false} onChange={() => schalte(f, true)} />
+                <Kontrollfeld checked={false} onChange={() => schalte(f, true)} />
                 {feldName(f, t)}
               </label>
             </li>
@@ -156,7 +156,7 @@ export function Ansichtenleiste({ ansichten, aktuell, geaendert, istVerwalter, o
           <form id="ansicht-neu" className="app-formular" onSubmit={(e) => void sende(e)} noValidate>
             <Eingabe label={t.crm.ansichtName} value={name} fehler={fehler ?? undefined} onChange={(e) => setName(e.target.value)} />
             <label className="app-schalter">
-              <input type="checkbox" checked={geteilt} onChange={(e) => setGeteilt(e.target.checked)} />
+              <Kontrollfeld checked={geteilt} onChange={(e) => setGeteilt(e.target.checked)} />
               {t.crm.ansichtTeilenHinweis}
             </label>
           </form>

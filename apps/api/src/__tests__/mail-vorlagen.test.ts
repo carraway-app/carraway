@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { rendereVorlage, VORLAGEN, type Vorlage, type VorlagenParameter } from "../mail/vorlagen";
-import { ladeMailKonfiguration, mailStatus } from "../mail/konfiguration";
+import { ladeMailKonfiguration } from "../mail/konfiguration";
 
 /** Mailvorlagen in beiden Sprachen: Link vorhanden, nichts Externes, nichts Verfolgendes, Werte maskiert. Alle Daten sind erfunden. */
 
 const LINK = "https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde";
 
 const parameter: { [V in Vorlage]: VorlagenParameter[V] } = {
+  administrator_einladung: { name: "Beispiel", link: LINK, gueltigStunden: 72 },
+  betreiber_testmail: {},
+  betreiber_mitteilung: { betreff: "Betriebshinweis", text: "Am Dienstag findet eine Wartung statt." },
   testmail: {},
   kennzahl_abfrage: { unternehmen: "Alpha Beispiel GmbH", periodeBeginn: "2026-07-01", periodeEnde: "2026-09-30", faelligAm: "2026-10-15", link: LINK, hinweis: "Bitte bis Mitte des Monats" },
   esg_abfrage: { unternehmen: "Alpha Beispiel GmbH", jahr: "2025", faelligAm: "2026-10-15", link: LINK, hinweis: "Bitte bis Mitte des Monats" },
@@ -28,7 +31,9 @@ describe("Vorlagen", () => {
         expect(m.text.length).toBeGreaterThan(20);
         expect(m.html).toContain("<html");
         // keine externen Dateien, kein Pixel, keine Skripte, keine Weiterleitungsadresse eines Dienstes
-        expect(m.html).not.toMatch(/<img|<script|<iframe|<link|<style|@import|url\(|background=/i);
+        // Einzige Stilregel: die dunkle Darstellung im Kopf; nichts wird nachgeladen.
+        expect(m.html.match(/<style>/g)).toHaveLength(1);
+        expect(m.html).not.toMatch(/<img|<script|<iframe|<link|@import|url\(|background=/i);
         expect(m.text + m.html).not.toMatch(/utm_|track|pixel|beacon|click\./i);
         // jede Adresse im HTML ist ein sichtbarer Link auf genau die übergebene Adresse
         const hrefs = [...m.html.matchAll(/href="([^"]*)"/g)].map((x) => x[1]);
@@ -77,17 +82,27 @@ describe("SMTP-Konfiguration", () => {
 
   it("ist ohne SMTP_HOST aus", () => {
     expect(ladeMailKonfiguration({}, "demo")).toBeUndefined();
-    expect(mailStatus(undefined)).toEqual({ konfiguriert: false });
   });
 
-  it("liest Zugang aus der Umgebung, das Passwort nie in die Statusansicht", () => {
+  it("liest den Betreiberzugang aus der Umgebung", () => {
     const k = ladeMailKonfiguration({ ...basis, SMTP_BENUTZER: "robot", SMTP_PASSWORT: "geheim", SMTP_PORT: "465", SMTP_TLS: "tls" }, "echt")!;
     expect(k).toMatchObject({ host: "smtp.example.org", port: 465, tls: "tls", benutzer: "robot", limitProStunde: 200 });
-    const status = mailStatus(k);
-    expect(JSON.stringify(status)).not.toContain("geheim");
-    expect(JSON.stringify(status)).not.toContain("robot");
-    expect(status).toMatchObject({ konfiguriert: true, mitAnmeldung: true });
   });
+
+  it("verwendet den optionalen Anzeigenamen zusätzlich zur reinen Adresse", () => {
+    expect(ladeMailKonfiguration({ ...basis, SMTP_FROM_NAME: "" }, "demo")?.absenderName).toBeUndefined();
+    const name = 'Carraway, "Post"';
+    const k = ladeMailKonfiguration({ ...basis, SMTP_FROM_NAME: name }, "demo");
+    expect(k).toMatchObject({ absender: basis.SMTP_ABSENDER, absenderName: name });
+    expect(ladeMailKonfiguration({ ...basis, SMTP_FROM_NAME: "a".repeat(100) }, "demo")?.absenderName).toHaveLength(100);
+    expect(() => ladeMailKonfiguration({ ...basis, SMTP_ABSENDER: "Name <mail@example.org>" }, "demo")).toThrow(/SMTP_ABSENDER/);
+  });
+
+  it.each(["a".repeat(101), "Name\r\n", "\nName", "a\tb", "a\u007fb", "a\u0085b", "a\u2028b"])(
+    "lehnt ungültige Anzeigenamen ab (%#)", name => {
+      expect(() => ladeMailKonfiguration({ ...basis, SMTP_FROM_NAME: name }, "demo")).toThrow(/SMTP_FROM_NAME/);
+    },
+  );
 
   it("lehnt Unsinn ab: ohne Absender, Benutzer ohne Passwort, TLS aus im Echtbestand", () => {
     expect(() => ladeMailKonfiguration({ SMTP_HOST: "smtp.example.org" }, "demo")).toThrow(/SMTP_ABSENDER/);

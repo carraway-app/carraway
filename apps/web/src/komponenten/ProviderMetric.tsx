@@ -1,3 +1,4 @@
+import { Auswahl, Button, Feld } from "@carraway/ui";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, auspacken } from "../api/client";
@@ -24,17 +25,21 @@ export function ProviderMetric({ targets, suggestionId, organizationId, field, v
     await client.invalidateQueries({ queryKey: ["provider-data", organizationId] });
     await client.invalidateQueries({ queryKey: ["kennzahlen"] });
   } });
-  if (!open) return <button onClick={() => setOpen(true)}>{de ? "Als Kennzahl übernehmen" : "Import as metric"}</button>;
-  return <form onSubmit={e => { e.preventDefault(); save.mutate(); }}>
-    <label>{de ? "Beteiligung" : "Investment"} <select value={investmentId} onChange={e => setInvestment(e.target.value)}>{targets.map(i => <option key={i.id} value={i.id}>{i.label}</option>)}</select></label>
-    <label>{de ? "Kennzahl" : "Metric"} <select required value={metricKey} onChange={e => setMetric(e.target.value)}>
+  if (!open) return <Button variante="sekundaer" onClick={() => setOpen(true)}>{de ? "Als Kennzahl übernehmen" : "Import as metric"}</Button>;
+  return <form className="cw-formularstapel" onSubmit={e => { e.preventDefault(); save.mutate(); }}>
+    <div className="cw-formularzeile">
+    <Auswahl label={de ? "Beteiligung" : "Investment"} value={investmentId} onChange={e => setInvestment(e.target.value)}>{targets.map(i => <option key={i.id} value={i.id}>{i.label}</option>)}</Auswahl>
+    <Auswahl label={de ? "Kennzahl" : "Metric"} required value={metricKey} onChange={e => setMetric(e.target.value)}>
       <option value="">{de ? "Auswählen" : "Select"}</option>
       {catalog.data?.filter(m => ["zahl", "betrag"].includes(m.typ) && (m.einheit === unit || (!unit && m.typ === "zahl"))).map(m =>
         <option key={m.schluessel} value={m.schluessel}>{de ? m.bezeichnungDe : m.bezeichnungEn} ({m.einheit})</option>)}
-    </select></label>
-    <label>{de ? "Beginn der Berichtsperiode" : "Reporting period start"} <input type="date" max={end} required value={periodStart} onChange={e => setStart(e.target.value)} /></label>
-    <button disabled={save.isPending}>{de ? "Kennzahlenentwurf speichern" : "Save draft metric"}</button>
-    <button type="button" onClick={() => setOpen(false)}>{de ? "Abbrechen" : "Cancel"}</button>
+    </Auswahl>
+    <Feld label={de ? "Beginn der Berichtsperiode" : "Reporting period start"} type="date" max={end} required value={periodStart} onChange={e => setStart(e.target.value)} />
+    </div>
+    <div className="cw-formularzeile">
+      <Button type="submit" disabled={save.isPending}>{de ? "Kennzahlenentwurf speichern" : "Save draft metric"}</Button>
+      <Button variante="sekundaer" onClick={() => setOpen(false)}>{de ? "Abbrechen" : "Cancel"}</Button>
+    </div>
     {(catalog.error || save.error) && <FehlerHinweis fehler={catalog.error ?? save.error} />}
   </form>;
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Auswahl, Button, Feld, Hinweis, Segment, Seitenpanel, Textbereich } from "@carraway/ui";
+import { Formulargruppe, Auswahl, Button, Feld, Hinweis, Segment, Seitenpanel, Textbereich } from "@carraway/ui";
 import { heuteIso } from "../api/datum";
 import { useFondsZusageAendern } from "../api/verwaltung";
 import { useSprache, useT } from "../i18n";
@@ -86,7 +86,7 @@ export function FondsZusageAenderungDialog({ fondsId, zeichnungskapital, waehrun
         {zeilen.map(({ id, organisationId, neueZusage, ausgleich, ausgleichDatum }) => {
           const gewaehlt = je.get(organisationId);
           return (
-            <fieldset className="app-formular" key={id}>
+            <Formulargruppe className="app-formular" key={id}>
               <div className="cw-formularraster">
                 <Auswahl
                   label={t.verwaltung.investoren.form.organisation}
@@ -133,7 +133,7 @@ export function FondsZusageAenderungDialog({ fondsId, zeichnungskapital, waehrun
                 />
               </div>
               {zeilen.length > 1 ? <div><Button variante="ruhig" onClick={() => setZeilen((alt) => alt.filter((zeile) => zeile.id !== id))}>{t.gemeinsam.entfernen}</Button></div> : null}
-            </fieldset>
+            </Formulargruppe>
           );
         })}
         <div className="app-knoepfe">

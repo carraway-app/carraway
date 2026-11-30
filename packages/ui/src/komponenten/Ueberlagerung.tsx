@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { klassen } from "../hilfen";
 import { useUiTexte } from "../sprache";
 import { Button } from "./Button";
+import { zeigeImScrollbereich } from "../scrollen";
 
 const FOKUSSIERBAR = "a[href], button, input, select, textarea, [tabindex]";
 const stapel: { dialog: HTMLElement; ausloeser: HTMLElement | null }[] = [];
@@ -70,7 +71,9 @@ function useUeberlagerung(onSchliessen: () => void) {
     const rand = e.shiftKey ? elemente[0] : elemente.at(-1);
     if (document.activeElement === rand || !elemente.includes(document.activeElement as HTMLElement)) {
       e.preventDefault();
-      (ziel ?? panel.current).focus();
+      const element = ziel ?? panel.current;
+      element.focus({ preventScroll: true });
+      zeigeImScrollbereich(element.closest<HTMLElement>(".cw-dialog__inhalt") ?? panel.current, element);
     }
   }
   return { panel, haltFokus };

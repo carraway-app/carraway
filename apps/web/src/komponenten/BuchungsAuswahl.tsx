@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Feld, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
 import { fondsUebersicht, journal, type JournalFilter, type JournalZeile } from "../api/abfragen";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { aufzaehlung, useSprache, useT } from "../i18n";
@@ -66,11 +66,10 @@ export function BuchungsAuswahl({ fondsId, stand, onStand }: { fondsId: string; 
     {
       schluessel: "wahl",
       kopf: (
-        <input type="checkbox" aria-label={a.alleSichtbaren} checked={alleGewaehlt} disabled={zeilen.length === 0} onChange={(e) => alleUmschalten(e.target.checked)} />
+        <Kontrollfeld aria-label={a.alleSichtbaren} checked={alleGewaehlt} disabled={zeilen.length === 0} onChange={(e) => alleUmschalten(e.target.checked)} />
       ),
       zelle: (z) => (
-        <input
-          type="checkbox"
+        <Kontrollfeld
           aria-label={a.zeileWaehlen(aufzaehlung(j.typen, z.typ), formatDatum(z.valuta, sprache), z.beteiligung?.organisationName ?? t.gemeinsam.keinWert)}
           checked={stand[schluessel(z)] !== undefined}
           onChange={(e) => umschalten(z, e.target.checked)}
@@ -107,7 +106,7 @@ export function BuchungsAuswahl({ fondsId, stand, onStand }: { fondsId: string; 
           ))}
         </Auswahl>
         <label className="app-haken">
-          <input type="checkbox" checked={filter.nurNeue} onChange={(e) => setFilter((f) => ({ ...f, nurNeue: e.target.checked }))} /> {a.nurNeue}
+          <Kontrollfeld checked={filter.nurNeue} onChange={(e) => setFilter((f) => ({ ...f, nurNeue: e.target.checked }))} /> {a.nurNeue}
         </label>
       </form>
       <FehlerHinweis fehler={abfrage.error} />

@@ -3,6 +3,7 @@ import type { Sprache } from "@carraway/ui";
 export const kapitalTexte = {
   de: {
     quelleArt: { abruf: "Kapitalabruf", zahlung: "Zahlungseingang", teilzahlung: "Teilzahlung", storno: "Storno" },
+    quelleTitel: "Herkunft der Kapitalbewegung",
     storniert: "Storniert", gegenbuchung: "Gegenbuchung", quelleFehlt: "Quelle zum gewählten Stand nicht gefunden.",
     belegreferenz: "Belegreferenz",
     abgerufen: "Abgerufen", kapitalstand: "Kapitalstand je Investor",
@@ -40,6 +41,7 @@ export const kapitalTexte = {
   },
   en: {
     quelleArt: { abruf: "Capital call", zahlung: "Receipt", teilzahlung: "Partial payment", storno: "Reversal" },
+    quelleTitel: "Source of the capital movement",
     storniert: "Reversed", gegenbuchung: "Offsetting entry", quelleFehlt: "Source not found at the selected date and time.",
     belegreferenz: "Payment reference",
     abgerufen: "Called", kapitalstand: "Capital by investor",

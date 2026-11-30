@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { eigenerKanal } from "../mail/kanaele";
 import { Hono } from "hono";
 import type { Db } from "@carraway/db";
 import { aktuellerAkteur } from "../anmeldung/akteur";
@@ -17,6 +18,7 @@ export function kontoRouten(konfig: Konfiguration, db: Db, anbieter: readonly st
     .get("/environment", async (c) => {
       // Wie `POST /setup`: offen, solange es noch keine Person gibt (technische Benutzer zählen nicht).
       const { rows } = await lese(db, (tx) => tx.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM benutzer WHERE NOT technisch`));
+      const mandant = Boolean(konfig.schluessel && await eigenerKanal(db));
       return c.json(
         {
           /** `demo`, `test` oder `production`. */
@@ -31,7 +33,8 @@ export function kontoRouten(konfig: Konfiguration, db: Db, anbieter: readonly st
             registrationOpen: konfig.registrierungOffen,
             providers: [...anbieter],
             /** `true`, wenn Mailversand eingerichtet ist: Die Anmeldeseite bietet dann „Passwort vergessen“ an, und Einladungen per Mail sind möglich. */
-            passwordResetAvailable: Boolean(konfig.mail && konfig.schluessel),
+            invitationMailAvailable: mandant,
+            passwordResetAvailable: Boolean(konfig.schluessel && (konfig.mail || mandant)),
           },
         },
         200,

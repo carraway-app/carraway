@@ -22,7 +22,7 @@ import {
 import { alle } from "../erweiterung";
 import type { Ich } from "../api/anmeldung";
 import type { Texte } from "../i18n";
-import { hatBereich, hatIrgendwoRolle } from "../lib/rechte";
+import { darf, hatBereich, hatIrgendwoRolle } from "../lib/rechte";
 
 /** Wo die Person gerade ist: Pfad und der Reiter (`tab`) aus der Adresse. */
 export interface Ort {
@@ -167,12 +167,17 @@ export function fondsNavigation(t: Texte, ich: Ich | undefined, fondsId: string,
   const imFonds = (pfad: string, unter: string) => new RegExp(`^/funds/[^/]+/${unter}(/|$)`).test(pfad);
   const verwaltung = (tab?: string): NavigateOptions => ({ to: "/funds", search: { fondsId, ...(tab ? { tab } : {}) } });
   const inVerwaltung = (ort: Ort) => ort.pfad === "/funds";
-  const zusatz = alle("fondsReiter");
+  const zusatz = alle("fondsReiter").filter((r) => darfPortfolio && [r.bereich, ...(r.weitereBereiche ?? [])].every((b) => darf(ich, "betrachter", fondsId, b))
+    && (!r.einerDerBereiche || r.einerDerBereiche.some((b) => darf(ich, "betrachter", fondsId, b))));
+  const zusatzNav = (gruppe: "portfolio" | "finanzen") => zusatz.filter((r) => (r.navGruppe ?? "portfolio") === gruppe).map((r) => {
+    const Icon = r.icon ?? ChartLineUpIcon;
+    return { id: r.id, label: r.label(t), icon: <Icon />, ziel: fp(r.pfad), aktiv: ({ pfad }: Ort) => imFonds(pfad, r.pfad) };
+  });
   const portfolio: NavDefinition[] = darfPortfolio
     ? [
         { id: "uebersicht", label: t.fondsTabs.uebersicht, icon: <HouseIcon />, ziel: { to: "/funds/$fundId", params: { fundId: fondsId }, search: {} }, aktiv: ({ pfad }) => /^\/funds\/[^/]+\/?$/.test(pfad) || imFonds(pfad, "capital-source") },
         { id: "kennzahlen", label: t.fondsTabs.kennzahlen, icon: <ChartLineUpIcon />, ziel: fp("metrics"), aktiv: ({ pfad }) => imFonds(pfad, "metrics") },
-        ...zusatz.map((r) => ({ id: r.id, label: r.label(t), icon: <ChartLineUpIcon />, ziel: fp(r.pfad), aktiv: ({ pfad }: Ort) => imFonds(pfad, r.pfad) })),
+        ...zusatzNav("portfolio"),
         { id: "planung", label: t.nav.planung, icon: <ChartPieSliceIcon />, ziel: fp("scenarios"), aktiv: ({ pfad }) => imFonds(pfad, "scenarios") || imFonds(pfad, "reserves"), reiter: [{ id: "szenarien", label: t.fondsTabs.szenarien, ziel: fp("scenarios") }, { id: "reserven", label: t.fondsTabs.reserven, ziel: fp("reserves") }] },
         { id: "bewertungsrunde", label: t.fondsTabs.bewertungsrunde, icon: <ScalesIcon />, ziel: fp("valuation-round"), aktiv: ({ pfad }) => imFonds(pfad, "valuation-round") },
         { id: "zielfonds", label: t.fondsTabs.zielfonds, icon: <StackIcon />, ziel: fp("target-funds"), aktiv: ({ pfad }) => imFonds(pfad, "target-funds") },
@@ -190,6 +195,7 @@ export function fondsNavigation(t: Texte, ich: Ich | undefined, fondsId: string,
       label: t.nav.gruppen.finanzen,
       items: [
         { id: "journal", label: t.nav.journal, icon: <BookOpenIcon />, ziel: fp("journal"), aktiv: ({ pfad }) => imFonds(pfad, "journal") },
+        ...zusatzNav("finanzen"),
         { id: "belege", label: t.nav.belege, icon: <ReceiptIcon />, ziel: { to: "/vouchers", search: { fondsId } }, aktiv: ({ pfad }) => pfad.startsWith("/vouchers") },
         { id: "zinsen", label: t.nav.zinsen, icon: <PercentIcon />, ziel: { to: "/interest-runs", search: { fondsId } }, aktiv: ({ pfad }) => pfad.startsWith("/interest-runs") || imFonds(pfad, "interest"), reiter: darfPortfolio ? [{ id: "zinslaeufe", label: t.nav.zinslaeufe, ziel: { to: "/interest-runs", search: { fondsId } } }, { id: "zinsstand", label: t.nav.zinsstand, ziel: fp("interest") }] : undefined },
         {

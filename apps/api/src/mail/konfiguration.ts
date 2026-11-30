@@ -18,6 +18,7 @@ export interface MailKonfiguration {
   passwort?: string;
   /** Absenderadresse (`Von`), z. B. `carraway@fonds.example.org`. */
   absender: string;
+  absenderName?: string;
   /** Höchstens so viele gesendete Mails je Stunde und Installation. */
   limitProStunde: number;
 }
@@ -27,6 +28,23 @@ export class MailKonfigurationsFehler extends Error {}
 type Umgebungsvariablen = Record<string, string | undefined>;
 
 export const ADRESSE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+$/;
+
+export function gueltigerAbsendername(wert: string) {
+  return wert.length <= 100 && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(wert);
+}
+
+export function mandantRueckfall(env: Umgebungsvariablen) {
+  const wert = env.MAIL_MANDANT_RUECKFALL;
+  if (!wert || wert === "1") return true;
+  if (wert === "0") return false;
+  throw new MailKonfigurationsFehler("MAIL_MANDANT_RUECKFALL muss 0 oder 1 sein.");
+}
+
+export function mailStundenlimit(env: Umgebungsvariablen) {
+  const limit = Number(env.MAIL_LIMIT_PRO_STUNDE || 200);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100_000) throw new MailKonfigurationsFehler("MAIL_LIMIT_PRO_STUNDE ungültig.");
+  return limit;
+}
 
 export function ladeMailKonfiguration(env: Umgebungsvariablen, umgebung: string): MailKonfiguration | undefined {
   const host = env.SMTP_HOST?.trim();
@@ -38,6 +56,8 @@ export function ladeMailKonfiguration(env: Umgebungsvariablen, umgebung: string)
   if (tls === "keine" && umgebung === "echt") throw new MailKonfigurationsFehler("SMTP_TLS=keine ist im Echtbestand nicht erlaubt.");
   const absender = env.SMTP_ABSENDER?.trim();
   if (!absender || !ADRESSE.test(absender)) throw new MailKonfigurationsFehler("SMTP_ABSENDER fehlt oder ist keine Mailadresse.");
+  const name = env.SMTP_FROM_NAME ?? "";
+  if (!gueltigerAbsendername(name)) throw new MailKonfigurationsFehler("SMTP_FROM_NAME darf höchstens 100 Zeichen und keine Steuerzeichen oder Zeilenumbrüche enthalten.");
   const benutzer = env.SMTP_BENUTZER?.trim() || undefined;
   let passwort = env.SMTP_PASSWORT || undefined;
   const datei = env.SMTP_PASSWORT_DATEI?.trim();
@@ -49,13 +69,6 @@ export function ladeMailKonfiguration(env: Umgebungsvariablen, umgebung: string)
     }
   }
   if (benutzer && !passwort) throw new MailKonfigurationsFehler("SMTP_BENUTZER ist gesetzt, aber SMTP_PASSWORT oder SMTP_PASSWORT_DATEI fehlt.");
-  const limit = Number(env.MAIL_LIMIT_PRO_STUNDE || 200);
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100_000) throw new MailKonfigurationsFehler("MAIL_LIMIT_PRO_STUNDE ungültig.");
-  return { host, port, tls, benutzer, passwort, absender, limitProStunde: limit };
-}
-
-/** Öffentliche Sicht für die Verwaltung: ohne Benutzer und Passwort. */
-export function mailStatus(k: MailKonfiguration | undefined) {
-  if (!k) return { konfiguriert: false as const };
-  return { konfiguriert: true as const, host: k.host, port: k.port, tls: k.tls, absender: k.absender, mitAnmeldung: Boolean(k.benutzer), limitProStunde: k.limitProStunde };
+  const limit = mailStundenlimit(env);
+  return { host, port, tls, benutzer, passwort, absender, absenderName: name.trim() || undefined, limitProStunde: limit };
 }

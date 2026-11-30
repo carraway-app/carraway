@@ -563,7 +563,12 @@ const ROH: Regel[] = [
   regel("POST", "/contact-suggestions/:id/merge", "bearbeiter", [], { nurMensch: true }),
   regel("POST", "/contact-suggestions/:id/dismiss", "bearbeiter", [], { nurMensch: true }),
   // Mailversand verwalten (Etappe 17): nur globale Verwalter, nur Menschen. Status ohne Geheimnisse, Testmail an die eigene Adresse, Ausgangskorb ohne Inhalte.
+  // Einrichtungsliste für Verwalter: Status aus den Daten, Anzeige je Person.
+  { methode: "GET", muster: "/onboarding/status", zugriff: "globalverwalter", nurMensch: true },
+  { methode: "PUT", muster: "/onboarding/preferences", zugriff: "globalverwalter", nurMensch: true },
   { methode: "GET", muster: "/mail/status", zugriff: "globalverwalter", nurMensch: true },
+  { methode: "PUT", muster: "/mail/configuration", zugriff: "globalverwalter", nurMensch: true },
+  { methode: "PUT", muster: "/mail/legal", zugriff: "globalverwalter", nurMensch: true },
   { methode: "POST", muster: "/mail/test", zugriff: "globalverwalter", nurMensch: true },
   { methode: "GET", muster: "/mail/jobs", zugriff: "globalverwalter", nurMensch: true },
 

@@ -10,16 +10,21 @@ The Microsoft Graph, Gmail and Google Calendar clients use plain HTTP calls with
 
 ## Outgoing mail
 
+Deployment settings configure operator SMTP. A tenant administrator can configure a separate server under **Administration → Mail**. [Outgoing mail channels](../operations/README.md#outgoing-mail-channels)
+
 | Variable | Meaning |
 |---|---|
-| `SMTP_HOST`, `SMTP_PORT` | Server, with port 587 by default. Sending is off without `SMTP_HOST`. |
+| `SMTP_HOST`, `SMTP_PORT` | Server, with port 587 by default. Operator sending requires `SMTP_HOST`. |
 | `SMTP_TLS` | `starttls` (default), `tls` (from the start, port 465), or `keine` (demo and development only, rejected in production). |
-| `SMTP_BENUTZER`, `SMTP_PASSWORT` or `SMTP_PASSWORT_DATEI` | Server credentials. The password exists only in the environment or in a file such as a Docker secret. The database, API, audit log and application logs omit it. |
-| `SMTP_ABSENDER` | Sender address (`From`). Required with `SMTP_HOST`. |
-| `MAIL_LIMIT_PRO_STUNDE` | Maximum messages per installation per hour (default 200). Excess jobs stay pending until later. |
+| `SMTP_BENUTZER`, `SMTP_PASSWORT` or `SMTP_PASSWORT_DATEI` | Server credentials. Use an environment value, mounted secret or encrypted operator setting. API responses and logs omit the password. |
+| `SMTP_ABSENDER` (`SMTP_FROM` in Compose) | Sender email address. Required with `SMTP_HOST`. |
+| `SMTP_FROM_NAME` | Optional sender display name, up to 100 characters. Line breaks and control characters are rejected. Leave empty to use "Carraway". |
+| `LEGAL_IMPRINT_URL`, `LEGAL_PRIVACY_URL` | Optional absolute `https` links shown in the footer of operator emails. Anything else is rejected at startup. Empty entries are left out. |
+| `LEGAL_OPERATOR_LINE` | Optional footer line about the operator, up to 200 characters, no control characters. |
+| `MAIL_LIMIT_PRO_STUNDE` | Maximum attempts per channel per hour (default 200). Excess jobs stay pending until later. |
 | `GEHEIMNIS_SCHLUESSEL` | Required for every message carrying a one-time link and for mailbox connections. See [Credentials and keys](#credentials-and-keys). |
 
-**Flow.** An action creates a job in `mail_auftrag` (the outbox) in its transaction. The worker claims due jobs in a short transaction, sends **outside any transaction** and completes each job. Two workers cannot claim the same job. Transient failures retry after 1, 5, 30 and 120 minutes. The job becomes failed after five attempts or on a permanent error such as a rejected address or incorrect credentials. A rejected action, for example because a role is missing, creates no job. Without SMTP configured, triggering routes return `409 mail_not_configured` and skip the action.
+**Flow.** An action creates a job in `mail_auftrag` (the outbox) in its transaction. The worker claims due jobs in a short transaction, sends **outside any transaction** and completes each job. Two workers cannot claim the same job. Transient failures retry after 1, 5, 30 and 120 minutes. The job becomes failed after five attempts or on a permanent error such as a rejected address or incorrect credentials. A rejected action, for example because a role is missing, creates no job. Actions requiring an unavailable channel return `409 mail_not_configured`. New user accounts can instead be created with a link for confidential handover.
 
 **Templates** (German and British English, text and simple HTML) include `kennzahl_abfrage`, `esg_abfrage` (sustainability indicator questionnaire), `lp_mitteilung`, `bericht_freigegeben` (report, regulatory reporting run or voucher after final approval), `passwort_zuruecksetzen`, `einladung` and `testmail`. Messages omit images, external files, open and click tracking, redirect URLs and read receipts. Values are escaped in HTML and subject lines contain no line breaks. **Portal notices by email omit amounts and attachments** and direct recipients to the portal.
 
@@ -30,9 +35,9 @@ The Microsoft Graph, Gmail and Google Calendar clients use plain HTTP calls with
 - Outgoing mail logs contain only the job ID, error code and attempt count. They omit addresses, bodies and SMTP server error messages.
 - A metric request email is the only place outside the response where the token appears in plaintext. The database holds the token hash and, until delivery, the encrypted body. “Send by email” for an existing request issues a **new** link like “New link”, invalidating the old one because the token is unreadable after creation. The link remains visible in the interface for copying. Recipients must be people with an email address at the investment's company.
 
-**Permissions.** Only human global admins can see status, test mail and the outbox. Status shows the server, port, encryption, sender, whether authentication is configured and the limit. It omits the username and password. Test mail goes only to the signed-in person's address. The outbox view omits message bodies.
+**Permissions.** Tenant status, test mail and outbox are restricted to human global administrators and the tenant channel. The form can show the tenant SMTP username. The tenant password is encrypted with the installation key ring and cannot be read back. Test mail goes only to the signed-in person's address. The outbox view omits message bodies.
 
-**Password resets and invitations.** Both require outgoing mail (`SMTP_HOST` and the key ring). Otherwise the interface hides them and admins continue to assign initial passwords. One-time codes by email at sign-in remain disabled.
+**Password resets and invitations.** Password resets require an active human account and a configured channel. They use tenant SMTP once configured, and operator SMTP before then. Tenant-issued invitations require the tenant’s own SMTP configuration for delivery. The interface can also issue a one-time link for handover when creating the account. One-time codes by email at sign-in remain disabled.
 
 - *Reset.* The sign-in page offers “Forgot password?”. Requests (`POST /passwort/vergessen`) return the same status, body and minimum latency for every address. For unknown, disabled and technical accounts, the same work runs with a rolled-back transaction. Limits apply per IP (10 per hour) and per address (3 per hour, counted by hash) whether the address exists or not. The email link is single-use and valid for 30 minutes. A new request invalidates earlier links.
 - *Invitation.* When an admin creates a person or investor account without a password, the person receives a one-time password setup link valid for 72 hours. Second-factor setup follows as usual. “Resend invitation” replaces the link.

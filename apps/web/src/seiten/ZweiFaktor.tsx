@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { getRouteApi } from "@tanstack/react-router";
-import { Button, CodeEingabe, Feld, Hinweis } from "@carraway/ui";
+import { Kontrollfeld, Button, CodeEingabe, Feld, Hinweis } from "@carraway/ui";
 import { authAnfrage } from "../api/client";
 import { useAbmelden } from "../komponenten/abmelden";
 import { useAnmeldeschritt, useAnmeldungAbschliessen } from "../komponenten/anmeldeschritt";
@@ -119,7 +119,7 @@ export function ZweiFaktorSeite() {
                 </span>
               </div>
               <label className="app-haken">
-                <input type="checkbox" checked={gesichert} onChange={(e) => setGesichert(e.target.checked)} />
+                <Kontrollfeld checked={gesichert} onChange={(e) => setGesichert(e.target.checked)} />
                 <span>{z.gesichert}</span>
               </label>
             </li>

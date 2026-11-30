@@ -1,3 +1,4 @@
+import { Button, Feld, Formulargruppe } from "@carraway/ui";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, auspacken } from "../api/client";
@@ -31,17 +32,25 @@ function ProviderSettings({ row }: { row: Row }) {
   });
   const status = row.lastError ? (labels.fehler as Record<string,string>)[row.lastError] ?? row.lastError :
     !row.configured ? (de ? "Kein Schlüssel" : "No key") : row.checkedAt ? (de ? "Erreichbar" : "Available") : (de ? "Ungeprüft" : "Untested");
-  return <section><h3>{row.label}</h3>
+  return <section><h2 className="app-datenanbieter__titel">{row.label}</h2>
     <p role="status">{status}{row.checkedAt && " · " + new Date(row.checkedAt).toLocaleString(lang)}</p>
     <p>{de ? "Abrufe im laufenden Monat (UTC)" : "Requests this month (UTC)"} · {row.calls}</p>
     <form onSubmit={e => { e.preventDefault(); mutation.mutate("save"); }}>
-      <fieldset disabled={mutation.isPending}><legend>{de ? "Zugang" : "Access"}</legend>
-        <label>{de ? "API-Schlüssel" : "API key"} <input type="password" autoComplete="new-password" required={!row.configured} value={key} onChange={e => setKey(e.target.value)} /></label>
-        <label>{de ? "Monatslimit (optional)" : "Monthly cap (optional)"} <input type="number" min="1" max="10000000" value={limit} onChange={e => setLimit(e.target.value)} /></label>
-        <button type="submit">{de ? "Speichern" : "Save"}</button>
-        {row.configured && <><button type="button" onClick={() => mutation.mutate("test")}>{de ? "Zugang testen" : "Test access"}</button>
-          <button type="button" onClick={() => mutation.mutate("remove")}>{de ? "Schlüssel entfernen" : "Remove key"}</button></>}
-      </fieldset>
+      <Formulargruppe rahmen disabled={mutation.isPending}><legend>{de ? "Zugang" : "Access"}</legend>
+        <div className="cw-formularstapel">
+          <div className="cw-formularzeile">
+            <Feld label={de ? "API-Schlüssel" : "API key"} type="password" autoComplete="new-password" required={!row.configured} value={key} onChange={e => setKey(e.target.value)} />
+            <Feld label={de ? "Monatslimit (optional)" : "Monthly cap (optional)"} type="number" min="1" max="10000000" value={limit} onChange={e => setLimit(e.target.value)} />
+          </div>
+          <div className="cw-formularzeile">
+            <Button type="submit">{de ? "Speichern" : "Save"}</Button>
+            {row.configured && <>
+              <Button variante="sekundaer" onClick={() => mutation.mutate("test")}>{de ? "Zugang testen" : "Test access"}</Button>
+              <Button variante="gefahr" onClick={() => mutation.mutate("remove")}>{de ? "Schlüssel entfernen" : "Remove key"}</Button>
+            </>}
+          </div>
+        </div>
+      </Formulargruppe>
     </form>
     {mutation.error && <FehlerHinweis fehler={mutation.error} />}
   </section>;

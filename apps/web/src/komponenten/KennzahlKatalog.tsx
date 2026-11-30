@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Feld, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
 import { fondsListe } from "../api/abfragen";
 import { heuteIso } from "../api/datum";
 import { kennzahlKatalog, useAusserKraft, useDefinitionAnlegen, useVersionAnlegen, type KatalogEintrag } from "../api/kennzahlen";
@@ -78,7 +78,7 @@ export function KennzahlenBereich() {
         <h2 className="cw-t-untertitel app-karte__titel">{c.titel}</h2>
         <div className="app-verlauf__steuerung">
           <label className="app-kz-schalter">
-            <input type="checkbox" checked={alle} onChange={(e) => setAlle(e.target.checked)} /> {c.alleVersionen}
+            <Kontrollfeld checked={alle} onChange={(e) => setAlle(e.target.checked)} /> {c.alleVersionen}
           </label>
           {kannAendern ? <Button onClick={() => setDialog({})}>{c.neu}</Button> : null}
         </div>
@@ -192,7 +192,7 @@ function DefinitionDialog({ version, onSchliessen }: { version?: KatalogEintrag;
           ))}
         </Auswahl>
         <label className="app-kz-schalter">
-          <input type="checkbox" checked={werte.pflicht} onChange={(e) => setze("pflicht", e.target.checked)} /> {f.pflicht}
+          <Kontrollfeld checked={werte.pflicht} onChange={(e) => setze("pflicht", e.target.checked)} /> {f.pflicht}
         </label>
         <Feld label={f.gueltigAb} type="date" value={werte.gueltigAb} onChange={(e) => setze("gueltigAb", e.target.value)} required />
         {fehler ? <FehlerHinweis fehler={fehler} /> : null}

@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { FileTextIcon } from "@carraway/ui";
 import { describe, expect, it } from "vitest";
 import { ortAusAdresse } from "../seiten/Beteiligung";
 import { mitZielen } from "../komponenten/BereichsLeiste";
@@ -32,7 +34,7 @@ describe("aktiverEintrag", () => {
 
 describe("Adressen der Leiste (mitZielen)", () => {
   it("schreibt tab und unter wie bisher; der erste Eintrag steht ohne tab in der Adresse", () => {
-    const gruppen = mitZielen([{ id: "g", eintraege: eintraege.map((e) => ({ id: e.id, label: e.id, inhalt: () => null })) }], eintraege, { to: "/x/$id", params: { id: "1" } });
+    const gruppen = mitZielen([{ id: "g", eintraege: eintraege.map((e) => ({ id: e.id, label: e.id, icon: createElement(FileTextIcon), inhalt: () => null })) }], eintraege, { to: "/x/$id", params: { id: "1" } });
     const ziel = (id: string) => gruppen[0]!.eintraege.find((e) => e.id === id)!.ziel;
     expect(ziel("uebersicht")).toEqual({ to: "/x/$id", params: { id: "1" }, search: {} });
     expect(ziel("kapitaltabelle")).toEqual({ to: "/x/$id", params: { id: "1" }, search: { tab: "kapital", unter: "tabelle" } });

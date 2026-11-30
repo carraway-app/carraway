@@ -191,7 +191,7 @@ describe("Ausgangskorb und Versand", () => {
     expect(a).toMatchObject({ status: "fehlgeschlagen", versuche: MAX_VERSUCHE, letzterFehler: "SMTP_ECONNECTION", inhaltVerschluesselt: null });
     expect(kaputt.gesendet).toHaveLength(0);
     const protokoll = (await db.execute(sql`SELECT aktion FROM aenderung WHERE tabelle = 'mail_auftrag' ORDER BY am, id`)).rows.map((r) => r.aktion);
-    expect(protokoll).toEqual(["anlegen", "fehlgeschlagen"]);
+    expect(protokoll).toEqual(["anlegen", ...Array<string>(MAX_VERSUCHE - 1).fill("wiederholen"), "fehlgeschlagen"]);
   });
 
   it("dauerhafte Fehler (Adresse abgelehnt) werden sofort beendet, ohne Wiederholung", async () => {
@@ -332,13 +332,12 @@ describe("Verwaltung und Einstellungen", () => {
   });
 
   it("Status ohne Geheimnisse; Testmail nur an die eigene Adresse; Korbansicht ohne Inhalt", async () => {
-    const geheim = erstelleTestApp(db, { mail: { ...MAIL, benutzer: "robot-benutzer", passwort: "robot-passwort" }, schluessel: ring });
+    const geheim = erstelleTestApp(db, { mail: { ...MAIL, absenderName: "Carraway", benutzer: "robot-benutzer", passwort: "robot-passwort" }, schluessel: ring });
     const status = await geheim.request("/mail/status", { als: verwalter });
     expect(status.status).toBe(200);
     const text = await status.text();
-    expect(JSON.parse(text)).toMatchObject({ configured: true, host: "smtp.example.org", port: 25, tls: "none", sender: "carraway@example.org", useAuthentication: true, keyConfigured: true, outbox: { pending: 0, failed: 0 } });
-    expect(text).not.toContain("robot-passwort");
-    expect(text).not.toContain("robot-benutzer");
+    expect(JSON.parse(text)).toMatchObject({ configured: false, fallbackAvailable: true, keyConfigured: true, outbox: { pending: 0, failed: 0 } });
+    for (const wert of [MAIL.host, MAIL.absender, "robot-passwort", "robot-benutzer", "Carraway"]) expect(text).not.toContain(wert);
     expect(await (await ohneMail.request("/mail/status", { als: verwalter })).json()).toMatchObject({ konfiguriert: false });
 
     // Testmail: Der Körper kann keinen anderen Empfänger festlegen.
@@ -356,6 +355,47 @@ describe("Verwaltung und Einstellungen", () => {
     expect(JSON.stringify(liste)).not.toMatch(/inhalt|html/i);
     expect((await json(await get("/mail/auftraege?status=fehlgeschlagen", verwalter))).daten).toEqual([]);
     expect((await senden(ohneMail, "POST")("/mail/test", {}, verwalter)).status).toBe(409);
+  });
+
+  it("speichert Mandanten-SMTP verschlüsselt und bindet ein beibehaltenes Passwort an das bisherige Ziel", async () => {
+    const daten = { host: "mail.tenant.example", port: 465, tls: "tls", sender: "tenant@example.org", senderName: "Poststelle", username: "mailer", password: "mandant-geheim" };
+    const speichern = (werte: object, als = verwalter) => put("/mail/configuration", werte, als);
+    expect((await speichern(daten, bearbeiter)).status).toBe(403);
+    expect((await speichern(daten)).status).toBe(204);
+    const [m] = await db.select().from(s.mandantMail);
+    expect(m!.passwortVerschluesselt).toMatch(/^f1\./);
+    expect(ring.entschluessele(m!.passwortVerschluesselt!, "mandant_mail:1")).toBe(daten.password);
+    const sicht = await (await get("/mail/status", verwalter)).text();
+    expect(JSON.parse(sicht)).toMatchObject({ configured: true, host: daten.host, senderName: "Poststelle" });
+    expect(sicht).not.toContain(daten.password);
+    expect(sicht).not.toContain(m!.passwortVerschluesselt);
+    expect(sicht).not.toContain(MAIL.host);
+    expect((await speichern({ ...daten, password: undefined, senderName: "Post" })).status).toBe(204);
+    expect((await speichern({ ...daten, password: undefined, host: "anderes.example.org" })).status).toBe(400);
+    const audit = await db.select().from(s.aenderung).where(eq(s.aenderung.tabelle, "mandant_mail"));
+    expect(JSON.stringify(audit)).not.toContain(daten.password);
+    await db.insert(s.mailAuftrag).values({ kanal: "betreiber", empfaenger: "betrieb@example.org", vorlage: "betreiber_mitteilung", betreff: "Betrieb", erstelltVon: "operator" });
+    expect(await json(await get("/mail/auftraege", verwalter))).toMatchObject({ daten: [] });
+    expect(JSON.parse(await (await get("/mail/status", verwalter)).text()).outbox.pending).toBe(0);
+  });
+
+  it("speichert die eigenen Rechtsverweise des Mandanten nur als https, leer heißt keine Angabe, und die Testmail trägt sie", async () => {
+    const legal = { imprintUrl: "https://tenant.example.org/impressum", privacyUrl: "https://tenant.example.org/datenschutz", line: "Musterverwaltung" };
+    expect((await put("/mail/legal", legal, bearbeiter)).status).toBe(403);
+    for (const schlecht of ["http://tenant.example.org/x", "javascript:alert(1)", "tenant.example.org", "https://u:p@tenant.example.org/"]) {
+      expect((await put("/mail/legal", { ...legal, imprintUrl: schlecht }, verwalter)).status, schlecht).toBe(400);
+    }
+    expect((await put("/mail/legal", { ...legal, line: "a\nb" }, verwalter)).status).toBe(400);
+    expect((await json(await get("/mail/status", verwalter))).legal).toEqual({ imprintUrl: "", privacyUrl: "", line: "" });
+    expect((await put("/mail/legal", legal, verwalter)).status).toBe(204);
+    expect((await json(await get("/mail/status", verwalter))).legal).toEqual(legal);
+    expect((await post("/mail/test", {}, verwalter)).status).toBe(202);
+    const mailer = new FakeMailer();
+    await verarbeite(mailer);
+    expect(mailer.gesendet[0]!.text).toContain("Impressum: https://tenant.example.org/impressum");
+    expect(mailer.gesendet[0]!.html).toContain('href="https://tenant.example.org/datenschutz"');
+    expect((await put("/mail/legal", { imprintUrl: "", privacyUrl: "", line: "" }, verwalter)).status).toBe(204);
+    expect(await db.select().from(s.mandantMailRechtliches)).toEqual([{ id: 1, impressumUrl: null, datenschutzUrl: null, zeile: null }]);
   });
 
   it("nur globale Verwalter: Bearbeiter, Betrachter und ohne Anmeldung kommen nicht an Status, Testmail oder Korb", async () => {

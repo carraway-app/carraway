@@ -3,6 +3,30 @@ import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
+// Diese Spezialbedienelemente besitzen bereits eigene Gestaltung und Tastaturlogik.
+const spezialknoepfe = /^(app-(attribute__bearbeiten( app-attribute__bearbeiten--zweit)?|auswahlliste__knopf|chip__entfernen|dateizone__flaeche|deal__griff|filterchip__weg|gitter__sortieren|gruppe-block__knopf|kopfsuche|leiste-umschalter|menueknopf|runden__blatt)|cw-link-knopf)$/;
+// Suchfelder mit eigener Trefferliste, verborgenes Anmeldefeld für Passwortmanager.
+const spezialfelder = /^(app-sucheingabe__feld|app-suchpalette__feld|cw-nur-lesen)$/;
+const formularRegeln = [
+  {
+    selector: `:matches(JSXOpeningElement, JSXSelfClosingElement)[name.name="button"]:not(:has(> JSXAttribute[name.name="className"][value.value=${spezialknoepfe}]))`,
+    message: "Button oder IconButton aus @carraway/ui verwenden.",
+  },
+  {
+    // Ein unsichtbares Dateifeld dient der Dateidropzone als Schnittstelle zur Dateiauswahl des Browsers.
+    selector: `:matches(JSXOpeningElement, JSXSelfClosingElement)[name.name=/^(input|textarea)$/]:not(:has(> JSXAttribute[name.name="className"][value.value=${spezialfelder}])):not(:has(> JSXAttribute[name.name="hidden"]):has(> JSXAttribute[name.name="type"][value.value="file"]))`,
+    message: "Feld, Textbereich oder Kontrollfeld aus @carraway/ui verwenden.",
+  },
+  {
+    selector: ':matches(JSXOpeningElement, JSXSelfClosingElement)[name.name=/^(select|fieldset)$/]',
+    message: "Auswahl oder Formulargruppe aus @carraway/ui verwenden.",
+  },
+];
+const kernImportRegel = {
+  selector: "ImportExpression[source.value=/(^|\\/)ee(\\/|$)|^@carraway\\/(ee-|excel-addin)/]",
+  message: "Der Kern importiert nie aus ee/ (docs/open-core.md). Erweiterungen melden sich über die Erweiterungspunkte an.",
+};
+
 export default tseslint.config(
   { ignores: ["**/dist/**", "**/node_modules/**", "**/drizzle/**", "**/coverage/**", "**/.claude/**", "ee/web/oeffentlich/excel-addin/**"] },
   js.configs.recommended,
@@ -46,12 +70,25 @@ export default tseslint.config(
       // Dynamische Importe prüft `no-restricted-imports` nicht; dieselbe Grenze für `import(...)`.
       "no-restricted-syntax": [
         "error",
-        {
-          selector: "ImportExpression[source.value=/(^|\\/)ee(\\/|$)|^@carraway\\/(ee-|excel-addin)/]",
-          message: "Der Kern importiert nie aus ee/ (docs/open-core.md). Erweiterungen melden sich über die Erweiterungspunkte an.",
-        },
+        kernImportRegel,
       ],
     },
+  },
+  {
+    files: ["apps/web/src/**/*.tsx"],
+    ignores: [
+      "**/*.test.tsx",
+      // Der Tabellen-Zelleditor braucht die nativen Felder für die Tastaturlogik des Datengitters.
+      "apps/web/src/komponenten/crm/Zelle.tsx",
+      // Eigenes Formularlayout der öffentlichen Abfrage mit entsprechendem kleinem Ladebudget.
+      "apps/web/src/extern/Formular.tsx",
+    ],
+    rules: { "no-restricted-syntax": ["error", kernImportRegel, ...formularRegeln] },
+  },
+  {
+    files: ["ee/web/src/**/*.tsx"],
+    ignores: ["**/*.test.tsx"],
+    rules: { "no-restricted-syntax": ["error", ...formularRegeln] },
   },
   {
     // Der Erzeuger der Zeichen liest das Paket.

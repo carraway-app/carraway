@@ -131,10 +131,16 @@ export const mailDe = {
   },
   versand: {
     titel: "Mailversand",
-    beschreibung: "Einrichtung des Mailversands dieser Installation (nur Status, nie Geheimnisse) und der Ausgangskorb ohne Inhalte.",
+    beschreibung: "Richten Sie hier den Mailserver und den Absender für Ihre Organisation ein.",
+    form: { titel: "Mailserver des Mandanten", port: "Port", benutzer: "Benutzername", passwort: "Passwort", name: "Anzeigename", speichern: "Maileinstellungen speichern", gespeichert: "Maileinstellungen gespeichert.", behalten: "Leer lassen, um das Passwort für diesen Server und Benutzernamen beizubehalten." },
+    rechtliches: { titel: "Fußzeile der Mails", beschreibung: "Verweise auf Ihr Impressum und Ihre Datenschutzerklärung erscheinen in der Fußzeile der Mails Ihrer Organisation. Es gelten nur Ihre eigenen Angaben; Leerlassen lässt die Zeile weg.", impressum: "Impressum (Adresse)", datenschutz: "Datenschutzerklärung (Adresse)", zeile: "Zeile zur Organisation", httpsHinweis: "Nur Adressen mit https://.", speichern: "Fußzeile speichern", gespeichert: "Fußzeile gespeichert." },
+    fehlt: "Der Mandantenversand ist nicht eingerichtet. Bitten Sie einen Verwalter, unter Verwaltung → Mail einen Mailserver einzurichten.",
+    einrichten: "Mailversand einrichten", linkWeitergeben: "Einladungslink weitergeben", linkHilfe: "Kopieren Sie den einmalig angezeigten Link und geben Sie ihn vertraulich an die eingeladene Person weiter.",
+    rueckfall: "Der Mailserver aus dem Deployment steht für Mandantenmails zur Verfügung.",
+    versandfehler: { SMTP_ZIEL_VERBOTEN: "Diese Serveradresse ist gesperrt. Verwenden Sie einen öffentlichen Mailserver oder bitten Sie den Betreiber um Freigabe Ihres privaten Relays.", SMTP_ZIEL_NICHT_AUFLOESBAR: "Der Servername konnte nicht aufgelöst werden.", SMTP_ETIMEDOUT: "Der Mailserver hat nicht rechtzeitig geantwortet.", SMTP_EAUTH: "Der Mailserver hat die Anmeldung abgelehnt.", SMTP_EENVELOPE: "Der Mailserver hat die Absender- oder Empfängeradresse abgelehnt.", SMTP_ECONNECTION: "Die Verbindung zum Mailserver ist fehlgeschlagen.", SMTP_ESOCKET: "Die Verbindung zum Mailserver ist fehlgeschlagen." } as Record<string, string>,
     status: {
       titel: "Status",
-      aus: "Der Mailversand ist nicht eingerichtet. Ein Verwalter setzt SMTP_HOST und die zugehörigen Werte in der Umgebung.",
+      aus: "Für den Mandanten ist noch kein eigener Mailserver eingerichtet.",
       host: "Server",
       absender: "Absender",
       tls: "Verschlüsselung",
