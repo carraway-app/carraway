@@ -74,6 +74,8 @@ describe("GET /operations/status", () => {
       ('a@example.org', 'v', 'b', 'system', 'wartend', now() - interval '10 minutes'),
       ('b@example.org', 'v', 'b', 'system', 'wartend', now() + interval '1 hour'),
       ('c@example.org', 'v', 'b', 'system', 'gesendet', now() - interval '1 day')`);
+    await db.execute(sql`INSERT INTO mail_auftrag (kanal, empfaenger, vorlage, betreff, erstellt_von)
+      VALUES ('betreiber', 'admin@example.org', 'betreiber_testmail', 'Test', 'operator')`);
     const k = await json(await t.request("/operations/status", { als: ADMIN }));
     // Fällig ist nur die erste Mail; die zweite wartet auf den nächsten Versuch, die dritte ist gesendet.
     expect(k.backlogs.mail.count).toBe(1);

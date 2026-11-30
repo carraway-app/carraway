@@ -50,6 +50,7 @@ export const crmBereichDe = {
     importieren: "Import",
     exportCsv: "Als CSV exportieren",
     // Schnellaktionen
+    schnellaktionen: "Schnellaktionen",
     schnellaktionenFuer: (name: string) => `Schnellaktionen: ${name}`,
     mailAn: (name: string) => `E-Mail an ${name}`,
     mailKopieren: (name: string) => `E-Mail-Adresse kopieren: ${name}`,

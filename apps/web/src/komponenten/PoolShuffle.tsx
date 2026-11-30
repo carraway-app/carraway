@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Kennwerte, Segment } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, Auswahl, Button, Feld, Kennwerte, Segment } from "@carraway/ui";
 import { ApiFehler } from "../api/client";
 import { poolVorschlag, type Mitarbeiterpool, type PoolVorschlagEingabe } from "../api/abfragen";
 import type { NeueRunde } from "../api/mutationen";
@@ -121,10 +121,10 @@ export function PoolShuffle({ organisationId, werte: w, onAendern, datum, preMon
   const anzahl = (x: string) => formatAnzahl(x, sprache);
 
   return (
-    <fieldset className="app-gruppe">
+    <Formulargruppe className="app-gruppe">
       <legend className="cw-feld__label">{f.titel}</legend>
       <label className="app-haken">
-        <input type="checkbox" checked={w.aktiv} onChange={(e) => setze({ aktiv: e.target.checked })} /> {f.aktiv}
+        <Kontrollfeld checked={w.aktiv} onChange={(e) => setze({ aktiv: e.target.checked })} /> {f.aktiv}
       </label>
       {w.aktiv ? (
         <>
@@ -203,6 +203,7 @@ export function PoolShuffle({ organisationId, werte: w, onAendern, datum, preMon
             {v?.grund ? <p className="app-leer-text">{f.gruende[v.grund] ?? f.gruende.ziel_ungueltig}</p> : null}
             {k ? (
               <Kennwerte
+                ebene={3}
                 kompakt
                 gruppen={[
                   {
@@ -221,6 +222,6 @@ export function PoolShuffle({ organisationId, werte: w, onAendern, datum, preMon
           </div>
         </>
       ) : null}
-    </fieldset>
+    </Formulargruppe>
   );
 }

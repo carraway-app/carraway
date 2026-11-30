@@ -37,6 +37,8 @@ export function useApiMutation<E, R, K = undefined>({ aufruf, invalidiert, vorhe
       if (zurueck && kontext !== undefined) zurueck(kontext, eingabe, qc);
     },
     onSuccess: async (ergebnis, eingabe) => {
+      // Jede gelungene Schreibaktion kann einen Schritt der Einrichtungsliste erledigen (nur eine aktive Abfrage lädt neu).
+      void qc.invalidateQueries({ queryKey: ["onboarding"] });
       await Promise.all(invalidiert(ergebnis, eingabe).map((queryKey) => qc.invalidateQueries({ queryKey })));
     },
   });

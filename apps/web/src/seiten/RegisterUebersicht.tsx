@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Auswahl, Button, Feld, FolderOpenIcon, Hinweis, ListChecksIcon, MagnifyingGlassIcon, Seitenkopf, Tabelle, Tabs, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Feld, FolderOpenIcon, Hinweis, ListChecksIcon, MagnifyingGlassIcon, Seitenkopf, Tabelle, Tabs, type TabelleSpalte } from "@carraway/ui";
 import { alleRegisterMeldungen, registerStatus, registerSuche, useMeldungGelesenGesamt, useRegisterImport, type RegisterTreffer, type SammelMeldung } from "../api/register";
 import { ApiFehler } from "../api/client";
 import { DateiDropzone } from "../komponenten/DateiDropzone";
@@ -78,7 +78,7 @@ function MeldungenKarte() {
         {m.titel}
       </h2>
       <label className="app-kz-schalter">
-        <input type="checkbox" checked={nurUngelesen} onChange={(e) => setNurUngelesen(e.target.checked)} />
+        <Kontrollfeld checked={nurUngelesen} onChange={(e) => setNurUngelesen(e.target.checked)} />
         <span>{m.nurUngelesen}</span>
       </label>
       <FehlerHinweis fehler={error ?? gelesen.error} />

@@ -27,7 +27,12 @@ export function KapitalQuelle() {
   if (isLoading) return <Skelettzeilen anzahl={3} />;
   if (error) return <FehlerHinweis fehler={error} />;
   const position = kennzahl === "abgerufen" || kennzahl === "eingezahlt" ? data?.[kennzahl].find((p) => p.id === positionId) : null;
-  if (!data || !position || !stichtag || !stand) return <Hinweis>{k.quelleFehlt}</Hinweis>;
+  if (!data || !position || !stichtag || !stand) return (
+    <div className="app-seite">
+      <Seitenkopf titel={k.quelleTitel} />
+      <Hinweis>{k.quelleFehlt}</Hinweis>
+    </div>
+  );
 
   const fakten: FaktEintrag[] = [
     { label: k.wertstellung, wert: formatDatum(position.datum, sprache) },

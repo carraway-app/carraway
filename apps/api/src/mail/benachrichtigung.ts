@@ -6,6 +6,7 @@ import { hatBereichSql } from "../rechte/aufloesung";
 import type { Protokollant } from "../schreiben";
 import type { Tx } from "../zeitlimit";
 import { legeMailAn, verlangeMail, type MailKontext } from "./auftraege";
+import { mandantVerfuegbar } from "./kanaele";
 import { ADRESSE } from "./konfiguration";
 import type { Sprache } from "./vorlagen";
 
@@ -88,7 +89,7 @@ export async function sendeBerichtFreigegeben(
   kontext: MailKontext | undefined,
   e: { berichtId: string; bericht: string; fondsId: string | null; fondsName: string | null; /** Ziel des Links (Standard: Bericht); Meldeläufe haben eine eigene Seite. */ linkPfad?: string; bezugArt?: string },
 ): Promise<number> {
-  if (!kontext?.konfig || !kontext.ring) return 0;
+  if (!kontext || !await mandantVerfuegbar(tx, kontext)) return 0;
   // Nur Personen mit dem Bereich der Freigabe (Rechtemodell): Beleg → Finanzen, Meldelauf → Meldewesen, sonst Berichte.
   const bereich: Bereich = e.bezugArt === "beleg" ? "finanzen" : e.bezugArt === "melde_lauf" ? "meldewesen" : "berichte";
   const optIn = await tx
@@ -126,7 +127,7 @@ export async function sendeRegisterEreignis(
   kontext: MailKontext | undefined,
   e: { organisationId: string; art: string; ereignisId: string },
 ): Promise<number> {
-  if (!kontext?.konfig || !kontext.ring) return 0;
+  if (!kontext || !await mandantVerfuegbar(tx, kontext)) return 0;
   const optIn = await tx
     .select({ id: benutzer.id, email: benutzer.email, global: benutzer.globalVerwalter, sprache: benutzerEinstellung.sprache })
     .from(benutzerEinstellung)

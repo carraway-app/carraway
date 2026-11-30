@@ -64,9 +64,9 @@ export function MitarbeiterAbschnitt({ organisationId, stichtag, darfSchreiben }
   const schliessen = () => setDialog(null);
 
   return (
-    <section className="app-karte" aria-labelledby="mitarbeiter-titel">
+    <section className="app-karte">
       <div className="app-karte__kopf">
-        <h2 id="mitarbeiter-titel" className="cw-t-untertitel app-karte__titel">
+        <h2 className="cw-t-untertitel app-karte__titel">
           {m.titel}
         </h2>
         {darfSchreiben ? <Button onClick={() => setDialog({ art: "pool" })}>{m.neu}</Button> : null}
@@ -194,6 +194,7 @@ function PoolKarte({ organisationId, pool, darfSchreiben, onDialog }: { organisa
         ].join(" · ")}
       </p>
       <Kennwerte
+        ebene={3}
         gruppen={[
           {
             id: "stand",
@@ -563,6 +564,7 @@ function AenderungDialog({ organisationId, pool, aenderung, onSchliessen }: { or
           <Feld label={f.datum} type="date" {...feld("datum")} fehler={fehler("datum")} />
         </div>
         <Kennwerte
+          ebene={3}
           gruppen={[
             {
               id: "vorschau",

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Tabelle, type TabelleSpalte } from "./index";
 
@@ -66,10 +66,31 @@ describe("Tabelle: feste Spalten und Umbruch", () => {
     expect(zeile.children[1]!.className).toContain("cw-fest--zweite");
     expect(zeile.children[1]!.className).toContain("cw-fest--kante");
   });
-  it("umbruch markiert Kopf und Zellen der Spalte", () => {
-    render(<Tabelle beschriftung="C" spalten={[...spalten, { schluessel: "bem", kopf: "Bemerkung", umbruch: true, zelle: () => "Text" }]} zeilen={zeilen} zeilenSchluessel={(z) => z.id} />);
+  it("meldet die Scrollkanten in einem Tabellenrahmen mit und ohne fester Spalte", () => {
+    const tabelle = (fest: number) => <Tabelle beschriftung="Posten" spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.id} festeSpalten={fest} />;
+    const { rerender } = render(tabelle(1));
+    const region = screen.getByRole("region", { name: "Posten" });
+    const rahmen = region.parentElement!;
+    Object.defineProperties(region, { clientWidth: { value: 160 }, scrollWidth: { value: 320 } });
+    fireEvent.scroll(region);
+    expect(rahmen).toHaveProperty("dataset.rechts", "true");
+    expect(rahmen.hasAttribute("data-links")).toBe(false);
+    expect(rahmen).toHaveProperty("dataset.fest", "true");
+
+    region.scrollLeft = 60;
+    fireEvent.scroll(region);
+    expect(rahmen).toHaveProperty("dataset.links", "true");
+    expect(rahmen).toHaveProperty("dataset.rechts", "true");
+    rerender(tabelle(0));
+    expect(rahmen.hasAttribute("data-fest")).toBe(false);
+    expect(rahmen).toHaveProperty("dataset.links", "true");
+  });
+  it("behält bei der zweizeiligen Vorschau den vollständigen Text samt Zusätzen", () => {
+    const hinweis = "6 Energieverbrauchsintensität je klimaintensivem Sektor · Sektor A";
+    render(<Tabelle beschriftung="C" spalten={[...spalten, { schluessel: "bem", kopf: "Bemerkung", umbruch: true, zelle: () => <span>6 Energieverbrauchsintensität je klimaintensivem Sektor <small>· Sektor A</small></span> }]} zeilen={zeilen} zeilenSchluessel={(z) => z.id} />);
     expect(screen.getByRole("columnheader", { name: "Bemerkung" }).className).toContain("cw-tabelle__umbruch");
-    expect(screen.getAllByRole("cell", { name: "Text" })[0]!.className).toContain("cw-tabelle__umbruch");
+    const zelle = screen.getAllByRole("cell", { name: hinweis })[0]!;
+    expect(within(zelle).getByTitle(hinweis).className).toContain("cw-tabelle__vorschau");
     expect(screen.getByRole("columnheader", { name: "Betrag" }).className).not.toContain("cw-tabelle__umbruch");
   });
 });

@@ -137,6 +137,15 @@ export function gespeicherteSprache(): Sprache {
   return "de";
 }
 
+/** Merkt die Sprachwahl auch für Einstiege mit einem eigenen Wörterbuch. */
+export function merkeSprache(sprache: Sprache): void {
+  try {
+    localStorage.setItem(SCHLUESSEL, sprache);
+  } catch {
+    // Speicher gesperrt: Die Wahl gilt nur für diese Sitzung.
+  }
+}
+
 interface Kontext {
   sprache: Sprache;
   setzeSprache: (sprache: Sprache) => void;
@@ -179,11 +188,7 @@ export function SpracheProvider({ children }: { children: ReactNode }) {
       sprache,
       t: wahl.t as Texte,
       setzeSprache: (neu) => {
-        try {
-          localStorage.setItem(SCHLUESSEL, neu);
-        } catch {
-          // Speicher gesperrt: die Wahl gilt nur für diese Sitzung
-        }
+        merkeSprache(neu);
         // Erst umschalten, wenn das Wörterbuch (mit allen schon gebrauchten Bereichen) da ist: Die Oberfläche zeigt nie einen halben Wechsel.
         void ladeTexte(neu).then((t) => setWahl({ sprache: neu, t }));
       },

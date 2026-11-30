@@ -62,7 +62,7 @@ export function Wechselkurse() {
       {error ? <FehlerHinweis fehler={error} /> : null}
       {isPending ? <p aria-busy="true">{t.gemeinsam.laedt}</p> : null}
       {data && data.length === 0 ? <p className="app-leer-text">{k.keine}</p> : null}
-      {data && data.length > 0 ? <Tabelle dicht beschriftung={k.tabelle} spalten={spalten} zeilen={data} zeilenSchluessel={(z) => z.id} /> : null}
+      {data && data.length > 0 ? <Tabelle dicht beschriftung={k.tabellenBeschriftung} spalten={spalten} zeilen={data} zeilenSchluessel={(z) => z.id} /> : null}
       {dialog === "import" ? <ImportDialog onSchliessen={() => setDialog(null)} /> : dialog ? <KursDialog {...(dialog.korrektur ? { korrektur: dialog.korrektur } : {})} onSchliessen={() => setDialog(null)} /> : null}
     </section>
   );

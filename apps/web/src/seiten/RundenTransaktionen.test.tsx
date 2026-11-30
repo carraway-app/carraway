@@ -216,6 +216,7 @@ describe("Runden: Transaktionen", () => {
     const nutzer = userEvent.setup();
     await nutzer.click((await reiter()).getByRole("tab", { name: /Brücke 2022/ }));
     const karte = await screen.findByRole("region", { name: "Transaktionen" });
+    expect(within(karte).getByRole("heading", { level: 2, name: "Transaktionen" })).toBeTruthy();
     const zeilen = tabellenZeilen(karte);
     expect(zeilen).toHaveLength(3); // Kopf und zwei Vorgänge
     expect(within(zeilen[0]!).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Datum", "Fonds", "Instrument", "Art", "Tranche", "Betrag", "Anteile", "Weitere Aktionen"]);
@@ -254,6 +255,7 @@ describe("Runden: Transaktionen", () => {
     const nutzer = userEvent.setup();
     await nutzer.click((await reiter()).getByRole("tab", { name: /^Alle/ }));
     const karte = await screen.findByRole("region", { name: "Transaktionen" });
+    expect(within(karte).getByRole("heading", { level: 2, name: "Transaktionen" })).toBeTruthy();
     const zeilen = tabellenZeilen(karte);
     expect(zeilen).toHaveLength(7);
     expect(within(zeilen[0]!).getAllByRole("columnheader").map((h) => h.textContent)).toContain("Runde");

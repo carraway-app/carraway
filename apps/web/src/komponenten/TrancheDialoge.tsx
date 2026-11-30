@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Seitenpanel } from "@carraway/ui";
+import { Formulargruppe, Auswahl, Button, Feld, Seitenpanel } from "@carraway/ui";
 import { anteilsklassen, finanzierungsrunden } from "../api/abfragen";
 import { heuteIso } from "../api/datum";
 import { useInstrumentAendern, useInstrumentAnlegen, useTrancheAendern, useTrancheAnlegen, type NeuesInstrument } from "../api/mutationen";
@@ -145,14 +145,14 @@ function OptionsscheinFelder({ feld, fehler }: { feld: (name: "optionsscheinAnza
   const t = useT();
   const o = t.instrumentForm.optionsschein;
   return (
-    <fieldset className="app-gruppe">
+    <Formulargruppe className="app-gruppe">
       <legend className="cw-feld__label">{o.titel}</legend>
       <p className="app-leer-text">{o.hilfe}</p>
       <BetragFeld label={o.anzahl} inputMode="numeric" {...feld("optionsscheinAnzahl", fehler("optionsscheinAnzahl"))} />
       <BetragFeld label={o.preis} hilfe={o.preisHilfe} {...feld("ausuebungspreis", fehler("ausuebungspreis"))} />
       <Feld label={o.ausgabe} type="date" {...feld("ausgabeAm", fehler("ausgabeAm"))} />
       <Feld label={o.laufzeit} type="date" {...feld("laufzeitBis", fehler("laufzeitBis"))} />
-    </fieldset>
+    </Formulargruppe>
   );
 }
 
@@ -268,13 +268,13 @@ export function InstrumentAnlegenDialog({ beteiligungId, organisationId, onSchli
           </Auswahl>
         ) : null}
         {optionsschein ? <OptionsscheinFelder feld={(name, f) => (feld as (n: string, f?: string) => object)(name, f)} fehler={fehler} /> : null}
-        <fieldset className="app-gruppe">
+        <Formulargruppe className="app-gruppe">
           <legend className="cw-feld__label">{f.zusage}</legend>
           <p className="app-leer-text">{f.zusageHilfe}</p>
           <BetragFeld label={f.betrag} {...feld("betrag")} />
           <Feld label={f.geplantAm} type="date" {...feld("geplantAm")} />
           <Feld label={f.bedingung} {...feld("bedingung")} />
-        </fieldset>
+        </Formulargruppe>
         <div>
           <Button type="submit" disabled={anlegen.isPending || tranche.isPending}>
             {f.anlegen}
@@ -387,7 +387,7 @@ export function InstrumentBearbeitenDialog({ instrument, organisationId, artGesp
           </Auswahl>
         ) : null}
         {wandel ? (
-          <fieldset className="app-gruppe">
+          <Formulargruppe className="app-gruppe">
             <legend className="cw-feld__label">{f.wandlung.titel}</legend>
             <p className="app-leer-text">{f.wandlung.hilfe}</p>
             <BetragFeld label={f.wandlung.abschlag} hilfe={f.wandlung.abschlagHilfe} {...feld("wandlungsabschlag", fehler("wandlungsabschlag"))} />
@@ -399,7 +399,7 @@ export function InstrumentBearbeitenDialog({ instrument, organisationId, artGesp
                 <option value="nein">{f.wandlung.nein}</option>
               </Auswahl>
             )}
-          </fieldset>
+          </Formulargruppe>
         ) : null}
         {optionsschein ? <OptionsscheinFelder feld={(name, f) => (feld as (n: string, f?: string) => object)(name, f)} fehler={fehler} /> : null}
         <div>

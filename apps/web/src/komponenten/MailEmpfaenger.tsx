@@ -6,6 +6,7 @@ import { useAbfragePerMail } from "../api/mail";
 import type { Link as AbfrageLink } from "../api/kennzahlen";
 import { useT } from "../i18n";
 import { Seitenpanel } from "@carraway/ui";
+import { VersandVoraussetzung } from "./MailEinrichtungHinweis";
 import { FehlerHinweis } from "./FehlerHinweis";
 
 /** Kontakte des Unternehmens mit Mailadresse (Empfänger des Links); zusammengeführte Personen liefert die API nicht. */
@@ -19,9 +20,10 @@ export function EmpfaengerAuswahl({ organisationId, wert, onChange, pflicht = fa
   const t = useT();
   const a = t.mail.abfrage;
   const { kontakte, isPending } = useKontakteMitMail(organisationId);
-  if (!isPending && kontakte.length === 0) return <Hinweis>{a.keinKontakt}</Hinweis>;
+  if (!isPending && kontakte.length === 0) return <><VersandVoraussetzung /><Hinweis>{a.keinKontakt}</Hinweis></>;
   return (
     <>
+      <VersandVoraussetzung />
       <Auswahl label={pflicht ? a.empfaenger : a.perMail} value={wert} onChange={(e) => onChange(e.target.value)}>
         {pflicht ? null : <option value="">{a.niemand}</option>}
         {kontakte.map((p) => (

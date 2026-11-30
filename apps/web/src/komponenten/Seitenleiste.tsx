@@ -1,7 +1,11 @@
-import { useEffect, useRef, type MouseEvent, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useRef, type MouseEvent, type RefObject } from "react";
 import { ArrowLeftIcon, CaretDownIcon, Logo, Menue, NavLeiste, SidebarSimpleIcon, XIcon, type NavGruppe } from "@carraway/ui";
 import { Kontomenue } from "./Kontomenue";
+import { useRechte } from "../lib/rechte";
 import { useT } from "../i18n";
+
+// Die Einrichtungsliste lädt erst nach dem ersten Zeichnen und nur für globale Verwalter (Budget des Anfangsumfangs).
+const Einrichtungsliste = lazy(() => import("./Einrichtungsliste"));
 
 interface Link {
   href: string;
@@ -40,6 +44,7 @@ export interface SeitenleisteProps {
  */
 export function Seitenleiste({ gruppen, schmal, onSchmal, eingeklappt, onGruppe, kontextArt, kopf, zurueck, mobilOffen, mobilAusloeser, onMobilSchliessen }: SeitenleisteProps) {
   const t = useT();
+  const verwalter = useRechte().ich?.globalVerwalter === true;
   const huelle = useRef<HTMLElement>(null);
   const schliessenKnopf = useRef<HTMLButtonElement>(null);
 
@@ -128,9 +133,14 @@ export function Seitenleiste({ gruppen, schmal, onSchmal, eingeklappt, onGruppe,
               ) : null}
             </div>
           ) : null}
-          <NavLeiste aria-label={t.nav.beschriftung} gruppen={gruppen} schmal={schmal} eingeklappt={eingeklappt} onGruppe={onGruppe} />
+          <NavLeiste aria-label={t.nav.beschriftung} gruppen={gruppen} schmal={schmal} zeilenumbruch={kontextArt === "objekt"} eingeklappt={eingeklappt} onGruppe={onGruppe} />
         </div>
         <div className="app-seitenleiste__fuss">
+          {verwalter ? (
+            <Suspense fallback={<div className="app-einrichtung app-einrichtung--platz" aria-hidden="true" />}>
+              <Einrichtungsliste schmal={schmal} />
+            </Suspense>
+          ) : null}
           <Kontomenue schmal={schmal} />
         </div>
       </aside>

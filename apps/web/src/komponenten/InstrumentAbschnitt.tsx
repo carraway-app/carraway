@@ -150,6 +150,7 @@ function Inhalt({ daten, schreibgeschuetzt, onWahl, onHerkunft, children }: { da
         {darlehensartig ? <Kennzahl titel={b.offenesKapital} wert={formatBetragCent(z.offenesKapital, sprache)} /> : null}
       </KennzahlenReihe>
       <Kennwerte
+        ebene={2}
         kompakt
         gruppen={[
           {

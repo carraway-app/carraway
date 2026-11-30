@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Auswahl, Button, Feld, Hinweis, Segment, SprungAbschnitt, Sprungmarken, Status, Tabelle, formatBetrag, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Feld, Hinweis, Segment, SprungAbschnitt, Sprungmarken, Status, Tabelle, formatBetrag, formatDatum, type TabelleSpalte } from "@carraway/ui";
 import { anteilsklassen, kapitaltabelle, type Anteilsklasse, type KapitalZeile, type Kapitaltabelle } from "../api/abfragen";
 import { useAnteilsklasseAendern, useAnteilsklasseAnlegen, usePositionKlasse } from "../api/mutationen";
 import { feldText } from "../i18n/fehler";
@@ -196,7 +196,7 @@ export function KapitalAbschnitt({ beteiligungId, organisationId, fondsId, stich
               </p>
               {voll && offeneWandlungen.length > 0 ? (
                 <label className="app-haken">
-                  <input type="checkbox" checked={mitWandlungen} onChange={(e) => setMitWandlungen(e.target.checked)} />
+                  <Kontrollfeld checked={mitWandlungen} onChange={(e) => setMitWandlungen(e.target.checked)} />
                   <span>{w.schalter}</span>
                 </label>
               ) : null}
@@ -242,9 +242,9 @@ export function KapitalAbschnitt({ beteiligungId, organisationId, fondsId, stich
       </SprungAbschnitt>
 
       <SprungAbschnitt id="klassen" label={k.klassen.titel}>
-        <section className="app-karte" aria-labelledby="klassen-titel">
+        <section className="app-karte">
           <div className="app-karte__kopf">
-            <h2 id="klassen-titel" className="cw-t-untertitel app-karte__titel">
+            <h2 className="cw-t-untertitel app-karte__titel">
               {k.klassen.titel}
             </h2>
             {darfSchreiben ? <Button onClick={() => setDialog({})}>{k.klassen.neu}</Button> : null}
@@ -403,8 +403,7 @@ function KlasseDialog({ organisationId, klasse, onSchliessen }: { organisationId
         <BetragFeld label={f.rang} inputMode="numeric" hilfe={f.rangHilfe} {...feld("rang", fehler("rang"))} />
         <BetragFeld label={f.faktor} hilfe={f.faktorHilfe} {...feld("faktor", fehler("praeferenzFaktor"))} />
         <label className="app-haken">
-          <input
-            type="checkbox"
+          <Kontrollfeld
             checked={partizipierend}
             onChange={(e) => {
               setPartizipierend(e.target.checked);
@@ -416,7 +415,7 @@ function KlasseDialog({ organisationId, klasse, onSchliessen }: { organisationId
         {partizipierend ? <BetragFeld label={f.cap} hilfe={f.capHilfe} {...feld("cap", fehler("capFaktor"))} /> : null}
         <BetragFeld label={f.verzinsung} hilfe={f.verzinsungHilfe} {...feld("verzinsung", fehler("kumulierteVerzinsung"))} />
         <label className="app-haken">
-          <input type="checkbox" checked={umwandelbar} onChange={(e) => setUmwandelbar(e.target.checked)} />
+          <Kontrollfeld checked={umwandelbar} onChange={(e) => setUmwandelbar(e.target.checked)} />
           <span>{f.umwandelbar}</span>
         </label>
         <div>

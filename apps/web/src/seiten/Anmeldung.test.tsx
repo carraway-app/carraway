@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { authFehler, fehler, FONDS_ID, ichDaten, rendereApp, spieleApi, umgebungDaten } from "../test/hilfen";
@@ -20,6 +20,25 @@ async function fuelleZugang(nutzer: ReturnType<typeof userEvent.setup>, passwort
   await nutzer.type(await screen.findByLabelText(/^(Passwort|Password)$/), passwort);
   await nutzer.click(screen.getByRole("button", { name: /^(Anmelden|Sign in)$/ }));
 }
+
+describe("Kopfzeile vor der Anmeldung", () => {
+  it.each([
+    ["/sign-in", "Email address"],
+    ["/setup", "Setup token"],
+  ])("wechselt unter %s per Tastatur die Sprache des Formulars", async (pfad, feld) => {
+    spieleApi({ [ICH]: nichtAngemeldet });
+    rendereApp(pfad);
+    const nutzer = userEvent.setup();
+    const schalter = within(await screen.findByRole("group", { name: "Sprache" }));
+    schalter.getByRole("button", { name: "DE", pressed: true }).focus();
+    await nutzer.tab();
+    const englisch = schalter.getByRole("button", { name: "EN" });
+    expect(document.activeElement).toBe(englisch);
+    await nutzer.keyboard(" ");
+    expect(await screen.findByLabelText(feld)).toBeTruthy();
+    expect(schalter.getByRole("button", { name: "EN", pressed: true })).toBe(englisch);
+  });
+});
 
 describe("Anmeldung", () => {
   it.each(["/einrichtung", "/anmelden", "/fonds/1", "/settings/postfach"])("zeigt für %s ohne Sitzung die Nicht-gefunden-Seite", async (pfad) => {

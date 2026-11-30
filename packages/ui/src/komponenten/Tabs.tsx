@@ -193,7 +193,7 @@ function Reiterleiste({ stufe, tabs, aktiv, onWechsel, laden, children, classNam
               onFocus={() => setFokusId(tab.id)}
               onKeyDown={(e) => taste(e, tab.id)}
             >
-              {tab.icon ? <tab.icon size={16} /> : null}
+              {tab.icon ? <tab.icon size={16} aria-hidden="true" /> : null}
               {tab.label}
               {tab.zaehler !== undefined ? " " : null}
               {tab.zaehler !== undefined ? <span className="cw-tabs__zaehler" aria-label={tab.zaehlerLabel}>{tab.zaehler}</span> : null}
@@ -216,7 +216,7 @@ function Reiterleiste({ stufe, tabs, aktiv, onWechsel, laden, children, classNam
               // Das Menü listet alle Reiter wie ihre Köpfe (Zeichen, Name, Details); der aktive ist markiert, ein Klick wählt direkt aus.
               eintraege={tabs.map((tab) => ({
                 id: tab.id,
-                icon: tab.icon ? <tab.icon size={16} /> : undefined,
+                icon: tab.icon ? <tab.icon size={16} aria-hidden="true" /> : undefined,
                 label: (
                   <span className={`${p}__menuekopf`}>
                     {tab.label}

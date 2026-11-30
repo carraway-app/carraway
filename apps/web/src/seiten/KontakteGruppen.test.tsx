@@ -66,11 +66,13 @@ describe("Tabelle in Gruppen", () => {
     await nutzer.click(screen.getByRole("button", { name: "Gruppieren" }));
     await nutzer.selectOptions(await screen.findByLabelText("Gruppieren nach"), "Temperatur");
 
-    const heiss = await screen.findByRole("button", { name: /Heiß/ });
+    const heissKopf = await screen.findByRole("heading", { level: 2, name: /Heiß/ });
+    const kaltKopf = screen.getByRole("heading", { level: 2, name: /Kalt/ });
+    const heiss = within(heissKopf).getByRole("button", { name: /Heiß/ });
     expect(heiss.getAttribute("aria-expanded")).toBe("true");
     expect(heiss.textContent).toContain("1");
     expect(heiss.textContent).toMatch(/Umsatz: 1\.001\s€/);
-    expect(screen.getByRole("button", { name: /Kalt/ }).textContent).toMatch(/Umsatz: 250\s€/);
+    expect(within(kaltKopf).getByRole("button", { name: /Kalt/ }).textContent).toMatch(/Umsatz: 250\s€/);
     const anfrage = a.anfragen("POST", "/api/v1/crm/objekte/organisation/gruppen").at(-1)!.koerper as Record<string, unknown>;
     expect(anfrage).toMatchObject({ gruppe: "f-temp", summen: ["f-umsatz"] });
     // Die Zeilen der Gruppe: dieselbe Abfrage mit zusätzlicher Bedingung

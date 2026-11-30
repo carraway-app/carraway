@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
-import { CaretDownIcon, CaretUpIcon } from "@carraway/ui";
+import { Kontrollfeld, CaretDownIcon, CaretUpIcon } from "@carraway/ui";
 import type { Feld, Konfig, Objekt, Zeile } from "../../api/crm";
 import { useSprache, useT } from "../../i18n";
 import { Anzeige, Editor, Schnellaktionen, istInlineBearbeitbar } from "./Zelle";
@@ -291,8 +291,7 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
       <div className="app-gitter__scroll" style={{ minWidth: gesamtBreite }}>
         <div role="row" aria-rowindex={1} className="app-gitter__zeile app-gitter__kopf" style={{ gridTemplateColumns: vorlage, height: KOPFHOEHE }}>
           <div role="columnheader" className="app-gitter__auswahl app-gitter__links">
-            <input
-              type="checkbox"
+            <Kontrollfeld
               aria-label={t.crm.alleWaehlen}
               checked={alleGewaehlt}
               onChange={(e) => {
@@ -387,8 +386,7 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
                 style={{ gridTemplateColumns: vorlage, position: "absolute", top: 0, left: 0, width: "100%", height: ZEILENHOEHE, transform: `translateY(${v.start - KOPFHOEHE}px)` }}
               >
                 <div role="gridcell" className="app-gitter__auswahl app-gitter__links">
-                  <input
-                    type="checkbox"
+                  <Kontrollfeld
                     aria-label={t.crm.zeileWaehlen(name)}
                     checked={gewaehlt}
                     onChange={(e) => {

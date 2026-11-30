@@ -75,12 +75,21 @@ describe("Passwort vergessen", () => {
     }
     expect(new Set(antworten.map((a) => JSON.stringify(a))).size).toBe(1);
     expect(antworten[0]).toEqual({ status: 200, koerper: JSON.stringify({ ok: true }) });
+    expect((await db.select().from(s.mailAuftrag))[0]?.kanal).toBe("betreiber");
     const mails = await versende();
     expect(mails).toHaveLength(1);
     expect(mails[0]!.an).toBe(anna.email);
     // Für die übrigen Adressen bleibt nichts zurück: kein Auftrag, kein Token.
     expect((await db.select().from(s.mailAuftrag)).map((m) => m.empfaenger)).toEqual([anna.email]);
     expect((await db.select().from(s.verifizierung)).length).toBe(1);
+  });
+
+  it("verwendet den eigenen Mandantenserver auch beim Zurücksetzen und prüft das Konto vor der Zustellung erneut", async () => {
+    await db.insert(s.mandantMail).values(MAIL);
+    expect((await vergessen(t, anna.email)).status).toBe(200);
+    expect((await db.select().from(s.mailAuftrag))[0]?.kanal).toBe("mandant");
+    await db.update(s.benutzer).set({ aktiv: false }).where(eq(s.benutzer.email, anna.email));
+    expect(await versende()).toEqual([]);
   });
 
   it("die Antwort wartet mindestens die Mindestdauer, für bekannte wie für unbekannte Adressen", async () => {
@@ -251,7 +260,7 @@ describe("Einladung per Mail", () => {
     app.request("/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), als });
 
   it("ohne eingerichteten Mailversand bleibt es beim Startpasswort: Anlage ohne Passwort ist 409", async () => {
-    const antwort = await einladen({ name: "Neue Person", email: "neu@extern.example" }, verwalter, ohneMail);
+    const antwort = await einladen({ name: "Neue Person", email: "neu@extern.example" }, verwalter, t);
     expect(antwort.status).toBe(409);
     expect((await json(antwort)).error.code).toBe("mail_not_configured");
     expect(await db.select().from(s.benutzer).where(eq(s.benutzer.email, "neu@extern.example"))).toHaveLength(0);
@@ -261,7 +270,20 @@ describe("Einladung per Mail", () => {
     expect((await json(mitPasswort)).invited).toBe(false);
   });
 
+  it("gibt den Link für eine neue Person ohne Mandantenserver einmalig aus und reiht keine Mail ein", async () => {
+    const daten = { name: "Neue Person", email: "neu@extern.example", delivery: "link" };
+    const antwort = await einladen(daten);
+    expect(antwort.status).toBe(201);
+    expect(antwort.headers.get("cache-control")).toBe("no-store");
+    expect(antwort.headers.get("idempotency-replay")).toBe("unavailable");
+    const { link } = await json(antwort);
+    expect(await db.select().from(s.mailAuftrag)).toHaveLength(0);
+    expect((await einladen(daten)).status).toBe(409);
+    expect((await einloesen(tokenAus(link))).status).toBe(200);
+  });
+
   it("Anlage ohne Passwort sendet eine Einladung (72 Stunden); Passwort festlegen, dann zweiten Faktor einrichten", async () => {
+    await db.insert(s.mandantMail).values(MAIL);
     const antwort = await einladen({ name: "Neue Person", email: "neu@extern.example", language: "en" });
     expect(antwort.status).toBe(201);
     expect(await json(antwort)).toMatchObject({ invited: true, email: "neu@extern.example" });
@@ -294,6 +316,7 @@ describe("Einladung per Mail", () => {
   });
 
   it("erneut einladen ersetzt den Link; nach dem Festlegen des Passworts ist es 409", async () => {
+    await db.insert(s.mandantMail).values(MAIL);
     const neu = await json(await einladen({ name: "Neue Person", email: "neu@extern.example" }));
     const erster = tokenAus((await versende())[0]!.text);
     const nochmal = await t.request(`/users/${neu.id}/invitation`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}), als: verwalter });
@@ -313,6 +336,7 @@ describe("Einladung per Mail", () => {
   });
 
   it("Protokoll: Anlage und Einladung stehen im Änderungsprotokoll", async () => {
+    await db.insert(s.mandantMail).values(MAIL);
     await einladen({ name: "Neue Person", email: "neu@extern.example" });
     const aktionen = (await db.select().from(s.aenderung).where(eq(s.aenderung.tabelle, "benutzer"))).map((z) => z.aktion);
     expect(aktionen).toEqual(expect.arrayContaining(["anlegen", "einladen"]));

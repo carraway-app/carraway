@@ -2,7 +2,8 @@ import { fileURLToPath } from "node:url";
 import { LOKALES_ENTWICKLUNGSGEHEIMNIS } from "@carraway/db";
 import { ladeSchluesselring, type Schluesselring } from "./geheimnis/krypto";
 import { ladeKapitalSicht, type Sicht } from "./kapital/sicht";
-import { ladeMailKonfiguration, type MailKonfiguration } from "./mail/konfiguration";
+import { ladeRechtliches, type Rechtliches } from "./mail/rahmen";
+import { mailStundenlimit, mandantRueckfall, ladeMailKonfiguration, type MailKonfiguration } from "./mail/konfiguration";
 import { ladePostfachKonfiguration, type PostfachKonfiguration } from "./postfach/konfiguration";
 
 /**
@@ -40,6 +41,10 @@ export interface Konfiguration {
   webVerzeichnis?: string;
   /** Ausgehende Mail (Etappe 17): SMTP aus der Umgebung; ohne `SMTP_HOST` aus. */
   mail?: MailKonfiguration;
+  mailMandantRueckfall?: boolean;
+  /** Impressum, Datenschutz und Betreiberzeile für die Fußzeile der Betreibermails. */
+  mailRechtliches?: Rechtliches;
+  mailLimitProStunde?: number;
   /** Postfach- und Kalenderanbindung (Etappe 17): App-Registrierungen, IMAP, Abstand der Abgleiche. */
   postfach: PostfachKonfiguration;
   /** Tage, die die Datei eines gelöschten Dokuments in der Ablage bleibt, bevor der Worker sie entfernt (`DOKUMENT_AUFBEWAHRUNG_TAGE`, Vorgabe 30). */
@@ -121,6 +126,9 @@ export function ladeKonfiguration(env: Umgebungsvariablen = process.env): Konfig
     externLimit: { tokenProMinute: 60, ipProMinute: 120, fehlgriffeProZehnMinuten: 20 },
     metrikenToken,
     webVerzeichnis,
+    mailLimitProStunde: mailStundenlimit(env),
+    mailMandantRueckfall: mandantRueckfall(env),
+    mailRechtliches: ladeRechtliches(env),
     mail: ladeMailKonfiguration(env, umgebung),
     postfach: ladePostfachKonfiguration(env),
     dokumentAufbewahrungTage: ladeAufbewahrungTage(env),

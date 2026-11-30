@@ -5,9 +5,14 @@
  * - Mitteilungen aus dem LP-Portal nennen nur, dass etwas bereitliegt, nie Beträge und nie die Datei selbst.
  */
 
+import { MAIL_FARBEN, STANDARD_ANZEIGENAME, STANDARD_RAHMEN, type Rahmen } from "./rahmen";
+
 export type Sprache = "de" | "en";
 
 export interface VorlagenParameter {
+  administrator_einladung: VorlagenParameter["einladung"];
+  betreiber_testmail: VorlagenParameter["testmail"];
+  betreiber_mitteilung: { betreff: string; text: string };
   testmail: Record<string, never>;
   kennzahl_abfrage: { unternehmen: string; periodeBeginn: string; periodeEnde: string; faelligAm: string; link: string; hinweis?: string | null };
   esg_abfrage: { unternehmen: string; jahr: string; faelligAm: string; link: string; hinweis?: string | null };
@@ -23,7 +28,7 @@ export interface VorlagenParameter {
   einladung: { name: string; link: string; gueltigStunden: number };
 }
 export type Vorlage = keyof VorlagenParameter;
-export const VORLAGEN: readonly Vorlage[] = ["testmail", "kennzahl_abfrage", "esg_abfrage", "bericht_anforderung", "lp_mitteilung", "bericht_freigegeben", "register_ereignis", "passwort_zuruecksetzen", "einladung"];
+export const VORLAGEN: readonly Vorlage[] = ["administrator_einladung", "betreiber_testmail", "betreiber_mitteilung", "testmail", "kennzahl_abfrage", "esg_abfrage", "bericht_anforderung", "lp_mitteilung", "bericht_freigegeben", "register_ereignis", "passwort_zuruecksetzen", "einladung"];
 
 export interface Gerendert {
   betreff: string;
@@ -44,29 +49,73 @@ function datum(iso: string, sprache: Sprache): string {
 
 interface Teile {
   betreff: string;
-  /** Absätze; ein Absatz ist Text mit optionalem Link (`{link}` wird eingesetzt). */
+  /** Vorschautext (Preheader), erscheint in der Postfachliste hinter dem Betreff. */
+  vorschau: string;
+  ueberschrift: string;
+  /** Absätze; jeder Absatz ist reiner Text und wird beim Einsetzen ins HTML maskiert. */
   absaetze: string[];
   link?: { adresse: string; beschriftung: string };
-  fuss: string;
+  /** Hinweis zur Gültigkeit des Links, steht unter der Schaltfläche. */
+  gueltigkeit?: string;
+  /** Absatz „Falls Sie das nicht erwartet haben …“. */
+  unerwartet?: string;
 }
 
-function baue(t: Teile): Gerendert {
-  const text = [...t.absaetze, ...(t.link ? [`${t.link.beschriftung}: ${t.link.adresse}`] : []), "--", t.fuss].join("\n\n");
+const RAHMEN_TEXTE = {
+  de: { linkAlternativ: "Funktioniert die Schaltfläche nicht? Kopieren Sie diesen Link in die Adresszeile Ihres Browsers:", impressum: "Impressum", datenschutz: "Datenschutz", versendet: (n: string) => (n === STANDARD_ANZEIGENAME ? "Diese Nachricht wurde automatisch von Carraway versendet. Bitte nicht antworten." : `Diese Nachricht wurde automatisch von ${n} über Carraway versendet. Bitte nicht antworten.`) },
+  en: { linkAlternativ: "Button not working? Copy this link into your browser's address bar:", impressum: "Legal notice", datenschutz: "Privacy policy", versendet: (n: string) => (n === STANDARD_ANZEIGENAME ? "This message was sent automatically by Carraway. Please do not reply." : `This message was sent automatically by ${n} via Carraway. Please do not reply.`) },
+};
+
+const SCHRIFT = "'Instrument Sans', Arial, Helvetica, sans-serif";
+const { hell: H, dunkel: D } = MAIL_FARBEN;
+/** Einzige Stilregel im Kopf: dunkle Darstellung; ohne Unterstützung bleibt die helle Darstellung aus den Inline-Stilen. */
+const DUNKEL_CSS = `:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:${D.grund} !important}.m-karte{background-color:${D.karte} !important;border-color:${D.linie} !important}.m-text{color:${D.text} !important}.m-still{color:${D.gedaempft} !important}.m-knopf{background-color:${D.akzent} !important}.m-knopf a{color:${D.knopfText} !important}.m-akzent{color:${D.akzent} !important}.m-punkt{background-color:${D.akzent} !important}.m-linie{border-color:${D.linie} !important}}`;
+
+function baue(r: Rahmen, s: Sprache, t: Teile): Gerendert {
+  const x = RAHMEN_TEXTE[s];
+  const { impressum, datenschutz, zeile } = r.rechtliches;
+  const versendet = x.versendet(r.name);
+  const textFuss = [versendet, ...(zeile ? [zeile] : []), ...(impressum ? [`${x.impressum}: ${impressum}`] : []), ...(datenschutz ? [`${x.datenschutz}: ${datenschutz}`] : [])];
+  const text = [
+    t.ueberschrift,
+    ...t.absaetze,
+    ...(t.link ? [`${t.link.beschriftung}: ${t.link.adresse}`] : []),
+    ...(t.gueltigkeit ? [t.gueltigkeit] : []),
+    ...(t.unerwartet ? [t.unerwartet] : []),
+    "--",
+    textFuss.join("\n"),
+  ].join("\n\n");
+  const p = (inhalt: string, extra = "") => `<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:${H.text};${extra}">${inhalt}</p>`;
+  const still = (inhalt: string) => `<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:${H.gedaempft};">${inhalt}</p>`;
+  const verweise = [impressum ? `<a class="m-akzent" href="${maskiere(impressum)}" style="color:${H.akzent};text-decoration:underline;">${x.impressum}</a>` : "", datenschutz ? `<a class="m-akzent" href="${maskiere(datenschutz)}" style="color:${H.akzent};text-decoration:underline;">${x.datenschutz}</a>` : ""].filter(Boolean);
+  const knopf = t.link
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="${H.akzent}" style="background-color:${H.akzent};border-radius:6px;"><a href="${maskiere(t.link.adresse)}" style="display:inline-block;padding:12px 22px;font-family:${SCHRIFT};font-size:15px;font-weight:600;line-height:1.2;color:${H.knopfText};text-decoration:none;">${maskiere(t.link.beschriftung)}</a></td></tr></table>`
+      + still(maskiere(x.linkAlternativ)).replace("margin:0 0 12px 0", "margin:0 0 4px 0")
+      + `<p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:${H.gedaempft};word-break:break-all;">${maskiere(t.link.adresse)}</p>`
+    : "";
   const html = [
-    `<!doctype html><html><head><meta charset="utf-8"><title>${maskiere(t.betreff)}</title></head>`,
-    `<body style="font-family: 'Instrument Sans', Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; background-color: #ffffff; color: #18211d;">`,
-    ...t.absaetze.map((a) => `<p>${maskiere(a)}</p>`),
-    ...(t.link ? [`<p><a style="color:#096d69;" href="${maskiere(t.link.adresse)}">${maskiere(t.link.beschriftung)}</a></p>`, `<p style="color:#505e56;font-size:13px;">${maskiere(t.link.adresse)}</p>`] : []),
-    `<hr style="border:none;border-top:1px solid #d3d9d3;"><p style="color:#505e56;font-size:13px;">${maskiere(t.fuss)}</p>`,
+    `<!doctype html><html lang="${s}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${maskiere(t.betreff)}</title><style>${DUNKEL_CSS}</style></head>`,
+    `<body class="m-grund" style="margin:0;padding:0;background-color:${H.grund};font-family:${SCHRIFT};color:${H.text};">`,
+    `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:${H.grund};">${maskiere(t.vorschau)}${"&#8204;&nbsp;".repeat(30)}</div>`,
+    `<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${H.grund};"><tr><td align="center" style="padding:24px 12px;">`,
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">`,
+    `<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="${H.akzent}" style="width:10px;height:10px;background-color:${H.akzent};border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:${SCHRIFT};font-size:18px;font-weight:700;letter-spacing:0.01em;color:${H.text};">Carraway</td></tr></table></td></tr>`,
+    `<tr><td class="m-karte" style="background-color:${H.karte};border:1px solid ${H.linie};border-radius:10px;padding:28px 28px 14px 28px;font-family:${SCHRIFT};">`,
+    `<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:${H.text};">${maskiere(t.ueberschrift)}</h1>`,
+    ...t.absaetze.map((a) => p(maskiere(a))),
+    knopf,
+    ...(t.gueltigkeit ? [still(maskiere(t.gueltigkeit))] : []),
+    ...(t.unerwartet ? [still(maskiere(t.unerwartet))] : []),
+    `</td></tr>`,
+    `<tr><td style="padding:14px 4px 0 4px;font-family:${SCHRIFT};">`,
+    `<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:${H.gedaempft};">${maskiere(versendet)}</p>`,
+    ...(zeile ? [`<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:${H.gedaempft};">${maskiere(zeile)}</p>`] : []),
+    ...(verweise.length ? [`<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:${H.gedaempft};">${verweise.join(" &middot; ")}</p>`] : []),
+    `</td></tr></table></td></tr></table>`,
     `</body></html>`,
   ].join("\n");
   return { betreff: t.betreff, text, html };
 }
-
-const FUSS = {
-  de: "Diese Nachricht wurde automatisch von Carraway versendet. Bitte nicht antworten.",
-  en: "This message was sent automatically by Carraway. Please do not reply.",
-};
 
 /** Anzeigenamen der Registerereignisse (`register_ereignis_art`); unbekannte Arten erscheinen unverändert. */
 const EREIGNIS_NAMEN: Record<string, [string, string]> = {
@@ -93,63 +142,80 @@ const BERICHT_NAMEN: Record<string, [string, string]> = {
   beleg: ["Beleg", "Voucher"],
 };
 
-type Bauer<V extends Vorlage> = (p: VorlagenParameter[V], sprache: Sprache) => Gerendert;
+type Bauer<V extends Vorlage> = (p: VorlagenParameter[V], sprache: Sprache, rahmen: Rahmen) => Gerendert;
+
+const UNERWARTET = { de: "Falls Sie diese Nachricht nicht erwartet haben, können Sie sie ignorieren.", en: "If you did not expect this message, you can ignore it." };
+const LINK_GILT_NUR_HIER = { de: "Der Link gilt nur für diese Anfrage und läuft ab. Bitte leiten Sie ihn nicht weiter.", en: "The link only works for this request and expires. Please do not forward it." };
 
 const TEXTE: { [V in Vorlage]: Bauer<V> } = {
-  testmail: (_p, s) =>
-    baue({
+  administrator_einladung: (p, s, r) => TEXTE.einladung(p, s, r),
+  betreiber_testmail: (p, s, r) => TEXTE.testmail(p, s, r),
+  betreiber_mitteilung: (p, s, r) => baue(r, s, { betreff: einzeilig(p.betreff), vorschau: einzeilig(p.text, 90), ueberschrift: einzeilig(p.betreff), absaetze: p.text.split(/\r?\n/).filter((z) => z.trim() !== "") }),
+  testmail: (_p, s, r) =>
+    baue(r, s, {
       betreff: s === "de" ? "Testmail von Carraway" : "Test mail from Carraway",
-      absaetze: [s === "de" ? "Der Mailversand ist eingerichtet. Diese Nachricht dient nur dem Test." : "Outgoing mail is set up. This message is only a test."],
-      fuss: FUSS[s],
+      vorschau: s === "de" ? "Der Mailversand funktioniert." : "Outgoing mail works.",
+      ueberschrift: s === "de" ? "Der Mailversand funktioniert" : "Outgoing mail works",
+      absaetze: [s === "de" ? "Diese Nachricht dient nur dem Test. Sie müssen nichts weiter tun." : "This message is only a test. You do not need to do anything."],
     }),
-  kennzahl_abfrage: (p, s) =>
-    baue({
+  kennzahl_abfrage: (p, s, r) =>
+    baue(r, s, {
       betreff: s === "de" ? `Kennzahlen-Abfrage: ${einzeilig(p.unternehmen, 80)}` : `Request for key figures: ${einzeilig(p.unternehmen, 80)}`,
+      vorschau: s === "de" ? `Bitte bis zum ${datum(p.faelligAm, s)} ausfüllen.` : `Please complete by ${datum(p.faelligAm, s)}.`,
+      ueberschrift: s === "de" ? "Bitte um Kennzahlen" : "Request for key figures",
       absaetze:
         s === "de"
           ? [
               "Guten Tag,",
               `für ${p.unternehmen} bitten wir um Kennzahlen für den Zeitraum ${datum(p.periodeBeginn, s)} bis ${datum(p.periodeEnde, s)}, bis zum ${datum(p.faelligAm, s)}.`,
               ...(p.hinweis ? [`Hinweis: ${p.hinweis}`] : []),
-              "Der Link führt zu einem Formular, für das keine Anmeldung nötig ist. Er gilt nur für diese Anfrage und läuft ab. Bitte leiten Sie ihn nicht weiter.",
+              "Der Link führt zu einem Formular, für das keine Anmeldung nötig ist.",
             ]
           : [
               "Hello,",
               `we kindly ask for key figures for ${p.unternehmen} for the period ${datum(p.periodeBeginn, s)} to ${datum(p.periodeEnde, s)}, due by ${datum(p.faelligAm, s)}.`,
               ...(p.hinweis ? [`Note: ${p.hinweis}`] : []),
-              "The link opens a form that needs no sign-in. It only works for this request and expires. Please do not forward it.",
+              "The link opens a form that needs no sign-in.",
             ],
       link: { adresse: p.link, beschriftung: s === "de" ? "Zum Formular" : "Open the form" },
-      fuss: FUSS[s],
+      gueltigkeit: LINK_GILT_NUR_HIER[s],
+      unerwartet: UNERWARTET[s],
     }),
-  esg_abfrage: (p, s) =>
-    baue({
+  esg_abfrage: (p, s, r) =>
+    baue(r, s, {
       betreff: s === "de" ? `ESG-Fragebogen ${einzeilig(p.jahr, 10)}: ${einzeilig(p.unternehmen, 80)}` : `ESG questionnaire ${einzeilig(p.jahr, 10)}: ${einzeilig(p.unternehmen, 80)}`,
+      vorschau: s === "de" ? `Angaben zur Nachhaltigkeit bis zum ${datum(p.faelligAm, s)}.` : `Sustainability information by ${datum(p.faelligAm, s)}.`,
+      ueberschrift: s === "de" ? "Bitte um Angaben zur Nachhaltigkeit" : "Request for sustainability information",
       absaetze:
         s === "de"
           ? [
               "Guten Tag,",
               `für ${p.unternehmen} bitten wir um Angaben zu Nachhaltigkeitsindikatoren für das Berichtsjahr ${p.jahr}, bis zum ${datum(p.faelligAm, s)}.`,
               ...(p.hinweis ? [`Hinweis: ${p.hinweis}`] : []),
-              "Der Link führt zu einem Formular, für das keine Anmeldung nötig ist. Geschätzte Werte können Sie als solche kennzeichnen und die Quelle angeben. Der Link gilt nur für diese Anfrage und läuft ab. Bitte leiten Sie ihn nicht weiter.",
+              "Der Link führt zu einem Formular, für das keine Anmeldung nötig ist. Geschätzte Werte können Sie als solche kennzeichnen und die Quelle angeben.",
             ]
           : [
               "Hello,",
               `we kindly ask for information on sustainability indicators for ${p.unternehmen} for the reporting year ${p.jahr}, due by ${datum(p.faelligAm, s)}.`,
               ...(p.hinweis ? [`Note: ${p.hinweis}`] : []),
-              "The link opens a form that needs no sign-in. You can mark estimated values as such and name the source. The link only works for this request and expires. Please do not forward it.",
+              "The link opens a form that needs no sign-in. You can mark estimated values as such and name the source.",
             ],
       link: { adresse: p.link, beschriftung: s === "de" ? "Zum Fragebogen" : "Open the questionnaire" },
-      fuss: FUSS[s],
+      gueltigkeit: LINK_GILT_NUR_HIER[s],
+      unerwartet: UNERWARTET[s],
     }),
-  bericht_anforderung: (p, s) => {
+  bericht_anforderung: (p, s, r) => {
     const was = p.art === "kpi_bericht" ? (s === "de" ? "den KPI-Bericht" : "the KPI report") : s === "de" ? "den Abschluss" : "the financial statements";
     const mahnung = p.erinnerung > 0;
-    return baue({
+    const art = p.art === "kpi_bericht" ? "KPI-Bericht" : "Abschluss";
+    const artEn = p.art === "kpi_bericht" ? "KPI report" : "Financial statements";
+    return baue(r, s, {
       betreff:
         s === "de"
-          ? `${mahnung ? "Erinnerung: " : ""}${p.art === "kpi_bericht" ? "KPI-Bericht" : "Abschluss"} ${datum(p.periodeEnde, s)}: ${einzeilig(p.unternehmen, 80)}`
-          : `${mahnung ? "Reminder: " : ""}${p.art === "kpi_bericht" ? "KPI report" : "Financial statements"} ${datum(p.periodeEnde, s)}: ${einzeilig(p.unternehmen, 80)}`,
+          ? `${mahnung ? "Erinnerung: " : ""}${art} ${datum(p.periodeEnde, s)}: ${einzeilig(p.unternehmen, 80)}`
+          : `${mahnung ? "Reminder: " : ""}${artEn} ${datum(p.periodeEnde, s)}: ${einzeilig(p.unternehmen, 80)}`,
+      vorschau: s === "de" ? `Fällig bis zum ${datum(p.faelligAm, s)}.` : `Due by ${datum(p.faelligAm, s)}.`,
+      ueberschrift: s === "de" ? (mahnung ? `Erinnerung: ${art} angefordert` : `${art} angefordert`) : mahnung ? `Reminder: ${artEn.toLowerCase()} requested` : `${artEn} requested`,
       absaetze:
         s === "de"
           ? [
@@ -164,12 +230,13 @@ const TEXTE: { [V in Vorlage]: Bauer<V> } = {
               ...(p.hinweis ? [`Note: ${p.hinweis}`] : []),
               "Please send the file to your usual contact person.",
             ],
-      fuss: FUSS[s],
     });
   },
-  lp_mitteilung: (p, s) =>
-    baue({
+  lp_mitteilung: (p, s, r) =>
+    baue(r, s, {
       betreff: s === "de" ? `Neue Mitteilung im Portal: ${einzeilig(p.fonds, 80)}` : `New notice in the portal: ${einzeilig(p.fonds, 80)}`,
+      vorschau: s === "de" ? "Im Portal liegt eine neue Mitteilung für Sie bereit." : "A new notice is waiting for you in the portal.",
+      ueberschrift: s === "de" ? "Neue Mitteilung im Portal" : "New notice in the portal",
       absaetze:
         s === "de"
           ? [
@@ -183,76 +250,81 @@ const TEXTE: { [V in Vorlage]: Bauer<V> } = {
               "For security reasons this e-mail contains neither amounts nor the document. Please sign in to the portal.",
             ],
       link: { adresse: p.link, beschriftung: s === "de" ? "Zum Portal" : "Open the portal" },
-      fuss: FUSS[s],
+      unerwartet: UNERWARTET[s],
     }),
-  bericht_freigegeben: (p, s) => {
+  bericht_freigegeben: (p, s, r) => {
     const name = BERICHT_NAMEN[p.bericht]?.[s === "de" ? 0 : 1] ?? p.bericht;
     // Belege heißen im Text Beleg, nicht Bericht; der Betreff und der Rest bleiben bei allen Arten gleich.
     const beleg = p.bericht === "beleg";
-    return baue({
+    return baue(r, s, {
       betreff: s === "de" ? `${beleg ? "Beleg" : "Bericht"} freigegeben: ${einzeilig(name, 80)}` : `${beleg ? "Voucher" : "Report"} released: ${einzeilig(name, 80)}`,
+      vorschau: s === "de" ? `${einzeilig(name, 60)} steht in Carraway bereit.` : `${einzeilig(name, 60)} is available in Carraway.`,
+      ueberschrift: s === "de" ? `${beleg ? "Beleg" : "Bericht"} freigegeben` : `${beleg ? "Voucher" : "Report"} released`,
       absaetze:
         s === "de"
           ? [`${beleg ? "Ein Beleg" : `Der Bericht „${name}“`}${p.fonds ? ` (${p.fonds})` : ""} wurde freigegeben.`, "Sie erhalten diese Nachricht, weil Sie sie in Ihren Einstellungen aktiviert haben."]
           : [`${beleg ? "A voucher" : `The report “${name}”`}${p.fonds ? ` (${p.fonds})` : ""} has been released.`, "You receive this message because you switched it on in your settings."],
       link: { adresse: p.link, beschriftung: s === "de" ? (beleg ? "Zum Beleg" : "Zum Bericht") : beleg ? "Open the voucher" : "Open the report" },
-      fuss: FUSS[s],
     });
   },
-  register_ereignis: (p, s) => {
+  register_ereignis: (p, s, r) => {
     const art = EREIGNIS_NAMEN[p.art]?.[s === "de" ? 0 : 1] ?? p.art;
-    return baue({
+    return baue(r, s, {
       betreff: s === "de" ? `Registerereignis: ${einzeilig(p.unternehmen, 70)}` : `Register event: ${einzeilig(p.unternehmen, 70)}`,
+      vorschau: s === "de" ? `${einzeilig(art, 60)}: Einzelheiten stehen in Carraway.` : `${einzeilig(art, 60)}: details are in Carraway.`,
+      ueberschrift: s === "de" ? "Neues Registerereignis" : "New register event",
       absaetze:
         s === "de"
           ? [`Zu ${p.unternehmen} liegt ein neues Registerereignis vor: ${art}.`, "Die Einzelheiten stehen in Carraway. Sie erhalten diese Nachricht, weil Sie sie in Ihren Einstellungen aktiviert haben."]
           : [`A new register event is available for ${p.unternehmen}: ${art}.`, "The details are in Carraway. You receive this message because you switched it on in your settings."],
       link: { adresse: p.link, beschriftung: s === "de" ? "Zum Unternehmen" : "Open the company" },
-      fuss: FUSS[s],
     });
   },
-  passwort_zuruecksetzen: (p, s) =>
-    baue({
+  passwort_zuruecksetzen: (p, s, r) =>
+    baue(r, s, {
       betreff: s === "de" ? "Passwort zurücksetzen" : "Reset your password",
+      vorschau: s === "de" ? "Legen Sie über den Link ein neues Passwort fest." : "Use the link to choose a new password.",
+      ueberschrift: s === "de" ? "Passwort zurücksetzen" : "Reset your password",
       absaetze:
         s === "de"
           ? [
               "Guten Tag,",
               "für Ihr Konto wurde das Zurücksetzen des Passworts angefordert. Über den Link legen Sie ein neues Passwort fest.",
-              `Der Link gilt ${p.gueltigMinuten} Minuten und nur einmal. Ihr zweiter Faktor (Code der Authenticator-App) bleibt bestehen und wird bei der nächsten Anmeldung weiter verlangt.`,
-              "Wenn Sie das nicht angefordert haben, ignorieren Sie diese Nachricht; Ihr Passwort bleibt dann unverändert.",
+              "Ihr zweiter Faktor (Code der Authenticator-App) bleibt bestehen und wird bei der nächsten Anmeldung weiter verlangt.",
             ]
           : [
               "Hello,",
               "a password reset was requested for your account. Use the link to choose a new password.",
-              `The link is valid for ${p.gueltigMinuten} minutes and works only once. Your second factor (the code from your authenticator app) stays in place and is still required at your next sign-in.`,
-              "If you did not request this, ignore this message; your password stays unchanged.",
+              "Your second factor (the code from your authenticator app) stays in place and is still required at your next sign-in.",
             ],
       link: { adresse: p.link, beschriftung: s === "de" ? "Neues Passwort festlegen" : "Choose a new password" },
-      fuss: FUSS[s],
+      gueltigkeit: s === "de" ? `Der Link gilt ${p.gueltigMinuten} Minuten und nur einmal.` : `The link is valid for ${p.gueltigMinuten} minutes and works only once.`,
+      unerwartet: s === "de" ? "Falls Sie das nicht angefordert haben, ignorieren Sie diese Nachricht; Ihr Passwort bleibt dann unverändert." : "If you did not request this, ignore this message; your password stays unchanged.",
     }),
-  einladung: (p, s) =>
-    baue({
+  einladung: (p, s, r) =>
+    baue(r, s, {
       betreff: s === "de" ? "Einladung zu Carraway" : "Invitation to Carraway",
+      vorschau: s === "de" ? "Legen Sie Ihr Passwort fest und richten Sie Ihren Zugang ein." : "Choose your password and set up your access.",
+      ueberschrift: s === "de" ? "Einladung zu Carraway" : "Invitation to Carraway",
       absaetze:
         s === "de"
           ? [
               `Guten Tag ${p.name},`,
               "für Sie wurde ein Zugang zu Carraway angelegt. Über den Link legen Sie Ihr Passwort fest.",
-              `Der Link gilt ${p.gueltigStunden} Stunden und nur einmal. Bei der ersten Anmeldung richten Sie zusätzlich einen zweiten Faktor ein (Code einer Authenticator-App).`,
-              "Wenn Sie diese Einladung nicht erwartet haben, ignorieren Sie die Nachricht.",
+              "Bei der ersten Anmeldung richten Sie zusätzlich einen zweiten Faktor ein (Code einer Authenticator-App).",
             ]
           : [
               `Hello ${p.name},`,
               "an account for Carraway has been created for you. Use the link to choose your password.",
-              `The link is valid for ${p.gueltigStunden} hours and works only once. At your first sign-in you also set up a second factor (a code from an authenticator app).`,
-              "If you did not expect this invitation, ignore this message.",
+              "At your first sign-in you also set up a second factor (a code from an authenticator app).",
             ],
       link: { adresse: p.link, beschriftung: s === "de" ? "Passwort festlegen" : "Choose your password" },
-      fuss: FUSS[s],
+      gueltigkeit: s === "de" ? `Der Link gilt ${p.gueltigStunden} Stunden und nur einmal.` : `The link is valid for ${p.gueltigStunden} hours and works only once.`,
+      unerwartet: s === "de" ? "Wenn Sie diese Einladung nicht erwartet haben, ignorieren Sie die Nachricht." : "If you did not expect this invitation, ignore this message.",
     }),
 };
 
-export function rendereVorlage<V extends Vorlage>(vorlage: V, sprache: Sprache, parameter: VorlagenParameter[V]): Gerendert {
-  return (TEXTE[vorlage] as Bauer<V>)(parameter, sprache);
+/** Ohne Angabe gilt der Standardrahmen (Anzeigename „Carraway“, keine Rechtsverweise). */
+export function rendereVorlage<V extends Vorlage>(vorlage: V, sprache: Sprache, parameter: VorlagenParameter[V], rahmen: Rahmen = STANDARD_RAHMEN): Gerendert {
+  return (TEXTE[vorlage] as Bauer<V>)(parameter, sprache, rahmen);
 }

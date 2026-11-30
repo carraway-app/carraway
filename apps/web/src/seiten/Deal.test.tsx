@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { DEAL_ID, FONDS_ID, ORG_A, dealDetailDaten, fehler, rendereApp, spieleApi, zustimmung } from "../test/hilfen";
+import { DEAL_ID, FONDS_ID, ORG_A, dealDetailDaten, fehler, organisationListeDaten, rendereApp, spieleApi, zustimmung } from "../test/hilfen";
 
 type Antwort = { status?: number; koerper: unknown };
 
@@ -81,7 +81,7 @@ describe("Dealflow: Neuer Deal", () => {
     expect(api.anfragen("POST", "/api/v1/deals")).toHaveLength(0);
 
     await nutzer.type(within(dialog).getByLabelText("Organisation suchen"), "alp");
-    await nutzer.click(await within(dialog).findByRole("button", { name: /^Alpha Energie/ }));
+    await nutzer.click(await within(dialog).findByRole("option", { name: /^Alpha Energie/ }));
     await nutzer.type(within(dialog).getByLabelText("Ticket in Euro"), "2450000,50");
     fireEvent.change(within(dialog).getByLabelText("Eingang"), { target: { value: "2026-10-20" } });
     await nutzer.selectOptions(within(dialog).getByLabelText("Herkunft"), "sourcing");
@@ -93,6 +93,56 @@ describe("Dealflow: Neuer Deal", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/deals/${DEAL_ID}`));
     expect(api.anfragen("POST", "/api/v1/deals")[0]?.koerper).toEqual({ titel: "Alpha, Serie A", organisationId: ORG_A, ticket: "2450000.50", eingangsdatum: "2026-10-20", herkunft: "sourcing", dealtyp: "anschlussinvestment", selbstUebernehmen: true });
     expect(await screen.findByRole("heading", { level: 1, name: "Alpha, Wachstum" })).toBeTruthy();
+  });
+
+  it("zeigt Vorschläge vor der Eingabe und hält den Fokus bei der Tastaturauswahl im Suchfeld", async () => {
+    const basis = organisationListeDaten.daten[0]!;
+    const weitere = Array.from({ length: 6 }, (_, i) => ({ ...basis, id: `weitere-${i}`, name: `Beispiel ${i + 1}` }));
+    spieleApi({ "/api/v1/organisationen": { koerper: { ...organisationListeDaten, daten: [...organisationListeDaten.daten, ...weitere] } } });
+    rendereApp("/dealflow");
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Neuer Deal" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Neuer Deal" }));
+    const liste = within(await dialog.findByRole("listbox", { name: "Treffer für Organisation suchen" }));
+    expect(dialog.getByText("Treffer (8)")).toBeTruthy();
+    expect(liste.getAllByRole("option")).toHaveLength(8);
+    const erster = liste.getByRole("option", { name: /^Alpha Energie/ });
+    const zweiter = liste.getByRole("option", { name: /^Beta Medizin/ });
+    const feld = dialog.getByRole("combobox", { name: "Organisation suchen" });
+    await nutzer.click(feld);
+    await nutzer.keyboard("{ArrowDown}");
+    expect(feld.getAttribute("aria-activedescendant")).toBe(erster.id);
+    await nutzer.keyboard("{ArrowDown}{Enter}");
+    expect(feld.getAttribute("aria-activedescendant")).toBe(zweiter.id);
+    expect(zweiter.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(feld);
+    expect(dialog.getByText("Ausgewählt: Beta Medizin")).toBeTruthy();
+    await nutzer.tab();
+    expect(document.activeElement).toBe(dialog.getByLabelText("Ticket in Euro"));
+    expect(zweiter.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("ersetzt bisherige Treffer beim Tippen durch den Lade- und anschließend den Leerzustand", async () => {
+    const leer = { koerper: { daten: [], naechsterCursor: null } };
+    let antwort: ((a: Antwort) => void) | undefined;
+    spieleApi({
+      "/api/v1/organisationen": (a) => [...a.query.values()].includes("xyz")
+        ? new Promise<Antwort>((ok) => { antwort = ok; })
+        : { koerper: organisationListeDaten },
+    });
+    rendereApp("/dealflow");
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Neuer Deal" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Neuer Deal" }));
+    await dialog.findByRole("listbox");
+    const feld = dialog.getByRole("combobox", { name: "Organisation suchen" });
+    await nutzer.type(feld, "xyz");
+    expect(dialog.queryByRole("listbox")).toBeNull();
+    expect(dialog.getByRole("status").textContent).toBe("Wird geladen");
+    await waitFor(() => expect(antwort).toBeDefined());
+    antwort?.(leer);
+    expect(await dialog.findByText("Keine Treffer.")).toBeTruthy();
+    expect(feld.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("legt mit neuer Organisation an und verlangt bei Dublette die Bestätigung", async () => {

@@ -1,3 +1,4 @@
+import { umgebungsTexte } from "./umgebung";
 import type { Kern } from "./kern.de";
 
 /** Britisches Englisch, Rahmen der Anwendung (siehe `kern.de.ts`). Der Typ erzwingt dieselben Schlüssel. */
@@ -178,15 +179,12 @@ export const kernEn: Kern = {
     meilensteinBetrag: (betrag: string, bisher: string) => `The milestone covers ${betrag}, ${bisher} has been disbursed so far.`,
     verkauf: (erloes: string, treuhand: string, darlehen: string) => `Proceeds ${erloes}, escrow amount ${treuhand}, vendor loan ${darlehen}.`,
   },
-  umgebung: {
-    demo: { titel: "Demo data", text: "All data here is invented. None of it is real." },
-    test: { titel: "Test data", text: "This is a test environment. Changes do not affect live data." },
-    pseudonymisiert: { titel: "Pseudonymised copy", text: "Names replaced, no real people." },
-  },
+  umgebung: umgebungsTexte.en,
   konto: {
     beschriftung: "Account",
     menue: "Account menu",
     abmelden: "Sign out",
+    einrichtungAnzeigen: "Show setup list",
     sprache: "Language",
     sprachen: { de: "Deutsch", en: "English" },
     thema: { beschriftung: "Theme", hilfe: "Applies to your account on every device. “System” follows the setting of your device.", system: "System", hell: "Light", dunkel: "Dark" },

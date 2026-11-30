@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from "react-dom";
 import { klassen } from "../hilfen";
 import { CheckIcon } from "../icons";
+import { beobachtePopup, positionierePopup, zeigeImScrollbereich } from "../scrollen";
 
 export interface MenueEintrag {
   id: string;
@@ -55,10 +56,11 @@ export interface MenueProps {
  */
 export function Menue({ ausloeser, "aria-label": ariaLabel, eintraege, kopf, block, fuss, richtung = "unten", kante = "rechts", ausloeserLabel, ausloeserKlasse, title, className, portal = false }: MenueProps) {
   const [offen, setOffen] = useState(false);
+  const [portalZiel, setPortalZiel] = useState<HTMLElement | null>(null);
   const huelle = useRef<HTMLDivElement>(null);
   const knopf = useRef<HTMLButtonElement>(null);
   const liste = useRef<HTMLDivElement>(null);
-  const startFokus = useRef<"erster" | "letzter">("erster");
+  const startFokus = useRef<"erster" | "letzter" | null>(null);
   const id = useId();
   const eintragElemente = () => Array.from(liste.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ?? []);
 
@@ -72,9 +74,9 @@ export function Menue({ ausloeser, "aria-label": ariaLabel, eintraege, kopf, blo
     };
     // Escape schließt von überall aus, auch wenn der Fokus noch auf dem Auslöser liegt (Öffnen per Maus).
     const beiTaste = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
       setOffen(false);
-      knopf.current?.focus();
+      knopf.current?.focus({ preventScroll: true });
     };
     document.addEventListener(klickEreignis, beiKlick);
     document.addEventListener("keydown", beiTaste);
@@ -87,59 +89,55 @@ export function Menue({ ausloeser, "aria-label": ariaLabel, eintraege, kopf, blo
   useLayoutEffect(() => {
     const el = liste.current;
     const ausloeser = knopf.current;
-    if (!offen || !portal || !el || !ausloeser) return;
-    const rand = 8;
-    const abstand = 4;
+    if (!offen || !el || !ausloeser) return;
     const scrollRahmen = ausloeser.closest<HTMLElement>('[tabindex="0"]');
     const scrollStart = { links: scrollRahmen?.scrollLeft, oben: scrollRahmen?.scrollTop };
     let letztePosition = ausloeser.getBoundingClientRect();
     const positionieren = () => {
-      const anker = ausloeser.getBoundingClientRect();
-      letztePosition = anker;
-      const breite = document.documentElement.clientWidth || window.innerWidth;
-      const hoehe = document.documentElement.clientHeight || window.innerHeight;
-      const oben = anker.top - rand - abstand;
-      const unten = hoehe - anker.bottom - rand - abstand;
-      const nachOben = el.scrollHeight > unten && oben > unten;
-      el.style.maxHeight = `${Math.max(0, nachOben ? oben : unten)}px`;
-      const x = kante === "links" ? anker.left : anker.right - el.offsetWidth;
-      el.style.left = `${Math.max(rand, Math.min(x, breite - rand - el.offsetWidth))}px`;
-      el.style.top = `${Math.max(rand, nachOben ? anker.top - abstand - el.offsetHeight : anker.bottom + abstand)}px`;
+      letztePosition = ausloeser.getBoundingClientRect();
+      positionierePopup(ausloeser, el, { kante: richtung === "oben" ? "links" : kante, nachOben: richtung === "oben" });
     };
-    const beiScrollen = (e: Event) => {
-      if (!(e.target instanceof Node) || el.contains(e.target)) return;
+    const beobachtungBeenden = beobachtePopup(ausloeser, el, positionieren, () => {
+      if (!portal) return positionieren();
       const anker = ausloeser.getBoundingClientRect();
       // Der Fokus auf den Auslöser kann beim Öffnen noch ein Scroll-Ereignis auslösen.
       if (anker.x === letztePosition.x && anker.y === letztePosition.y && scrollRahmen?.scrollLeft === scrollStart.links && scrollRahmen?.scrollTop === scrollStart.oben) return;
       if (el.contains(document.activeElement)) (scrollRahmen ?? ausloeser).focus({ preventScroll: true });
       setOffen(false);
-    };
-    positionieren();
-    const elemente = el.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])');
-    elemente[startFokus.current === "erster" ? 0 : elemente.length - 1]?.focus({ preventScroll: true });
-    document.addEventListener("scroll", beiScrollen, true);
-    window.addEventListener("resize", positionieren);
-    return () => {
-      document.removeEventListener("scroll", beiScrollen, true);
-      window.removeEventListener("resize", positionieren);
-    };
-  }, [offen, portal, kante]);
-
-  function fokusAuf(position: "erster" | "letzter") {
-    // Das Menü ist erst nach dem Zeichnen im Baum.
-    queueMicrotask(() => {
-      const e = eintragElemente();
-      (position === "erster" ? e[0] : e.at(-1))?.focus();
     });
+    if (startFokus.current) {
+      const elemente = Array.from(el.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])'));
+      fokussiere(startFokus.current === "erster" ? elemente[0] : elemente.at(-1));
+    }
+    return beobachtungBeenden;
+  }, [offen, portal, kante, richtung]);
+
+  function fokussiere(ziel: HTMLElement | undefined) {
+    if (!ziel || !liste.current) return;
+    ziel.focus({ preventScroll: true });
+    zeigeImScrollbereich(liste.current, ziel);
   }
 
   function beiAusloeserTaste(e: KeyboardEvent<HTMLButtonElement>) {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (e.key === "Escape" && offen) {
+      e.preventDefault();
+      setOffen(false);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       startFokus.current = e.key === "ArrowDown" ? "erster" : "letzter";
-      setOffen(true);
-      if (!portal || offen) fokusAuf(startFokus.current);
+      if (offen) {
+        const elemente = eintragElemente();
+        fokussiere(startFokus.current === "erster" ? elemente[0] : elemente.at(-1));
+      } else {
+        oeffne(e.currentTarget);
+      }
     }
+  }
+
+  function oeffne(ausloeser: HTMLButtonElement) {
+    // Im Dialog bleibt das Menü im modalen Bereich und über dessen Inhalt sichtbar.
+    if (portal) setPortalZiel(ausloeser.closest<HTMLElement>('[role="dialog"][aria-modal="true"]') ?? document.body);
+    setOffen(true);
   }
 
   function beiListenTaste(e: KeyboardEvent<HTMLDivElement>) {
@@ -147,21 +145,23 @@ export function Menue({ ausloeser, "aria-label": ariaLabel, eintraege, kopf, blo
     const index = elemente.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") {
       e.preventDefault();
+      setOffen(false);
+      knopf.current?.focus({ preventScroll: true });
     } else if (e.key === "Tab") {
       if (portal) knopf.current?.focus({ preventScroll: true });
       setOffen(false);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      elemente[(index + 1) % elemente.length]?.focus();
+      fokussiere(elemente[(index + 1) % elemente.length]);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      elemente[(index - 1 + elemente.length) % elemente.length]?.focus();
+      fokussiere(elemente[(index - 1 + elemente.length) % elemente.length]);
     } else if (e.key === "Home") {
       e.preventDefault();
-      elemente[0]?.focus();
+      fokussiere(elemente[0]);
     } else if (e.key === "End") {
       e.preventDefault();
-      elemente.at(-1)?.focus();
+      fokussiere(elemente.at(-1));
     }
   }
 
@@ -174,11 +174,11 @@ export function Menue({ ausloeser, "aria-label": ariaLabel, eintraege, kopf, blo
     eintrag.onClick?.(e);
     setOffen(false);
     // Der Fokus kehrt zum Auslöser zurück, außer der Eintrag hat die Seite gewechselt.
-    if (!portal) knopf.current?.focus();
+    if (!portal) knopf.current?.focus({ preventScroll: true });
   }
 
   const listenInhalt = offen ? (
-        <div ref={liste} id={id} role="menu" aria-label={ariaLabel} className={klassen("cw-menue__liste", portal && "cw-menue__liste--portal")} onKeyDown={beiListenTaste}>
+        <div ref={liste} id={id} role="menu" tabIndex={-1} aria-label={ariaLabel} className={klassen("cw-menue__liste", portal && "cw-menue__liste--portal")} onKeyDown={beiListenTaste}>
           {kopf ? <div className="cw-menue__kopf">{kopf}</div> : null}
           {block ? (
             <div role="none" className="cw-menue__block">
@@ -231,15 +231,16 @@ export function Menue({ ausloeser, "aria-label": ariaLabel, eintraege, kopf, blo
         aria-haspopup="menu"
         aria-expanded={offen}
         aria-controls={offen ? id : undefined}
-        onClick={() => {
-          startFokus.current = "erster";
-          setOffen(!offen);
+        onClick={(e) => {
+          startFokus.current = portal ? "erster" : null;
+          if (offen) setOffen(false);
+          else oeffne(e.currentTarget);
         }}
         onKeyDown={beiAusloeserTaste}
       >
         {ausloeser}
       </button>
-      {portal && listenInhalt ? createPortal(listenInhalt, document.body) : listenInhalt}
+      {portal && portalZiel && listenInhalt ? createPortal(listenInhalt, portalZiel) : listenInhalt}
     </div>
   );
 }

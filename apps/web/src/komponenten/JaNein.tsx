@@ -1,9 +1,9 @@
-import { Segment } from "@carraway/ui";
+import { Formulargruppe, Segment } from "@carraway/ui";
 
 /** Ja/Nein-Wahl als beschriftete Gruppe aus zwei Knöpfen (`aria-pressed`). */
 export function JaNein({ label, wert, onWahl, ja, nein }: { label: string; wert: boolean; onWahl: (wert: boolean) => void; ja: string; nein: string }) {
   return (
-    <fieldset className="app-gruppe">
+    <Formulargruppe className="app-gruppe">
       <legend className="cw-feld__label">{label}</legend>
       <Segment<"ja" | "nein">
         aria-label={label}
@@ -14,6 +14,6 @@ export function JaNein({ label, wert, onWahl, ja, nein }: { label: string; wert:
           { wert: "nein", label: nein },
         ]}
       />
-    </fieldset>
+    </Formulargruppe>
   );
 }

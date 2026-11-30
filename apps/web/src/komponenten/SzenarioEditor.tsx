@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Auswahl, Button, Feld, formatBetrag } from "@carraway/ui";
+import { Formulargruppe, Auswahl, Button, Feld, formatBetrag } from "@carraway/ui";
 import { BetragFeld } from "./BetragFeld";
 import { useZeilenpruefung } from "./formular";
 import { betragRegel, datumRegel, ganzzahlRegel, pflichtRegel, prozentRegel, type Regel } from "../lib/feldpruefung";
@@ -73,7 +73,7 @@ export function SzenarioEditor({
         ))}
       </Auswahl>
 
-      <fieldset className="app-karte">
+      <Formulargruppe className="app-karte">
         <legend className="app-gruppen-titel">{e.gebuehren}</legend>
         <div className="app-szenario-zeile">
           <Auswahl label={e.gebuehrenBasis} value={f.gebuehrenBasis} onChange={(ev) => setze("gebuehrenBasis", ev.target.value as SzenarioForm["gebuehrenBasis"])}>
@@ -88,7 +88,7 @@ export function SzenarioEditor({
           <BetragFeld label={e.sonstige} value={f.sonstige} inputMode="decimal" onChange={(ev) => setze("sonstige", ev.target.value)} {...pruefe("sonstige", betragRegel<Leer>(), f.sonstige)} />
           <BetragFeld label={e.carry} hilfe={e.carryHilfe} value={f.carry} inputMode="decimal" onChange={(ev) => setze("carry", ev.target.value)} {...pruefe("carry", prozentRegel<Leer>(), f.carry)} />
         </div>
-      </fieldset>
+      </Formulargruppe>
 
       <h4 className="app-gruppen-titel">{e.beteiligungen}</h4>
       {vorlage.beteiligungen.length === 0 ? <p className="app-leer-text">{e.keineBeteiligungen}</p> : null}
@@ -96,7 +96,7 @@ export function SzenarioEditor({
         const z = f.zeilen[b.id] ?? { art: "keiner" as const, jahr: "", angabe: "", wahrscheinlichkeit: "100", quote: "", kosten: "", folgeJahr: "", folgeBetrag: "" };
         const mitAusstieg = z.art === "multiple" || z.art === "wert";
         return (
-          <fieldset key={b.id} className="app-karte" aria-label={b.organisation}>
+          <Formulargruppe key={b.id} className="app-karte" aria-label={b.organisation}>
             <legend className="app-gruppen-titel">
               {b.organisation} · {e.spalten.wert} {b.wert === null ? t.gemeinsam.keinWert : formatBetrag(b.wert, sprache)}
             </legend>
@@ -116,14 +116,14 @@ export function SzenarioEditor({
               <BetragFeld label={e.spalten.folgeJahr} value={z.folgeJahr} inputMode="numeric" onChange={(ev) => setzeZeile(b.id, { folgeJahr: ev.target.value })} {...pruefe(`fj-${b.id}`, (_w, _a, k) => (z.folgeBetrag.trim() !== "" ? jahrRegel(true) : jahrRegel())(z.folgeJahr, {}, k), z.folgeJahr)} />
               <BetragFeld label={e.spalten.folgeBetrag} value={z.folgeBetrag} inputMode="decimal" onChange={(ev) => setzeZeile(b.id, { folgeBetrag: ev.target.value })} {...pruefe(`fb-${b.id}`, (_w, _a, k) => (z.folgeJahr.trim() !== "" ? betragPositiv(true) : betragPositiv())(z.folgeBetrag, {}, k), z.folgeBetrag)} />
             </div>
-          </fieldset>
+          </Formulargruppe>
         );
       })}
 
       <h4 className="app-gruppen-titel">{e.neuinvestitionen}</h4>
       <p className="app-leer-text">{e.neuinvestitionenHilfe}</p>
       {f.neuinvestitionen.map((n, i) => (
-        <fieldset key={i} className="app-karte" aria-label={e.neuinvestitionNr(i + 1)}>
+        <Formulargruppe key={i} className="app-karte" aria-label={e.neuinvestitionNr(i + 1)}>
           <legend className="app-gruppen-titel">{e.neuinvestitionNr(i + 1)}</legend>
           <div className="app-szenario-zeile">
             <Feld label={e.neu.name} value={n.name} maxLength={200} onChange={(ev) => setzeNeu(i, { name: ev.target.value })} {...pruefe(`nname-${i}`, neuAktiv(n) ? pflichtRegel() : () => undefined, n.name)} />
@@ -137,7 +137,7 @@ export function SzenarioEditor({
               {e.entfernen}
             </Button>
           </div>
-        </fieldset>
+        </Formulargruppe>
       ))}
       <div>
         <Button type="button" variante="sekundaer" disabled={f.neuinvestitionen.length >= 50} onClick={() => setF((x) => ({ ...x, neuinvestitionen: [...x.neuinvestitionen, leereNeuinvestition()] }))}>

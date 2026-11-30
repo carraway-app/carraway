@@ -70,7 +70,7 @@ afterAll(async () => {
   await new Promise((ok) => server.close(ok));
 });
 
-const mailer = (p = port) => new SmtpMailer({ host: "127.0.0.1", port: p, tls: "keine", absender: "carraway@example.org", limitProStunde: 100 });
+const mailer = (p = port, absenderName?: string) => new SmtpMailer({ host: "127.0.0.1", port: p, tls: "keine", absender: "carraway@example.org", absenderName, limitProStunde: 100 });
 const nachricht = (an: string) => ({ an, betreff: "Kennzahlen-Abfrage: Alpha", text: "Hallo\nLink: https://fonds.example.org/external/requests/abc", html: '<p>Hallo</p><p><a href="https://fonds.example.org/external/requests/abc">Zum Formular</a></p>' });
 
 describe("SMTP-Adapter", () => {
@@ -78,6 +78,8 @@ describe("SMTP-Adapter", () => {
     await mailer().senden(nachricht("anna@alpha.example.com"));
     expect(empfangen).toHaveLength(1);
     const m = empfangen[0]!;
+    // Ohne gesetzten Anzeigenamen heißt der Absender „Carraway“.
+    expect(m.daten).toMatch(/^From: Carraway <carraway@example\.org>$/m);
     expect(m.von).toBe("carraway@example.org");
     expect(m.an).toEqual(["anna@alpha.example.com"]);
     expect(m.daten).toMatch(/^Subject: Kennzahlen-Abfrage: Alpha$/m);
@@ -85,6 +87,16 @@ describe("SMTP-Adapter", () => {
     expect(m.daten).toMatch(/Content-Type: multipart\/alternative/);
     expect(m.daten).toContain("https://fonds.example.org/external/requests/abc");
     expect(m.daten).not.toMatch(/Disposition-Notification-To|Return-Receipt-To|X-Confirm-Reading-To|<img|List-Unsubscribe/i);
+  });
+
+  it.each([
+    ["Carraway", "Carraway <carraway@example.org>"],
+    ['Carraway, "Post"', '"Carraway, \\"Post\\"" <carraway@example.org>'],
+  ])("überträgt %s im From-Kopf", async (name, kopf) => {
+    await mailer(port, name).senden(nachricht("anna@alpha.example.com"));
+    const mail = empfangen.at(-1)!;
+    expect(mail.von).toBe("carraway@example.org");
+    expect(mail.daten.split("\r\n")).toContain("From: " + kopf);
   });
 
   it("eine abgelehnte Adresse (5xx) ist ein endgültiger Fehler, die Meldung enthält weder Adresse noch Serverantwort", async () => {

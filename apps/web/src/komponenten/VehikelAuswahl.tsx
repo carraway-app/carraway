@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Feld } from "@carraway/ui";
 import { suche, vehikelAuswahl } from "../api/abfragen";
 import { useT } from "../i18n";
 import { useEntprellt } from "./formular";
 import type { Treffer } from "./KontaktAuswahl";
+import { Combobox } from "./Suchfeld";
 
 /** Auswahl: ein Vehikel oder eine Organisation ohne Vehikel (dann nimmt die API ihr Standard-Vehikel und legt es bei Bedarf an). */
 export interface VehikelTreffer extends Treffer {
@@ -28,31 +28,37 @@ export function VehikelAuswahl({ label, ausser, gewaehlt, onWaehlen, fehler }: {
   const treffer = q.length < 2 ? [] : (abfrage.data ?? []).filter((x) => x.investor.id !== ausser);
   const mitVehikel = new Set((abfrage.data ?? []).map((x) => x.investor.id));
   const ohneVehikel = q.length < 2 || !abfrage.data ? [] : (organisationen.data?.organisationen ?? []).filter((o) => o.id !== ausser && !mitVehikel.has(o.id));
+  const suchtext = eingabe.trim();
+  const laedt = suchtext.length >= 2 && (suchtext !== q || abfrage.isPending || organisationen.isPending);
+  const optionen = [
+    ...treffer.map((x) => {
+      const label = vehikelLabel(x.name, x.investor.name);
+      return {
+        id: x.id,
+        label,
+        info: [v.arten[x.art] ?? x.art, x.auflagejahr, x.standard ? v.standard : null].filter(Boolean).join(" · "),
+        wahl: () => onWaehlen({ id: x.id, label, art: "vehikel" }),
+      };
+    }),
+    ...ohneVehikel.map((o) => ({
+      id: o.id,
+      label: o.name,
+      info: [t.organisationArt[o.art], v.ohneVehikel].filter(Boolean).join(" · "),
+      wahl: () => onWaehlen({ id: o.id, label: o.name, art: "organisation" }),
+    })),
+  ];
   return (
-    <div className="app-gruppe">
-      <Feld type="search" label={label} value={eingabe} onChange={(e) => setEingabe(e.target.value)} hilfe={gewaehlt ? t.auswahl.gewaehlt(gewaehlt.label) : t.auswahl.hinweis} fehler={fehler} />
-      <ul className="app-auswahlliste" aria-label={t.auswahl.treffer}>
-        {treffer.map((x) => {
-          const anzeige = vehikelLabel(x.name, x.investor.name);
-          return (
-            <li key={x.id}>
-              <button type="button" className="app-auswahlliste__knopf" aria-pressed={gewaehlt?.id === x.id} onClick={() => onWaehlen({ id: x.id, label: anzeige, art: "vehikel" })}>
-                {anzeige}
-                <span className="app-dubletten__info">{[v.arten[x.art] ?? x.art, x.auflagejahr, x.standard ? v.standard : null].filter(Boolean).join(" · ")}</span>
-              </button>
-            </li>
-          );
-        })}
-        {ohneVehikel.map((o) => (
-          <li key={o.id}>
-            <button type="button" className="app-auswahlliste__knopf" aria-pressed={gewaehlt?.id === o.id} onClick={() => onWaehlen({ id: o.id, label: o.name, art: "organisation" })}>
-              {o.name}
-              <span className="app-dubletten__info">{[t.organisationArt[o.art], v.ohneVehikel].filter(Boolean).join(" · ")}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {q.length >= 2 && !abfrage.isFetching && !organisationen.isFetching && treffer.length === 0 && ohneVehikel.length === 0 ? <p className="app-leer-text">{t.auswahl.keine}</p> : null}
-    </div>
+    <Combobox
+      dauerhaft
+      label={label}
+      text={eingabe}
+      onText={setEingabe}
+      gewaehlt={gewaehlt?.id}
+      hilfe={gewaehlt ? t.auswahl.gewaehlt(gewaehlt.label) : t.auswahl.hinweis}
+      fehler={fehler}
+      laedt={laedt}
+      leerText={suchtext.length >= 2 ? t.auswahl.keine : undefined}
+      optionen={laedt || suchtext.length < 2 ? [] : optionen}
+    />
   );
 }

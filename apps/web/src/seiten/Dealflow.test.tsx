@@ -122,7 +122,7 @@ describe("Dealflow", () => {
     const dialog = await screen.findByRole("dialog", { name: "Neuer Deal" });
     await nutzer.type(within(dialog).getByLabelText("Titel des Deals"), "Alpha, Serie B");
     await nutzer.type(within(dialog).getByLabelText("Organisation suchen"), "alp");
-    await nutzer.click(await within(dialog).findByRole("button", { name: /^Alpha Energie/ }));
+    await nutzer.click(await within(dialog).findByRole("option", { name: /^Alpha Energie/ }));
     await nutzer.click(within(dialog).getByRole("button", { name: "Deal anlegen" }));
     await waitFor(() => expect(api.anfragen("POST", "/api/v1/deals")).toHaveLength(1));
     expect(api.anfragen("POST", "/api/v1/deals")[0]!.koerper).toMatchObject({ titel: "Alpha, Serie B", organisationId: ORG_A, phase: "pruefung" });
@@ -482,7 +482,7 @@ describe("Persönliche Pipeline und Dealtyp-Gruppen", () => {
     const dialog = screen.getByRole("dialog", { name: "Neuer Deal" });
     expect(within(dialog).getByRole<HTMLSelectElement>("combobox", { name: "Dealtyp" }).value).toBe("anschlussinvestment");
     await nutzer.type(within(dialog).getByLabelText("Titel des Deals"), "Neue Folgerunde");
-    await nutzer.click(await within(dialog).findByRole("button", { name: /^Alpha Energie/ }));
+    await nutzer.click(await within(dialog).findByRole("option", { name: /^Alpha Energie/ }));
     await nutzer.click(within(dialog).getByRole("button", { name: "Deal anlegen" }));
     await waitFor(() => expect(api.anfragen("POST", "/api/v1/deals").at(-1)?.koerper).toMatchObject({
       phase: "pruefung", dealtyp: "anschlussinvestment",

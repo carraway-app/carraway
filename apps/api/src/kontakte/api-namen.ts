@@ -10,6 +10,7 @@ const FELDER = {
   absagegrund: "declineReason",
   abschluss: "closing",
   absender: "sender",
+  absenderName: "senderName",
   abweichend: "deviates",
   adresse: "address",
   aenderungen: "changes",

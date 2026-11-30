@@ -138,6 +138,18 @@ export const useKalenderLinkWiderrufen = () =>
     invalidiert: () => [mailSchluessel.kalenderLink],
   });
 
+export const useMailKonfiguration = () =>
+  useApiMutation({
+    aufruf: (json: InferRequestType<typeof api.api.v1.mail.configuration.$put>["json"]) => auspacken(api.api.v1.mail.configuration.$put({ json })),
+    invalidiert: () => [mailSchluessel.versand, mailSchluessel.einstellungen, ["umgebung"]],
+  });
+
+export const useMailRechtliches = () =>
+  useApiMutation({
+    aufruf: (json: InferRequestType<typeof api.api.v1.mail.legal.$put>["json"]) => auspacken(api.api.v1.mail.legal.$put({ json })),
+    invalidiert: () => [mailSchluessel.versand],
+  });
+
 export const useMailTest = () =>
   useApiMutation({
     aufruf: () => ausKontakten(api.api.v1.mail.test.$post),

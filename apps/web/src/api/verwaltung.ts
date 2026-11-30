@@ -24,6 +24,7 @@ export type RollenZeile = Awaited<ReturnType<typeof ladeRollen>>[number];
 export type SchluesselZeile = Awaited<ReturnType<typeof ladeSchluessel>>[number];
 export type Periodensperre = Awaited<ReturnType<typeof ladeSperre>>;
 export interface NeuerBenutzer {
+  delivery?: "link";
   name: string;
   email: string;
   passwort?: string | undefined;
@@ -145,7 +146,7 @@ export const useBenutzerAnlegen = () =>
     aufruf: (json: NeuerBenutzer) =>
       auspacken(
         api.api.v1.users.$post({
-          json: { name: json.name, email: json.email, ...(json.passwort === undefined ? {} : { password: json.passwort }), ...(json.globalVerwalter === undefined ? {} : { globalAdmin: json.globalVerwalter }), ...(json.sprache === undefined ? {} : { language: json.sprache }) },
+          json: { name: json.name, email: json.email, ...(json.delivery && { delivery: json.delivery }), ...(json.passwort === undefined ? {} : { password: json.passwort }), ...(json.globalVerwalter === undefined ? {} : { globalAdmin: json.globalVerwalter }), ...(json.sprache === undefined ? {} : { language: json.sprache }) },
         }),
       ),
     invalidiert: () => [[...verwaltung, "benutzer"]],

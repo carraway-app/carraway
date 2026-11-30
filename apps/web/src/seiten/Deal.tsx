@@ -5,7 +5,7 @@ import { AufgabenAbschnitt, Datensatzpanel, VerknuepftAbschnitt } from "../kompo
 import { useState, type ReactNode } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Auswahl, Button, Hinweis, Markdown, Seitenkopf, Seitenpanel, Status, Tabelle, formatBetrag, formatDatum, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
+import { Auswahl, Button, CalendarCheckIcon, ChartLineIcon, ClockIcon, FileTextIcon, Hinweis, HouseIcon, LinkSimpleIcon, ListChecksIcon, Markdown, ScalesIcon, UsersIcon, Seitenkopf, Seitenpanel, Status, Tabelle, formatBetrag, formatDatum, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
 import { dealDetail, fondsListe, type DealDetail } from "../api/abfragen";
 import { useDealAendern, useDealWiederaufnehmen, usePhaseAendern, type DealPhase } from "../api/mutationen";
 import { AktivitaetDialog, AktivitaetenListe } from "../komponenten/Aktivitaeten";
@@ -26,6 +26,7 @@ import { useSichtbar } from "../lib/bereiche";
 import { useBereich, useRechte } from "../lib/rechte";
 import { aktiverEintrag, type InhaltsEintrag } from "../lib/tabs";
 import { PHASEN, STATUS_VARIANTE } from "./Dealflow";
+import { alle } from "../erweiterung";
 import { Datensatzlink } from "../komponenten/crm/Datensatzlink";
 
 const route = getRouteApi("/deals/$id");
@@ -66,7 +67,8 @@ export function DealSeite() {
   const name = useNamen([...d.beschluesse.map((b) => b.erfasstVon), d.investmentmanagerId, d.projektleiterId]);
   const suche = route.useSearch();
   // Aufgaben, Termine, Verknüpfungen, Dokumente und das Seitenpanel gehören anderen Bereichen (`lib/bereiche.ts`) und fehlen ohne ihn.
-  const eintraege = useSichtbar("deal", EINTRAEGE);
+  const dealAbschnitte = darf("betrachter", d.fondsId, "dealflow") ? alle("dealAbschnitte") : [];
+  const eintraege = useSichtbar("deal", [...EINTRAEGE, ...dealAbschnitte.map(({ id }) => ({ id, tab: id }))]);
   const sichtbar = (id: string) => eintraege.some((e) => e.id === id);
   const mitPanel = useBereich("kontakte");
   const aktiv = aktiverEintrag(suche, eintraege)?.id ?? "";
@@ -148,6 +150,7 @@ export function DealSeite() {
             eintraege: [
               {
                 id: "uebersicht",
+                icon: <HouseIcon />,
                 label: t.tabs.uebersicht,
                 inhalt: () => (
                   <>
@@ -282,6 +285,7 @@ export function DealSeite() {
               },
               {
                 id: "verlauf",
+                icon: <ChartLineIcon />,
                 label: t.tabs.verlauf,
                 zaehler: d.phasenverlauf.length,
                 inhalt: () => (
@@ -316,6 +320,7 @@ export function DealSeite() {
             eintraege: [
               {
                 id: "aktivitaeten",
+                icon: <ClockIcon />,
                 label: t.tabs.aktivitaeten,
                 zaehler: d.aktivitaeten.length,
                 inhalt: () => (
@@ -327,17 +332,19 @@ export function DealSeite() {
                   </>
                 ),
               },
-              { id: "termine", label: t.tabs.termine, inhalt: () => <NaechsteTermine filter={{ dealId: d.id }} /> },
-              { id: "kontakte", label: t.crm.tabKontakte, inhalt: () => <DealKontakteAbschnitt dealId={d.id} schreiben={schreiben} /> },
-              { id: "aufgaben", label: t.crm.tabAufgaben, inhalt: () => <AufgabenAbschnitt bezug={{ dealId: d.id }} fondsId={d.fondsId} /> },
+              { id: "termine", icon: <CalendarCheckIcon />, label: t.tabs.termine, inhalt: () => <NaechsteTermine filter={{ dealId: d.id }} /> },
+              { id: "kontakte", icon: <UsersIcon />, label: t.crm.tabKontakte, inhalt: () => <DealKontakteAbschnitt dealId={d.id} schreiben={schreiben} /> },
+              { id: "aufgaben", icon: <ListChecksIcon />, label: t.crm.tabAufgaben, inhalt: () => <AufgabenAbschnitt bezug={{ dealId: d.id }} fondsId={d.fondsId} /> },
             ].filter((e) => sichtbar(e.id)),
           },
           {
             id: "entscheidung",
             label: s.verzeichnis.entscheidung,
             eintraege: [
+              ...dealAbschnitte.map(({ id, icon: Icon = FileTextIcon, label, inhalt: Inhalt }) => ({ id, icon: <Icon />, label: label(t), inhalt: () => <Inhalt key={d.id} dealId={d.id} fondsId={d.fondsId} schreiben={schreiben} /> })),
               {
                 id: "beschluss",
+                icon: <ScalesIcon />,
                 label: t.tabs.beschluss,
                 zaehler: d.beschluesse.length,
                 inhalt: () => (
@@ -362,8 +369,8 @@ export function DealSeite() {
             id: "ablage",
             label: s.verzeichnis.ablage,
             eintraege: [
-              { id: "dokumente", label: t.tabs.dokumente, inhalt: () => <DokumenteAbschnitt zielTyp="deal" zielId={d.id} fondsId={d.fondsId} /> },
-              { id: "verknuepft", label: t.crm.tabVerknuepft, inhalt: () => <VerknuepftAbschnitt objekt="deal" id={d.id} /> },
+              { id: "dokumente", icon: <FileTextIcon />, label: t.tabs.dokumente, inhalt: () => <DokumenteAbschnitt zielTyp="deal" zielId={d.id} fondsId={d.fondsId} /> },
+              { id: "verknuepft", icon: <LinkSimpleIcon />, label: t.crm.tabVerknuepft, inhalt: () => <VerknuepftAbschnitt objekt="deal" id={d.id} /> },
             ].filter((e) => sichtbar(e.id)),
           },
         ], eintraege, { to: "/deals/$id", params: { id: d.id } })}

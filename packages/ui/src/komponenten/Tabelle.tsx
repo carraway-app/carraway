@@ -15,10 +15,12 @@ export interface TabelleSpalte<T> {
   zelle: (zeile: T) => ReactNode;
   /** Rechtsbündig in Mono mit festen Ziffernbreiten. */
   zahl?: boolean;
+  /** Kennzeichnet die Zellen dieser Spalte als Zeilenüberschriften. */
+  zeilenkopf?: boolean;
   /** Macht die Kopfzelle zum Knopf (braucht `onSortieren` an der Tabelle). */
   sortierbar?: boolean;
   /**
-   * Erlaubt Zeilenumbruch in den Zellen dieser Spalte (Freitext wie Bemerkung, Beschreibung, Grund) mit 16 bis 32 Zeichen Breite.
+   * Zeigt Freitext in bis zu zwei Zeilen bei 16 bis 32 Zeichen Breite. Der Hinweis enthält den vollständigen Text.
    * Ohne Angabe bleibt jede Zelle einzeilig; die Tabelle wird dann breiter und scrollt waagerecht.
    */
   umbruch?: boolean;
@@ -34,7 +36,7 @@ export interface TabelleProps<T> {
   sortierung?: { schluessel: string; richtung: Sortierrichtung };
   onSortieren?: (schluessel: string) => void;
   className?: string;
-  /** Kompakter horizontaler Abstand der Zellen. */
+  /** Kompakte Zeilenhöhe und kleinerer horizontaler Abstand der Zellen. */
   dicht?: boolean;
   /** Zeigt Platzhalterzeilen statt der Daten. */
   laedt?: boolean;
@@ -56,6 +58,19 @@ export interface TabelleProps<T> {
    * 2, wenn die erste Spalte eine Auswahlbox ist; mehr als 2 wird auf 2 begrenzt).
    */
   festeSpalten?: number;
+}
+
+function umbruchInhalt(inhalt: ReactNode) {
+  return (
+    <div
+      className="cw-tabelle__vorschau"
+      ref={(el) => {
+        if (el) el.title = el.textContent?.replace(/\s+/g, " ").trim() ?? "";
+      }}
+    >
+      {inhalt}
+    </div>
+  );
 }
 
 export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, ausgewaehlt, sortierung, onSortieren, className, dicht, laedt, leer, aktionen, aktionenKopf, langAb = 14, fusszeile, festeSpalten = 1 }: TabelleProps<T>) {
@@ -87,9 +102,9 @@ export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, au
   const zellKlasse = (s: TabelleSpalte<T>, i: number) =>
     klassen(s.zahl && "cw-zahl", s.umbruch && "cw-tabelle__umbruch", i < fest && "cw-fest", i < fest && i === fest - 1 && "cw-fest--kante", i === 1 && fest === 2 && "cw-fest--zweite") || undefined;
   return (
-    <div className="cw-tabelle-rahmen" data-links={kanten.links || undefined} data-rechts={kanten.rechts || undefined}>
+    <div className="cw-tabelle-rahmen" data-fest={fest > 0 || undefined} data-links={kanten.links || undefined} data-rechts={kanten.rechts || undefined}>
     <div ref={huelle} className={klassen("cw-tabelle-huelle", zeilen.length > langAb && "cw-tabelle-huelle--lang")} role="region" aria-label={beschriftung} tabIndex={0}>
-      <table className={klassen("cw-tabelle", fest === 2 && "cw-tabelle--fest-2", dicht && "cw-tabelle--dicht", className)} aria-busy={laedt ? true : undefined}>
+      <table className={klassen("cw-tabelle", fest === 2 && "cw-tabelle--fest-2", dicht && "cw-tabelle--dicht", className)} aria-label={beschriftung} aria-busy={laedt ? true : undefined}>
         <thead>
           <tr>
             {spalten.map((s, i) => {
@@ -145,16 +160,17 @@ export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, au
                 const eintraege = aktionen?.(z) ?? [];
                 return (
                   <tr key={zeilenSchluessel(z)} aria-current={ausgewaehlt?.(z) ? "true" : undefined}>
-                    {spalten.map((s, i) => (
-                      <td key={s.schluessel} className={zellKlasse(s, i)}>
-                        {s.zelle(z)}
-                      </td>
-                    ))}
+                    {spalten.map((s, i) => {
+                      const Zelle = s.zeilenkopf ? "th" : "td";
+                      return <Zelle key={s.schluessel} className={zellKlasse(s, i)} scope={s.zeilenkopf ? "row" : undefined}>
+                        {s.umbruch ? umbruchInhalt(s.zelle(z)) : s.zelle(z)}
+                      </Zelle>;
+                    })}
                     {aktionen ? (
                       <td className="cw-tabelle__aktion">
                         {eintraege.length > 0 ? (
                           <Suspense fallback={null}>
-                            <Menue aria-label={t.weitereAktionen} ausloeser={<DotsThreeIcon />} ausloeserKlasse="cw-button cw-button--ruhig cw-button--icon cw-button--s" eintraege={eintraege} />
+                            <Menue portal aria-label={t.weitereAktionen} ausloeser={<DotsThreeIcon />} eintraege={eintraege} />
                           </Suspense>
                         ) : null}
                       </td>
@@ -169,11 +185,11 @@ export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, au
               {spalten.map((s, i) =>
                 i === 0 ? (
                   <th key={s.schluessel} scope="row" className={zellKlasse(s, i)}>
-                    {fusszeile[s.schluessel]}
+                    {s.umbruch ? umbruchInhalt(fusszeile[s.schluessel]) : fusszeile[s.schluessel]}
                   </th>
                 ) : (
                   <td key={s.schluessel} className={zellKlasse(s, i)}>
-                    {fusszeile[s.schluessel]}
+                    {s.umbruch ? umbruchInhalt(fusszeile[s.schluessel]) : fusszeile[s.schluessel]}
                   </td>
                 ),
               )}

@@ -1,3 +1,4 @@
+import { umgebungsTexte } from "./umgebung";
 
 /**
  * Texte des Rahmens der Anwendung, Deutsch ist Quelle und Standard (Entscheidung 13): Navigation, Anmeldung, gemeinsame Bausteine und die kleinen
@@ -187,15 +188,12 @@ export const kernDe = {
     meilensteinBetrag: (betrag: string, bisher: string) => `Der Meilenstein umfasst ${betrag}, bisher ausgezahlt sind ${bisher}.`,
     verkauf: (erloes: string, treuhand: string, darlehen: string) => `Erlös ${erloes}, Treuhandbetrag ${treuhand}, Verkäuferdarlehen ${darlehen}.`,
   },
-  umgebung: {
-    demo: { titel: "Demobestand", text: "Alle Daten hier sind erfunden. Nichts davon ist echt." },
-    test: { titel: "Testbestand", text: "Dies ist eine Testumgebung. Änderungen betreffen keinen Echtbestand." },
-    pseudonymisiert: { titel: "Pseudonymisierte Kopie", text: "Namen ersetzt, keine echten Personen." },
-  },
+  umgebung: umgebungsTexte.de,
   konto: {
     beschriftung: "Konto",
     menue: "Kontomenü",
     abmelden: "Abmelden",
+    einrichtungAnzeigen: "Einrichtungsliste anzeigen",
     sprache: "Sprache",
     sprachen: { de: "Deutsch", en: "English" },
     thema: { beschriftung: "Thema", hilfe: "Gilt für Ihr Konto auf allen Geräten. „System“ folgt der Einstellung Ihres Geräts.", system: "System", hell: "Hell", dunkel: "Dunkel" },

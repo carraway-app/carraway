@@ -21,6 +21,8 @@ interface Tabelle {
   /** Nur diese Spalten (Whitelist), sonst alle außer `ohne`. */
   nur?: string[];
   ohne?: string[];
+  /** Bei Entwürfen nur Zeilen mit diesem Freigabestatus. */
+  freigabestatus?: "freigegeben" | "released";
 }
 
 /**
@@ -172,6 +174,43 @@ export const EXPORT_TABELLEN: readonly Tabelle[] = [
   { name: "zielfonds_beteiligung", ordnung: ["id"] },
   { name: "zielfonds_bewegung", ordnung: ["id"] },
   { name: "zielfonds_meldung", ordnung: ["id"] },
+  // Fachliche Erweiterungsdaten aus dem gemeinsamen Schema. Keine Auslesungs-IDs, Quellpassagen oder Entwurfsinhalte.
+  {
+    name: "vertragsfrist", ordnung: ["id"],
+    nur: ["id", "dokument_id", "art", "datum", "seite", "organisation_id", "beteiligung_id", "vorlauf_tage", "zustaendig",
+      "termin_aktivitaet_id", "erinnerung_aktivitaet_id", "bestaetigt_von", "erstellt_am"],
+  },
+  {
+    name: "bericht_anforderung", ordnung: ["id"],
+    nur: ["id", "beteiligung_id", "art", "periode_beginn", "periode_ende", "faellig_am", "sprache", "empfaenger_person_id",
+      "status", "erstversand_am", "erinnerungen", "letzte_erinnerung_am", "naechste_erinnerung_am", "dokument_id",
+      "zugeordnet_von", "zugeordnet_am", "beendet_von", "beendet_am", "erstellt_von", "erstellt_am"],
+  },
+  // Eine Übersetzung kann auf einen inzwischen verworfenen Entwurf zeigen. Diese Referenz und der mehrartige Bezug bleiben im Dump.
+  {
+    name: "ki_entwurf", ordnung: ["id"], freigabestatus: "freigegeben",
+    nur: ["id", "art", "fonds_id", "beteiligung_id", "stichtag", "sprache", "status", "bearbeitet",
+      "erstellt_von", "erstellt_am", "bearbeitet_von", "bearbeitet_am", "freigegeben_von", "freigegeben_am"],
+  },
+  {
+    name: "deal_draft", ordnung: ["id"], freigabestatus: "released",
+    nur: ["id", "deal_id", "fund_id", "kind", "status", "version", "edited", "created_by", "created_at",
+      "changed_by", "changed_at", "released_by", "released_at"],
+  },
+  {
+    name: "fund_criteria", ordnung: ["fund_id"],
+    nur: ["fund_id", "focus", "ticket_min", "ticket_max", "regions", "funding_program_id", "funding_max_age_years",
+      "funding_max_employees", "changed_by", "changed_at"],
+  },
+  {
+    name: "early_warning_rule", ordnung: ["id"],
+    nur: ["id", "fund_id", "investment_id", "kind", "active", "metric_key", "direction", "threshold", "tolerance_days",
+      "changed_by", "changed_at"],
+  },
+  {
+    name: "bericht_ki_freigabe", ordnung: ["id"],
+    nur: ["id", "bericht_id", "funktion", "empfaenger", "freigegeben_von", "freigegeben_von_name", "freigegeben_am"],
+  },
 ];
 
 const csvFeld = (wert: string | null): string => {
@@ -244,8 +283,12 @@ async function* eintraege(db: Db, speicher: Speicher | null, zeit: Date): AsyncG
         hash.update(kopf);
         bytes += kopf.length;
         yield kopf;
+        const filter = tabelle.freigabestatus ? 'WHERE "status" = $1' : "";
+        const parameter = tabelle.freigabestatus ? [tabelle.freigabestatus] : [];
         for (let versatz = 0; ; versatz += BLOCK) {
-          const { rows } = await client.query<Record<string, string | null>>(`SELECT ${auswahl} FROM "${tabelle.name}" ORDER BY ${ordnung} LIMIT ${BLOCK} OFFSET ${versatz}`);
+          const { rows } = await client.query<Record<string, string | null>>(
+            `SELECT ${auswahl} FROM "${tabelle.name}" ${filter} ORDER BY ${ordnung} LIMIT ${BLOCK} OFFSET ${versatz}`, parameter,
+          );
           if (rows.length === 0) break;
           const text = rows.map((r) => `${spalten.map((s) => csvFeld(r[s.name] ?? null)).join(",")}\n`).join("");
           const block = kodieren.encode(text);

@@ -68,7 +68,7 @@ function Zugaenge({ fondsId, verwalten }: { fondsId: string; verwalten: boolean 
           )}
           {data.zeichnungen.length > 0 ? (
             <Tabelle
-              beschriftung={f.zeichnungen.titel}
+              beschriftung={f.zeichnungen.tabelle}
               zeilen={data.zeichnungen}
               zeilenSchluessel={(zeichnung) => zeichnung.id}
               spalten={[

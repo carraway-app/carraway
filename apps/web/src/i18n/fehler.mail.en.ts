@@ -2,6 +2,8 @@ import type { mailFehlerDe } from "./fehler.mail";
 
 /** Britisches Englisch, Fehlertexte zum Bereich „mail“ (siehe `fehler.mail.ts`). */
 export const mailFehlerEn: typeof mailFehlerDe = {
+  mail_tls_required: "Choose STARTTLS or TLS for this installation.",
+  mail_credentials_required: "Enter the username and password for this server.",
   mail_not_configured: "Outgoing mail is not set up.",
   mail_address_invalid: "The e-mail address is invalid.",
   mail_recipient_invalid: "The person does not belong to the company or has no e-mail address.",

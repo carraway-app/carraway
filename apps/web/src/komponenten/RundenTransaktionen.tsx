@@ -103,7 +103,7 @@ export function TransaktionenKarte({
   return (
     <section className="app-karte app-transaktionen" aria-label={f.titel}>
       <header className="app-transaktionen__kopf">
-        <h3 className="cw-t-untertitel">{f.titel}</h3>
+        <h2 className="cw-t-untertitel app-karte__titel--kompakt">{f.titel}</h2>
         <p className="app-leer-text">{beschreibung}</p>
       </header>
       {zeilen.length === 0 ? <p className="app-leer-text">{leer}</p> : <Tabelle dicht beschriftung={f.tabelle(beschriftung)} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.id} aktionen={lesend ? undefined : aktionen} />}

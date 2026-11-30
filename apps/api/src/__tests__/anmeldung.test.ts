@@ -553,7 +553,7 @@ describe("Umgebung", () => {
       setupOpen: expect.any(Boolean),
       pseudonymized: false,
       // Anmeldeanbieter (Single Sign-On) bringt nur die Erweiterung mit (ee/api/src/__tests__/sso.test.ts).
-      signIn: { twoFactorRequired: true, registrationOpen: false, providers: [], passwordResetAvailable: false },
+      signIn: { twoFactorRequired: true, registrationOpen: false, providers: [], passwordResetAvailable: false, invitationMailAvailable: false },
     });
     for (const [umgebung, erwartet] of [["demo", "demo"], ["echt", "production"]] as const) {
       expect((await json(await erstelleTestApp(db, { umgebung }).request("/environment", { als: null }))).environment).toBe(erwartet);

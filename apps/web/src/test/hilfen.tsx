@@ -689,14 +689,14 @@ export const ichAlsApi = (i: typeof ichDaten & { investor?: boolean }) => ({
 export const alsRolle = (rolle: "betrachter" | "bearbeiter" | "freigeber" | "verwalter", extra: Partial<typeof ichDaten> = {}) => ({
   koerper: ichAlsApi({ ...ichDaten, globalVerwalter: false, rollen: [{ fondsId: FONDS_ID, rolle }], ...extra }),
 });
-export const umgebungDaten = { umgebung: "echt" as "demo" | "test" | "echt", einrichtungOffen: false, pseudonymisiert: false, anmeldung: { zweiFaktorPflicht: true, registrierungOffen: false, anbieter: [] as ("microsoft" | "google")[], passwortZuruecksetzen: false } };
+export const umgebungDaten = { umgebung: "echt" as "demo" | "test" | "echt", einrichtungOffen: false, pseudonymisiert: false, anmeldung: { zweiFaktorPflicht: true, registrierungOffen: false, anbieter: [] as ("microsoft" | "google")[], passwortZuruecksetzen: false, einladungsmail: false } };
 /** `/environment` in der englischen Form der Schnittstelle. */
 export const umgebungAlsApi = (u: typeof umgebungDaten) => ({
   environment: u.umgebung === "echt" ? ("production" as const) : u.umgebung,
   pseudonymized: u.pseudonymisiert,
   setupOpen: u.einrichtungOffen,
   modules: [] as string[],
-  signIn: { twoFactorRequired: u.anmeldung.zweiFaktorPflicht, registrationOpen: u.anmeldung.registrierungOffen, providers: u.anmeldung.anbieter, passwordResetAvailable: u.anmeldung.passwortZuruecksetzen },
+  signIn: { twoFactorRequired: u.anmeldung.zweiFaktorPflicht, registrationOpen: u.anmeldung.registrierungOffen, providers: u.anmeldung.anbieter, invitationMailAvailable: u.anmeldung.einladungsmail, passwordResetAvailable: u.anmeldung.passwortZuruecksetzen },
 });
 
 // Etappe 5: Bewertungen, Runden, Berichte, Vorlagen ---------------------------------------------------------------------

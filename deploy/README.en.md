@@ -31,9 +31,9 @@ docker compose up -d
 docker compose ps -a    # all services "healthy", carraway-migrate "exited (0)"
 ```
 
-The Compose file in each public release pulls its matching core image from GHCR. New core releases support **linux/amd64** and
-**linux/arm64** under the same version tag. Docker selects the platform automatically. Image `0.6.0` supports **linux/amd64** only,
-and older tags retain their original platforms.
+The Compose file pulls the core image for its release version from GHCR. Core images from `0.8.1` onward support
+**linux/amd64** and **linux/arm64** under the same version tag. Docker selects the platform automatically. Images tagged `0.6.0`
+or earlier are available for **linux/amd64** only. No image was published for `0.8.0`.
 Set `CARRAWAY_IMAGE` to override the image. For a local source build, add
 `COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml` to `.env` on Linux or macOS and run `docker compose up -d --build`.
 Existing installations can keep their German environment variable names. A nonempty English setting takes precedence.
@@ -78,11 +78,15 @@ explicit `DATABASE_URL`.
 
 ## Mail and calendar
 
-Both are off by default. Outgoing mail (key-figure links to companies, notifications about notices in the portal, report releases) needs `SMTP_HOST` and
-`SMTP_FROM`; connecting mailbox and calendar and every mail with a one-time link additionally need `SECRET_KEY` (`openssl rand -base64 32`).
-Administrators check the status under "Account, Mail delivery" (no secrets) and send a test mail to their own address. App registrations at Microsoft and
+Set `SMTP_HOST` and `SMTP_FROM` for the operator channel. Tenant administrators configure their own server and send a test under **Administration → Mail**. Both channels require the installation key `SECRET_KEY` (`openssl rand -base64 32`). [Mail channels and upgrades](../docs/operations/README.md#outgoing-mail-channels)
+
+App registrations at Microsoft and
 Google (`MAILBOX_*`, read-only), IMAP, key rotation and the privacy notes are described in `docs/security/mail-and-calendar.md`; all variables
 are explained in `.env.example`.
+
+Set `SMTP_FROM` to the sender email address. To show a display name alongside it, set `SMTP_FROM_NAME`; without a value the sender is called `Carraway`. `LEGAL_IMPRINT_URL` and `LEGAL_PRIVACY_URL` (https only) put links to your legal notice and privacy policy into the footer of operator emails, and `LEGAL_OPERATOR_LINE` adds an optional line about the operator. Missing entries are left out; both links are recommended for emails to third parties. Emails of the tenant channel carry only the links the tenant enters under Administration → Mail.
+The optional name takes up to 100 characters on one line. An empty value sends the address alone.
+After changing the Compose environment, recreate the API and worker with `docker compose up -d`.
 
 For the demo there is a mail catcher: `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d` starts `mailpit` (only on `127.0.0.1:8025`); in `.env`, `SMTP_HOST=mailpit`,
 `SMTP_PORT=1025` and `SMTP_TLS=keine` point to it. Nothing leaves the machine. `pnpm --filter @carraway/api demo:postfach` creates invented mails and
@@ -136,8 +140,9 @@ All routes run through the application and appear in the change log; none needs 
   are therefore part of the backup.
 - **Full export** (Verwaltung → "Export und API", global administrators only): a ZIP with one CSV file per table, the approved report
   files, `schema.json`, `rechenregeln.md` and a manifest with checksums. It contains no passwords, sessions or API key hashes and is
-  streamed while downloading (it takes a while for large data sets). It is the open way of returning data at the end of the contract; the
-  backup remains responsible for technical recovery.
+  streamed while downloading (it takes a while for large data sets). It is the open way of returning data at the end of the contract. See
+  [moving to the self-hosted core](../docs/operations/self-hosting-handover.md) for restoring the backup, transferring authentication data and
+  comparing the two installations.
 - **API:** the OpenAPI description (`/api/v1/openapi.json`) and a documentation page (`/api/v1/docs`, no scripts and no external files) are
   reachable without signing in; block both paths in the proxy if that is not wanted. Writing calls accept `Idempotency-Key` (24 hours),
   `POST /api/v1/stapel` combines up to 100 operations in one transaction, `GET /api/v1/changes` returns changes since a point in time.

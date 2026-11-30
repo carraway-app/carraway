@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
-import { Auswahl, Button, ButtonLink, DotsThreeIcon, Feld, Hinweis, Leer, Menue, Seitenkopf, Seitenpanel, Status, Tabelle, formatBetrag, formatDatum, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, ButtonLink, DotsThreeIcon, Feld, Hinweis, Leer, Menue, Seitenkopf, Seitenpanel, Status, Tabelle, formatBetrag, formatDatum, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
 import { fondsListe, fondsUebersicht, instrumentdaten, journal, journalExportUrl, type JournalFilter, type JournalZeile } from "../api/abfragen";
 import { belegvorlagen } from "../api/buchhaltung";
 import { heuteIso } from "../api/datum";
@@ -214,7 +214,7 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
         </Auswahl>
         <BeteiligungsWahl kompakt label={j.filter.beteiligung} fondsId={fondsId} beteiligungen={uebersicht.data?.beteiligungen ?? []} wert={suche.beteiligungId ?? ""} onWahl={(id) => setze({ beteiligungId: id })} leerOption={j.filter.alleBeteiligungen} />
         <label className="app-haken">
-          <input type="checkbox" checked={suche.bewertungen === "1"} onChange={(e) => setze({ bewertungen: e.target.checked ? "1" : "" })} /> {j.filter.bewertungen}
+          <Kontrollfeld checked={suche.bewertungen === "1"} onChange={(e) => setze({ bewertungen: e.target.checked ? "1" : "" })} /> {j.filter.bewertungen}
         </label>
       </form>
 
@@ -329,7 +329,7 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
                               portal
                               ausloeser={<DotsThreeIcon />}
                               aria-label={j.zeilenaktionen(typName(z.typ), formatDatum(z.valuta, sprache), z.beteiligung?.organisationName)}
-                              ausloeserKlasse="cw-button cw-button--ruhig cw-button--icon app-journal__menueknopf"
+                              ausloeserKlasse="cw-button cw-button--sekundaer cw-button--icon app-journal__menueknopf"
                               eintraege={aktionen}
                             />
                           ) : null}

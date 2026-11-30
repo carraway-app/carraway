@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Auswahl, Button, Feld, Segment } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, Auswahl, Button, Feld, Segment } from "@carraway/ui";
 import { fondsListe, organisationSuche, type OrganisationArt } from "../api/abfragen";
 import { useRechte } from "../lib/rechte";
 import { heuteIso } from "../api/datum";
@@ -15,7 +15,7 @@ import type { Dealtyp } from "../lib/dealtyp";
 import { DealtypAuswahl } from "./DealtypAuswahl";
 import { DublettenBestaetigung, DublettenHinweis, kandidatenAus } from "./Dubletten";
 import { FehlerHinweis } from "./FehlerHinweis";
-import { VorschlagFeld } from "./Suchfeld";
+import { Combobox, VorschlagFeld } from "./Suchfeld";
 import { betragOderNichts, textOderNichts, useEntprellt, useFormular } from "./formular";
 import { ORGANISATION_ARTEN } from "./OrganisationDialoge";
 
@@ -44,6 +44,7 @@ export function NeuerDealDialog({ onSchliessen, phase, onAngelegt, initialerDeal
   const [ohneAuswahl, setOhneAuswahl] = useState(false);
   const entprellt = useEntprellt(suche.trim());
   const treffer = useQuery({ ...organisationSuche(entprellt), enabled: modus === "bestehend" });
+  const sucht = entprellt !== suche.trim() || treffer.isPlaceholderData || treffer.isPending;
   const { werte, setWerte, feld } = useFormular({ titel: titelVorschlag, ticket: "", quelle: "", eingangsdatum: heuteIso(), herkunft: "", fondsId: "", orgName: "", orgArt: "unternehmen", orgSektor: "", orgOrt: "" });
   const [selbstUebernehmen, setSelbstUebernehmen] = useState(false);
   const [dealtyp, setDealtyp] = useState(initialerDealtyp);
@@ -115,7 +116,7 @@ export function NeuerDealDialog({ onSchliessen, phase, onAngelegt, initialerDeal
         )}
         <Feld label={f.dealTitel} {...feld("titel")} fehler={feldText(t, anlegen.error, "titel")} />
 
-        <fieldset className="app-gruppe">
+        <Formulargruppe className="app-gruppe">
           <legend className="cw-feld__label">{f.organisation}</legend>
           <Segment<Modus>
             aria-label={f.organisation}
@@ -130,34 +131,26 @@ export function NeuerDealDialog({ onSchliessen, phase, onAngelegt, initialerDeal
             ]}
           />
           {modus === "bestehend" ? (
-            <>
-              <Feld
-                type="search"
-                label={f.organisationSuchen}
-                value={suche}
-                onChange={(e) => setSuche(e.target.value)}
-                fehler={ohneAuswahl && !gewaehlt ? f.organisationWaehlen : feldText(t, anlegen.error, "organisationId")}
-                hilfe={gewaehlt ? f.gewaehlt(gewaehlt.name) : undefined}
-              />
-              <ul className="app-auswahlliste" aria-label={f.treffer}>
-                {(treffer.data ?? []).map((o) => (
-                  <li key={o.id}>
-                    <button
-                      type="button"
-                      className="app-auswahlliste__knopf"
-                      aria-pressed={gewaehlt?.id === o.id}
-                      onClick={() => {
-                        setGewaehlt({ id: o.id, name: o.name });
-                        setOhneAuswahl(false);
-                      }}
-                    >
-                      {o.name}
-                      <span className="app-dubletten__info">{[t.organisationArt[o.art], o.ort].filter(Boolean).join(" · ")}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <Combobox
+              dauerhaft
+              label={f.organisationSuchen}
+              text={suche}
+              onText={setSuche}
+              gewaehlt={gewaehlt?.id}
+              fehler={ohneAuswahl && !gewaehlt ? f.organisationWaehlen : feldText(t, anlegen.error, "organisationId")}
+              hilfe={gewaehlt ? f.gewaehlt(gewaehlt.name) : undefined}
+              laedt={sucht}
+              leerText={t.auswahl.keine}
+              optionen={(sucht ? [] : treffer.data ?? []).map((o) => ({
+                id: o.id,
+                label: o.name,
+                info: [t.organisationArt[o.art], o.ort].filter(Boolean).join(" · "),
+                wahl: () => {
+                  setGewaehlt({ id: o.id, name: o.name });
+                  setOhneAuswahl(false);
+                },
+              }))}
+            />
           ) : (
             <>
               <Feld
@@ -181,7 +174,7 @@ export function NeuerDealDialog({ onSchliessen, phase, onAngelegt, initialerDeal
               {kandidaten ? null : <DublettenHinweis name={werte.orgName} onVerwenden={(k) => { setModus("bestehend"); setGewaehlt({ id: k.id, name: k.name }); }} />}
             </>
           )}
-        </fieldset>
+        </Formulargruppe>
 
         <Feld label={f.ticket} zahl inputMode="decimal" hilfe={f.ticketHilfe} {...feld("ticket")} fehler={feldText(t, anlegen.error, "ticket")} />
         <Feld label={t.dealflow.eingangsdatum} type="date" {...feld("eingangsdatum")} fehler={feldText(t, anlegen.error, "eingangsdatum")} />
@@ -201,7 +194,7 @@ export function NeuerDealDialog({ onSchliessen, phase, onAngelegt, initialerDeal
           ))}
         </Auswahl>
         <label className="app-dealflow__kontrollfeld">
-          <input type="checkbox" checked={selbstUebernehmen} onChange={(e) => setSelbstUebernehmen(e.target.checked)} />
+          <Kontrollfeld checked={selbstUebernehmen} onChange={(e) => setSelbstUebernehmen(e.target.checked)} />
           {t.dealflow.mirZuweisen}
         </label>
         <div>

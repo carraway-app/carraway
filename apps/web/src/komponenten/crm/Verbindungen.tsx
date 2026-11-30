@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Dialog, Feld as Eingabe, Hinweis, Seitenpanel, Status, Tabelle, XIcon, formatDatum, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Dialog, Feld as Eingabe, Hinweis, Seitenpanel, Status, Tabelle, XIcon, formatDatum, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
 import { crmBeschaeftigungen, useBeschaeftigungAendern, useBeschaeftigungAnlegen, useBeschaeftigungLoeschen } from "../../api/crm";
 import { useRolleAnlegen, useRolleLoeschen } from "../../api/mutationen";
 import { aufzaehlung, useSprache, useT } from "../../i18n";
@@ -12,7 +12,7 @@ import type { SuchfeldTreffer } from "../Suchfeld";
 import { KONTAKT_ROLLEN, type RollenZeile } from "../Rollen";
 import { baueVerbindungen, type AltePerson, type Verbindung } from "./verbindungenLogik";
 import { Datensatzlink } from "./Datensatzlink";
-import { Chip, Schnellaktionen } from "./Zelle";
+import { Chip, schnellaktionenSpalte } from "./Zelle";
 
 type Dialogzustand = null | { art: "verknuepfen" } | { art: "neuerKontakt" } | { art: "bearbeiten"; z: Verbindung } | { art: "rolle"; z: Verbindung } | { art: "loesen"; z: Verbindung } | { art: "kontakt"; person: AltePerson };
 
@@ -52,13 +52,9 @@ export function Verbindungen({ seite, id, rollen, altePersonen, schreiben }: Pro
     {
       schluessel: "name",
       kopf: person ? t.crm.spalteKontakt : t.crm.spalteUnternehmen,
-      zelle: (z) => (
-        <span className="app-verbindung__name">
-          <Datensatzlink objekt={person ? "person" : "organisation"} id={z.gegenId}>{z.name}</Datensatzlink>
-          <Schnellaktionen werte={{ email: z.email, telefon: z.telefon, linkedin: z.linkedin, website: z.website }} name={z.name} />
-        </span>
-      ),
+      zelle: (z) => <Datensatzlink objekt={person ? "person" : "organisation"} id={z.gegenId}>{z.name}</Datensatzlink>,
     },
+    schnellaktionenSpalte<Verbindung>(t.crm.schnellaktionen, (z) => z.name),
     { schluessel: "funktion", kopf: t.crm.funktion, zelle: (z) => z.funktion ?? keinWert },
     {
       schluessel: "rollen",
@@ -132,6 +128,7 @@ export function Verbindungen({ seite, id, rollen, altePersonen, schreiben }: Pro
       <Tabelle
         dicht
         beschriftung={person ? t.crm.kontakteDesUnternehmens : t.crm.unternehmenDerPerson}
+        festeSpalten={0}
         spalten={spalten}
         zeilen={zeilen}
         zeilenSchluessel={(z) => z.schluessel}
@@ -232,7 +229,7 @@ function VerknuepfenDialog({ seite, id, bearbeiten, vorhanden = [], onOeffnen, o
         <Eingabe label={t.crm.seitOptional} type="date" value={von} onChange={(e) => setVon(e.target.value)} />
         <Eingabe label={t.crm.bisOptional} type="date" value={bis} onChange={(e) => setBis(e.target.value)} />
         <label className="app-schalter">
-          <input type="checkbox" checked={haupt} onChange={(e) => setHaupt(e.target.checked)} />
+          <Kontrollfeld checked={haupt} onChange={(e) => setHaupt(e.target.checked)} />
           {t.crm.alsHauptunternehmen}
         </label>
         {bearbeiten ? null : (

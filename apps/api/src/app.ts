@@ -81,6 +81,7 @@ import { fehlerFelder, loggerAusUmgebung, type Logger } from "./beobachtung/prot
 import { zugriffsbeobachtung } from "./beobachtung/zugriff";
 import { statischeDateien } from "./statisch";
 import { mailRouten } from "./routen/mail";
+import { onboardingRouten } from "./routen/einrichtung";
 import { einstellungenRouten } from "./routen/einstellungen";
 import { themaRouten } from "./routen/thema";
 import { kalenderOeffentlichRouten } from "./routen/kalender";
@@ -210,7 +211,7 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
     .use("*", ursprungPruefung(konfig))
     .use("*", async (c, next) => {
       // Mail-Einstellungen für Routen, die Aufträge anlegen (Etappe 17).
-      c.set("mail", { konfig: konfig.mail, ring: konfig.schluessel, appBasis: konfig.appOrigins[0]! });
+      c.set("mail", { konfig: konfig.mail, rueckfall: konfig.mailMandantRueckfall, ring: konfig.schluessel, appBasis: konfig.appOrigins[0]!, rechtlich: konfig.mailRechtliches });
       await next();
     })
     .use("*", rechtePruefung(db, auth, konfig, regelwerk, bearerPruefer))
@@ -243,9 +244,9 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
     .route("/auth", authRouten(auth, konfig))
     .route("/setup", einrichtungRouten(db, konfig))
     .route("/password", passwortRouten(db, auth, konfig))
-    .route("/users", benutzerRouten(db, auth))
+    .route("/users", benutzerRouten(db))
     .route("/permissions", rechteRouten(db))
-    .route("/operations", betriebRouten(db, dateiSpeicher, konfig, erweiterungen))
+    .route("/operations", betriebRouten(db, dateiSpeicher, erweiterungen))
     .route("/api-keys", apiSchluesselRouten(db))
     .route("/funds/:fundId/investor-access", fondsInvestorRouten(db))
     .route("/funds", fondsRouten(db))
@@ -325,7 +326,8 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
     .route("/valuation-rounds", bewertungsrundeRouten(db))
     .route("/metrics", kennzahlRouten(db))
     .route("/external", externRouten(db, konfig))
-    .route("/mail", mailRouten(db))
+    .route("/onboarding", onboardingRouten(db, erweiterungen.flatMap(e => e.einrichtungsschritte ?? [])))
+    .route("/mail", mailRouten(db, konfig.umgebung, konfig.mailLimitProStunde ?? 200))
     .route("/settings", einstellungenRouten(db))
     .route("/theme", themaRouten(db))
     .route("/contact-suggestions", kontaktvorschlaegeRouten(db))

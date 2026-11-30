@@ -26,8 +26,11 @@ export interface UiTexte {
   schrittErledigt: string;
   schrittAktuell: string;
   schrittOffen: string;
+  schrittGesperrt: string;
+  schrittOptional: string;
   schliessen: string;
   laedt: string;
+  treffer: string;
   weitereAktionen: string;
   /** Auslöser für Reiter, die nicht mehr in die Leiste passen. */
   mehrReiter: string;
@@ -60,8 +63,11 @@ export const texte: Record<Sprache, UiTexte> = {
     schrittErledigt: "erledigt",
     schrittAktuell: "aktueller Schritt",
     schrittOffen: "offen",
+    schrittGesperrt: "nicht verfügbar",
+    schrittOptional: "optional",
     schliessen: "Schließen",
     laedt: "Wird geladen",
+    treffer: "Treffer",
     weitereAktionen: "Weitere Aktionen",
     mehrReiter: "Mehr",
     erklaerung: "Erklärung",
@@ -91,8 +97,11 @@ export const texte: Record<Sprache, UiTexte> = {
     schrittErledigt: "done",
     schrittAktuell: "current step",
     schrittOffen: "pending",
+    schrittGesperrt: "not available",
+    schrittOptional: "optional",
     schliessen: "Close",
     laedt: "Loading",
+    treffer: "Results",
     weitereAktionen: "More actions",
     mehrReiter: "More",
     erklaerung: "Explanation",

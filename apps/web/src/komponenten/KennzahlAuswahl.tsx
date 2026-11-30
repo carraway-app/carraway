@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Hinweis } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, Button, Hinweis } from "@carraway/ui";
 import { kennzahlAuswahl, kennzahlKatalog, useAuswahlSetzen } from "../api/kennzahlen";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { kennzahlName } from "../lib/kennzahlen";
@@ -49,11 +49,11 @@ export function KennzahlAuswahl({ fondsId, kannAendern }: { fondsId: string; kan
           setzen.mutate(reihenfolge.filter((s) => liste.includes(s) && katalog.some((d) => d.schluessel === s)), { onSuccess: () => setGespeichert(true) });
         }}
       >
-        <fieldset className="app-kz-auswahl" disabled={!kannAendern}>
+        <Formulargruppe className="app-kz-auswahl" disabled={!kannAendern}>
           <legend>{a.gruppe}</legend>
           {katalog.map((d) => (
             <label key={d.schluessel}>
-              <input type="checkbox" checked={liste.includes(d.schluessel)} onChange={() => umschalten(d.schluessel)} />
+              <Kontrollfeld checked={liste.includes(d.schluessel)} onChange={() => umschalten(d.schluessel)} />
               <span>
                 {kennzahlName(d, sprache)} <span className="app-kz-einheit">({aufzaehlung(t.kennzahlen.kategorie, d.kategorie)}{d.einheit && d.typ !== "ja_nein" && d.typ !== "text" ? `, ${d.einheit}` : ""})</span>
               </span>
@@ -64,7 +64,7 @@ export function KennzahlAuswahl({ fondsId, kannAendern }: { fondsId: string; kan
               {kennzahlName(z.definition, sprache)}: {a.ausserKraft}
             </p>
           ))}
-        </fieldset>
+        </Formulargruppe>
         {kannAendern ? (
           <Button type="submit" disabled={setzen.isPending}>
             {a.speichern}

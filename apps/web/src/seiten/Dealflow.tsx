@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { Auswahl, Button, Popover, Segment, Seitenkopf, Status, XIcon } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Popover, Segment, Seitenkopf, Status, XIcon } from "@carraway/ui";
 import { dealListe, fondsListe, type Deal } from "../api/abfragen";
 import { crmAbfrage, useDealVerschieben, type AbfrageEingabe, type Gruppe, type Option, type Zeile } from "../api/crm";
 import { dealArbeitsliste, dealKartenfelder, type Arbeitsdeal } from "../api/dealflow";
@@ -275,7 +275,7 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler }: {
                 {rollenOptionen(projektleiterIds, projektleiterId)}
               </Auswahl>
               <label className="app-dealflow__kontrollfeld">
-                <input type="checkbox" checked={gruppe === "dealtyp"} onChange={(e) => {
+                <Kontrollfeld checked={gruppe === "dealtyp"} onChange={(e) => {
                   const gruppieren = e.target.checked;
                   void navigate({ search: (alt) => ({ ...alt, gruppe: gruppieren ? "dealtyp" : undefined }), replace: true });
                 }} />

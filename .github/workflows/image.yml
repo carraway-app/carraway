@@ -112,20 +112,63 @@ jobs:
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
             --name core-image-amd64 --name core-image-arm64 --dir "$RUNNER_TEMP/images"
 
-      - name: Publish both digests to the local registry and verify the image index
+      - name: Verify the image index and tag protection in the local registry
+        shell: bash
         run: |
-          curl --fail --silent --show-error --retry 5 --retry-connrefused http://127.0.0.1:5000/v2/
-          bash scripts/ci/publish-core-image.sh 127.0.0.1:5000/carraway 0.0.0 "$RUNNER_TEMP/images"
+          registry=127.0.0.1:5000
+          image="$registry/carraway"
+          artifacts="$RUNNER_TEMP/images"
+          curl --fail --silent --show-error --retry 5 --retry-connrefused "http://$registry/v2/"
+
+          index_digest() {
+            docker buildx imagetools inspect --raw "$image:$1" | sha256sum
+          }
+
+          output="$RUNNER_TEMP/published-index"
+          GITHUB_OUTPUT="$output" bash scripts/ci/publish-core-image.sh "$image" 0.0.8 "$artifacts"
+          original=$(index_digest 0.0.8)
+          grep -Fx "digest=sha256:${original%% *}" "$output"
+          [[ "$(index_digest 0.0)" == "$original" ]]
+          [[ "$(index_digest latest)" == "$original" ]]
+          bash scripts/ci/publish-core-image.sh "$image" 0.0.8 "$artifacts"
+          [[ "$(index_digest 0.0.8)" == "$original" ]]
+
+          # Seed a newer release with the same platforms and a different index digest.
+          amd64=$(cat "$artifacts/core-image-amd64/digest")
+          arm64=$(cat "$artifacts/core-image-arm64/digest")
+          docker buildx imagetools create --annotation 'index:org.opencontainers.image.title=Newer test release' \
+            --tag "$image:0.0.10" --tag "$image:0.0" --tag "$image:latest" "$image@$amd64" "$image@$arm64"
+          newer=$(index_digest 0.0.10)
+          [[ "$newer" != "$original" ]]
+          if bash scripts/ci/publish-core-image.sh "$image" 0.0.10 "$artifacts" > "$RUNNER_TEMP/conflict.log" 2>&1; then
+            echo "Expected publication with a different index digest to fail" >&2
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/conflict.log"
+          grep -F "Refusing to overwrite $image:0.0.10:" "$RUNNER_TEMP/conflict.log"
+          [[ "$(index_digest 0.0.10)" == "$newer" ]]
+
+          bash scripts/ci/publish-core-image.sh "$image" 0.0.9 "$artifacts"
+          bash scripts/ci/publish-core-image.sh "$image" 0.0.11-rc.1 "$artifacts"
+          [[ "$(index_digest 0.0.9)" == "$original" ]]
+          [[ "$(index_digest 0.0.11-rc.1)" == "$original" ]]
+          [[ "$(index_digest 0.0)" == "$newer" ]]
+          [[ "$(index_digest latest)" == "$newer" ]]
 
   publish:
     name: Publish core image
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
+    concurrency:
+      group: core-image-publication
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       actions: read
-      contents: read
+      attestations: write
+      contents: write
+      id-token: write
       packages: write
     steps:
       - name: Checkout
@@ -148,4 +191,57 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish both digests and verify the image index
+        id: publish
         run: bash scripts/ci/publish-core-image.sh "$IMAGE" "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/images"
+
+      - name: Attest the provenance of the published index
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Install Syft
+        id: syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          syft-version: v1.57.2
+
+      - name: Generate SPDX SBOMs from the published index
+        env:
+          INDEX_DIGEST: ${{ steps.publish.outputs.digest }}
+          SYFT: ${{ steps.syft.outputs.cmd }}
+          SYFT_CHECK_FOR_APP_UPDATE: "false"
+          SYFT_FORMAT_SPDX_JSON_VERSION: "2.3"
+        shell: bash
+        run: |
+          for arch in amd64 arm64; do
+            "$SYFT" scan "registry:$IMAGE@$INDEX_DIGEST" --platform "linux/$arch" \
+              --output "spdx-json=$RUNNER_TEMP/carraway-linux-$arch.spdx.json"
+          done
+
+      - name: Attest the AMD64 SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          sbom-path: ${{ runner.temp }}/carraway-linux-amd64.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Attest the ARM64 SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          sbom-path: ${{ runner.temp }}/carraway-linux-arm64.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Upload the attested SBOMs to the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+            "$RUNNER_TEMP/carraway-linux-amd64.spdx.json" "$RUNNER_TEMP/carraway-linux-arm64.spdx.json"

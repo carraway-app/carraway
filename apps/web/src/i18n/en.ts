@@ -8,6 +8,7 @@ import { kontaktimportBereichEn } from "./bereich.kontaktimport.en";
 import { rundenBereichEn } from "./bereich.runden.en";
 import { zusatzBereichEn } from "./bereich.zusatz.en";
 import { waehrungBereichEn } from "./bereich.waehrung.en";
+import { onboardingBereichEn } from "./bereich.onboarding.en";
 import { kontoBereichEn } from "./bereich.konto.en";
 import { stammBereichEn } from "./bereich.stamm.en";
 import { buchhaltungEn, buchhaltungFehlerEn } from "./buchhaltung.en";
@@ -38,6 +39,7 @@ export const en: Texte = {
   ...crmBereichEn,
   ...zusatzBereichEn,
   ...waehrungBereichEn,
+  ...onboardingBereichEn,
   datenuebernahme: datenuebernahmeEn,
   kennzahlen: kennzahlenEn,
   dokumente: dokumenteEn,

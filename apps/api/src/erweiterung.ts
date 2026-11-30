@@ -88,6 +88,8 @@ export interface ApiErweiterung {
   anmeldeanbieter?: (konfig: Konfiguration) => Anmeldeanbieter;
   /** Berichtsarten (Datei, Kontrolle, Freitexte, Vorgaben beim Anlegen), siehe `berichte/arten.ts`. */
   berichtsarten?: Record<string, Berichtsart>;
+  /** Schritte der Einrichtungsliste für Verwalter (`GET /setup/status`); der Zustand wird aus den Daten abgeleitet. Nur aktive Module melden sie an. */
+  einrichtungsschritte?: import("./einrichtung/schritte").ModulSchrittQuelle;
   /** Zusätzliche Angaben im Betriebsstatus (`GET /operations/status`), unter `extensions.<name>`. */
   betrieb?: () => Record<string, unknown>;
   /** Warteschlangen in pg-boss anlegen (Worker und Tests, beim Start der Jobs). */

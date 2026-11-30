@@ -141,6 +141,6 @@ describe("Tabelle der Datensätze: ein Scrollbereich mit klebenden Rändern", ()
     // Eine durchscheinende Zeilenfarbe würde in den klebenden Zellen Inhalt hindurchlassen: die Auswahl ist das deckende Token --cw-selected.
     expect(regel(".app-gitter__zeile[data-gewaehlt]")).toMatch(/background:\s*var\(--cw-selected\)/);
     const ui = readFileSync(resolve(process.cwd(), "../../packages/ui/src/styles/komponenten.css"), "utf8");
-    expect(ui).toMatch(/\.cw-tabelle td\.cw-tabelle__aktion, \.cw-tabelle th\.cw-tabelle__aktion \{[^}]*position:\s*sticky;\s*right:\s*0/);
+    expect(ui).toMatch(/\.cw-tabelle :is\(th, td\)\.cw-tabelle__aktion \{[^}]*position:\s*sticky;\s*right:\s*0/);
   });
 });

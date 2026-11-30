@@ -1,7 +1,8 @@
+import { ApiFehler } from "../api/client";
 import { lazy, Suspense, useState } from "react";
 import { useQueries, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Auswahl, Button, ButtonLink, Feld, Hinweis, Seitenkopf, Status, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { AddressBookIcon, ArrowsClockwiseIcon, Auswahl, BuildingsIcon, Button, ButtonLink, ChartLineUpIcon, DownloadSimpleIcon, EnvelopeSimpleIcon, Feld, FileTextIcon, Formulargruppe, GearIcon, GlobeSimpleIcon, Hinweis, KeyIcon, Kontrollfeld, LinkSimpleIcon, LockIcon, MonitorIcon, Seitenkopf, Status, Tabelle, Tabs, TreeStructureIcon, UsersIcon, formatDatum, type IconKomponente, type TabelleSpalte } from "@carraway/ui";
 import { fondsListe, type FondsEintrag } from "../api/abfragen";
 import { umgebungAbfrage } from "../api/anmeldung";
 import { DOKU_URL, EXPORT_URL } from "../api/import";
@@ -26,8 +27,9 @@ import {
   type RollenZeile,
   type SchluesselZeile,
 } from "../api/verwaltung";
+import { MailEinrichtungHinweis, Einladungslink } from "../komponenten/MailEinrichtungHinweis";
 import { ZugangWahl } from "../komponenten/ZugangWahl";
-import { alle } from "../erweiterung";
+import { alle, type VerwaltungBereich, type VerwaltungsOrt } from "../erweiterung";
 import { useAnmeldeschritt } from "../komponenten/anmeldeschritt";
 import { Wechselkurse } from "../komponenten/Wechselkurse";
 import { ManagerProfilBereich } from "../komponenten/ManagerProfilBereich";
@@ -41,7 +43,6 @@ import { useFormular } from "../komponenten/formular";
 import { feldText } from "../i18n/fehler";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { MINDESTLAENGE_PASSWORT } from "../lib/passwort";
-import { aktiverEintrag, type InhaltsEintrag } from "../lib/tabs";
 import { BereichsLeiste } from "../komponenten/BereichsLeiste";
 import { ROLLEN, useRechte } from "../lib/rechte";
 import { formatZeitpunkt } from "../lib/zeit";
@@ -57,28 +58,40 @@ const CrmIntegrationen = lazy(() => import("../komponenten/CrmIntegrationen"));
 export const BEREICHE = ["benutzer", "rollen", "rechte", "schluessel", "sperre", "kennzahlen", "meldewesen", "profil", "kurse", "kontaktabgleich", "integrationen", "datenanbieter", "daten", "betrieb", "mail"] as const;
 export type Bereich = (typeof BEREICHE)[number];
 
-type GruppenId = "zugaenge" | "vorgaben" | "betrieb";
-/** Gliederung des Inhaltsverzeichnisses; die Kennungen sind die bisherigen Reiter (`?tab=…`). Der erste Eintrag ist der Standard. */
-const GRUPPEN: readonly { id: GruppenId; bereiche: readonly Bereich[] }[] = [
-  { id: "zugaenge", bereiche: ["benutzer", "rechte", "rollen", "schluessel"] },
-  { id: "vorgaben", bereiche: ["kennzahlen", "meldewesen", "profil", "kurse", "kontaktabgleich", "integrationen", "datenanbieter"] },
-  { id: "betrieb", bereiche: ["sperre", "daten", "betrieb", "mail"] },
+/** Jeder Ort öffnet seinen ersten verfügbaren Reiter. Die Adressen referenzieren weiterhin die einzelnen Bereiche. */
+const ORTE: readonly { id: VerwaltungsOrt; icon: IconKomponente; bereiche: readonly Bereich[] }[] = [
+  { id: "benutzerrechte", icon: UsersIcon, bereiche: ["benutzer", "rechte", "rollen"] },
+  { id: "zugangswege", icon: KeyIcon, bereiche: ["schluessel"] },
+  { id: "anmeldung", icon: EnvelopeSimpleIcon, bereiche: ["mail"] },
+  { id: "kennzahlen", icon: ChartLineUpIcon, bereiche: ["kennzahlen", "meldewesen", "kurse"] },
+  { id: "kontakte", icon: AddressBookIcon, bereiche: ["kontaktabgleich", "integrationen", "datenanbieter"] },
+  { id: "stammdaten", icon: BuildingsIcon, bereiche: ["profil"] },
+  { id: "betrieb", icon: GearIcon, bereiche: ["sperre", "daten", "betrieb"] },
 ];
+const BEREICH_ICON: Record<Bereich, IconKomponente> = {
+  benutzer: UsersIcon, rechte: TreeStructureIcon, rollen: LockIcon, schluessel: KeyIcon,
+  mail: EnvelopeSimpleIcon, kennzahlen: ChartLineUpIcon, meldewesen: FileTextIcon,
+  kurse: ArrowsClockwiseIcon, kontaktabgleich: AddressBookIcon, integrationen: LinkSimpleIcon,
+  datenanbieter: GlobeSimpleIcon, profil: BuildingsIcon, sperre: LockIcon,
+  daten: DownloadSimpleIcon, betrieb: MonitorIcon,
+};
+const ORT_DER_GRUPPE: Record<VerwaltungBereich["gruppe"], VerwaltungsOrt> = {
+  zugaenge: "zugangswege", vorgaben: "kontakte", betrieb: "betrieb",
+};
 /** Bereiche, deren Inhalt keinen eigenen benannten Abschnitt mitbringt: Die Karte trägt den Namen des Eintrags. */
 const OHNE_EIGENEN_NAMEN: ReadonlySet<string> = new Set(["rollen", "sperre"]);
 /** Bereiche mit mehreren Blöcken: Sie legen jeden Block selbst als Karte an, alle anderen sind eine einzige Karte. */
 const MEHRERE_BLOECKE: ReadonlySet<string> = new Set(["kennzahlen", "meldewesen", "daten", "rechte", "mail"]);
 
-/** Gruppen samt den sichtbaren Bereichen der Erweiterungen (z. B. „Investoren“ des LP-Portals), jeweils hinter dem genannten Bereich des Kerns. */
-function gruppenMitErweiterungen(sichtbar: (id: string) => boolean): { id: GruppenId; bereiche: string[] }[] {
-  return GRUPPEN.map((g) => {
-    const bereiche: string[] = [...g.bereiche];
-    for (const z of alle("verwaltungBereiche").filter((x) => x.gruppe === g.id && sichtbar(x.id))) {
-      const nach = bereiche.indexOf(z.nach);
-      bereiche.splice(nach < 0 ? bereiche.length : nach + 1, 0, z.id);
-    }
-    return { id: g.id, bereiche };
-  });
+function orteMitErweiterungen(zusatz: VerwaltungBereich[]) {
+  const orte = ORTE.map((o) => ({ ...o, bereiche: [...o.bereiche] as string[] }));
+  for (const z of zusatz) {
+    const ortId = z.ort ?? orte.find((o) => o.bereiche.includes(z.nach))?.id ?? ORT_DER_GRUPPE[z.gruppe];
+    const { bereiche } = orte.find((o) => o.id === ortId)!;
+    const nach = bereiche.indexOf(z.nach);
+    bereiche.splice(nach < 0 ? bereiche.length : nach + 1, 0, z.id);
+  }
+  return orte;
 }
 
 /** Verwaltung für globale Verwalter: Benutzer, Rollen je Fonds, API-Schlüssel und Periodensperre. Die API prüft jede Anfrage selbst. */
@@ -86,16 +99,18 @@ export function VerwaltungSeite() {
   const t = useT();
   const v = t.verwaltung;
   const suche = route.useSearch();
-  const mitBedingung = alle("verwaltungBereiche").filter((z) => z.sichtbar);
+  const navigate = route.useNavigate();
+  const zusatz = alle("verwaltungBereiche");
+  const mitBedingung = zusatz.filter((z) => z.sichtbar);
   const bedingungen = useQueries({ queries: mitBedingung.map((z) => ({ queryKey: [...z.sichtbar!.schluessel], queryFn: z.sichtbar!.pruefe, staleTime: 60_000 })) });
   const verborgen = new Set(mitBedingung.filter((_, i) => bedingungen[i]?.data !== true).map((z) => z.id));
-  const gruppen = gruppenMitErweiterungen((id) => !verborgen.has(id));
-  const alleBereiche = gruppen.flatMap((g) => g.bereiche);
-  const erster = alleBereiche[0];
-  const aktiv = aktiverEintrag(suche, alleBereiche.map((b): InhaltsEintrag => ({ id: b, tab: b })))?.id ?? "";
+  const orte = orteMitErweiterungen(zusatz).map((o) => ({ ...o, bereiche: o.bereiche.filter((id) => !verborgen.has(id)) }));
+  const erster = ORTE[0]!.bereiche[0]!;
+  const tab = suche.tab ?? erster;
+  const aktiv = orte.find((o) => o.bereiche.includes(tab));
+  const aktiverBereich = aktiv ? tab : erster;
   const { ich } = useRechte();
   if (!ich?.globalVerwalter) return null;
-  const zusatz = alle("verwaltungBereiche");
   const inhalte: Record<Bereich, () => React.ReactNode> = {
     benutzer: () => <BenutzerBereich selbstId={ich.id} />,
     rollen: () => <RollenBereich />,
@@ -121,26 +136,48 @@ export function VerwaltungSeite() {
       </Suspense>
     ),
   };
+  const ziel = (bereich: string) => ({ to: "/administration" as const, search: { tab: bereich === erster ? undefined : bereich } });
+  const reiter = (bereich: string) => {
+    const z = zusatz.find((x) => x.id === bereich);
+    if (z) {
+      const label = z.label(t);
+      return { id: bereich, label, icon: z.icon ?? FileTextIcon, inhalt: () => <section className="app-karte" aria-label={label}>{z.inhalt()}</section> };
+    }
+    const k = bereich as Bereich;
+    const label = v.reiter[k];
+    return {
+      id: bereich,
+      label,
+      icon: BEREICH_ICON[k],
+      inhalt: () => MEHRERE_BLOECKE.has(k) ? inhalte[k]() : <section className="app-karte" aria-label={OHNE_EIGENEN_NAMEN.has(k) ? label : undefined}>{inhalte[k]()}</section>,
+    };
+  };
   return (
     <div className="app-seite">
       <Seitenkopf meta={v.etikett} titel={v.titel} />
       <BereichsLeiste
         aria-label={v.bereiche}
-        aktiv={aktiv}
+        aktiv={aktiv?.id ?? ORTE[0]!.id}
         zurueck={{ label: t.nav.alleBereiche, ziel: { to: "/funds", search: {} } }}
         kopf={{ titel: v.titel, untertitel: v.etikett }}
         pfad={[{ label: t.nav.verwaltung }]}
-        gruppen={gruppen.map((g) => ({
-          id: g.id,
-          label: v.gruppen[g.id],
-          eintraege: g.bereiche.map((b) => {
-            const ziel = { to: "/administration" as const, search: { tab: b === erster ? undefined : b } };
-            const z = zusatz.find((x) => x.id === b);
-            if (z) return { id: b, label: z.label(t), ziel, inhalt: () => <section className="app-karte" aria-label={z.label(t)}>{z.inhalt()}</section> };
-            const k = b as Bereich;
-            return { id: b, label: v.reiter[k], ziel, inhalt: () => (MEHRERE_BLOECKE.has(k) ? inhalte[k]() : <section className="app-karte" aria-label={OHNE_EIGENEN_NAMEN.has(k) ? v.reiter[k] : undefined}>{inhalte[k]()}</section>) };
+        gruppen={[{
+          id: "verwaltung",
+          eintraege: orte.filter((o) => o.bereiche.length > 0).map(({ id, icon: Icon, bereiche }) => {
+            const label = v.orte[id];
+            const tabs = bereiche.map(reiter);
+            return {
+              id,
+              label,
+              icon: <Icon />,
+              ziel: ziel(bereiche[0]!),
+              reiter: tabs.length > 1 ? tabs.map((r) => ({ id: r.id, label: r.label, ziel: ziel(r.id) })) : undefined,
+              inhalt: () => tabs.length === 1 ? tabs[0]!.inhalt() : (
+                <Tabs key={id} fest aria-label={label} aktiv={aktiverBereich} onWechsel={(b) => void navigate(ziel(b))} tabs={tabs} />
+              ),
+            };
           }),
-        }))}
+        }]}
       />
     </div>
   );
@@ -224,6 +261,7 @@ function BenutzerBereich({ selbstId }: { selbstId: string }) {
       <p className="app-leer-text">{v.einleitung}</p>
       {angelegt ? <Hinweis titel={v.angelegtTitel}>{angelegt.einladung ? t.verwaltung.einladung.angelegtText(angelegt.name) : v.angelegtText(angelegt.name)}</Hinweis> : null}
       {erneut ? <Hinweis>{t.verwaltung.einladung.erneutGesendet(erneut)}</Hinweis> : null}
+      {einladen.error instanceof ApiFehler && einladen.error.code === "mail_not_configured" && <MailEinrichtungHinweis />}
       <FehlerHinweis fehler={error ?? aendern.error ?? einladen.error} />
       {isPending ? <p className="app-leer-text">{t.gemeinsam.laedt}</p> : null}
       {data ? <Tabelle beschriftung={v.titel} spalten={spalten} zeilen={personen} zeilenSchluessel={(b) => b.id} /> : null}
@@ -247,14 +285,16 @@ function BenutzerDialog({ onSchliessen, onAngelegt }: { onSchliessen: () => void
   const f = t.verwaltung.benutzer.form;
   const sprache = useSprache();
   const { data: umgebung } = useQuery(umgebungAbfrage());
-  const mailMoeglich = Boolean(umgebung?.anmeldung.passwortZuruecksetzen);
+  const mailMoeglich = Boolean(umgebung?.anmeldung.einladungsmail);
   const [zugang, setZugang] = useState<"passwort" | "einladung">("passwort");
-  const einladung = mailMoeglich && zugang === "einladung";
+  const einladung = zugang === "einladung";
+  const [link, setLink] = useState("");
   const anlegen = useBenutzerAnlegen();
   const { werte, feld, setWerte } = useFormular({ name: "", email: "", passwort: "", globalVerwalter: "nein" });
   const zuKurz = !einladung && werte.passwort.length < MINDESTLAENGE_PASSWORT;
   const [versucht, setVersucht] = useState(false);
   const fehler = (name: string) => feldText(t, anlegen.error, name);
+  if (link) return <Einladungslink link={link} onSchliessen={onSchliessen} />;
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
@@ -268,13 +308,14 @@ function BenutzerDialog({ onSchliessen, onAngelegt }: { onSchliessen: () => void
           if (zuKurz) return;
           anlegen.mutate(
             einladung
-              ? { name: werte.name.trim(), email: werte.email.trim(), globalVerwalter: werte.globalVerwalter === "ja", sprache }
+              ? { ...(!mailMoeglich && { delivery: "link" as const }), name: werte.name.trim(), email: werte.email.trim(), globalVerwalter: werte.globalVerwalter === "ja", sprache }
               : { name: werte.name.trim(), email: werte.email.trim(), passwort: werte.passwort, globalVerwalter: werte.globalVerwalter === "ja" },
             {
               onSuccess: (neu) => {
                 // Das Startpasswort steht nur hier im Formular und wird nach dem Anlegen verworfen.
                 setWerte((alt) => ({ ...alt, passwort: "" }));
-                onAngelegt(neu.name, einladung);
+                if (neu.link) setLink(neu.link);
+                else onAngelegt(neu.name, einladung);
               },
             },
           );
@@ -283,7 +324,8 @@ function BenutzerDialog({ onSchliessen, onAngelegt }: { onSchliessen: () => void
         <FehlerHinweis fehler={anlegen.error} bekannt={["name", "email", "password", "globalAdmin"]} />
         <Feld label={f.name} {...feld("name")} fehler={fehler("name")} />
         <Feld label={f.email} type="email" {...feld("email")} fehler={fehler("email")} />
-        {mailMoeglich ? <ZugangWahl wert={zugang} onWahl={setZugang} /> : null}
+        {umgebung && !mailMoeglich && <MailEinrichtungHinweis />}
+        <ZugangWahl wert={zugang} onWahl={setZugang} mail={mailMoeglich} />
         {einladung ? null : (
           <Feld zugang
             label={f.passwort}
@@ -295,7 +337,7 @@ function BenutzerDialog({ onSchliessen, onAngelegt }: { onSchliessen: () => void
           />
         )}
         <label className="app-haken">
-          <input type="checkbox" checked={werte.globalVerwalter === "ja"} onChange={(e) => setWerte((alt) => ({ ...alt, globalVerwalter: e.target.checked ? "ja" : "nein" }))} />
+          <Kontrollfeld checked={werte.globalVerwalter === "ja"} onChange={(e) => setWerte((alt) => ({ ...alt, globalVerwalter: e.target.checked ? "ja" : "nein" }))} />
           <span>{f.globalVerwalter}</span>
         </label>
         <div>
@@ -357,9 +399,8 @@ function RollenFuerFonds({ fondsId }: { fondsId: string }) {
       schluessel: "rolle",
       kopf: v.spalten.rolle,
       zelle: (r) => (
-        <select
-          className="app-auswahl app-auswahl--klein"
-          aria-label={v.rolleFuer(r.name)}
+        <Auswahl kompakt
+          label={v.rolleFuer(r.name)} labelVersteckt
           value={r.rolle}
           disabled={setzen.isPending}
           onChange={(e) => setzen.mutate({ benutzerId: r.benutzerId, rolle: e.target.value as (typeof ROLLEN)[number] })}
@@ -369,7 +410,7 @@ function RollenFuerFonds({ fondsId }: { fondsId: string }) {
               {aufzaehlung(t.rolle, x)}
             </option>
           ))}
-        </select>
+        </Auswahl>
       ),
     },
     {
@@ -587,7 +628,7 @@ function SchluesselDialog({ fonds, onSchliessen }: { fonds: FondsEintrag[]; onSc
             </option>
           ))}
         </Auswahl>
-        <fieldset className="app-gruppe">
+        <Formulargruppe className="app-gruppe">
           <legend className="cw-t-beschriftung">{f.rechte}</legend>
           {fonds.map((x) => (
             <Auswahl
@@ -602,7 +643,7 @@ function SchluesselDialog({ fonds, onSchliessen }: { fonds: FondsEintrag[]; onSc
             </Auswahl>
           ))}
           {versucht && scopes.length === 0 ? <p className="app-leer-text">{f.rechteFehlen}</p> : <p className="app-leer-text">{f.rechteHilfe}</p>}
-        </fieldset>
+        </Formulargruppe>
         {mcpAn ? (
           <Auswahl
             label={f.mcp}

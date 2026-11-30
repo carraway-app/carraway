@@ -84,6 +84,7 @@ export const kontoBereichEn: typeof kontoBereichDe = {
       },
       sitzungen: {
         titel: "Active sign-ins",
+        tabellenBeschriftung: "List of active sign-ins",
         einleitung: "Devices and browsers this account is currently signed in with. An ended sign-in has to sign in again.",
         spalten: { geraet: "Device", adresse: "Address", angemeldet: "Signed in since", aktiv: "Last active", aktion: "Action" },
         aktuell: "This sign-in",
@@ -130,6 +131,7 @@ export const kontoBereichEn: typeof kontoBereichDe = {
         fertig: "The second factor is set up.",
         codesErneuern: "Renew recovery codes",
         codesErneuernEinleitung: "Creates ten new codes. The previous ones expire immediately. The current password is needed to confirm.",
+        codesErneuernEinleitungOhnePasswort: "Creates ten new codes. The previous ones expire immediately. If you need to confirm your sign-in again, sign in through your provider or use a code from your current second factor.",
         codesErzeugen: "Create new codes",
         codesFertig: "The new codes apply from now on.",
         schliessen: "Done",

@@ -2,7 +2,7 @@ import { Bereichskopf } from "../komponenten/Bereichskopf";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Auswahl, BellIcon, Button, ChartLineUpIcon, Feld, formatDatum, Hinweis, ListChecksIcon, Status, Tabelle, Tabs, Textbereich, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, Auswahl, BellIcon, Button, ChartLineUpIcon, Feld, formatDatum, Hinweis, ListChecksIcon, Status, Tabelle, Tabs, Textbereich, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
 import { useTabs } from "../lib/tabs";
 import { heuteIso } from "../api/datum";
 import {
@@ -273,15 +273,15 @@ function AbfrageDialog({ zeile, zeitraumKurz, art, voreinstellung, onFertig, onS
         </Auswahl>
         <Feld label={d.gueltigTage} type="number" min={1} max={30} value={tage} onChange={(e) => setTage(e.target.value)} required />
         <Textbereich label={d.hinweis} value={hinweis} onChange={(e) => setHinweis(e.target.value)} maxLength={500} />
-        <fieldset className="app-kz-auswahl">
+        <Formulargruppe className="app-kz-auswahl">
           <legend>{d.kennzahlen}</legend>
           {passend.map((k) => (
             <label key={k.schluessel}>
-              <input type="checkbox" checked={alleGewaehlt.includes(k.schluessel)} onChange={() => umschalten(k.schluessel)} />
+              <Kontrollfeld checked={alleGewaehlt.includes(k.schluessel)} onChange={() => umschalten(k.schluessel)} />
               <span>{kennzahlName(k, sprache)}</span>
             </label>
           ))}
-        </fieldset>
+        </Formulargruppe>
         <p className="app-leer-text">{d.kennzahlenHilfe}</p>
         <EmpfaengerAuswahl organisationId={zeile.organisationId} wert={empfaenger} onChange={setEmpfaenger} />
         {anlegen.error ? <FehlerHinweis fehler={anlegen.error} /> : null}

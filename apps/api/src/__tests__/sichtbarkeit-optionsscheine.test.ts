@@ -49,7 +49,23 @@ afterAll(async () => {
   await pool.end();
 });
 
-const verraeterisch = (text: string) => [optionsschein, ausuebung, uebertragung, ANDERE_BETEILIGUNG, "Testfonds Zwei", "Geheime Optionsscheine", "1.2345", "2031-01-14", "9.87", "98700", "Geheime Vorzugsscheine", "2.3456", "7036.8", "8.76", "35040"].filter((x) => text.includes(x));
+const verraeterisch = (text: string) => {
+  const texte = [optionsschein, ausuebung, uebertragung, ANDERE_BETEILIGUNG, "Testfonds Zwei", "Geheime Optionsscheine", "2031-01-14", "Geheime Vorzugsscheine"];
+  const betraege = ["1.2345", "9.87", "98700", "2.3456", "7036.8", "8.76", "35040"];
+  // Die Grenzen schließen Teile von UUIDs, Zeitstempeln und längeren Zahlen aus. Nach einem JSON-Doppelpunkt darf eine Zahl stehen.
+  const zahlentoken = /(?<![\w.-])(?<!\d:)[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?(?![\w.:-])/g;
+  const zahlen = new Set(Array.from(text.matchAll(zahlentoken), ([wert]) => Math.abs(Number(wert))));
+  return [...texte.filter((wert) => text.includes(wert)), ...betraege.filter((wert) => zahlen.has(Number(wert)))];
+};
+
+it("verraeterisch erkennt Beträge nur als ganze Zahlentoken", () => {
+  expect(verraeterisch("2026-11-29T10:58:19.871Z")).toEqual([]);
+  expect(verraeterisch('{"createdAt":"2026-11-29T10:58:09.870Z","updatedAt":"2026-11-29T10:58:19.871Z"}')).toEqual([]);
+  expect(verraeterisch("35040987-0076-4000-8000-000000098700 19.87 9.871 198700")).toEqual([]);
+  expect(verraeterisch("9.87")).toEqual(["9.87"]);
+  expect(verraeterisch("-9.87")).toEqual(["9.87"]);
+  expect(verraeterisch('{"pricePerShare":-9.87,"purchasePrice":"98700.00"}')).toEqual(["9.87", "98700"]);
+});
 
 describe("Sichtbarkeit von Optionsscheinen und Übertragungen nach Fondsrechten", () => {
   it("Kapitaltabelle: ohne Recht am anderen Fonds nur Sammelzeilen, gleiche Summen", async () => {

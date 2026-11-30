@@ -28,6 +28,7 @@ export const BEREICHE = [
   "crm",
   "zusatz",
   "waehrung",
+  "onboarding",
   "fehlertexte",
 ] as const;
 export type Bereich = (typeof BEREICHE)[number];
@@ -62,6 +63,7 @@ export const ABSCHNITTE: Record<Bereich, readonly string[]> = {
   crm: ["crm"],
   zusatz: ["zusatzfelder"],
   waehrung: ["waehrung"],
+  onboarding: ["onboarding"],
   fehlertexte: [],
 };
 
@@ -141,6 +143,10 @@ export const BEREICH_LADER: Record<Bereich, Lader> = {
   zusatz: {
     de: () => import("./bereich.zusatz").then((m) => ({ abschnitte: m.zusatzBereichDe })),
     en: () => import("./bereich.zusatz.en").then((m) => ({ abschnitte: m.zusatzBereichEn })),
+  },
+  onboarding: {
+    de: () => import("./bereich.onboarding").then((m) => ({ abschnitte: m.onboardingBereichDe })),
+    en: () => import("./bereich.onboarding.en").then((m) => ({ abschnitte: m.onboardingBereichEn })),
   },
   waehrung: {
     de: () => import("./bereich.waehrung").then((m) => ({ abschnitte: m.waehrungBereichDe })),
@@ -233,5 +239,8 @@ export function bereicheFuerPfad(pfad: string): readonly BereichName[] {
     for (const k of t.kernBereiche ?? []) if (k.muster.test(pfad)) for (const b of k.bereiche) if (!seite.includes(b)) seite.push(b);
     if (t.seiten.some((muster) => muster.test(pfad))) seite.push(t.name);
   }
-  return OHNE_ANMELDUNG.test(pfad) ? seite : [...seite, "fehlertexte"];
+  if (OHNE_ANMELDUNG.test(pfad)) return seite;
+  // Die Einrichtungsliste sitzt im Rahmen der angemeldeten Anwendung und erscheint auf jeder Seite.
+  if (!seite.includes("onboarding")) seite.push("onboarding");
+  return [...seite, "fehlertexte"];
 }

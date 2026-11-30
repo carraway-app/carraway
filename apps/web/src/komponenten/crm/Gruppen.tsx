@@ -100,7 +100,7 @@ export function GruppierteTabelle({ objekt, basis, gruppeFeld, spalten, beschrif
         const kopfId = `gruppe-${gruppeFeld.schluessel}-${i}`;
         return (
           <section key={schluessel} className="app-gruppe-block" aria-labelledby={kopfId}>
-            <h3 className="app-gruppe-block__kopf">
+            <h2 className="app-gruppe-block__kopf">
               <button type="button" id={kopfId} className="app-gruppe-block__knopf" aria-expanded={offen} onClick={() => setGeoeffnet((alt) => ({ ...alt, [schluessel]: !offen }))}>
                 {offen ? <CaretDownIcon /> : <CaretRightIcon />}
                 <span className="app-gruppe-block__name">{bezeichnung(g)}</span>
@@ -111,7 +111,7 @@ export function GruppierteTabelle({ objekt, basis, gruppeFeld, spalten, beschrif
                   </span>
                 ))}
               </button>
-            </h3>
+            </h2>
             {offen ? <Gruppenzeilen objekt={objekt} basis={basis} gruppeFeld={gruppeFeld} wert={g.wert} spalten={spalten} gesamt={g.anzahl} beschriftung={`${tabellenName}: ${text(g)}`} {...rest} /> : null}
           </section>
         );

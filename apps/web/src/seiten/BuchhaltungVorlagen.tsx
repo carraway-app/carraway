@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Etikett, Feld, Hinweis, PlusIcon, SortierbareListe, Textbereich, XIcon } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, Auswahl, Button, Etikett, Feld, Hinweis, PlusIcon, SortierbareListe, Textbereich, XIcon } from "@carraway/ui";
 import { belegvorlagen, useBelegartAendern, useBelegartAnlegen, useBelegartLoeschen, useVorlageSetzen, type BelegArt, type BelegVorlageDaten } from "../api/buchhaltung";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { aufzaehlung, useSprache, useT } from "../i18n";
@@ -25,7 +25,7 @@ export function VorlagenKarte({ fondsId, aenderbar }: { fondsId: string; aenderb
   const [neu, setNeu] = useState(false);
   const vorlage = data.find((v) => zeilenId(v) === gewaehlt) ?? data[0];
   return (
-    <section className="app-karte" aria-label={e.belegvorlagen}>
+    <section className="app-karte">
       <h3 className="app-gruppen-titel">{e.belegvorlagen}</h3>
       <p className="app-leer-text app-vorlage__hilfe">{e.vorlageHilfe}</p>
       <div className="cw-formularraster app-vorlage__art">
@@ -117,14 +117,14 @@ function ArtEinstellungen({ fondsId, vorlage, aenderbar, onGeloescht }: { fondsI
   const [form, setForm] = useState({ de: vorlage.bezeichnungDe ?? "", en: vorlage.bezeichnungEn ?? "", aktiv: vorlage.aktiv });
   const [frage, setFrage] = useState(false);
   return (
-    <fieldset className="app-vorlage" disabled={!aenderbar} aria-label={k.titel}>
+    <Formulargruppe className="app-vorlage" disabled={!aenderbar} aria-label={k.titel}>
       <Etikett>{`${k.titel} · ${k.basisFest(aufzaehlung(t.buchhaltung.belegArt, vorlage.art))}`}</Etikett>
       <div className="cw-formularraster">
         <Feld label={k.nameDe} value={form.de} onChange={(ev) => setForm({ ...form, de: ev.target.value })} />
         <Feld label={k.nameEn} value={form.en} onChange={(ev) => setForm({ ...form, en: ev.target.value })} />
       </div>
       <label className="app-vorlage__knoepfe">
-        <input type="checkbox" checked={!form.aktiv} onChange={(ev) => setForm({ ...form, aktiv: !ev.target.checked })} />
+        <Kontrollfeld checked={!form.aktiv} onChange={(ev) => setForm({ ...form, aktiv: !ev.target.checked })} />
         <span>{k.stilllegen}</span>
       </label>
       <FehlerHinweis fehler={aendern.error ?? loeschen.error} />
@@ -151,7 +151,7 @@ function ArtEinstellungen({ fondsId, vorlage, aenderbar, onGeloescht }: { fondsI
           </Button>
         </div>
       ) : null}
-    </fieldset>
+    </Formulargruppe>
   );
 }
 
@@ -180,7 +180,7 @@ function VorlageEditor({ fondsId, vorlage, aenderbar }: { fondsId: string; vorla
   }
   const sp = e.vorlageSpalten;
   return (
-    <fieldset className="app-vorlage" disabled={!aenderbar}>
+    <Formulargruppe className="app-vorlage" disabled={!aenderbar}>
       <div className="app-vorlage__spalten">
         <div className="app-vorlage__block">
           <Etikett>{e.vorlageAufBeleg}</Etikett>
@@ -212,8 +212,7 @@ function VorlageEditor({ fondsId, vorlage, aenderbar }: { fondsId: string; vorla
                     </span>
                   )}
                   <label className="app-haken">
-                    <input
-                      type="checkbox"
+                    <Kontrollfeld
                       checked={z.pflicht}
                       aria-label={`${e.pflicht}: ${name(z.schluessel)}`}
                       onChange={(ev) => setListe((alt) => alt.map((x) => (x.schluessel === z.schluessel ? { ...x, pflicht: ev.target.checked } : x)))}
@@ -267,6 +266,6 @@ function VorlageEditor({ fondsId, vorlage, aenderbar }: { fondsId: string; vorla
           </Button>
         </div>
       ) : null}
-    </fieldset>
+    </Formulargruppe>
   );
 }

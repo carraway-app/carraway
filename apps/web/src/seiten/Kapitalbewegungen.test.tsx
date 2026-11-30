@@ -257,6 +257,13 @@ describe("Kapitalbewegungen und Mitteilungen", () => {
   });
 });
 
+it("zeigt bei einer Kapitalquelle ohne Stichtag und Wissensstand einen Seitenkopf und den Hinweis", async () => {
+  spieleApi();
+  rendereApp(`/funds/${FONDS_ID}/capital-source/called/${BEWEGUNG_OFFEN_ID}/investor-1`);
+  expect(await screen.findByRole("heading", { name: "Herkunft der Kapitalbewegung", level: 1 })).toBeTruthy();
+  expect(screen.getByText("Quelle zum gewählten Stand nicht gefunden.")).toBeTruthy();
+});
+
 it.each([
   ["Abgerufen", "Kapitalabruf", "investor-1"],
   ["Eingezahlt", "Teilzahlung", "zahlung-1"],

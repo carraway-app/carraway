@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Auswahl, Button, Feld, Formulargruppe, Kontrollfeld } from "@carraway/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSprache } from "../i18n";
 import { api, auspacken, ladeMitSitzung } from "../api/client";
@@ -48,8 +49,8 @@ export default function CrmIntegrationen() {
   if (settings.error) return <FehlerHinweis fehler={settings.error} />;
   if (!settings.data) return <section aria-busy="true" />;
   const provider = choice || settings.data.providers[0];
-  return <><h2>{t.title}</h2><label>{t.provider} <select value={provider ?? ""} onChange={e => select(e.target.value)}>{settings.data.providers.map(id => <option key={id} value={id}>{id === "attio" ? "Attio" : id === "affinity" ? "Affinity" : id}</option>)}</select></label>
-    {provider && <Connection key={provider} provider={provider} settings={settings.data} />}</>;
+  return <div className="cw-formularstapel"><h2>{t.title}</h2><div className="cw-formularraster"><Auswahl label={t.provider} value={provider ?? ""} onChange={e => select(e.target.value)}>{settings.data.providers.map(id => <option key={id} value={id}>{id === "attio" ? "Attio" : id === "affinity" ? "Affinity" : id}</option>)}</Auswahl></div>
+    {provider && <Connection key={provider} provider={provider} settings={settings.data} />}</div>;
 }
 function Connection({ provider, settings }: { provider: string; settings: Settings }) {
   const language = useSprache();
@@ -76,31 +77,38 @@ function Connection({ provider, settings }: { provider: string; settings: Settin
   return <>
     <p>{t.current} · {sync ? t.syncMode : t.import}</p>
     <form onSubmit={e => { e.preventDefault(); action.mutate({ path: provider, method: "PUT", body: { credential: credential || undefined, mapping: { ...mapping, lists: listText.split(",").map(s => s.trim()).filter(Boolean), stages: Object.fromEntries(stageRows) } } }); }}>
-      <fieldset disabled={!!active || busy || sync}><legend>{t.mapping}</legend>
-        <label>{t.token} <input type="password" autoComplete="new-password" required={!conn} value={credential} onChange={e => token(e.target.value)} /></label>
-        <p>{t.defaults}</p>
-        <label><input type="checkbox" checked={mapping.deals} onChange={e => set({ ...mapping, deals: e.target.checked })} />{t.deals}</label>
-        <label><input type="checkbox" checked={mapping.notes} onChange={e => set({ ...mapping, notes: e.target.checked })} />{t.notes}</label>
-        <p><label>{t.lists} <input value={listText} onChange={e => setLists(e.target.value)} /></label></p>
-        {mapping.fields.map((f, i) => <div key={i}>
-          <select aria-label={t.resource} value={f.resource} onChange={e => { const resource = e.target.value as Resource; updateField(i, { resource, target: targets[resource][0]! }); }}>{Object.keys(targets).map(r => <option key={r} value={r}>{t[r as Resource]}</option>)}</select>
-          <input aria-label={t.source} placeholder={t.source} value={f.source} required onChange={e => updateField(i, { source: e.target.value })} />
-          <select aria-label={t.target} value={f.target} onChange={e => updateField(i, { target: e.target.value })}>{targets[f.resource].map(k => <option key={k} value={k}>{fieldLabels[k]?.[column] ?? k}</option>)}{settings.customFields.filter(d => d.resource === f.resource).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-          <button type="button" onClick={() => set({ ...mapping, fields: mapping.fields.filter((_, idx) => i !== idx) })}>{t.remove}</button>
-        </div>)}
-        <button type="button" onClick={() => set({ ...mapping, fields: [...mapping.fields, { resource: "organization", source: "", target: "name" }] })}>{t.add}</button>
-        <h3>{t.stage}</h3>{stageRows.map(([from, to], i) => <div key={i}>
-          <input aria-label={t.originStage} placeholder={t.originStage} value={from} required onChange={e => setStages(stageRows.map((row, idx) => idx === i ? [e.target.value, to] : row))} />
-          <select aria-label={t.target} value={to} onChange={e => setStages(stageRows.map((row, idx) => idx === i ? [from, e.target.value as typeof to] : row))}>{stages.map(s => <option key={s} value={s}>{fieldLabels[s]?.[column] ?? s}</option>)}</select>
-          <button type="button" onClick={() => setStages(stageRows.filter((_, idx) => idx !== i))}>{t.remove}</button>
-        </div>)}<button type="button" onClick={() => setStages([...stageRows, ["", "inbound"]])}>{t.addStage}</button>
-        <p><button type="submit">{t.save}</button></p>
-      </fieldset>
+      <Formulargruppe rahmen disabled={!!active || busy || sync}><legend>{t.mapping}</legend>
+        <div className="cw-formularstapel">
+          <div className="cw-formularzeile">
+            <Feld label={t.token} type="password" autoComplete="new-password" required={!conn} value={credential} onChange={e => token(e.target.value)} />
+            <Feld label={t.lists} value={listText} onChange={e => setLists(e.target.value)} />
+          </div>
+          <p>{t.defaults}</p>
+          <div className="cw-formularzeile">
+            <Kontrollfeld label={t.deals} checked={mapping.deals} onChange={e => set({ ...mapping, deals: e.target.checked })} />
+            <Kontrollfeld label={t.notes} checked={mapping.notes} onChange={e => set({ ...mapping, notes: e.target.checked })} />
+          </div>
+          {mapping.fields.map((f, i) => <div className="cw-formularzeile" key={i}>
+            <Auswahl label={t.resource} value={f.resource} onChange={e => { const resource = e.target.value as Resource; updateField(i, { resource, target: targets[resource][0]! }); }}>{Object.keys(targets).map(r => <option key={r} value={r}>{t[r as Resource]}</option>)}</Auswahl>
+            <Feld label={t.source} value={f.source} required onChange={e => updateField(i, { source: e.target.value })} />
+            <Auswahl label={t.target} value={f.target} onChange={e => updateField(i, { target: e.target.value })}>{targets[f.resource].map(k => <option key={k} value={k}>{fieldLabels[k]?.[column] ?? k}</option>)}{settings.customFields.filter(d => d.resource === f.resource).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</Auswahl>
+            <Button variante="sekundaer" onClick={() => set({ ...mapping, fields: mapping.fields.filter((_, idx) => i !== idx) })}>{t.remove}</Button>
+          </div>)}
+          <div className="cw-formularzeile"><Button variante="sekundaer" onClick={() => set({ ...mapping, fields: [...mapping.fields, { resource: "organization", source: "", target: "name" }] })}>{t.add}</Button></div>
+          <h3>{t.stage}</h3>{stageRows.map(([from, to], i) => <div className="cw-formularzeile" key={i}>
+            <Feld label={t.originStage} value={from} required onChange={e => setStages(stageRows.map((row, idx) => idx === i ? [e.target.value, to] : row))} />
+            <Auswahl label={t.target} value={to} onChange={e => setStages(stageRows.map((row, idx) => idx === i ? [from, e.target.value as typeof to] : row))}>{stages.map(s => <option key={s} value={s}>{fieldLabels[s]?.[column] ?? s}</option>)}</Auswahl>
+            <Button variante="sekundaer" onClick={() => setStages(stageRows.filter((_, idx) => idx !== i))}>{t.remove}</Button>
+          </div>)}
+          <div className="cw-formularzeile"><Button variante="sekundaer" onClick={() => setStages([...stageRows, ["", "inbound"]])}>{t.addStage}</Button></div>
+          <div className="cw-formularzeile"><Button type="submit">{t.save}</Button></div>
+        </div>
+      </Formulargruppe>
     </form>
-    {conn && <p>{!sync && !active && <button disabled={busy} onClick={() => post(provider + "/preview")}>{t.preview}</button>}
-      {settings.syncAvailable && (sync || !active) && <button disabled={busy} onClick={() => action.mutate({ path: provider + "/mode", method: "PUT", body: { mode: sync ? "import" : "sync" } })}>{sync ? t.stop : t.sync}</button>}
-      {latest?.status === "preview" && <button disabled={busy} onClick={() => post("runs/" + latest.id + "/apply")}>{t.apply}</button>}
-      {active && <button disabled={busy} onClick={() => post("runs/" + latest.id + "/cancel")}>{t.cancel}</button>}</p>}
+    {conn && <div className="cw-formularzeile">{!sync && !active && <Button variante="sekundaer" disabled={busy} onClick={() => post(provider + "/preview")}>{t.preview}</Button>}
+      {settings.syncAvailable && (sync || !active) && <Button variante="sekundaer" disabled={busy} onClick={() => action.mutate({ path: provider + "/mode", method: "PUT", body: { mode: sync ? "import" : "sync" } })}>{sync ? t.stop : t.sync}</Button>}
+      {latest?.status === "preview" && <Button variante="sekundaer" disabled={busy} onClick={() => post("runs/" + latest.id + "/apply")}>{t.apply}</Button>}
+      {active && <Button variante="sekundaer" disabled={busy} onClick={() => post("runs/" + latest.id + "/cancel")}>{t.cancel}</Button>}</div>}
     {action.error && <FehlerHinweis fehler={action.error} />}{runs.error && <FehlerHinweis fehler={runs.error} />}
     {!!runs.data?.sample.length && <details open><summary>{t.sample}</summary>{runs.data.sample.map((s,i) => <pre key={i}>{JSON.stringify(s.record, null, 2)}</pre>)}</details>}
     {conn && <><h3>{t.runs}</h3>{!latest ? <p>{t.empty}</p> : <table><thead><tr><th>{t.date}</th><th>{t.status}</th><th>{t.counts}</th><th>{t.skipped}</th></tr></thead><tbody>{runs.data?.data.map(r => <tr key={r.id}><td>{new Date(r.createdAt).toLocaleString(language)}</td><td>{t[r.status === "preview" ? "ready" : r.status as "reading"]} {r.error && (runErrors[r.error]?.[column] ?? r.error)}</td><td>{r.received} / {r.matched} / {r.applied}</td>

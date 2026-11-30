@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { Fakten, Feld, Karte, KartenRaster, Leer, Popover } from "./index";
+import { describe, expect, it, vi } from "vitest";
+import { Fakten, Feld, Karte, KartenRaster, Leer, Popover, Seitenpanel } from "./index";
 
 describe("Karte und Kartenraster", () => {
   it("benennt die Gruppe nach dem Titel und zeigt die Aktion im Kopf", () => {
@@ -46,6 +46,23 @@ describe("Popover", () => {
     fireEvent.click(knopf);
     fireEvent.mouseDown(screen.getByRole("button", { name: "außen" }));
     expect(screen.queryByRole("group", { name: "Wissensstand" })).toBeNull();
+  });
+
+  it("schließt bei Escape im Popover nur die geöffnete Fläche und fokussiert ihren Auslöser", () => {
+    const schliessen = vi.fn();
+    render(
+      <Seitenpanel titel="Einstellungen" onSchliessen={schliessen}>
+        <Popover aria-label="Filter" ausloeser="Filter"><input aria-label="Suchtext" /></Popover>
+      </Seitenpanel>,
+    );
+    const ausloeser = screen.getByRole("button", { name: "Filter" });
+    fireEvent.click(ausloeser);
+    const suchtext = screen.getByRole("textbox", { name: "Suchtext" });
+    suchtext.focus();
+    fireEvent.keyDown(suchtext, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Filter" })).toBeNull();
+    expect(document.activeElement).toBe(ausloeser);
+    expect(schliessen).not.toHaveBeenCalled();
   });
 
   it("markiert einen gesetzten Wert am Auslöser", () => {

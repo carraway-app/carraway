@@ -257,7 +257,8 @@ describe("Finanzierungsrunden an der Beteiligung", () => {
     await nutzer.type(d.getByLabelText("Preis je Anteil"), "10");
     await nutzer.click(d.getByRole("button", { name: "Vehikel" }));
     await nutzer.type(d.getByLabelText("Vehikel oder Investor suchen"), "muster");
-    await nutzer.click(await d.findByRole("button", { name: /Musterkapital Seedfonds I · Musterkapital GmbH/ }));
+    const treffer = within(await d.findByRole("listbox", { name: "Treffer für Vehikel oder Investor suchen" }));
+    await nutzer.click(treffer.getByRole("option", { name: "Musterkapital Seedfonds I · Musterkapital GmbH Fonds · 2018 · Standard" }));
     await nutzer.type(d.getByLabelText("Zusage"), "500000");
     await nutzer.type(d.getByLabelText("Anteile"), "50000");
     await nutzer.click(d.getByRole("button", { name: "Investor hinzufügen" }));
@@ -266,7 +267,7 @@ describe("Finanzierungsrunden an der Beteiligung", () => {
     // Eine Organisation ohne Vehikel steht ebenfalls zur Wahl und geht als organisationId (Standard-Vehikel der API)
     await nutzer.clear(d.getByLabelText("Vehikel oder Investor suchen"));
     await nutzer.type(d.getByLabelText("Vehikel oder Investor suchen"), "beta");
-    await nutzer.click(await d.findByRole("button", { name: /Beta Ohne Vehikel/ }));
+    await nutzer.click(await treffer.findByRole("option", { name: "Beta Ohne Vehikel Investor · Position kommt an das Standard-Vehikel" }));
     await nutzer.type(d.getByLabelText("Zusage"), "100000");
     await nutzer.type(d.getByLabelText("Anteile"), "10000");
     await nutzer.click(d.getByRole("button", { name: "Investor hinzufügen" }));

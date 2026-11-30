@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Auswahl, Button, Hinweis, Leer, Status, Tabelle, type TabelleSpalte } from "@carraway/ui";
 import { mailAuftraege, useMailTest, versandStatus, type MailAuftrag } from "../api/mail";
+import { MandantMailFormular } from "./MandantMailFormular";
+import { MandantMailRechtliches } from "./MandantMailRechtliches";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { Skelettzeilen } from "./Skelett";
 import { aufzaehlung, useSprache, useT } from "../i18n";
@@ -31,7 +33,7 @@ export function MailversandBereich() {
       zelle: (z) => <Status variante={z.status === "gesendet" ? "freigegeben" : z.status === "wartend" ? "pruefung" : "fehlt"}>{aufzaehlung(v.korb.status, z.status)}</Status>,
     },
     { schluessel: "versuche", kopf: v.korb.spalten.versuche, zelle: (z) => z.versuche, zahl: true },
-    { schluessel: "fehler", kopf: v.korb.spalten.fehler, umbruch: true, zelle: (z) => z.letzterFehler ?? t.gemeinsam.keinWert },
+    { schluessel: "fehler", kopf: v.korb.spalten.fehler, umbruch: true, zelle: (z) => z.letzterFehler ? v.versandfehler[z.letzterFehler] ?? z.letzterFehler : t.gemeinsam.keinWert },
     { schluessel: "angelegt", kopf: v.korb.spalten.angelegt, zelle: (z) => formatZeitpunkt(z.erstelltAm, sprache) },
     { schluessel: "gesendet", kopf: v.korb.spalten.gesendet, zelle: (z) => (z.gesendetAm ? formatZeitpunkt(z.gesendetAm, sprache) : t.gemeinsam.keinWert) },
   ];
@@ -48,18 +50,18 @@ export function MailversandBereich() {
         {status.isPending ? <Skelettzeilen /> : null}
         {s && !s.konfiguriert ? <Hinweis>{v.status.aus}</Hinweis> : null}
         {s ? (
-          <dl className="app-fakten">
+          <dl className="cw-statuszeilen">
             {s.konfiguriert ? (
               <>
                 <div>
                   <dt>{v.status.host}</dt>
-                  <dd>
+                  <dd className="app-zahl">
                     {s.host}:{s.port}
                   </dd>
                 </div>
                 <div>
                   <dt>{v.status.absender}</dt>
-                  <dd>{s.absender}</dd>
+                  <dd className="app-zahl">{s.absender}</dd>
                 </div>
                 <div>
                   <dt>{v.status.tls}</dt>
@@ -87,7 +89,8 @@ export function MailversandBereich() {
             </div>
           </dl>
         ) : null}
-        {s?.konfiguriert ? (
+        {s?.fallbackAvailable && <Hinweis>{v.rueckfall}</Hinweis>}
+        {s?.konfiguriert || s?.fallbackAvailable ? (
           <div className="app-formular">
             <div>
               <Button variante="sekundaer" disabled={test.isPending} onClick={() => test.mutate(undefined, { onSuccess: () => setAngelegt(true) })}>
@@ -100,6 +103,9 @@ export function MailversandBereich() {
           </div>
         ) : null}
       </section>
+
+      {s && <MandantMailFormular status={s} />}
+      {s && <MandantMailRechtliches legal={s.legal} />}
 
       <section className="app-karte" aria-labelledby="mv-korb">
         <h2 id="mv-korb" className="cw-t-untertitel app-karte__titel">

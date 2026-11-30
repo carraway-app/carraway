@@ -18,6 +18,8 @@ import { merkeFonds } from "../zustand";
 import { LAUF_STATUS } from "./Zinslaeufe";
 import type { Sprache } from "@carraway/ui";
 
+import { alle } from "../erweiterung";
+
 const route = getRouteApi("/interest-runs/$id");
 
 type Position = Zinslauf["positionen"][number];
@@ -160,6 +162,7 @@ export function ZinslaufSeite() {
         {AKTIONEN[lauf.status]?.weiter ? <p className="app-leer-text">{z.aktionHinweis[lauf.status as keyof typeof z.aktionHinweis]}</p> : null}
       </section>
 
+      {darf("betrachter", lauf.fondsId, "finanzen") ? alle("zinslaufHinweis").map((Hinweis, i) => <Hinweis key={`${lauf.id}-${i}`} laufId={lauf.id} fondsId={lauf.fondsId} />) : null}
       <Tabs
         aria-label={t.tabs.bereiche}
         aktiv={tab}

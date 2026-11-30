@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Hinweis, Seitenpanel, Status, Tabelle, formatBetrag, formatDatum, formatMultiple, formatProzent, type TabelleSpalte } from "@carraway/ui";
+import { Formulargruppe, Auswahl, Button, Feld, Hinweis, Seitenpanel, Status, Tabelle, formatBetrag, formatDatum, formatMultiple, formatProzent, type TabelleSpalte } from "@carraway/ui";
 import { szenarioBerichtUrl, szenarioDetail, szenarioVorlage, useSzenarioAendern, type SzenarioDetail, type SzenarioKopf } from "../api/szenarien";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { bruchZuProzent, prozentZuBruch } from "../lib/szenario";
@@ -233,7 +233,7 @@ function FallEditor({ fondsId, detail, beteiligungId, name, onSchliessen }: { fo
       <form className="app-formular" noValidate onSubmit={speichern}>
         <FehlerHinweis fehler={aendern.error} />
         {faelle.map((f, i) => (
-          <fieldset key={i} className="app-gruppe">
+          <Formulargruppe key={i} className="app-gruppe">
             <legend className="cw-t-beschriftung">{e.fall(i + 1)}</legend>
             <Feld label={e.schluessel} value={f.schluessel} onChange={(ev) => setze(i, { schluessel: ev.target.value })} maxLength={20} {...pruefe(`schluessel-${i}`, schluesselRegel, f.schluessel)} />
             <Feld label={e.name} value={f.name} onChange={(ev) => setze(i, { name: ev.target.value })} maxLength={60} />
@@ -260,7 +260,7 @@ function FallEditor({ fondsId, detail, beteiligungId, name, onSchliessen }: { fo
                 {e.fallEntfernen(i + 1)}
               </Button>
             ) : null}
-          </fieldset>
+          </Formulargruppe>
         ))}
         <p role="status" className={ok ? "app-leer-text" : "app-luecke"}>
           {e.summe(summe)} · {ok ? e.summeOk : e.summeFalsch}

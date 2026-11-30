@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { Beschaeftigung } from "../../api/crm";
@@ -45,6 +45,35 @@ describe("Verbindungen: Zeilenaktionen", () => {
     [`/api/v1/organisationen/${ORG_A}`]: { koerper: { ...organisationDaten, rollen: [{ id: "r1", rolle: "gruender", von: "2020-01-01", bis: null, person: { id: "p1", vorname: "Eva", nachname: "Muster" } }] } },
     "/api/v1/crm/beschaeftigungen": { koerper: { daten: [b("b1")] } },
   };
+
+  it("öffnet das Menü der festen Aktionsspalte außerhalb der scrollenden Tabelle", async () => {
+    spieleApi(seite);
+    rendereApp(`/organizations/${ORG_A}`);
+    const nutzer = userEvent.setup();
+    const tabelle = await screen.findByRole("region", { name: "Kontakte des Unternehmens" });
+    const ausloeser = await within(tabelle).findByRole("button", { name: "Weitere Aktionen" });
+    Object.defineProperties(tabelle, { clientWidth: { value: 320 }, scrollWidth: { value: 640 } });
+    tabelle.scrollLeft = 80;
+    fireEvent.scroll(tabelle);
+    expect(ausloeser.closest("td")?.classList.contains("cw-tabelle__aktion")).toBe(true);
+    expect(ausloeser.classList.contains("cw-button--sekundaer")).toBe(true);
+
+    ausloeser.focus();
+    await nutzer.keyboard("{ArrowDown}");
+    const menue = screen.getByRole("menu", { name: "Weitere Aktionen" });
+    expect(menue.parentElement).toBe(document.body);
+    expect(tabelle.contains(menue)).toBe(false);
+    expect(document.activeElement).toBe(within(menue).getByRole("menuitem", { name: "Funktion und Zeitraum ändern" }));
+    await nutzer.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(ausloeser);
+
+    await nutzer.keyboard("{Enter}");
+    expect(screen.getByRole("menu", { name: "Weitere Aktionen" })).toBeTruthy();
+    tabelle.scrollLeft = 100;
+    fireEvent.scroll(tabelle);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
 
   it("ändert Funktion und Zeitraum einer Beschäftigung", async () => {
     const api = spieleApi({ ...seite, "PATCH /api/v1/crm/beschaeftigungen/b1": { koerper: { id: "b1" } } });

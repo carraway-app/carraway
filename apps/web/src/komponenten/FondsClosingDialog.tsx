@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Feld, Hinweis, Seitenpanel, Textbereich } from "@carraway/ui";
+import { Formulargruppe, Button, Feld, Hinweis, Seitenpanel, Textbereich } from "@carraway/ui";
 import { heuteIso } from "../api/datum";
 import { useFondsClosingAnlegen, useFondsClosingKorrigieren } from "../api/verwaltung";
 import { useSprache, useT } from "../i18n";
@@ -94,7 +94,7 @@ export function FondsClosingDialog({ fondsId, zeichnungskapital, waehrung, beste
         <Textbereich label={c.bemerkung} {...kopf.feld("bemerkung")} fehler={feldText(t, anlegen.error, "bemerkung")} />
         {korrektur ? <Feld label={c.korrekturGrund} required {...kopf.feld("grund", feldText(t, anlegen.error, "grund"))} /> : null}
         {zeilen.map(({ id, organisation, zusage, ausgleich, ausgleichDatum }, index) => (
-          <fieldset className="app-formular" key={id}>
+          <Formulargruppe className="app-formular" key={id}>
             <div className="cw-formularraster">
               {/* Suche über die Investor-Organisationen; Investoren anderer Zeilen stehen nicht zur Wahl. */}
               <div>
@@ -140,7 +140,7 @@ export function FondsClosingDialog({ fondsId, zeichnungskapital, waehrung, beste
               />
             </div>
             {zeilen.length > 1 ? <div><Button variante="ruhig" onClick={() => setZeilen((alt) => alt.filter((zeile) => zeile.id !== id))}>{t.gemeinsam.entfernen}</Button></div> : null}
-          </fieldset>
+          </Formulargruppe>
         ))}
         <div className="app-knoepfe">
           <Button

@@ -28,8 +28,10 @@ const BUDGETS = {
   ...(voll ? { "../../ee/web/src/portal/start.tsx": { name: "LP-Portal", js: 117.4 * KB, mit: [] } } : {}),
   "src/extern/start.tsx": { name: "öffentliche Abfrage", js: 77.3 * KB + AUFSCHLAG_VOLL.extern, mit: [] },
 };
-/** Bibliotheken, die nie im Anfangsumfang stehen dürfen (Quellpfade oder Paketnamen im Abschnittsnamen). */
+/** Bibliotheken, die anhand der Abschnittsnamen im Anfangsumfang erkannt werden. */
 const SCHWER = [/pdf/i, /qrcode/i, /exceljs/i];
+// Vite benennt JavaScript-Abschnitte als [name]-[hash].js mit acht Base64url-Zeichen im Hash.
+const VITE_DATEIHASH = /-[A-Za-z0-9_-]{8}\.js$/;
 
 const manifestPfad = [".vite/manifest.json", "manifest.json"].map((p) => path.join(dist, p)).find((p) => fs.existsSync(p));
 if (!manifestPfad) {
@@ -59,7 +61,10 @@ for (const [schluessel, budget] of Object.entries(BUDGETS)) {
   const js = dateien.reduce((s, e) => s + gz(e.file), 0);
   const css = dateien.flatMap((e) => e.css ?? []).reduce((s, f, i, a) => (a.indexOf(f) === i ? s + gz(f) : s), 0);
   const zeilen = dateien.map((e) => ({ datei: e.file, gz: gz(e.file) })).sort((a, b) => b.gz - a.gz);
-  const zuSchwer = zeilen.filter((z) => SCHWER.some((r) => r.test(z.datei)));
+  const zuSchwer = zeilen.filter(({ datei }) => {
+    const name = datei.replace(VITE_DATEIHASH, "");
+    return SCHWER.some((regel) => regel.test(name));
+  });
   const ok = js <= budget.js && zuSchwer.length === 0;
   console.log(`${ok ? "OK    " : "FEHLER"} ${budget.name}: JS ${fmt(js)} gzip (Budget ${fmt(budget.js)}), CSS ${fmt(css)} gzip, ${dateien.length} Abschnitte`);
   for (const z of zeilen.slice(0, 6)) console.log(`         ${fmt(z.gz).padStart(9)}  ${z.datei}`);

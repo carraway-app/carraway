@@ -82,6 +82,7 @@ export const kontoBereichDe = {
       },
       sitzungen: {
         titel: "Aktive Anmeldungen",
+        tabellenBeschriftung: "Liste der aktiven Anmeldungen",
         einleitung: "Geräte und Browser, mit denen dieses Konto gerade angemeldet ist. Eine beendete Anmeldung muss sich neu anmelden.",
         spalten: { geraet: "Gerät", adresse: "Adresse", angemeldet: "Angemeldet seit", aktiv: "Zuletzt aktiv", aktion: "Aktion" },
         aktuell: "Diese Anmeldung",
@@ -128,6 +129,7 @@ export const kontoBereichDe = {
         fertig: "Der zweite Faktor ist eingerichtet.",
         codesErneuern: "Wiederherstellungscodes erneuern",
         codesErneuernEinleitung: "Erzeugt zehn neue Codes. Die bisherigen verfallen sofort. Zur Bestätigung ist das aktuelle Passwort nötig.",
+        codesErneuernEinleitungOhnePasswort: "Erzeugt zehn neue Codes. Die bisherigen verfallen sofort. Falls eine erneute Bestätigung nötig ist, melden Sie sich über Ihren Anmeldeanbieter an oder bestätigen Sie Ihre Anmeldung mit einem Code Ihres bisherigen zweiten Faktors.",
         codesErzeugen: "Neue Codes erzeugen",
         codesFertig: "Die neuen Codes gelten ab jetzt.",
         schliessen: "Fertig",

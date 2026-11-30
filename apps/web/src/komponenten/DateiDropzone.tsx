@@ -1,6 +1,5 @@
 import { useId, useRef, useState, type DragEvent } from "react";
-import { UploadSimpleIcon } from "@carraway/ui";
-import { useSprache } from "../i18n";
+import { UploadSimpleIcon, useUiSprache } from "@carraway/ui";
 import { dateiablageTexte } from "../i18n/dateiablage";
 import "./DateiDropzone.css";
 
@@ -25,7 +24,7 @@ function enthaeltDateien(e: DragEvent) {
 }
 
 export function DateiDropzone({ label, accept, onDateien, mehrfach = false, mehrfachAblage = mehrfach, deaktiviert = false, hinweis, auswahlText, testId, dateiname, id }: DateiDropzoneProps) {
-  const d = dateiablageTexte[useSprache()];
+  const d = dateiablageTexte[useUiSprache()];
   const dateifeld = useRef<HTMLInputElement>(null);
   const ebene = useRef(0);
   const [darueber, setDarueber] = useState(false);

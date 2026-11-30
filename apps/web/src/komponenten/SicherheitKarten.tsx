@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Feld, Hinweis, Kennwerte, Status, Tabelle, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Button, Feld, Hinweis, Kennwerte, Status, Tabelle, type TabelleSpalte } from "@carraway/ui";
 import {
   passwortAendern,
   sicherheitEntwerten,
@@ -15,6 +15,7 @@ import {
 import { MINDESTLAENGE_PASSWORT } from "../lib/passwort";
 import { geraetAus } from "../lib/geraet";
 import { formatZeitpunkt } from "../lib/zeit";
+import { ApiFehler } from "../api/client";
 import { useSprache, useT } from "../i18n";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { Skelettzeilen } from "./Skelett";
@@ -50,6 +51,7 @@ function UebersichtKarte({ daten }: { daten: Sicherheit }) {
         {u.titel}
       </h2>
       <Kennwerte
+        ebene={3}
         gruppen={[
           {
             id: "zugang",
@@ -125,7 +127,7 @@ function PasswortKarte({ daten }: { daten: Sicherheit }) {
           />
           <Feld zugang label={p.wiederholt} fehler={versucht && ungleich ? p.ungleich : undefined} name="pw-wiederholt" type="password" value={werte.wiederholt} onChange={(e) => setWerte((w) => ({ ...w, wiederholt: e.target.value }))} autoComplete="new-password" required />
           <label className="app-haken">
-            <input type="checkbox" checked={andere} onChange={(e) => setAndere(e.target.checked)} />
+            <Kontrollfeld checked={andere} onChange={(e) => setAndere(e.target.checked)} />
             <span>
               {p.andere}
               <span className="app-leer-text"> {p.andereHilfe}</span>
@@ -197,7 +199,8 @@ function ZweiFaktorKarte({ daten }: { daten: Sicherheit }) {
 }
 
 function CodesErneuern({ passwortNoetig, onSchliessen }: { passwortNoetig: boolean; onSchliessen: () => void }) {
-  const z = useT().anmeldung.sicherheit.zweiFaktor;
+  const t = useT();
+  const z = t.anmeldung.sicherheit.zweiFaktor;
   const qc = useQueryClient();
   const [passwort, setPasswort] = useState("");
   const [codes, setCodes] = useState<string[] | null>(null);
@@ -225,8 +228,14 @@ function CodesErneuern({ passwortNoetig, onSchliessen }: { passwortNoetig: boole
   }
   return (
     <form className="app-formular" onSubmit={erzeugen} noValidate>
-      <p className="app-leer-text">{z.codesErneuernEinleitung}</p>
-      <FehlerHinweis fehler={fehler} />
+      <p className="app-leer-text">{passwortNoetig ? z.codesErneuernEinleitung : z.codesErneuernEinleitungOhnePasswort}</p>
+      {fehler instanceof ApiFehler && fehler.code === "reauthentication_required" ? (
+        <Hinweis variante="fehler" titel={t.fehler.titel}>
+          {z.erneutBestaetigen}
+        </Hinweis>
+      ) : (
+        <FehlerHinweis fehler={fehler} />
+      )}
       {passwortNoetig ? <Feld zugang label={z.passwort} name="codes-passwort" type="password" value={passwort} onChange={(e) => setPasswort(e.target.value)} autoComplete="current-password" required autoFocus /> : null}
       <div className="app-aktionen__knoepfe">
         <Button type="submit" disabled={laeuft || (passwortNoetig && passwort === "")}>
@@ -316,7 +325,7 @@ function SitzungenKarte() {
       <FehlerHinweis fehler={error ?? beenden.error ?? andereBeenden.error} />
       {isPending ? <Skelettzeilen anzahl={2} /> : null}
       {data && data.length === 0 ? <p className="app-leer-text">{s.keine}</p> : null}
-      {data && data.length > 0 ? <Tabelle beschriftung={s.titel} spalten={spalten} zeilen={data} zeilenSchluessel={(x) => x.id} /> : null}
+      {data && data.length > 0 ? <Tabelle beschriftung={s.tabellenBeschriftung} spalten={spalten} zeilen={data} zeilenSchluessel={(x) => x.id} /> : null}
     </section>
   );
 }

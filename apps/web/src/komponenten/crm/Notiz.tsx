@@ -1,12 +1,13 @@
 import "../../crm.css";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Feld, Markdown } from "@carraway/ui";
+import { Button, Markdown } from "@carraway/ui";
 import { suche } from "../../api/abfragen";
 import type { Objekt } from "../../api/crm";
 import { Datensatzlink } from "./Datensatzlink";
 import { useT } from "../../i18n";
 import { useEntprellt } from "../formular";
+import { Combobox } from "../Suchfeld";
 
 /** Erwähnung in einer Notiz: `@[Anzeigename](typ:id)`, dieselbe Schreibweise wie in `apps/api/src/crm/verknuepfungen.ts`; im Markdown ein Link mit dieser Adresse. */
 const ERWAEHNUNG = /^(organisation|person|deal):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
@@ -57,25 +58,25 @@ export function ErwaehnenAuswahl({ onWaehlen }: { onWaehlen: (text: string) => v
     );
   return (
     <div className="app-gruppe">
-      <Feld type="search" label={t.crm.erwaehnenSuche} value={eingabe} hilfe={t.crm.erwaehnenHinweis} onChange={(e) => setEingabe(e.target.value)} />
-      <ul className="app-auswahlliste" aria-label={t.auswahl.treffer}>
-        {treffer.map((x) => (
-          <li key={`${x.typ}:${x.id}`}>
-            <button
-              type="button"
-              className="app-auswahlliste__knopf"
-              onClick={() => {
-                onWaehlen(erwaehnung(x.typ, x.id, x.name));
-                setOffen(false);
-                setEingabe("");
-              }}
-            >
-              {x.name}
-              <span className="app-dubletten__info">{x.info}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <Combobox
+        dauerhaft
+        label={t.crm.erwaehnenSuche}
+        text={eingabe}
+        onText={setEingabe}
+        hilfe={t.crm.erwaehnenHinweis}
+        laedt={eingabe.trim().length >= 2 && (q !== eingabe.trim() || abfrage.isPending)}
+        leerText={q.length >= 2 ? t.auswahl.keine : undefined}
+        optionen={(q.length < 2 || q !== eingabe.trim() ? [] : treffer).map((x) => ({
+          id: `${x.typ}:${x.id}`,
+          label: x.name,
+          info: x.info,
+          wahl: () => {
+            onWaehlen(erwaehnung(x.typ, x.id, x.name));
+            setOffen(false);
+            setEingabe("");
+          },
+        }))}
+      />
       <Button variante="ruhig" onClick={() => setOffen(false)}>
         {t.crm.abbrechen}
       </Button>

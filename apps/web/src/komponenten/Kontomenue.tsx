@@ -1,8 +1,9 @@
 import { useRouter, type NavigateOptions } from "@tanstack/react-router";
 import { lazy, Suspense, type MouseEvent } from "react";
-import { CaretUpIcon, GearIcon, GlobeSimpleIcon, LockIcon, Menue, SignOutIcon, type MenueEintrag, type Sprache } from "@carraway/ui";
+import { CaretUpIcon, GearIcon, GlobeSimpleIcon, ListChecksIcon, LockIcon, Menue, SignOutIcon, type MenueEintrag, type Sprache } from "@carraway/ui";
 import { aufzaehlung, useSetzeSprache, useSprache, useT } from "../i18n";
 import { hoechsteRolle, useRechte } from "../lib/rechte";
+import { einrichtungSichtbar, useEinrichtung, useEinrichtungAktion } from "../api/onboarding";
 import { useAbmelden } from "./abmelden";
 import { FehlerHinweis } from "./FehlerHinweis";
 
@@ -28,6 +29,10 @@ export function Kontomenue({ schmal }: { schmal?: boolean }) {
   const sprache = useSprache();
   const setzeSprache = useSetzeSprache();
   const { abmelden, laeuft, fehler } = useAbmelden();
+  // Die Einrichtungsliste (nur globale Verwalter) lässt sich hier wieder einblenden, wenn sie ausgeblendet oder geschlossen wurde.
+  const einrichtung = useEinrichtung(ich?.globalVerwalter === true);
+  const einrichtungAktion = useEinrichtungAktion();
+  const einrichtungAus = einrichtung.data !== undefined && !einrichtungSichtbar(einrichtung.data);
   if (!ich) return null;
   const rolle = hoechsteRolle(ich);
 
@@ -51,6 +56,7 @@ export function Kontomenue({ schmal }: { schmal?: boolean }) {
     })),
     { id: "einstellungen", label: t.nav.einstellungen, icon: <GearIcon />, trennerDavor: true, ...nach({ to: "/settings/mailbox", search: {} }) },
     ...(ich.globalVerwalter ? [{ id: "verwaltung", label: t.nav.verwaltung, icon: <LockIcon />, ...nach({ to: "/administration" }) }] : []),
+    ...(einrichtungAus ? [{ id: "einrichtung", label: t.konto.einrichtungAnzeigen, icon: <ListChecksIcon />, onClick: () => einrichtungAktion.mutate("reopen") }] : []),
     { id: "abmelden", label: t.konto.abmelden, icon: <SignOutIcon />, trennerDavor: true, deaktiviert: laeuft, onClick: () => void abmelden() },
   ];
   return (

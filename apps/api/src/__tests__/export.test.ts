@@ -54,6 +54,58 @@ beforeAll(async () => {
   const source = { ...company!, provider: "example", sourceUrl: "https://fixture.example/funding", retrievedAt: new Date() };
   await db.insert(providerSuggestion).values({ ...source, reference: "fixture", field: "sector", value: "Software" });
   await db.insert(externalFundingRound).values({ ...source, externalId: "fixture", roundType: "Seed", announcedOn: "2026-01-02", investors: [] });
+
+  await db.transaction(async (tx) => {
+    const { id: dokumentId } = (await tx.execute<{ id: string }>(sql`
+      INSERT INTO dokument (sha256, dateiname, mime, groesse, gespeichert_unter, hochgeladen_von, vertraulich)
+      VALUES (${hash}, 'vertrag.pdf', 'application/pdf', 1, 'dokumente/vertrag.pdf', 'test', true) RETURNING id`
+    )).rows[0]!;
+    const { id: auslesungId } = (await tx.execute<{ id: string }>(sql`
+      INSERT INTO auslesung (dokument_id, art, status, angefordert_von, felder)
+      VALUES (${dokumentId}, 'vertragsfristen', 'bestaetigt', 'test', '[{"zitat":"NICHT_EXPORTIERTE_AUSLESUNG"}]') RETURNING id`
+    )).rows[0]!;
+    const { id: beteiligungId, fonds_id: fondsId, organisation_id: organisationId } = (await tx.execute<{
+      id: string; fonds_id: string; organisation_id: string;
+    }>(sql`SELECT id, fonds_id, organisation_id FROM beteiligung ORDER BY id LIMIT 1`)).rows[0]!;
+    await tx.execute(sql`
+      INSERT INTO vertragsfrist (dokument_id, auslesung_id, schluessel, art, datum, bezeichnung, seite, zitat, organisation_id, beteiligung_id, bestaetigt_von)
+      VALUES (${dokumentId}, ${auslesungId}, 'quellhash', 'wandlungsfrist', '2026-12-31', 'NICHT_EXPORTIERTE_BEZEICHNUNG', 4,
+        'NICHT_EXPORTIERTES_ZITAT', ${organisationId}, ${beteiligungId}, 'test')`);
+    await tx.execute(sql`
+      INSERT INTO bericht_anforderung (beteiligung_id, art, periode_beginn, periode_ende, faellig_am, empfaenger_person_id, dokument_id, auslesung_id, status, erstellt_von)
+      VALUES (${beteiligungId}, 'kpi_bericht', '2026-01-01', '2026-03-31', '2026-04-15',
+        (SELECT id FROM person ORDER BY id LIMIT 1), ${dokumentId}, ${auslesungId}, 'eingegangen', 'test')`);
+    await tx.execute(sql`
+      WITH quelle AS (
+        INSERT INTO ki_entwurf (art, schluessel, fonds_id, beteiligung_id, status, text, eingabe_hash, erstellt_von)
+        VALUES ('berichtskommentar', 'nicht-freigegeben', ${fondsId}, ${beteiligungId}, 'verworfen', 'NICHT_EXPORTIERTER_ENTWURF', 'hash', 'test')
+        RETURNING id
+      )
+      INSERT INTO ki_entwurf (art, schluessel, fonds_id, beteiligung_id, status, text, text_ki, belege, pruefung,
+        eingabe_hash, bezug_id, quelle_entwurf_id, erstellt_von, freigegeben_von, freigegeben_am)
+      SELECT 'uebersetzung', 'freigegeben', ${fondsId}, ${beteiligungId}, 'freigegeben', 'NICHT_EXPORTIERTER_TEXT',
+        'NICHT_EXPORTIERTER_ROHTEXT', '[{"zitat":"NICHT_EXPORTIERTER_BELEG"}]', '{"quelle":"NICHT_EXPORTIERTE_PRUEFUNG"}',
+        'hash', id, id, 'test', 'test', now() FROM quelle`);
+    await tx.execute(sql`
+      WITH d AS (
+        INSERT INTO deal (organisation_id, fonds_id, titel) VALUES (${organisationId}, ${fondsId}, 'Exporttest') RETURNING id
+      )
+      INSERT INTO deal_draft (deal_id, fund_id, kind, status, sections, created_by, released_by, released_at)
+      SELECT d.id, ${fondsId}, 'memo', s.status, '[{"text":"NICHT_EXPORTIERTES_MEMO"}]', 'test', s.released_by, s.released_at
+      FROM d
+      CROSS JOIN (VALUES ('released', 'test', now()), ('draft', NULL, NULL)) s(status, released_by, released_at)`);
+    await tx.execute(sql`INSERT INTO fund_criteria (fund_id, focus, changed_by) VALUES (${fondsId}, '["Software"]', 'test')`);
+    await tx.execute(sql`
+      INSERT INTO early_warning_rule (fund_id, investment_id, kind, metric_key, direction, threshold, label, changed_by)
+      VALUES (${fondsId}, ${beteiligungId}, 'covenant', 'runway', 'min', 6, 'NICHT_EXPORTIERTES_REGELLABEL', 'test')`);
+    await tx.execute(sql`
+      INSERT INTO bericht_ki_freigabe (bericht_id, funktion, empfaenger, freigegeben_von)
+      VALUES ('00000000-0000-4000-8000-0000000000e1', 'portal_questions', 'example|eu|test', 'test')`);
+    await tx.execute(sql`
+      INSERT INTO kalender_token (benutzer_id, token_hash)
+      SELECT id, 'NICHT_EXPORTIERTER_TOKENHASH' FROM benutzer ORDER BY id LIMIT 1`);
+  });
+
   const antwort = await t.request("/export?format=zip", { als: ANNA });
   expect(antwort.status).toBe(200);
   expect(antwort.headers.get("content-type")).toBe("application/zip");
@@ -117,12 +169,47 @@ describe("Vollexport", () => {
     expect(csv).toContain("export-test-schluessel");
   });
 
+  it("exportiert fachliche Erweiterungsdaten mit auflösbaren Schlüsseln und ohne Quelltext oder Zugangsdaten", () => {
+    const csv = (tabelle: string) => parseCsv(zip.get(`tabellen/${tabelle}.csv`)!.toString("utf8"), ",");
+    const schema = JSON.parse(zip.get("schema.json")!.toString("utf8")) as { tabellen: Record<string, { ordnung: string[] }> };
+    const tabellen: { name: string; werte: Record<string, string>; referenzen: Record<string, string> }[] = [
+      { name: "vertragsfrist", werte: { datum: "2026-12-31", seite: "4" }, referenzen: { dokument_id: "dokument", beteiligung_id: "beteiligung", organisation_id: "organisation" } },
+      { name: "bericht_anforderung", werte: { status: "eingegangen", faellig_am: "2026-04-15" }, referenzen: { dokument_id: "dokument", beteiligung_id: "beteiligung", empfaenger_person_id: "person" } },
+      { name: "ki_entwurf", werte: { art: "uebersetzung", status: "freigegeben" }, referenzen: { fonds_id: "fonds", beteiligung_id: "beteiligung" } },
+      { name: "deal_draft", werte: { status: "released" }, referenzen: { fund_id: "fonds", deal_id: "deal" } },
+      { name: "fund_criteria", werte: { focus: '["Software"]' }, referenzen: { fund_id: "fonds" } },
+      { name: "early_warning_rule", werte: { kind: "covenant", threshold: "6.000000" }, referenzen: { fund_id: "fonds", investment_id: "beteiligung" } },
+      { name: "bericht_ki_freigabe", werte: { empfaenger: "example|eu|test" }, referenzen: { bericht_id: "bericht" } },
+    ];
+    for (const { name, werte, referenzen } of tabellen) {
+      const [kopf, zeile] = csv(name);
+      expect(manifest().tabellen[name], name).toBe(1);
+      expect(manifest().dateien).toContainEqual(expect.objectContaining({ pfad: `tabellen/${name}.csv`, zeilen: 1 }));
+      const schluessel = name === "fund_criteria" ? "fund_id" : "id";
+      expect(schema.tabellen[name]?.ordnung).toEqual([schluessel]);
+      expect(zeile?.[kopf!.indexOf(schluessel)]).toMatch(/^[a-f0-9-]{36}$/);
+      expect(kopf!.join(",")).not.toMatch(/\b(auslesung_id|bezug_id|quelle_entwurf_id|zitat|bezeichnung|text|text_ki|belege|pruefung|sections|calculations|inputs|label)\b|hash|token|password|secret|api_key/);
+      for (const [spalte, wert] of Object.entries(werte)) expect(zeile?.[kopf!.indexOf(spalte)]).toBe(wert);
+      for (const [spalte, ziel] of Object.entries(referenzen)) {
+        const [zielkopf, ...zielzeilen] = csv(ziel);
+        const id = zeile?.[kopf!.indexOf(spalte)];
+        expect(zielzeilen.map((z) => z[zielkopf!.indexOf("id")]), `${name}.${spalte}`).toContain(id);
+      }
+    }
+    for (const name of ["auslesung", "dokument_seite", "board_proposal", "board_resolution", "postfach_verbindung", "oauth_zustand", "kalender_token", "mail_auftrag"]) {
+      expect(zip.has(`tabellen/${name}.csv`), name).toBe(false);
+      expect(manifest().tabellen).not.toHaveProperty(name);
+    }
+    for (const inhalt of zip.values()) expect(inhalt.toString("utf8")).not.toMatch(/NICHT_EXPORTIERT/);
+  });
+
   it("Manifest: Schemaversion, Zeitpunkt, Zeilenzahlen gegen die Datenbank, SHA-256 gegen den Inhalt", async () => {
     const m = manifest();
     expect(m.schemaversion).toBe(1);
     expect(new Date(m.exportiertAm).getTime()).toBeGreaterThan(Date.now() - 60_000);
     for (const tabelle of EXPORT_TABELLEN) {
-      const n = ((await db.execute(sql.raw(`SELECT count(*)::int AS n FROM "${tabelle.name}"`))).rows[0] as { n: number }).n;
+      const filter = tabelle.freigabestatus ? sql`WHERE status = ${tabelle.freigabestatus}` : sql.empty();
+      const { n } = (await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM ${sql.identifier(tabelle.name)} ${filter}`)).rows[0]!;
       const csv = zip.get(`tabellen/${tabelle.name}.csv`)!.toString("utf8");
       const zeilen = parseCsv(csv, ",").filter((z) => z.length > 0 && !(z.length === 1 && z[0] === "")).length - 1;
       // Die `gelesen`-Zeile des Exports ist vor dem Lesen festgeschrieben und steht im Export.

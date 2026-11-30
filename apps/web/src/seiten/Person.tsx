@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Button, Hinweis, Seitenkopf, formatDatum } from "@carraway/ui";
+import { BuildingsIcon, Button, CalendarCheckIcon, ClockIcon, Hinweis, LinkSimpleIcon, ListChecksIcon, Seitenkopf, formatDatum } from "@carraway/ui";
 import { alle } from "../erweiterung";
 import { KontaktHerkunft } from "../komponenten/KontakteAusPostfach";
 import { personAktivitaeten, personDetail, personenDubletten } from "../api/abfragen";
@@ -36,11 +36,12 @@ export function PersonSeite() {
   const name = `${p.vorname} ${p.nachname}`;
   const { zeilen: verbindungen } = useVerbindungen("person", id, p.rollen);
   const eintraege = [
-    { id: "unternehmen", tab: "uebersicht", label: t.crm.tabUnternehmen, zaehler: verbindungen.length, inhalt: () => <Verbindungen seite="person" id={id} rollen={p.rollen} schreiben={schreiben} /> },
+    { id: "unternehmen", tab: "uebersicht", icon: <BuildingsIcon />, label: t.crm.tabUnternehmen, zaehler: verbindungen.length, inhalt: () => <Verbindungen seite="person" id={id} rollen={p.rollen} schreiben={schreiben} /> },
     {
       id: "aktivitaeten",
       tab: "aktivitaet",
       unter: "aktivitaeten",
+      icon: <ClockIcon />,
       label: t.tabs.aktivitaeten,
       zaehler: (aktivitaeten.data ?? []).length,
       inhalt: () => (
@@ -59,9 +60,9 @@ export function PersonSeite() {
         </section>
       ),
     },
-    { id: "termine", tab: "aktivitaet", unter: "termine", label: t.tabs.termine, inhalt: () => <NaechsteTermine filter={{ personId: p.id }} /> },
-    { id: "aufgaben", tab: "aufgaben", label: t.crm.tabAufgaben, inhalt: () => <AufgabenAbschnitt bezug={{ personId: id }} /> },
-    { id: "verknuepft", tab: "verknuepft", label: t.crm.tabVerknuepft, inhalt: () => <VerknuepftAbschnitt objekt="person" id={id} /> },
+    { id: "termine", tab: "aktivitaet", unter: "termine", icon: <CalendarCheckIcon />, label: t.tabs.termine, inhalt: () => <NaechsteTermine filter={{ personId: p.id }} /> },
+    { id: "aufgaben", tab: "aufgaben", icon: <ListChecksIcon />, label: t.crm.tabAufgaben, inhalt: () => <AufgabenAbschnitt bezug={{ personId: id }} /> },
+    { id: "verknuepft", tab: "verknuepft", icon: <LinkSimpleIcon />, label: t.crm.tabVerknuepft, inhalt: () => <VerknuepftAbschnitt objekt="person" id={id} /> },
   ];
   const aktiv = aktiverEintrag(suche, eintraege)?.id ?? "";
   // Die Attribute sind ein Abschnitt des ersten Bereichs, keine dauerhafte dritte Spalte.

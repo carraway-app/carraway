@@ -1,0 +1,1059 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Momentaufnahmen je Vorlage und Sprache > administrator_einladung (de) > betreff 1`] = `"Einladung zu Carraway"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > administrator_einladung (de) > html 1`] = `
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Einladung zu Carraway</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Legen Sie Ihr Passwort fest und richten Sie Ihren Zugang ein.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Einladung zu Carraway</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Guten Tag Beispiel,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">für Sie wurde ein Zugang zu Carraway angelegt. Über den Link legen Sie Ihr Passwort fest.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Bei der ersten Anmeldung richten Sie zusätzlich einen zweiten Faktor ein (Code einer Authenticator-App).</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Passwort festlegen</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Funktioniert die Schaltfläche nicht? Kopieren Sie diesen Link in die Adresszeile Ihres Browsers:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">Der Link gilt 72 Stunden und nur einmal.</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">Wenn Sie diese Einladung nicht erwartet haben, ignorieren Sie die Nachricht.</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Impressum</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Datenschutz</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > administrator_einladung (de) > text 1`] = `
+"Einladung zu Carraway
+
+Guten Tag Beispiel,
+
+für Sie wurde ein Zugang zu Carraway angelegt. Über den Link legen Sie Ihr Passwort fest.
+
+Bei der ersten Anmeldung richten Sie zusätzlich einen zweiten Faktor ein (Code einer Authenticator-App).
+
+Passwort festlegen: https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde
+
+Der Link gilt 72 Stunden und nur einmal.
+
+Wenn Sie diese Einladung nicht erwartet haben, ignorieren Sie die Nachricht.
+
+--
+
+Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.
+Beispiel Verwaltung GmbH, Beispielstadt
+Impressum: https://fonds.example.org/impressum
+Datenschutz: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > administrator_einladung (en) > betreff 1`] = `"Invitation to Carraway"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > administrator_einladung (en) > html 1`] = `
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Invitation to Carraway</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Choose your password and set up your access.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Invitation to Carraway</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Hello Beispiel,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">an account for Carraway has been created for you. Use the link to choose your password.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">At your first sign-in you also set up a second factor (a code from an authenticator app).</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Choose your password</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Button not working? Copy this link into your browser&#39;s address bar:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">The link is valid for 72 hours and works only once.</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">If you did not expect this invitation, ignore this message.</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Legal notice</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Privacy policy</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > administrator_einladung (en) > text 1`] = `
+"Invitation to Carraway
+
+Hello Beispiel,
+
+an account for Carraway has been created for you. Use the link to choose your password.
+
+At your first sign-in you also set up a second factor (a code from an authenticator app).
+
+Choose your password: https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde
+
+The link is valid for 72 hours and works only once.
+
+If you did not expect this invitation, ignore this message.
+
+--
+
+This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.
+Beispiel Verwaltung GmbH, Beispielstadt
+Legal notice: https://fonds.example.org/impressum
+Privacy policy: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bericht_anforderung (de) > betreff 1`] = `"Erinnerung: KPI-Bericht 30.09.2026: Alpha Beispiel GmbH"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bericht_anforderung (de) > html 1`] = `
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Erinnerung: KPI-Bericht 30.09.2026: Alpha Beispiel GmbH</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Fällig bis zum 15.10.2026.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Erinnerung: KPI-Bericht angefordert</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Guten Tag,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">wir erinnern an den KPI-Bericht von Alpha Beispiel GmbH für den Zeitraum 01.07.2026 bis 30.09.2026, fällig bis zum 15.10.2026.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Hinweis: Bitte als PDF</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Antworten Sie dazu einfach auf die Mail, an die wir bisher geschrieben haben, oder senden Sie die Datei an Ihre gewohnte Ansprechperson.</p>
+
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Impressum</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Datenschutz</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bericht_anforderung (de) > text 1`] = `
+"Erinnerung: KPI-Bericht angefordert
+
+Guten Tag,
+
+wir erinnern an den KPI-Bericht von Alpha Beispiel GmbH für den Zeitraum 01.07.2026 bis 30.09.2026, fällig bis zum 15.10.2026.
+
+Hinweis: Bitte als PDF
+
+Antworten Sie dazu einfach auf die Mail, an die wir bisher geschrieben haben, oder senden Sie die Datei an Ihre gewohnte Ansprechperson.
+
+--
+
+Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.
+Beispiel Verwaltung GmbH, Beispielstadt
+Impressum: https://fonds.example.org/impressum
+Datenschutz: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bericht_anforderung (en) > betreff 1`] = `"Reminder: KPI report 30/09/2026: Alpha Beispiel GmbH"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bericht_anforderung (en) > html 1`] = `
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Reminder: KPI report 30/09/2026: Alpha Beispiel GmbH</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Due by 15/10/2026.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Reminder: kpi report requested</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Hello,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">this is a reminder for the KPI report of Alpha Beispiel GmbH for the period 01/07/2026 to 30/09/2026, due by 15/10/2026.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Note: Bitte als PDF</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Please send the file to your usual contact person.</p>
+
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Legal notice</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Privacy policy</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bericht_anforderung (en) > text 1`] = `
+"Reminder: kpi report requested
+
+Hello,
+
+this is a reminder for the KPI report of Alpha Beispiel GmbH for the period 01/07/2026 to 30/09/2026, due by 15/10/2026.
+
+Note: Bitte als PDF
+
+Please send the file to your usual contact person.
+
+--
+
+This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.
+Beispiel Verwaltung GmbH, Beispielstadt
+Legal notice: https://fonds.example.org/impressum
+Privacy policy: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bericht_freigegeben (de) > betreff 1`] = `"Bericht freigegeben: Quartalsbericht"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bericht_freigegeben (de) > html 1`] = `
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Bericht freigegeben: Quartalsbericht</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Quartalsbericht steht in Carraway bereit.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Bericht freigegeben</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Der Bericht „Quartalsbericht“ (Beispielfonds Eins) wurde freigegeben.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Sie erhalten diese Nachricht, weil Sie sie in Ihren Einstellungen aktiviert haben.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/reports/123" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Zum Bericht</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Funktioniert die Schaltfläche nicht? Kopieren Sie diesen Link in die Adresszeile Ihres Browsers:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/reports/123</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Impressum</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Datenschutz</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bericht_freigegeben (de) > text 1`] = `
+"Bericht freigegeben
+
+Der Bericht „Quartalsbericht“ (Beispielfonds Eins) wurde freigegeben.
+
+Sie erhalten diese Nachricht, weil Sie sie in Ihren Einstellungen aktiviert haben.
+
+Zum Bericht: https://fonds.example.org/reports/123
+
+--
+
+Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.
+Beispiel Verwaltung GmbH, Beispielstadt
+Impressum: https://fonds.example.org/impressum
+Datenschutz: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bericht_freigegeben (en) > betreff 1`] = `"Report released: Quarterly report"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bericht_freigegeben (en) > html 1`] = `
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Report released: Quarterly report</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Quarterly report is available in Carraway.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Report released</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">The report “Quarterly report” (Beispielfonds Eins) has been released.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">You receive this message because you switched it on in your settings.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/reports/123" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Open the report</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Button not working? Copy this link into your browser&#39;s address bar:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/reports/123</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Legal notice</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Privacy policy</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bericht_freigegeben (en) > text 1`] = `
+"Report released
+
+The report “Quarterly report” (Beispielfonds Eins) has been released.
+
+You receive this message because you switched it on in your settings.
+
+Open the report: https://fonds.example.org/reports/123
+
+--
+
+This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.
+Beispiel Verwaltung GmbH, Beispielstadt
+Legal notice: https://fonds.example.org/impressum
+Privacy policy: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > betreiber_mitteilung (de) > betreff 1`] = `"Betriebshinweis"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > betreiber_mitteilung (de) > html 1`] = `
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Betriebshinweis</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Am Dienstag findet eine Wartung statt. Bitte planen Sie dies ein.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Betriebshinweis</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Am Dienstag findet eine Wartung statt.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Bitte planen Sie dies ein.</p>
+
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Impressum</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Datenschutz</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > betreiber_mitteilung (de) > text 1`] = `
+"Betriebshinweis
+
+Am Dienstag findet eine Wartung statt.
+
+Bitte planen Sie dies ein.
+
+--
+
+Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.
+Beispiel Verwaltung GmbH, Beispielstadt
+Impressum: https://fonds.example.org/impressum
+Datenschutz: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > betreiber_mitteilung (en) > betreff 1`] = `"Betriebshinweis"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > betreiber_mitteilung (en) > html 1`] = `
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Betriebshinweis</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Am Dienstag findet eine Wartung statt. Bitte planen Sie dies ein.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Betriebshinweis</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Am Dienstag findet eine Wartung statt.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Bitte planen Sie dies ein.</p>
+
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Legal notice</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Privacy policy</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > betreiber_mitteilung (en) > text 1`] = `
+"Betriebshinweis
+
+Am Dienstag findet eine Wartung statt.
+
+Bitte planen Sie dies ein.
+
+--
+
+This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.
+Beispiel Verwaltung GmbH, Beispielstadt
+Legal notice: https://fonds.example.org/impressum
+Privacy policy: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > betreiber_testmail (de) > betreff 1`] = `"Testmail von Carraway"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > betreiber_testmail (de) > html 1`] = `
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Testmail von Carraway</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Der Mailversand funktioniert.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Der Mailversand funktioniert</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Diese Nachricht dient nur dem Test. Sie müssen nichts weiter tun.</p>
+
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Impressum</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Datenschutz</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > betreiber_testmail (de) > text 1`] = `
+"Der Mailversand funktioniert
+
+Diese Nachricht dient nur dem Test. Sie müssen nichts weiter tun.
+
+--
+
+Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.
+Beispiel Verwaltung GmbH, Beispielstadt
+Impressum: https://fonds.example.org/impressum
+Datenschutz: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > betreiber_testmail (en) > betreff 1`] = `"Test mail from Carraway"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > betreiber_testmail (en) > html 1`] = `
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Test mail from Carraway</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Outgoing mail works.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Outgoing mail works</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">This message is only a test. You do not need to do anything.</p>
+
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Legal notice</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Privacy policy</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > betreiber_testmail (en) > text 1`] = `
+"Outgoing mail works
+
+This message is only a test. You do not need to do anything.
+
+--
+
+This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.
+Beispiel Verwaltung GmbH, Beispielstadt
+Legal notice: https://fonds.example.org/impressum
+Privacy policy: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > einladung (de) > betreff 1`] = `"Einladung zu Carraway"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > einladung (de) > html 1`] = `
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Einladung zu Carraway</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Legen Sie Ihr Passwort fest und richten Sie Ihren Zugang ein.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Einladung zu Carraway</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Guten Tag Anna Alpha,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">für Sie wurde ein Zugang zu Carraway angelegt. Über den Link legen Sie Ihr Passwort fest.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Bei der ersten Anmeldung richten Sie zusätzlich einen zweiten Faktor ein (Code einer Authenticator-App).</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Passwort festlegen</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Funktioniert die Schaltfläche nicht? Kopieren Sie diesen Link in die Adresszeile Ihres Browsers:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">Der Link gilt 72 Stunden und nur einmal.</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">Wenn Sie diese Einladung nicht erwartet haben, ignorieren Sie die Nachricht.</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Impressum</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Datenschutz</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > einladung (de) > text 1`] = `
+"Einladung zu Carraway
+
+Guten Tag Anna Alpha,
+
+für Sie wurde ein Zugang zu Carraway angelegt. Über den Link legen Sie Ihr Passwort fest.
+
+Bei der ersten Anmeldung richten Sie zusätzlich einen zweiten Faktor ein (Code einer Authenticator-App).
+
+Passwort festlegen: https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx
+
+Der Link gilt 72 Stunden und nur einmal.
+
+Wenn Sie diese Einladung nicht erwartet haben, ignorieren Sie die Nachricht.
+
+--
+
+Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.
+Beispiel Verwaltung GmbH, Beispielstadt
+Impressum: https://fonds.example.org/impressum
+Datenschutz: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > einladung (en) > betreff 1`] = `"Invitation to Carraway"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > einladung (en) > html 1`] = `
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Invitation to Carraway</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Choose your password and set up your access.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Invitation to Carraway</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Hello Anna Alpha,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">an account for Carraway has been created for you. Use the link to choose your password.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">At your first sign-in you also set up a second factor (a code from an authenticator app).</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Choose your password</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Button not working? Copy this link into your browser&#39;s address bar:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">The link is valid for 72 hours and works only once.</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">If you did not expect this invitation, ignore this message.</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Legal notice</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Privacy policy</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > einladung (en) > text 1`] = `
+"Invitation to Carraway
+
+Hello Anna Alpha,
+
+an account for Carraway has been created for you. Use the link to choose your password.
+
+At your first sign-in you also set up a second factor (a code from an authenticator app).
+
+Choose your password: https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx
+
+The link is valid for 72 hours and works only once.
+
+If you did not expect this invitation, ignore this message.
+
+--
+
+This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.
+Beispiel Verwaltung GmbH, Beispielstadt
+Legal notice: https://fonds.example.org/impressum
+Privacy policy: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > esg_abfrage (de) > betreff 1`] = `"ESG-Fragebogen 2025: Alpha Beispiel GmbH"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > esg_abfrage (de) > html 1`] = `
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>ESG-Fragebogen 2025: Alpha Beispiel GmbH</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Angaben zur Nachhaltigkeit bis zum 15.10.2026.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Bitte um Angaben zur Nachhaltigkeit</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Guten Tag,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">für Alpha Beispiel GmbH bitten wir um Angaben zu Nachhaltigkeitsindikatoren für das Berichtsjahr 2025, bis zum 15.10.2026.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Hinweis: Bitte bis Mitte des Monats</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Der Link führt zu einem Formular, für das keine Anmeldung nötig ist. Geschätzte Werte können Sie als solche kennzeichnen und die Quelle angeben.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Zum Fragebogen</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Funktioniert die Schaltfläche nicht? Kopieren Sie diesen Link in die Adresszeile Ihres Browsers:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">Der Link gilt nur für diese Anfrage und läuft ab. Bitte leiten Sie ihn nicht weiter.</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">Falls Sie diese Nachricht nicht erwartet haben, können Sie sie ignorieren.</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Impressum</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Datenschutz</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > esg_abfrage (de) > text 1`] = `
+"Bitte um Angaben zur Nachhaltigkeit
+
+Guten Tag,
+
+für Alpha Beispiel GmbH bitten wir um Angaben zu Nachhaltigkeitsindikatoren für das Berichtsjahr 2025, bis zum 15.10.2026.
+
+Hinweis: Bitte bis Mitte des Monats
+
+Der Link führt zu einem Formular, für das keine Anmeldung nötig ist. Geschätzte Werte können Sie als solche kennzeichnen und die Quelle angeben.
+
+Zum Fragebogen: https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde
+
+Der Link gilt nur für diese Anfrage und läuft ab. Bitte leiten Sie ihn nicht weiter.
+
+Falls Sie diese Nachricht nicht erwartet haben, können Sie sie ignorieren.
+
+--
+
+Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.
+Beispiel Verwaltung GmbH, Beispielstadt
+Impressum: https://fonds.example.org/impressum
+Datenschutz: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > esg_abfrage (en) > betreff 1`] = `"ESG questionnaire 2025: Alpha Beispiel GmbH"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > esg_abfrage (en) > html 1`] = `
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>ESG questionnaire 2025: Alpha Beispiel GmbH</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Sustainability information by 15/10/2026.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Request for sustainability information</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Hello,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">we kindly ask for information on sustainability indicators for Alpha Beispiel GmbH for the reporting year 2025, due by 15/10/2026.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Note: Bitte bis Mitte des Monats</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">The link opens a form that needs no sign-in. You can mark estimated values as such and name the source.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Open the questionnaire</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Button not working? Copy this link into your browser&#39;s address bar:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">The link only works for this request and expires. Please do not forward it.</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">If you did not expect this message, you can ignore it.</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Legal notice</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Privacy policy</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > esg_abfrage (en) > text 1`] = `
+"Request for sustainability information
+
+Hello,
+
+we kindly ask for information on sustainability indicators for Alpha Beispiel GmbH for the reporting year 2025, due by 15/10/2026.
+
+Note: Bitte bis Mitte des Monats
+
+The link opens a form that needs no sign-in. You can mark estimated values as such and name the source.
+
+Open the questionnaire: https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde
+
+The link only works for this request and expires. Please do not forward it.
+
+If you did not expect this message, you can ignore it.
+
+--
+
+This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.
+Beispiel Verwaltung GmbH, Beispielstadt
+Legal notice: https://fonds.example.org/impressum
+Privacy policy: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (de) > betreff 1`] = `"Kennzahlen-Abfrage: Alpha Beispiel GmbH"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (de) > html 1`] = `
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Kennzahlen-Abfrage: Alpha Beispiel GmbH</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Bitte bis zum 15.10.2026 ausfüllen.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Bitte um Kennzahlen</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Guten Tag,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">für Alpha Beispiel GmbH bitten wir um Kennzahlen für den Zeitraum 01.07.2026 bis 30.09.2026, bis zum 15.10.2026.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Hinweis: Bitte bis Mitte des Monats</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Der Link führt zu einem Formular, für das keine Anmeldung nötig ist.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Zum Formular</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Funktioniert die Schaltfläche nicht? Kopieren Sie diesen Link in die Adresszeile Ihres Browsers:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">Der Link gilt nur für diese Anfrage und läuft ab. Bitte leiten Sie ihn nicht weiter.</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">Falls Sie diese Nachricht nicht erwartet haben, können Sie sie ignorieren.</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Impressum</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Datenschutz</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (de) > text 1`] = `
+"Bitte um Kennzahlen
+
+Guten Tag,
+
+für Alpha Beispiel GmbH bitten wir um Kennzahlen für den Zeitraum 01.07.2026 bis 30.09.2026, bis zum 15.10.2026.
+
+Hinweis: Bitte bis Mitte des Monats
+
+Der Link führt zu einem Formular, für das keine Anmeldung nötig ist.
+
+Zum Formular: https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde
+
+Der Link gilt nur für diese Anfrage und läuft ab. Bitte leiten Sie ihn nicht weiter.
+
+Falls Sie diese Nachricht nicht erwartet haben, können Sie sie ignorieren.
+
+--
+
+Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.
+Beispiel Verwaltung GmbH, Beispielstadt
+Impressum: https://fonds.example.org/impressum
+Datenschutz: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (en) > betreff 1`] = `"Request for key figures: Alpha Beispiel GmbH"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (en) > html 1`] = `
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Request for key figures: Alpha Beispiel GmbH</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Please complete by 15/10/2026.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Request for key figures</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Hello,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">we kindly ask for key figures for Alpha Beispiel GmbH for the period 01/07/2026 to 30/09/2026, due by 15/10/2026.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Note: Bitte bis Mitte des Monats</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">The link opens a form that needs no sign-in.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Open the form</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Button not working? Copy this link into your browser&#39;s address bar:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">The link only works for this request and expires. Please do not forward it.</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">If you did not expect this message, you can ignore it.</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Legal notice</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Privacy policy</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (en) > text 1`] = `
+"Request for key figures
+
+Hello,
+
+we kindly ask for key figures for Alpha Beispiel GmbH for the period 01/07/2026 to 30/09/2026, due by 15/10/2026.
+
+Note: Bitte bis Mitte des Monats
+
+The link opens a form that needs no sign-in.
+
+Open the form: https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde
+
+The link only works for this request and expires. Please do not forward it.
+
+If you did not expect this message, you can ignore it.
+
+--
+
+This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.
+Beispiel Verwaltung GmbH, Beispielstadt
+Legal notice: https://fonds.example.org/impressum
+Privacy policy: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > lp_mitteilung (de) > betreff 1`] = `"Neue Mitteilung im Portal: Beispielfonds Eins"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > lp_mitteilung (de) > html 1`] = `
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Neue Mitteilung im Portal: Beispielfonds Eins</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Im Portal liegt eine neue Mitteilung für Sie bereit.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Neue Mitteilung im Portal</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Guten Tag,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">zu Beispielfonds Eins liegt eine neue Mitteilung zu einem Kapitalabruf im Portal bereit.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Aus Sicherheitsgründen enthält diese Mail weder Beträge noch das Dokument. Bitte melden Sie sich im Portal an.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/portal" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Zum Portal</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Funktioniert die Schaltfläche nicht? Kopieren Sie diesen Link in die Adresszeile Ihres Browsers:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/portal</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">Falls Sie diese Nachricht nicht erwartet haben, können Sie sie ignorieren.</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Impressum</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Datenschutz</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > lp_mitteilung (de) > text 1`] = `
+"Neue Mitteilung im Portal
+
+Guten Tag,
+
+zu Beispielfonds Eins liegt eine neue Mitteilung zu einem Kapitalabruf im Portal bereit.
+
+Aus Sicherheitsgründen enthält diese Mail weder Beträge noch das Dokument. Bitte melden Sie sich im Portal an.
+
+Zum Portal: https://fonds.example.org/portal
+
+Falls Sie diese Nachricht nicht erwartet haben, können Sie sie ignorieren.
+
+--
+
+Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.
+Beispiel Verwaltung GmbH, Beispielstadt
+Impressum: https://fonds.example.org/impressum
+Datenschutz: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > lp_mitteilung (en) > betreff 1`] = `"New notice in the portal: Beispielfonds Eins"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > lp_mitteilung (en) > html 1`] = `
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>New notice in the portal: Beispielfonds Eins</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">A new notice is waiting for you in the portal.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">New notice in the portal</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Hello,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">a new notice about a capital call for Beispielfonds Eins is available in the portal.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">For security reasons this e-mail contains neither amounts nor the document. Please sign in to the portal.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/portal" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Open the portal</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Button not working? Copy this link into your browser&#39;s address bar:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/portal</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">If you did not expect this message, you can ignore it.</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Legal notice</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Privacy policy</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > lp_mitteilung (en) > text 1`] = `
+"New notice in the portal
+
+Hello,
+
+a new notice about a capital call for Beispielfonds Eins is available in the portal.
+
+For security reasons this e-mail contains neither amounts nor the document. Please sign in to the portal.
+
+Open the portal: https://fonds.example.org/portal
+
+If you did not expect this message, you can ignore it.
+
+--
+
+This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.
+Beispiel Verwaltung GmbH, Beispielstadt
+Legal notice: https://fonds.example.org/impressum
+Privacy policy: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > passwort_zuruecksetzen (de) > betreff 1`] = `"Passwort zurücksetzen"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > passwort_zuruecksetzen (de) > html 1`] = `
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Passwort zurücksetzen</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Legen Sie über den Link ein neues Passwort fest.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Passwort zurücksetzen</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Guten Tag,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">für Ihr Konto wurde das Zurücksetzen des Passworts angefordert. Über den Link legen Sie ein neues Passwort fest.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Ihr zweiter Faktor (Code der Authenticator-App) bleibt bestehen und wird bei der nächsten Anmeldung weiter verlangt.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Neues Passwort festlegen</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Funktioniert die Schaltfläche nicht? Kopieren Sie diesen Link in die Adresszeile Ihres Browsers:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">Der Link gilt 30 Minuten und nur einmal.</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">Falls Sie das nicht angefordert haben, ignorieren Sie diese Nachricht; Ihr Passwort bleibt dann unverändert.</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Impressum</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Datenschutz</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > passwort_zuruecksetzen (de) > text 1`] = `
+"Passwort zurücksetzen
+
+Guten Tag,
+
+für Ihr Konto wurde das Zurücksetzen des Passworts angefordert. Über den Link legen Sie ein neues Passwort fest.
+
+Ihr zweiter Faktor (Code der Authenticator-App) bleibt bestehen und wird bei der nächsten Anmeldung weiter verlangt.
+
+Neues Passwort festlegen: https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx
+
+Der Link gilt 30 Minuten und nur einmal.
+
+Falls Sie das nicht angefordert haben, ignorieren Sie diese Nachricht; Ihr Passwort bleibt dann unverändert.
+
+--
+
+Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.
+Beispiel Verwaltung GmbH, Beispielstadt
+Impressum: https://fonds.example.org/impressum
+Datenschutz: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > passwort_zuruecksetzen (en) > betreff 1`] = `"Reset your password"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > passwort_zuruecksetzen (en) > html 1`] = `
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Reset your password</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Use the link to choose a new password.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Reset your password</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Hello,</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">a password reset was requested for your account. Use the link to choose a new password.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Your second factor (the code from your authenticator app) stays in place and is still required at your next sign-in.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Choose a new password</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Button not working? Copy this link into your browser&#39;s address bar:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">The link is valid for 30 minutes and works only once.</p>
+<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:#505e56;">If you did not request this, ignore this message; your password stays unchanged.</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Legal notice</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Privacy policy</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > passwort_zuruecksetzen (en) > text 1`] = `
+"Reset your password
+
+Hello,
+
+a password reset was requested for your account. Use the link to choose a new password.
+
+Your second factor (the code from your authenticator app) stays in place and is still required at your next sign-in.
+
+Choose a new password: https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx
+
+The link is valid for 30 minutes and works only once.
+
+If you did not request this, ignore this message; your password stays unchanged.
+
+--
+
+This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.
+Beispiel Verwaltung GmbH, Beispielstadt
+Legal notice: https://fonds.example.org/impressum
+Privacy policy: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > register_ereignis (de) > betreff 1`] = `"Registerereignis: Alpha Beispiel GmbH"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > register_ereignis (de) > html 1`] = `
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Registerereignis: Alpha Beispiel GmbH</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Insolvenz: Einzelheiten stehen in Carraway.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Neues Registerereignis</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Zu Alpha Beispiel GmbH liegt ein neues Registerereignis vor: Insolvenz.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Die Einzelheiten stehen in Carraway. Sie erhalten diese Nachricht, weil Sie sie in Ihren Einstellungen aktiviert haben.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/organizations/123" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Zum Unternehmen</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Funktioniert die Schaltfläche nicht? Kopieren Sie diesen Link in die Adresszeile Ihres Browsers:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/organizations/123</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Impressum</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Datenschutz</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > register_ereignis (de) > text 1`] = `
+"Neues Registerereignis
+
+Zu Alpha Beispiel GmbH liegt ein neues Registerereignis vor: Insolvenz.
+
+Die Einzelheiten stehen in Carraway. Sie erhalten diese Nachricht, weil Sie sie in Ihren Einstellungen aktiviert haben.
+
+Zum Unternehmen: https://fonds.example.org/organizations/123
+
+--
+
+Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.
+Beispiel Verwaltung GmbH, Beispielstadt
+Impressum: https://fonds.example.org/impressum
+Datenschutz: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > register_ereignis (en) > betreff 1`] = `"Register event: Alpha Beispiel GmbH"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > register_ereignis (en) > html 1`] = `
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Register event: Alpha Beispiel GmbH</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Insolvency: details are in Carraway.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">New register event</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">A new register event is available for Alpha Beispiel GmbH: Insolvency.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">The details are in Carraway. You receive this message because you switched it on in your settings.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://fonds.example.org/organizations/123" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Open the company</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Button not working? Copy this link into your browser&#39;s address bar:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/organizations/123</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Legal notice</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Privacy policy</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > register_ereignis (en) > text 1`] = `
+"New register event
+
+A new register event is available for Alpha Beispiel GmbH: Insolvency.
+
+The details are in Carraway. You receive this message because you switched it on in your settings.
+
+Open the company: https://fonds.example.org/organizations/123
+
+--
+
+This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.
+Beispiel Verwaltung GmbH, Beispielstadt
+Legal notice: https://fonds.example.org/impressum
+Privacy policy: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > testmail (de) > betreff 1`] = `"Testmail von Carraway"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > testmail (de) > html 1`] = `
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Testmail von Carraway</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Der Mailversand funktioniert.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Der Mailversand funktioniert</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Diese Nachricht dient nur dem Test. Sie müssen nichts weiter tun.</p>
+
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Impressum</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Datenschutz</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > testmail (de) > text 1`] = `
+"Der Mailversand funktioniert
+
+Diese Nachricht dient nur dem Test. Sie müssen nichts weiter tun.
+
+--
+
+Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.
+Beispiel Verwaltung GmbH, Beispielstadt
+Impressum: https://fonds.example.org/impressum
+Datenschutz: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > testmail (en) > betreff 1`] = `"Test mail from Carraway"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > testmail (en) > html 1`] = `
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Test mail from Carraway</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Outgoing mail works.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Outgoing mail works</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">This message is only a test. You do not need to do anything.</p>
+
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Legal notice</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Privacy policy</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > testmail (en) > text 1`] = `
+"Outgoing mail works
+
+This message is only a test. You do not need to do anything.
+
+--
+
+This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.
+Beispiel Verwaltung GmbH, Beispielstadt
+Legal notice: https://fonds.example.org/impressum
+Privacy policy: https://fonds.example.org/datenschutz"
+`;

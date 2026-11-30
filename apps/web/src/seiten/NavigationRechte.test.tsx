@@ -26,6 +26,7 @@ describe("Navigation nach den Rechten der Sitzung", () => {
     expect(api.aufrufe.filter((a) => a.pfad.includes("/deal"))).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: /^Suchen/ }));
     const suche = within(await screen.findByRole("dialog", { name: "Suche" }));
+    await suche.findByRole("button", { name: "Zu den Unternehmen" });
     // Kein Deal-Eintrag; die Gruppe „Dealflow & CRM“ benennt nur den Zusammenhang der Kontakte.
     expect(suche.queryAllByRole("button", { name: /Deal/ }).filter((b) => !(b.textContent ?? "").startsWith("Dealflow & CRM · "))).toEqual([]);
   });

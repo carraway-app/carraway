@@ -142,14 +142,14 @@ function DefinitionenTabelle({ fondsId, definitionen, darfAendern }: { fondsId: 
             zelle: (x: FondsDefinition) => (
               <span className="app-zusammenhang">
                 {x.aktiviert ? null : (
-                  <select className="cw-feld__eingabe app-auswahl--klein" aria-label={`${d.programmWahl}: ${name(x)}`} value={wahl[x.schluessel] ?? ""} onChange={(e) => setWahl((w) => ({ ...w, [x.schluessel]: e.target.value }))}>
+                  <Auswahl kompakt label={`${d.programmWahl}: ${name(x)}`} labelVersteckt value={wahl[x.schluessel] ?? ""} onChange={(e) => setWahl((w) => ({ ...w, [x.schluessel]: e.target.value }))}>
                     <option value="">{d.ohneProgramm}</option>
                     {(programme ?? []).map((p) => (
                       <option key={p.id} value={p.schluessel}>
                         {p.bezeichnung}
                       </option>
                     ))}
-                  </select>
+                  </Auswahl>
                 )}
                 <Button
                   variante="sekundaer"

@@ -147,7 +147,7 @@ export const waehrungBereichDe = {
       importieren: "Kurse importieren",
       korrigieren: "Korrigieren",
       korrigierenFuer: (paar: string, datum: string) => `Kurs korrigieren: ${paar} am ${datum}`,
-      tabelle: "Wechselkurse",
+      tabellenBeschriftung: "Liste der Wechselkurse",
       spalten: { datum: "Tag", paar: "Paar", kurs: "Kurs", quelle: "Quelle", erfasst: "Erfasst", aktion: "Aktion" },
       quelle: { manuell: "Von Hand", import: "Datei" } as Record<string, string>,
       gilt: "gültig",

@@ -1,7 +1,7 @@
 import { lazy, useEffect } from "react";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Button, Seitenkopf, SprungAbschnitt, Sprungmarken, Tabelle, Tabs } from "@carraway/ui";
+import { Button, ChartPieSliceIcon, UsersIcon, Seitenkopf, SprungAbschnitt, Sprungmarken, Tabelle, Tabs } from "@carraway/ui";
 import { fondsListe, fondsUebersicht } from "../api/abfragen-kern";
 import { formatBetragCent } from "../lib/zahl";
 import { DATENSPRACHE } from "../lib/datensprache";
@@ -99,8 +99,8 @@ export function FondsverwaltungSeite() {
     { id: "felder", label: t.zusatzfelder.tab, inhalt: () => inhalt("felder") },
   ].filter((a) => darf_(a.id));
   const kapitalReiter = [
-    { id: "kapital", label: f.kapital },
-    ...(verwaltetFonds && darf_("investoren") ? [{ id: "investoren", label: f.investoren }] : []),
+    { id: "kapital", icon: ChartPieSliceIcon, label: f.kapital },
+    ...(verwaltetFonds && darf_("investoren") ? [{ id: "investoren", icon: UsersIcon, label: f.investoren }] : []),
   ].filter((r) => r.id !== "kapital" || darf_("kapital"));
   const wechsle = (tab: string | undefined, ersetzen = false) => void navigate({ search: (alt) => ({ ...alt, tab, bewegungId: undefined }), replace: ersetzen });
   const mitWissensstand = ort !== "stammdaten" || abschnitte.some((a) => a.id === "felder") || Boolean(suche.stand);
