@@ -12,6 +12,7 @@ import { letzterFonds } from "../zustand";
 import { beschlussFonds } from "../lib/beschluss";
 import { Seitenpanel } from "@carraway/ui";
 import { FehlerHinweis } from "./FehlerHinweis";
+import { ListenAuswahl } from "./ListenAuswahl";
 import { betragFuerFeld, betragOderNichts, textOderNichts, useFormular } from "./formular";
 
 export const INSTRUMENTE = ["offene_beteiligung", "stille_beteiligung", "darlehen", "wandeldarlehen"] as const;
@@ -59,7 +60,7 @@ export function BeschlussDialog({ dealId, dealFondsId, fonds, onSchliessen }: { 
   const darfZustimmen = darf("freigeber", dealFondsId, "dealflow");
   const waehlbar = dealFondsId ? [] : fonds.filter((x) => darf("freigeber", x.id, "dealflow"));
   const anlegen = useBeschlussAnlegen(dealId);
-  const { werte, feld } = useFormular({ gremium: "", datum: heuteIso(), ergebnis: darfZustimmen ? "zugestimmt" : "abgelehnt", betrag: "", auflagen: "", protokoll: "", fondsId: waehlbar.find((x) => x.id === letzterFonds())?.id ?? waehlbar[0]?.id ?? "" });
+  const { werte, feld, setWerte } = useFormular({ gremium: "", datum: heuteIso(), ergebnis: darfZustimmen ? "zugestimmt" : "abgelehnt", betrag: "", auflagen: "", protokoll: "", fondsId: waehlbar.find((x) => x.id === letzterFonds())?.id ?? waehlbar[0]?.id ?? "" });
   const mitFonds = werte.ergebnis === "zugestimmt" && dealFondsId === null;
   const f = t.beschlussForm;
   const fehler = (name: string) => feldText(t, anlegen.error, name);
@@ -71,6 +72,7 @@ export function BeschlussDialog({ dealId, dealFondsId, fonds, onSchliessen }: { 
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
+          if (mitFonds && !werte.fondsId) return;
           anlegen.mutate(
             {
               gremium: werte.gremium.trim(),
@@ -98,13 +100,10 @@ export function BeschlussDialog({ dealId, dealFondsId, fonds, onSchliessen }: { 
         </Auswahl>
         {darfZustimmen ? null : <p className="app-leer-text">{t.rechte.zustimmenBraucht(aufzaehlung(t.rolle, "freigeber"))}</p>}
         {mitFonds ? (
-          <Auswahl label={f.fonds} hilfe={f.fondsHilfe} {...feld("fondsId")} fehler={fehler("fondsId")}>
-            {waehlbar.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </Auswahl>
+          <ListenAuswahl label={f.fonds} hilfe={f.fondsHilfe} name="fondsId" wert={werte.fondsId} fehler={fehler("fondsId")}
+            eintraege={waehlbar.map((x) => ({ id: x.id, label: x.name }))}
+            onWahl={(fondsId) => setWerte((alt) => ({ ...alt, fondsId }))}
+          />
         ) : null}
         <Feld label={f.betrag} zahl inputMode="decimal" hilfe={f.betragHilfe} {...feld("betrag")} fehler={fehler("betrag")} />
         <Textbereich markdown label={f.auflagen} rows={3} {...feld("auflagen")} fehler={fehler("auflagen")} />
@@ -134,7 +133,7 @@ export function UebernahmeDialog({ deal, fonds, onSchliessen }: { deal: DealDeta
   const qc = useQueryClient();
   const uebernehmen = useInsPortfolio(deal.id);
   const vorgabe = beschlussFonds(deal.beschluesse) ?? deal.fondsId ?? fonds.find((x) => x.id === letzterFonds())?.id ?? fonds[0]?.id ?? "";
-  const { werte, feld } = useFormular({ fondsId: vorgabe, instrument: "offene_beteiligung", erstinvestment: heuteIso(), zusage: zusageVorschlag(deal) });
+  const { werte, feld, setWerte } = useFormular({ fondsId: vorgabe, instrument: "offene_beteiligung", erstinvestment: heuteIso(), zusage: zusageVorschlag(deal) });
   const f = t.uebernahme;
   const vorhanden =
     uebernehmen.error instanceof ApiFehler && uebernehmen.error.code === "investment_exists" && typeof uebernehmen.error.zusatz.beteiligungId === "string"
@@ -167,6 +166,7 @@ export function UebernahmeDialog({ deal, fonds, onSchliessen }: { deal: DealDeta
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
+          if (!werte.fondsId || fonds.length === 0) return;
           uebernehmen.mutate(
             { fondsId: werte.fondsId, instrument: werte.instrument as Instrument, erstinvestment: werte.erstinvestment, zusage: betragOderNichts(werte.zusage) },
             { onSuccess: (ergebnis) => void zumFonds(ergebnis.beteiligung) },
@@ -181,13 +181,10 @@ export function UebernahmeDialog({ deal, fonds, onSchliessen }: { deal: DealDeta
             </Link>
           </p>
         ) : null}
-        <Auswahl label={f.fonds} {...feld("fondsId")} fehler={feldText(t, uebernehmen.error, "fondsId")}>
-          {fonds.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-        </Auswahl>
+        <ListenAuswahl label={f.fonds} name="fondsId" wert={werte.fondsId} fehler={feldText(t, uebernehmen.error, "fondsId")}
+          eintraege={fonds.map((x) => ({ id: x.id, label: x.name }))}
+          onWahl={(fondsId) => setWerte((alt) => ({ ...alt, fondsId }))}
+        />
         <Auswahl label={f.instrument} {...feld("instrument")} fehler={feldText(t, uebernehmen.error, "instrument")}>
           {INSTRUMENTE.map((i) => (
             <option key={i} value={i}>
@@ -198,7 +195,7 @@ export function UebernahmeDialog({ deal, fonds, onSchliessen }: { deal: DealDeta
         <Feld label={f.erstinvestment} type="date" {...feld("erstinvestment")} fehler={feldText(t, uebernehmen.error, "erstinvestment")} />
         <Feld label={f.zusage} zahl inputMode="decimal" hilfe={f.zusageHilfe} {...feld("zusage")} fehler={feldText(t, uebernehmen.error, "zusage")} />
         <div>
-          <Button type="submit" disabled={uebernehmen.isPending || fonds.length === 0}>
+          <Button type="submit" disabled={uebernehmen.isPending || !werte.fondsId || fonds.length === 0}>
             {f.uebernehmen}
           </Button>
         </div>

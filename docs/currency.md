@@ -24,7 +24,7 @@ The currency view does not change the underlying metric amounts. Local and compa
 - **Append-only.** A trigger makes rows immutable. A correction adds a row for the same date and pair with a reference to the previous effective rate (`korrigiert_kurs_id`) and a reason.
 - The effective rate per date and pair is the latest row up to the knowledge date (`?knowledgeDate=`). Historical views use the rates known then.
 - Only global admins can enter, correct and import rates (Administration → Exchange rates). Anyone with a role can read them.
-- Rates come from manual entry or file upload. The application does not fetch them from the network.
+- Rates come from manual entry, file upload or, if switched on, the retrieval of the ECB reference rates (see [Automatic import](#automatic-import-of-ecb-reference-rates)). Without that switch the application makes no outgoing request for rates.
 
 ### Import a rate file
 
@@ -34,6 +34,15 @@ The currency view does not change the underlying metric amounts. Local and compa
 2. **Long layout.** Columns `Datum`, `Basis`, `Quote`, `Kurs` (also `Date`, `Base`, `Currency`, `Rate`). Date as `JJJJ-MM-TT` or `TT.MM.JJJJ`. Decimal point or, with semicolon separators, decimal comma.
 
 Import adds only entries without an existing effective rate. An identical rate counts as unchanged, so rerunning is safe. A different rate is reported and preserved until a manual correction with a reason. The response gives row numbers for errors. Up to 100,000 new rates per import. Narrow the import with `waehrungen` and `ab`.
+
+### Automatic import of ECB reference rates
+
+Optional and **off by default**. It reuses the file import above: the retrieval only supplies the text of a rate file, and reading, filtering and writing follow the same rules (only new rates, identical rates unchanged, differing rates reported and preserved). Rates arrive with source `import` and the source name `ecb-eurofxref-daily` or `ecb-eurofxref-hist`.
+
+- **Scheduled run.** Administration → Exchange rates has the switch “Import rates automatically” (`GET` and `PUT /api/v1/exchange-rates/auto-import`, global admins only, `{ active }`). The worker (pg-boss queue `kurse-abruf`, not the API process) runs on working days at 17:15 Berlin time, after publication of the reference rates, and only if the switch is on. A failed run is retried twice at 30 minute intervals. A second run on the same day changes nothing. The page shows the last run: time, result (`ok` or `error`), error code, number of new and differing rates (`lastRunAt`, `lastResult`, `lastError`, `lastNewCount`, `lastConflictCount`). The setting is stored in `kurs_import_einstellung` and changes appear in the audit log.
+- **History on demand.** “Fetch rate history” (`POST /api/v1/exchange-rates/import/ecb` with `{ preview, currencies?, since? }`, global admins only) retrieves the full history and reads it like a file: preview by default, then apply. The history holds many rates, so narrow it by currencies and start date (up to 100,000 new rates per retrieval).
+- **Outgoing traffic.** The retrieval accepts HTTPS only, follows no redirects and has a time limit (default 20 seconds) and a size limit (1 MB for the daily file, 40 MB for the history). The target addresses can be replaced, for example by a mirror in your own network: `KURSE_ABRUF_URL_TAEGLICH`, `KURSE_ABRUF_URL_HISTORIE` (Compose: `RATE_FETCH_URL_DAILY`, `RATE_FETCH_URL_HISTORY`), the time limit with `KURSE_ABRUF_ZEITLIMIT_MS`, the schedule with `KURSABRUF_CRON` (Compose: `RATE_FETCH_CRON`; `aus` removes the schedule). Without internet access leave the switch off and use the file import.
+- **Errors.** A source that cannot be reached is `502 rate_source_unavailable`, a response with an unexpected layout is `502 rate_source_invalid`. Nothing is written in either case.
 
 ### Rate selection
 

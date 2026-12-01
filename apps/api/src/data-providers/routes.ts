@@ -108,7 +108,7 @@ export function dataRoutes(db: Db, ring: Schluesselring | undefined, extensions:
       const started = new Date();
       const linked = provider.search ? (await linkedRegisters(db, id)).find(l => l.provider === provider.id) : undefined;
       const { value, connectionId } = await callProvider(db, ring, provider, async (request, connectionId) =>
-        ({ value: await provider.retrieve(request, company, body.reference ?? linked?.reference ?? ""), connectionId }), http);
+        ({ value: await provider.retrieve(request, company, body.reference ?? linked?.reference ?? "", db), connectionId }), http);
       await schreibe(db, c, async (tx, audit) => {
         const current = await activeCompany(tx, id, true);
         if (!provider.search && current.website !== company.website) throw stale();

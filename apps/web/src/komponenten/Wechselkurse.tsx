@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Feld, Hinweis, Seitenpanel, Status, Tabelle, Textbereich, formatDatum, type TabelleSpalte } from "@carraway/ui";
-import { kursListe, useKursAnlegen, useKursImport, type Kurs, type KursImportErgebnis } from "../api/waehrung";
+import { Button, Feld, Hinweis, Kontrollfeld, Seitenpanel, Status, Tabelle, Textbereich, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { kursAbrufZustand, kursListe, useKursAbrufSetzen, useKursAnlegen, useKursImport, useKursImportEzb, type Kurs, type KursImportErgebnis } from "../api/waehrung";
 import { heuteIso } from "../api/datum";
 import { useSprache, useT } from "../i18n";
 import { formatZeitpunkt } from "../lib/zeit";
@@ -16,14 +16,14 @@ import { formatKurs } from "./Waehrungsleiste";
 
 /**
  * Kurstabelle für globale Verwalter (Etappe 21): Kurse ansehen, von Hand erfassen, korrigieren (neuer Eintrag mit Grund, der alte bleibt) und aus einer Datei
- * importieren (erst prüfen, dann übernehmen). Es gibt keinen Abruf aus dem Netz.
+ * importieren (erst prüfen, dann übernehmen). Dazu der optionale Abruf der EZB-Referenzkurse: Haken für den täglichen Lauf des Servers und ein Knopf für die Historie.
  */
 export function Wechselkurse() {
   const t = useT();
   const k = t.waehrung.kurse;
   const sprache = useSprache();
   const [alle, setAlle] = useState(false);
-  const [dialog, setDialog] = useState<null | { korrektur?: Kurs } | "import">(null);
+  const [dialog, setDialog] = useState<null | { korrektur?: Kurs } | "import" | "ecb">(null);
   const { data, error, isPending } = useQuery(kursListe({ alle }));
   const spalten: TabelleSpalte<Kurs>[] = [
     { schluessel: "datum", kopf: k.spalten.datum, zelle: (z) => <span className="app-zahl">{formatDatum(z.datum, sprache)}</span> },
@@ -55,16 +55,49 @@ export function Wechselkurse() {
         <Button variante="sekundaer" onClick={() => setDialog("import")}>
           {k.importieren}
         </Button>
+        <Button variante="sekundaer" onClick={() => setDialog("ecb")}>
+          {k.historieAbrufen}
+        </Button>
         <Button variante="ruhig" aria-pressed={alle} onClick={() => setAlle(!alle)}>
           {alle ? k.nurGueltige : k.mitErsetzten}
         </Button>
       </div>
+      <AutomatischerImport />
       {error ? <FehlerHinweis fehler={error} /> : null}
       {isPending ? <p aria-busy="true">{t.gemeinsam.laedt}</p> : null}
       {data && data.length === 0 ? <p className="app-leer-text">{k.keine}</p> : null}
       {data && data.length > 0 ? <Tabelle dicht beschriftung={k.tabellenBeschriftung} spalten={spalten} zeilen={data} zeilenSchluessel={(z) => z.id} /> : null}
-      {dialog === "import" ? <ImportDialog onSchliessen={() => setDialog(null)} /> : dialog ? <KursDialog {...(dialog.korrektur ? { korrektur: dialog.korrektur } : {})} onSchliessen={() => setDialog(null)} /> : null}
+      {dialog === "import" || dialog === "ecb" ? <ImportDialog ezb={dialog === "ecb"} onSchliessen={() => setDialog(null)} /> : dialog ? <KursDialog {...(dialog.korrektur ? { korrektur: dialog.korrektur } : {})} onSchliessen={() => setDialog(null)} /> : null}
     </section>
+  );
+}
+
+/** Haken für den täglichen Lauf des Servers mit dem Ergebnis des letzten Laufs. */
+function AutomatischerImport() {
+  const t = useT();
+  const sprache = useSprache();
+  const a = t.waehrung.kurse.auto;
+  const { data, error } = useQuery(kursAbrufZustand());
+  const setzen = useKursAbrufSetzen();
+  const meldung = (code: string | null) => (code ? ((t.fehler as Record<string, string | undefined>)[code] ?? a.fehlerUnbekannt) : a.fehlerUnbekannt);
+  return (
+    <div className="app-gruppe">
+      <h3 className="cw-t-untertitel">{a.titel}</h3>
+      <p className="app-leer-text">{a.beschreibung}</p>
+      <FehlerHinweis fehler={error ?? setzen.error} />
+      {data ? (
+        <>
+          <Kontrollfeld label={a.haken} checked={data.aktiv} disabled={setzen.isPending} onChange={(ev) => setzen.mutate(ev.target.checked)} />
+          <p className="app-leer-text" role="status">
+            {!data.letzterLaufAm
+              ? a.nochKeinLauf
+              : data.letztesErgebnis === "error"
+                ? a.letzterLaufFehler(formatZeitpunkt(data.letzterLaufAm, sprache), meldung(data.letzterFehler))
+                : a.letzterLaufOk(formatZeitpunkt(data.letzterLaufAm, sprache), data.letzteNeue ?? 0, data.letzteAbweichende ?? 0)}
+          </p>
+        </>
+      ) : null}
+    </div>
   );
 }
 
@@ -125,11 +158,13 @@ function KursDialog({ korrektur, onSchliessen }: { korrektur?: Kurs; onSchliesse
   );
 }
 
-function ImportDialog({ onSchliessen }: { onSchliessen: () => void }) {
+function ImportDialog({ ezb, onSchliessen }: { ezb: boolean; onSchliessen: () => void }) {
   const t = useT();
   const sprache = useSprache();
   const i = t.waehrung.kurse.import;
-  const importieren = useKursImport();
+  const dateiImport = useKursImport();
+  const ezbImport = useKursImportEzb();
+  const importieren = ezb ? ezbImport : dateiImport;
   const [inhalt, setInhalt] = useState<{ name: string; text: string } | null>(null);
   const [waehrungen, setWaehrungen] = useState("");
   const [ab, setAb] = useState("");
@@ -144,21 +179,25 @@ function ImportDialog({ onSchliessen }: { onSchliessen: () => void }) {
     ...(ab ? { ab } : {}),
   });
   const los = (vorschau: boolean) => {
+    const o = optionen();
+    if (ezb) {
+      ezbImport.mutate({ vorschau, ...(o.waehrungen.length ? { waehrungen: o.waehrungen } : {}), ...(o.ab ? { ab: o.ab } : {}) }, { onSuccess: setErgebnis });
+      return;
+    }
     if (!inhalt) {
       setLeer(true);
       return;
     }
     setLeer(false);
-    const o = optionen();
-    importieren.mutate({ inhalt: inhalt.text, dateiname: inhalt.name, vorschau, ...(o.waehrungen.length ? { waehrungen: o.waehrungen } : {}), ...(o.ab ? { ab: o.ab } : {}) }, { onSuccess: setErgebnis });
+    dateiImport.mutate({ inhalt: inhalt.text, dateiname: inhalt.name, vorschau, ...(o.waehrungen.length ? { waehrungen: o.waehrungen } : {}), ...(o.ab ? { ab: o.ab } : {}) }, { onSuccess: setErgebnis });
   };
   return (
-    <Seitenpanel titel={i.titel} onSchliessen={onSchliessen} breit>
-      <h2 className="cw-t-untertitel">{i.titel}</h2>
-      <p className="app-leer-text">{i.beschreibung}</p>
+    <Seitenpanel titel={ezb ? i.ezbTitel : i.titel} onSchliessen={onSchliessen} breit>
+      <h2 className="cw-t-untertitel">{ezb ? i.ezbTitel : i.titel}</h2>
+      <p className="app-leer-text">{ezb ? i.ezbBeschreibung : i.beschreibung}</p>
       <div className="app-formular">
         <FehlerHinweis fehler={importieren.error} />
-        <DateiDropzone
+        {ezb ? null : <DateiDropzone
           label={i.datei}
           accept=".csv,.txt,text/csv,text/plain"
           dateiname={inhalt?.name}
@@ -167,13 +206,13 @@ function ImportDialog({ onSchliessen }: { onSchliessen: () => void }) {
             setErgebnis(null);
             if (datei) setInhalt({ name: datei.name, text: await datei.text() });
           }}
-        />
+        />}
         {leer ? <Hinweis>{i.dateiLeer}</Hinweis> : null}
         <Feld label={i.waehrungen} hilfe={i.waehrungenHilfe} value={waehrungen} onChange={(e) => setWaehrungen(e.target.value)} />
         <Feld label={i.ab} type="date" value={ab} onChange={(e) => setAb(e.target.value)} />
         <div className="app-aktionen__knoepfe">
           <Button variante="sekundaer" disabled={importieren.isPending} onClick={() => los(true)}>
-            {i.pruefen}
+            {ezb ? i.ezbPruefen : i.pruefen}
           </Button>
           <Button disabled={importieren.isPending || !ergebnis || ergebnis.uebernommen || ergebnis.neu === 0} onClick={() => los(false)}>
             {i.uebernehmen}

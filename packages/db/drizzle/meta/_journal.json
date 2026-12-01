@@ -827,6 +827,13 @@
       "when": 1795994894293,
       "tag": "0117_einrichtung_zustand",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1796033274200,
+      "tag": "0118_kurs_import",
+      "breakpoints": true
     }
   ]
 }

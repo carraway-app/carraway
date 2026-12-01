@@ -9,16 +9,18 @@ import { bereichAnApi, stufeAnApi, stufeAnApiOderNull } from "../rechte/api-name
 import type { Konfiguration } from "../konfiguration";
 import { istPseudonymisiert } from "../pseudonymisierung";
 import { lese } from "../zeitlimit";
+import type { RechtsverweiseLeser } from "../rechtsverweise";
 
 /** Wer bin ich, in welcher Umgebung läuft der Server: für Anmeldeseite, Kopfzeile und das Banner „Test-/Demobestand“. */
 /** `anbieter`: Namen der Anmeldeanbieter aus den Erweiterungen (Single Sign-On); im Kern leer. `module`: Kennungen der Module der angemeldeten Erweiterungen; im Kern leer. */
-export function kontoRouten(konfig: Konfiguration, db: Db, anbieter: readonly string[] = [], module: readonly string[] = []) {
+export function kontoRouten(konfig: Konfiguration, db: Db, anbieter: readonly string[] = [], module: readonly string[] = [], rechtsverweise: RechtsverweiseLeser = async () => ({})) {
   const pseudonymisiert = istPseudonymisiert(db);
   return new Hono()
     .get("/environment", async (c) => {
       // Wie `POST /setup`: offen, solange es noch keine Person gibt (technische Benutzer zählen nicht).
       const { rows } = await lese(db, (tx) => tx.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM benutzer WHERE NOT technisch`));
       const mandant = Boolean(konfig.schluessel && await eigenerKanal(db));
+      const legal = await rechtsverweise();
       return c.json(
         {
           /** `demo`, `test` oder `production`. */
@@ -28,6 +30,8 @@ export function kontoRouten(konfig: Konfiguration, db: Db, anbieter: readonly st
           setupOpen: (rows[0]?.n ?? 0) === 0,
           /** Aktive Module dieser Installation (Hosting); im Kern leer. Die Oberfläche zeigt nur Menüs und Aktionen aktiver Module. */
           modules: [...module],
+          /** Verweise auf Impressum, Datenschutzerklärung und Nutzungsbedingungen (https) für Anmeldeseiten und Fußleiste; `null`, wenn nicht hinterlegt. Nur diese drei Werte. */
+          legal: { imprintUrl: legal.impressum ?? null, privacyUrl: legal.datenschutz ?? null, termsUrl: legal.nutzungsbedingungen ?? null },
           signIn: {
             twoFactorRequired: konfig.zweiFaktorPflicht,
             registrationOpen: konfig.registrierungOffen,

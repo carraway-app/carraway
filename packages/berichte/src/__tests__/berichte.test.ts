@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { extractText, getDocumentProxy } from "unpdf";
+import type { PDFPageProxy } from "unpdf/pdfjs";
 import { describe, expect, it } from "vitest";
 import {
   erzeugeFondsbericht,
@@ -70,6 +71,47 @@ async function pdfText(pdf: Uint8Array): Promise<{ text: string; seiten: number 
 }
 const beginntMitPdf = (pdf: Uint8Array) => Buffer.from(pdf).subarray(0, 5).toString("latin1") === "%PDF-";
 
+type Strukturknoten = Awaited<ReturnType<PDFPageProxy["getStructTree"]>>;
+type Struktureintrag = Strukturknoten["children"][number];
+
+async function pdfUeberschriften(pdf: Uint8Array): Promise<{ rolle: string; text: string }[]> {
+  const dokument = await getDocumentProxy(new Uint8Array(pdf));
+  const ueberschriften: { rolle: string; text: string }[] = [];
+  for (let nummer = 1; nummer <= dokument.numPages; nummer++) {
+    const seite = await dokument.getPage(nummer);
+    const struktur = await seite.getStructTree();
+    if (!struktur) continue;
+
+    const { items } = await seite.getTextContent({ includeMarkedContent: true });
+    const textNachId = new Map<string, string>();
+    const markierungen: (string | undefined)[] = [];
+    for (const eintrag of items) {
+      if ("str" in eintrag) {
+        const id = markierungen.at(-1);
+        if (id) textNachId.set(id, (textNachId.get(id) ?? "") + eintrag.str + (eintrag.hasEOL ? " " : ""));
+      } else if (eintrag.type === "endMarkedContent") {
+        markierungen.pop();
+      } else {
+        markierungen.push(eintrag.id);
+      }
+    }
+
+    function liesText(knoten: Struktureintrag): string {
+      return "id" in knoten ? (textNachId.get(knoten.id) ?? "") : knoten.children.map(liesText).join("");
+    }
+
+    function sammle(knoten: Struktureintrag): void {
+      if (!("role" in knoten)) return;
+      if (/^H[1-6]?$/.test(knoten.role)) {
+        ueberschriften.push({ rolle: knoten.role, text: liesText(knoten).replace(/\s+/g, " ").trim() });
+      }
+      knoten.children.forEach(sammle);
+    }
+    sammle(struktur);
+  }
+  return ueberschriften;
+}
+
 describe("Texte: Schlüsselparität", () => {
   it("Deutsch und Englisch haben dieselben Schlüssel", () => {
     expect(schluessel(TEXTE.en).sort()).toEqual(schluessel(TEXTE.de).sort());
@@ -109,6 +151,17 @@ describe.each(["de", "en"] as Sprache[])("PDF-Berichte (%s)", (sprache) => {
     expect(text).toContain(TEXTE[sprache].fondsbericht.herkunft);
     expect(text).toContain("Gamma \"Test\" & Co. #1 $x");
     expect(seiten).toBeGreaterThanOrEqual(3);
+  });
+
+  it("Fondsbericht: Fondsname und Abschnitte stehen als H1 und H2 im PDF-Strukturbaum", async () => {
+    const t = TEXTE[sprache].fondsbericht;
+    expect(await pdfUeberschriften(erzeugeFondsbericht(fonds, sprache))).toEqual([
+      { rolle: "H1", text: "BEISPIELFONDS TEST" },
+      { rolle: "H2", text: t.kennzahlen },
+      { rolle: "H2", text: t.portfolio },
+      { rolle: "H2", text: t.realisierungen },
+      { rolle: "H2", text: t.herkunft },
+    ]);
   });
 
   it("Quartalsbericht: eine Seite, mit Organisation, Wasserzeichen und Quartal", async () => {

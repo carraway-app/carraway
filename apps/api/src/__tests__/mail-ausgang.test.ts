@@ -434,7 +434,7 @@ describe("Berichtsfreigabe: interne Hinweise mit Opt-in", () => {
     ohneOptIn.rollen = { [fondsId]: "betrachter" };
     fremdFonds.rollen = { [anderer]: "betrachter" };
     for (const p of [optIn, ohneOptIn, fremdFonds]) await legePersonAn(db, p);
-    const [org] = await db.select({ id: s.organisation.id }).from(s.organisation).where(eq(s.organisation.art, "investor")).limit(1);
+    const [org] = await db.select({ id: s.organisation.id }).from(s.organisation).where(eq(s.organisation.art, "investor")).orderBy(s.organisation.id).limit(1);
     await legeInvestorAn(db, investor, [org!.id]);
     for (const p of [optIn, fremdFonds, investor]) await db.insert(s.benutzerEinstellung).values({ benutzerId: await idVon(db, p), mailBerichtFreigegeben: true, sprache: p === optIn ? "en" : "de" });
   });

@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, auspacken } from "../api/client";
 import { useSprache, useT } from "../i18n";
 import { FehlerHinweis } from "./FehlerHinweis";
+import { FehlendeSchluesselbeschreibung, Integrationsschluessel } from "./Integrationsschluessel";
+import { hatSchluesselbeschreibung } from "../i18n/integrationsschluessel";
 
 const endpoint = api.api.v1["data-providers"];
 const load = () => auspacken(endpoint.$get());
@@ -35,11 +37,11 @@ function ProviderSettings({ row }: { row: Row }) {
   return <section><h2 className="app-datenanbieter__titel">{row.label}</h2>
     <p role="status">{status}{row.checkedAt && " · " + new Date(row.checkedAt).toLocaleString(lang)}</p>
     <p>{de ? "Abrufe im laufenden Monat (UTC)" : "Requests this month (UTC)"} · {row.calls}</p>
-    <form onSubmit={e => { e.preventDefault(); mutation.mutate("save"); }}>
+    {hatSchluesselbeschreibung(row.id) ? <form onSubmit={e => { e.preventDefault(); mutation.mutate("save"); }}>
       <Formulargruppe rahmen disabled={mutation.isPending}><legend>{de ? "Zugang" : "Access"}</legend>
         <div className="cw-formularstapel">
           <div className="cw-formularzeile">
-            <Feld label={de ? "API-Schlüssel" : "API key"} type="password" autoComplete="new-password" required={!row.configured} value={key} onChange={e => setKey(e.target.value)} />
+            <Integrationsschluessel anbieter={row.id} name={row.label} label={de ? "API-Schlüssel" : "API key"} required={!row.configured} value={key} onChange={e => setKey(e.target.value)} />
             <Feld label={de ? "Monatslimit (optional)" : "Monthly cap (optional)"} type="number" min="1" max="10000000" value={limit} onChange={e => setLimit(e.target.value)} />
           </div>
           <div className="cw-formularzeile">
@@ -51,7 +53,7 @@ function ProviderSettings({ row }: { row: Row }) {
           </div>
         </div>
       </Formulargruppe>
-    </form>
+    </form> : <FehlendeSchluesselbeschreibung />}
     {mutation.error && <FehlerHinweis fehler={mutation.error} />}
   </section>;
 }

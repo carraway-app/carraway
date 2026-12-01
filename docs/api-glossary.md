@@ -171,6 +171,7 @@ The core test `apps/api/src/__tests__/openapi-englisch.test.ts` and full test `e
 | Journal filters | | `…/journal` | `from`, `to`, `entryType` (comma-separated), `direction` (`asc`, `desc`), `valuations` |
 | Settle receivable | `…/erfuellt` | `/receivables/{id}/settle` | `date`, `receivable` |
 | Exchange rate file and missing rate | | `/exchange-rates/import` | `exchangeRate`, `format` (`ecb`, `long`), `reason` (`missing_rate`, `stale_rate`) |
+| Automatic exchange rate import | | `/exchange-rates/auto-import`, `/exchange-rates/import/ecb` | `active`, `lastRunAt`, `lastResult` (`ok`, `error`), `lastError`, `lastNewCount`, `lastConflictCount` |
 | Scenario template, comparison and report | `…/vorlage`, `…/vergleich`, `…/bericht` | `…/scenarios/template`, `…/scenarios/comparison`, `…/scenarios/report` | `baseDate`, `findings`, `status` (`draft`, `locked`) |
 
 ### Accounting (#186)

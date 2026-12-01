@@ -53,15 +53,15 @@ export async function abbilden(url: string): Promise<Abbild> {
  * Legt je Dateiart (außer Dokumente) eine Zeile mit Datei in der Dateiablage an, mit den Schlüsseln der echten Schreibwege
  * (`berichte/<id>/<sha256>.pdf`, `mitteilungen/…`, `belege/…`, `buchungsexporte/…`). Inhalte sind erfundene Kennzeichen eines PDF bzw. Text.
  */
-export async function legeDateienAn(url: string, speicher: string) {
+export async function legeDateienAn(url: string, speicher: string, berichtPdf?: Uint8Array) {
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
     const eine = async (sql: string) => (await client.query<{ id: string }>(sql)).rows[0]!.id;
     const fondsId = await eine("SELECT id FROM fonds ORDER BY id LIMIT 1");
     const organisationId = await eine("SELECT id FROM organisation ORDER BY id LIMIT 1");
-    const datei = async (schluesselVon: (hash: string) => string, inhalt: string) => {
-      const bytes = Buffer.from(`%PDF-1.4\n% ${inhalt}\n%%EOF\n`, "latin1");
+    const datei = async (schluesselVon: (hash: string) => string, inhalt: string, pdf?: Uint8Array) => {
+      const bytes = pdf ?? Buffer.from(`%PDF-1.4\n% ${inhalt}\n%%EOF\n`, "latin1");
       const hash = dateiHashVon(bytes);
       const schluessel = schluesselVon(hash);
       await mkdir(join(speicher, schluessel, ".."), { recursive: true });
@@ -80,7 +80,7 @@ export async function legeDateienAn(url: string, speicher: string) {
     );
 
     const berichtId = randomUUID();
-    const bericht = await datei((h) => `berichte/${berichtId}/${h}.pdf`, "Bericht");
+    const bericht = await datei((h) => `berichte/${berichtId}/${h}.pdf`, "Bericht", berichtPdf);
     await client.query(
       `INSERT INTO bericht (id, art, format, fonds_id, stichtag, sprache, status, freigabestufen, erstellt_von, datei_name, datei_schluessel, datei_sha256, datei_groesse)
        VALUES ($1, 'fondsbericht', 'pdf', $2, '2025-12-31', 'de', 'freigegeben', '[]', 'system', 'bericht.pdf', $3, $4, $5)`,

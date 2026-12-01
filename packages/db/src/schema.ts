@@ -4051,7 +4051,7 @@ export const kursQuelle = pgEnum("kurs_quelle", ["manuell", "import"]);
 /**
  * Wechselkurs: 1 Einheit `basis` = `kurs` Einheiten `quote` an einem Tag (Stil der EZB-Referenzkurse). Die Tabelle ist nur anhängend (Trigger): Eine
  * Korrektur ist ein neuer Eintrag für denselben Tag und dasselbe Paar mit Verweis auf den korrigierten (`korrigiert_kurs_id`) und Grund; es gilt der jüngste Eintrag
- * je Tag und Paar bis zum jeweiligen Wissensstand. Quelle ist die Eingabe von Hand oder eine Importdatei (`quelle_datei`); es gibt keinen Abruf aus dem Netz.
+ * je Tag und Paar bis zum jeweiligen Wissensstand. Quelle ist die Eingabe von Hand oder ein Import (`quelle_datei`, auch der optionale Abruf der EZB-Referenzkurse).
  */
 export const wechselkurs = pgTable(
   "wechselkurs",
@@ -4073,6 +4073,28 @@ export const wechselkurs = pgTable(
     index("wechselkurs_erfasst_idx").on(t.erfasstAm),
     check("wechselkurs_codes", sql`${t.basis} ~ '^[A-Z]{3}$' AND ${t.quote} ~ '^[A-Z]{3}$' AND ${t.basis} <> ${t.quote}`),
     check("wechselkurs_positiv", sql`${t.kurs} > 0`),
+  ],
+);
+
+/**
+ * Einstellung des automatischen Kursimports, genau eine Zeile (`id = 1`). `aktiv` ist standardmäßig aus; ohne Zeile gilt ebenfalls „aus“. Der geplante Lauf des Workers
+ * trägt Zeitpunkt, Ergebnis (`ok` oder `error`), Fehlercode und Zahl der neuen und abweichenden Kurse des letzten Laufs ein.
+ */
+export const kursImportEinstellung = pgTable(
+  "kurs_import_einstellung",
+  {
+    id: integer("id").primaryKey().default(1),
+    aktiv: boolean("aktiv").notNull().default(false),
+    letzterLaufAm: timestamp("letzter_lauf_am", { withTimezone: true }),
+    letztesErgebnis: text("letztes_ergebnis"),
+    letzterFehler: text("letzter_fehler"),
+    letzteNeue: integer("letzte_neue"),
+    letzteAbweichende: integer("letzte_abweichende"),
+    geaendertAm: timestamp("geaendert_am", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("kurs_import_einstellung_eine_zeile", sql`${t.id} = 1`),
+    check("kurs_import_einstellung_ergebnis", sql`${t.letztesErgebnis} IS NULL OR ${t.letztesErgebnis} IN ('ok', 'error')`),
   ],
 );
 

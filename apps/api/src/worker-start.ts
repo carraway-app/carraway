@@ -13,6 +13,7 @@ import { datenbankUrl } from "./konfiguration";
 import { verlangeMigrationsstandBeimStart } from "./migrationsstand";
 import { erstelleRegisterAnbieter } from "./register/anbieter";
 import { pruefeBeobachtung, REGISTER_PRUEFUNG } from "./register/beobachtung";
+import { fuehreKursAbrufAus, KURSABRUF, KURSABRUF_STANDARD_PLAN, KURSABRUF_ZEITZONE } from "./waehrung/kursabruf";
 import { ladeSchluesselring } from "./geheimnis/krypto";
 import { ladeRechtliches } from "./mail/rahmen";
 import { mailStundenlimit, mandantRueckfall, ladeMailKonfiguration } from "./mail/konfiguration";
@@ -81,6 +82,17 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
     await boss.work(REGISTER_PRUEFUNG, { pollingIntervalSeconds: 30, localConcurrency: 1 }, async () => {
       const ergebnis = await pruefeBeobachtung(db, registerAnbieter, { max: Number(process.env.REGISTER_ABRUFE_PRO_LAUF ?? 20), pauseMs: Number(process.env.REGISTER_PAUSE_MS ?? 3000), mail });
       logger("info", "Registerbeobachtung gelaufen", { ...ergebnis });
+    });
+  }
+  // Automatischer Kursimport (EZB-Referenzkurse): Plan `KURSABRUF_CRON` (Standard werktags 17:15 Uhr Berliner Zeit, `aus` schaltet den Plan ab). Der Lauf prüft selbst, ob der Haken
+  // in Verwaltung → Wechselkurse gesetzt ist; ohne Haken passiert nichts und es geht kein Netzverkehr hinaus.
+  const kursPlan = process.env.KURSABRUF_CRON?.trim() || KURSABRUF_STANDARD_PLAN;
+  if (kursPlan.toLowerCase() === "aus") await boss.unschedule(KURSABRUF);
+  else {
+    await boss.schedule(KURSABRUF, kursPlan, {}, { tz: KURSABRUF_ZEITZONE });
+    await boss.work(KURSABRUF, { pollingIntervalSeconds: 30, localConcurrency: 1 }, async () => {
+      const ergebnis = await fuehreKursAbrufAus(db);
+      if (ergebnis.ausgefuehrt) logger("info", "Kursabruf gelaufen", { ...ergebnis });
     });
   }
   await boss.work<NeuberechnungsJob>(NEUBERECHNUNG, { pollingIntervalSeconds: 1, localConcurrency: 2 }, async (jobs) => {

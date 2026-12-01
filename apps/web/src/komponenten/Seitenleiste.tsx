@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, type MouseEvent, type RefObject } from "react";
 import { ArrowLeftIcon, CaretDownIcon, Logo, Menue, NavLeiste, SidebarSimpleIcon, XIcon, type NavGruppe } from "@carraway/ui";
 import { Kontomenue } from "./Kontomenue";
+import { Rechtsverweise } from "./Rechtsverweise";
 import { useRechte } from "../lib/rechte";
 import { useT } from "../i18n";
 
@@ -142,6 +143,7 @@ export function Seitenleiste({ gruppen, schmal, onSchmal, eingeklappt, onGruppe,
             </Suspense>
           ) : null}
           <Kontomenue schmal={schmal} />
+          {schmal ? null : <Rechtsverweise className="app-rechtsverweise--leiste" />}
         </div>
       </aside>
     </>

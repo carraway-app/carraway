@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BET_ID, FONDS_ID, alsRolle, rendereApp, spieleApi } from "../test/hilfen";
+import { BET_ID, FONDS_ID, ORG_A, alsRolle, organisationDaten, rendereApp, spieleApi } from "../test/hilfen";
 
 /** Kennzahlen der Portfoliounternehmen in der Oberfläche: Reiter an der Beteiligung, Seite am Fonds, Katalog in der Verwaltung. */
 
@@ -313,6 +313,33 @@ describe("Fonds: Kennzahlen-Abfragen", () => {
     await nutzer.click(dialog().getByRole("button", { name: "Schließen" }));
     await nutzer.click(screen.getByRole("button", { name: "Anfrage an Alpha Energie zurückziehen" }));
     await waitFor(() => expect(api.anfragen("POST", "/api/v1/kennzahlen/abfragen/a1/widerrufen")).toHaveLength(1));
+  });
+
+  it("findet beim Mailversand einen späteren Kontakt anhand der E-Mail-Adresse", async () => {
+    const personen = Array.from({ length: 25 }, (_, i) => ({
+      id: `person-${i}`, vorname: "Kontakt", nachname: `Beispiel ${i}`, email: `kontakt-${i}@beispiel.example`, funktion: "",
+    }));
+    const pfad = "/api/v1/kennzahlen/abfragen/a1/per-mail";
+    const api = spieleApi({
+      ...kennzahlenAntworten,
+      ...alsRoleAntwort(),
+      [uebersichtPfad]: { koerper: uebersichtDaten({ id: "a1", status: "offen", faelligAm: "2099-10-15", abgelaufen: false }, { organisationId: ORG_A }) },
+      [listePfad]: { koerper: { daten: [] } },
+      [`/api/v1/organisationen/${ORG_A}`]: { koerper: { ...organisationDaten, personen } },
+      [`POST ${pfad}`]: { koerper: { abfrage: { id: "a1" }, link: { token: "M".repeat(43), pfad: `/external/requests/${"M".repeat(43)}`, ablauf: "2099-12-01T10:00:00.000Z" } } },
+    });
+    rendereApp(seite);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Link für Alpha Energie per Mail senden" }));
+    const d = within(await screen.findByRole("dialog", { name: "Link per Mail senden" }));
+    const empfaenger = await d.findByDisplayValue(/Kontakt Beispiel 0/);
+    const senden = d.getByRole("button", { name: "Per Mail senden" }) as HTMLButtonElement;
+    await nutzer.clear(empfaenger);
+    expect(senden.disabled).toBe(true);
+    await nutzer.type(empfaenger, "KONTAKT-24@");
+    await nutzer.click(d.getByRole("option", { name: "Kontakt Beispiel 24 kontakt-24@beispiel.example" }));
+    await nutzer.click(senden);
+    await waitFor(() => expect(api.anfragen("POST", pfad)[0]?.koerper).toEqual({ personId: "person-24" }));
   });
 
   it("Prüfen: eingereichte Werte mit Anmerkung, einzeln bestätigen oder alle", async () => {

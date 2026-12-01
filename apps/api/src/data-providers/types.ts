@@ -1,4 +1,4 @@
-import type { organisation } from "@carraway/db";
+import type { Db, organisation } from "@carraway/db";
 import type { Provider, ProviderRequest } from "../integrationen/provider";
 import type { EintragWerte, EreignisWerte } from "../register/typen";
 import type { Tx } from "../zeitlimit";
@@ -20,11 +20,12 @@ export interface Retrieved {
 export interface DataProvider extends Provider {
   label: string;
   /** Reserve the first provider attempt before contacting an independent source website. */
+  checkAllowed?(): void;
   reserveBeforeRun?: boolean;
   rate: { calls: number; seconds: number };
   test(request: ProviderRequest): Promise<unknown>;
   search?(request: ProviderRequest, query: string): Promise<Candidate[]>;
-  retrieve(request: ProviderRequest, company: Company, reference: string): Promise<Retrieved>;
+  retrieve(request: ProviderRequest, company: Company, reference: string, db?: Db): Promise<Retrieved>;
   saveRounds?(tx: Tx, companyId: string, result: Retrieved, retrievedAt: Date): Promise<void>;
 }
 export const columns = { name: "name", city: "ort", legalForm: "rechtsform", sector: "sektor" } as const;

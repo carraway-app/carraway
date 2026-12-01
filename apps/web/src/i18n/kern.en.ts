@@ -6,6 +6,7 @@ export const kernEn: Kern = {
   marke: "Carraway",
   version: "Version 0.1 · sample data",
   uebersprungLink: "Skip to content",
+  rechtsverweise: { beschriftung: "Legal information", impressum: "Legal notice", datenschutz: "Privacy policy", nutzungsbedingungen: "Terms of use" },
   portalFehlt: "The investor portal is unavailable in this installation.",
   nav: {
     beschriftung: "Main navigation",

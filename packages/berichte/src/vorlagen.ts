@@ -56,9 +56,10 @@ const GRUNDLAGE = String.raw`
 
 #let beschriftung(x) = text(font: mono, size: 6.5pt, tracking: 0.12em, fill: grau, upper(x))
 
-#let abschnitt(titel) = {
+#let abschnitt(titel, ebene: none) = {
   v(1 * u)
-  text(font: anzeige, weight: 700, size: 13pt)[#titel]
+  let zeile = text(font: anzeige, weight: 700, size: 13pt)[#titel]
+  if ebene == none { zeile } else { heading(level: ebene, zeile) }
   v(0.5 * u)
 }
 
@@ -187,10 +188,13 @@ export const QUARTALSBERICHT = String.raw`
 `;
 
 export const FONDSBERICHT = String.raw`
+// Die Überschriften behalten die Abstände und Typografie der Vorlage.
+#show heading: it => it.body
+
 #v(6 * u)
 #beschriftung(data.t.fondsbericht.titel)
 #v(1 * u)
-#text(font: anzeige, weight: 700, size: 44pt, tracking: -0.02em)[#upper(data.fonds)]
+#heading(level: 1, text(font: anzeige, weight: 700, size: 44pt, tracking: -0.02em)[#upper(data.fonds)])
 #v(1 * u)
 #text(size: 13pt, fill: grau)[#data.untertitel]
 #v(4 * u)
@@ -206,24 +210,24 @@ export const FONDSBERICHT = String.raw`
 
 #let sektionen = (
   kennzahlen: () => [
-    #abschnitt(data.t.fondsbericht.kennzahlen)
+    #abschnitt(data.t.fondsbericht.kennzahlen, ebene: 2)
     #grid(columns: (1fr, 1fr, 1fr, 1fr), column-gutter: u, row-gutter: u, ..data.kacheln.map(k => kachel(k.label, k.wert, dunkel: k.dunkel)))
   ],
   portfolio: () => [
-    #abschnitt(data.t.fondsbericht.portfolio)
+    #abschnitt(data.t.fondsbericht.portfolio, ebene: 2)
     #tabelle2(data.portfolioKopf, data.portfolio, data.portfolioAusrichtung, data.portfolioBreiten)
     #v(0.5 * u)
     #for h in data.portfolioHinweise [#text(size: 7pt, fill: grau)[#h] #linebreak()]
   ],
   realisierungen: () => [
-    #abschnitt(data.t.fondsbericht.realisierungen)
+    #abschnitt(data.t.fondsbericht.realisierungen, ebene: 2)
     #if data.realisierungen.len() == 0 [#text(fill: grau)[#data.t.fondsbericht.keineRealisierungen]] else [
       #tabelle(data.realisierungenKopf, data.realisierungen, (left, left, right, right, right), (1fr, auto, auto, auto, auto))
     ]
   ],
   herkunft: () => [
     #pagebreak(weak: true)
-    #abschnitt(data.t.fondsbericht.herkunft)
+    #abschnitt(data.t.fondsbericht.herkunft, ebene: 2)
     #text(size: 8pt, fill: grau)[#data.t.fondsbericht.herkunftEinleitung]
     #v(1 * u)
     #herkunftsliste(data.herkunft)

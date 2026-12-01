@@ -2,7 +2,8 @@
 # Back up the tenant database and file storage with checksums and a retention policy.
 # Usage: sicherung.sh [--env-datei path] [--direkt]
 # BACKUP_DIR defaults to ./sicherungen. Use separate storage for backups.
-# BACKUP_RETENTION_DAYS defaults to 14. Set it to 0 to retain all backups.
+# BACKUP_RETENTION_DAYS defaults to 30. Set it to 0 to retain all backups.
+# Set BACKUP_AGE_RECIPIENT to the public age key. BACKUP_ENCRYPTION=off is for tests only.
 # In direct mode, set DATABASE_URL_BACKUP and STORAGE_DIR and install matching pg_dump.
 # Direct PostgreSQL URLs are passed via the environment and require Python 3.
 # The database snapshot precedes the file archive. Files are immutable, so the archive
@@ -24,8 +25,24 @@ while [[ $# -gt 0 ]]; do
 done
 
 ziel="${BACKUP_DIR:-${SICHERUNG_ZIEL:-./sicherungen}}"
-tage="${BACKUP_RETENTION_DAYS:-${SICHERUNG_AUFBEWAHREN_TAGE:-14}}"
+tage="${BACKUP_RETENTION_DAYS:-${SICHERUNG_AUFBEWAHREN_TAGE:-30}}"
 [[ "$tage" =~ ^[0-9]+$ ]] || { echo "SICHERUNG_AUFBEWAHREN_TAGE muss eine Zahl sein." >&2; exit 2; }
+
+endungen=""
+case "${BACKUP_ENCRYPTION:-on}" in
+  on)
+    : "${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT fehlt (öffentlicher age-Schlüssel)}"
+    command -v age >/dev/null || { echo "age fehlt auf dem Host." >&2; exit 2; }
+    age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" </dev/null >/dev/null
+    endungen=".age"
+    sichern() { age --encrypt --recipient "$BACKUP_AGE_RECIPIENT"; }
+    ;;
+  off)
+    echo "WARNUNG: Die Sicherung wird unverschlüsselt geschrieben (BACKUP_ENCRYPTION=off)." >&2
+    sichern() { cat; }
+    ;;
+  *) echo "BACKUP_ENCRYPTION muss on oder off sein." >&2; exit 2 ;;
+esac
 
 umask 077
 zeitstempel="$(date -u +%Y%m%d-%H%M%S)"
@@ -49,52 +66,66 @@ else
   export STORAGE_DIR="${STORAGE_DIR:-${SPEICHER_VERZEICHNIS:?set STORAGE_DIR}}"
   db="$("$verzeichnis/pg-client.py" DATABASE_URL_BACKUP psql -Atc 'select current_database()')"
   server_haupt="$("$verzeichnis/pg-client.py" DATABASE_URL_BACKUP psql -Atc 'show server_version_num' | cut -c1-2)"
-  client_haupt="$(pg_dump --version | sed -E 's/[^0-9]*([0-9]+).*/\1/')"
+  pg_dump_bin="${PG_DUMP:-pg_dump}"
+  client_haupt="$("$pg_dump_bin" --version | sed -E 's/[^0-9]*([0-9]+).*/\1/')"
   if (( client_haupt < server_haupt )); then
     echo "pg_dump ${client_haupt} ist älter als der Server ${server_haupt}: Sicherung abgebrochen (Client aktualisieren oder den Compose-Modus nutzen)." >&2
     exit 1
   fi
-  dump_befehl() { "$verzeichnis/pg-client.py" DATABASE_URL_BACKUP pg_dump -Fc --exclude-schema=pgboss; }
+  dump_befehl() { "$verzeichnis/pg-client.py" DATABASE_URL_BACKUP "$pg_dump_bin" -Fc --exclude-schema=pgboss; }
   speicher_befehl() { tar -czf - -C "$STORAGE_DIR" .; }
   server_info() { "$verzeichnis/pg-client.py" DATABASE_URL_BACKUP psql -Atc 'show server_version'; }
 fi
 
+[[ "$db" != */* && "$db" != *$'\n'* ]] || { echo "Datenbankname ist für das Sicherungsverzeichnis ungeeignet." >&2; exit 2; }
 name="carraway-${db}-${zeitstempel}"
 mkdir -p "$ziel"
-ablage="${ziel}/.${name}.unfertig"
+ablage="$(mktemp -d "${ziel}/.${name}.XXXXXXXX")"
 trap 'rm -rf "$ablage"' EXIT
-mkdir "$ablage"
+name="${name}-${ablage##*.}"
+dump="datenbank.dump${endungen}"
+archiv="speicher.tar.gz${endungen}"
 
 echo "Sicherung ${name}: Datenbank ..."
-dump_befehl > "${ablage}/datenbank.dump"
+start_datenbank="$(date -u +%Y%m%d-%H%M%S)"
+dump_befehl | sichern > "${ablage}/${dump}"
 zeit_datenbank="$(date -u +%Y%m%d-%H%M%S)"
 echo "Sicherung ${name}: Dateiablage ..."
-speicher_befehl > "${ablage}/speicher.tar.gz"
+speicher_befehl | sichern > "${ablage}/${archiv}"
 zeit_speicher="$(date -u +%Y%m%d-%H%M%S)"
-# Verify the dump and archive before publishing the backup.
-if [[ "$modus" == "compose" ]]; then
-  dc exec -T postgres pg_restore -l < "${ablage}/datenbank.dump" > /dev/null
-else
-  pg_restore -l "${ablage}/datenbank.dump" > /dev/null
+
+# The backup host has only the public key. Verify the encrypted archives during restore.
+if [[ -z "$endungen" ]]; then
+  if [[ "$modus" == "compose" ]]; then
+    dc exec -T postgres pg_restore -l < "${ablage}/${dump}" > /dev/null
+  else
+    "${PG_RESTORE:-pg_restore}" -l "${ablage}/${dump}" > /dev/null
+  fi
+  tar -tzf "${ablage}/${archiv}" > /dev/null
 fi
-tar -tzf "${ablage}/speicher.tar.gz" > /dev/null
 
 cat > "${ablage}/INFO.txt" <<EOF
 Mandant (Datenbank): ${db}
 Erstellt (UTC): ${zeitstempel}
+Datenbanksicherung begonnen (UTC): ${start_datenbank}
 Datenbank gezogen (UTC, Ende von pg_dump): ${zeit_datenbank}
 Dateiablage gezogen (UTC, Ende von tar): ${zeit_speicher}
 Reihenfolge: erst Datenbank, dann Dateiablage (siehe docs/operations/README.md)
 Postgres-Server: $(server_info)
 Modus: ${modus}
-Inhalt: datenbank.dump (pg_dump -Fc, Schemas public und drizzle), speicher.tar.gz (Dateiablage: Dokumente, Berichte, Berichtsfassungen, Mitteilungen, Belege, Buchungsexporte, Meldedateien)
+Inhalt: ${dump} (pg_dump -Fc, Schemas public und drizzle), ${archiv} (Dateiablage: Dokumente, Berichte, Berichtsfassungen, Mitteilungen, Belege, Buchungsexporte, Meldedateien)
 EOF
-(cd "$ablage" && if command -v sha256sum > /dev/null; then sha256sum datenbank.dump speicher.tar.gz INFO.txt; else shasum -a 256 datenbank.dump speicher.tar.gz INFO.txt; fi > SHA256SUMS)
+(cd "$ablage" && if command -v sha256sum > /dev/null; then sha256sum "$dump" "$archiv" INFO.txt; else shasum -a 256 "$dump" "$archiv" INFO.txt; fi > SHA256SUMS)
 
 mv "$ablage" "${ziel}/${name}"
 trap - EXIT
 echo "Sicherung fertig: ${ziel}/${name}"
 
-if (( tage > 0 )); then
-  find "$ziel" -maxdepth 1 -type d -name "carraway-${db}-*" -mtime "+${tage}" -print -exec rm -rf {} + | sed 's/^/gelöscht (Aufbewahrungsfrist): /'
+if (( 10#$tage > 0 )); then
+  # Treat wildcard characters in database names literally in the find pattern.
+  db_name_muster="${db//\\/\\\\}"
+  db_name_muster="${db_name_muster//\*/\\*}"
+  db_name_muster="${db_name_muster//\?/\\?}"
+  db_name_muster="${db_name_muster//\[/\\[}"
+  find "$ziel" -maxdepth 1 -type d -name "carraway-${db_name_muster}-*" -mtime "+${tage}" -print -exec rm -rf {} + | sed 's/^/gelöscht (Aufbewahrungsfrist): /'
 fi

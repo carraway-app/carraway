@@ -2,9 +2,10 @@
  * Hilfsmittel für die Probe von Sicherung und Wiederherstellung gegen einen laufenden Compose-Stack (Ablauf: docs/operations/README.md,
  * Abschnitt „Probe mit Docker Compose“). Der Stack muss Demo-Daten haben (`pnpm db:seed`) und darf nur erfundene Inhalte tragen.
  *
- *   tsx scripts/ops/compose-sicherung-probe.ts anlegen <Datenbankadresse> <Verzeichnis>
+ *   tsx scripts/ops/compose-sicherung-probe.ts anlegen <Datenbankadresse> <Verzeichnis> [Bericht.pdf]
  *       legt je Dateiart eine erfundene Datei samt Zeile an; die Dateien liegen danach im Verzeichnis und gehören in die Dateiablage
  *       (`tar -c -C <Verzeichnis> . | docker compose exec -T carraway tar -x -C /daten/speicher`)
+ *       Optional: ein PDF mit erfundenem Inhalt für die Prüfung der Textausgabe beim Ausstieg.
  *   tsx scripts/ops/compose-sicherung-probe.ts abbild <Datenbankadresse> <Datei.json>
  *       schreibt Zeilenzahl und Prüfsumme je Tabelle, Spaltenstand, Trigger und Migrationen
  *   tsx scripts/ops/compose-sicherung-probe.ts vergleichen <vorher.json> <nachher.json>
@@ -19,8 +20,8 @@ import { join } from "node:path";
 import pg from "pg";
 import { legeDateienAn, abbilden, type Abbild } from "./sicherungs-helfer";
 
-const [befehl, erstes, zweites] = process.argv.slice(2);
-const aufruf = "Aufruf: compose-sicherung-probe.ts anlegen <Datenbankadresse> <Verzeichnis> | abbild <Datenbankadresse> <Datei.json> | vergleichen <vorher.json> <nachher.json>";
+const [befehl, erstes, zweites, berichtPdf] = process.argv.slice(2);
+const aufruf = "Aufruf: compose-sicherung-probe.ts anlegen <Datenbankadresse> <Verzeichnis> [Bericht.pdf] | abbild <Datenbankadresse> <Datei.json> | vergleichen <vorher.json> <nachher.json>";
 if (!befehl || !erstes || !zweites) {
   console.error(aufruf);
   process.exit(2);
@@ -34,7 +35,7 @@ interface Gespeichert {
 }
 
 if (befehl === "anlegen") {
-  await legeDateienAn(erstes, zweites);
+  await legeDateienAn(erstes, zweites, berichtPdf ? await readFile(berichtPdf) : undefined);
   // Ein Dokument mit Datei (Schlüssel wie `dokumentSchluessel` der API); die Dateien der übrigen Arten legt `legeDateienAn` an.
   const bytes = Buffer.from("%PDF-1.4\n% Beispiel fuer die Probe mit Docker Compose\n%%EOF\n", "latin1");
   const hash = createHash("sha256").update(bytes).digest("hex");

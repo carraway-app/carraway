@@ -1,13 +1,18 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { alsRolle, BET_ID, DEAL_ID, FONDS_ID, ICH_ID, ZL_ID, dealDetailDaten, fehler, rendereApp, spieleApi, zinslaufDaten, zustimmung } from "../test/hilfen";
+import { alsRolle, BET_ID, DEAL_ID, FONDS_ID, ICH_ID, ZL_ID, dealDetailDaten, fehler, fondsDaten, rendereApp, spieleApi, zinslaufDaten, zustimmung } from "../test/hilfen";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
 
 const ICH = "/api/v1/me";
 const ANDERE = "88888888-8888-4888-8888-888888888888";
 const ICH_EIGENE = ICH_ID;
+const vieleFonds = Array.from({ length: 25 }, (_, i) => ({
+  ...fondsDaten.daten[0]!,
+  id: i === 0 ? FONDS_ID : `22222222-2222-4222-8222-2222222222${String(i).padStart(2, "0")}`,
+  name: `Beispielfonds ${i + 1}`,
+}));
 
 describe("Rechte in der Oberfläche", () => {
   it("blendet für Betrachter schreibende Aktionen aus und nennt den Grund", async () => {
@@ -129,6 +134,30 @@ describe("Beschluss und Übergang mit echten Personen", () => {
     expect(screen.getByText(de.rechte.vierAugenBeschluss)).toBeTruthy();
     await userEvent.setup().click(within(screen.getByRole("navigation", { name: "Hauptnavigation" })).getByRole("link", { name: /^Beschluss/ }));
     expect(await screen.findByRole("cell", { name: "Vera Beispiel" })).toBeTruthy();
+  });
+
+  it("findet beim Beschluss einen zulässigen Fonds außerhalb der ersten zehn Treffer", async () => {
+    const api = spieleApi({
+      [ICH]: alsRolle("freigeber", { rollen: vieleFonds.map(({ id }, i) => ({ fondsId: id, rolle: i === 1 ? "bearbeiter" : "freigeber" })) }),
+      "/api/v1/fonds": { koerper: { daten: vieleFonds } },
+      [`/api/v1/deals/${DEAL_ID}`]: { koerper: { ...dealDetailDaten, fondsId: null } },
+      [`POST /api/v1/deals/${DEAL_ID}/beschluesse`]: { status: 201, koerper: {} },
+    });
+    rendereApp(`/deals/${DEAL_ID}?tab=decision`);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Beschluss erfassen" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Beschluss erfassen" }));
+    await nutzer.type(dialog.getByLabelText("Gremium"), "Ausschuss");
+    const fonds = dialog.getByRole("combobox", { name: "Fonds des Beschlusses" });
+    await nutzer.click(fonds);
+    expect(within(dialog.getByRole("listbox")).getAllByRole("option")).toHaveLength(10);
+    expect(dialog.queryByRole("option", { name: "Beispielfonds 2" })).toBeNull();
+    await nutzer.clear(fonds);
+    expect((dialog.getByRole("button", { name: "Beschluss speichern" }) as HTMLButtonElement).disabled).toBe(true);
+    await nutzer.type(fonds, "25");
+    await nutzer.keyboard("{ArrowDown}{Enter}");
+    await nutzer.click(dialog.getByRole("button", { name: "Beschluss speichern" }));
+    expect(api.anfragen("POST", `/api/v1/deals/${DEAL_ID}/beschluesse`)[0]!.koerper).toMatchObject({ ergebnis: "zugestimmt", fondsId: vieleFonds[24]!.id });
   });
 
   it("belegt die Übernahme mit dem Fonds des Beschlusses vor und übersetzt die neuen Fehlercodes", async () => {

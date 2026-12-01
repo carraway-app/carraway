@@ -29,7 +29,7 @@ async function text(antwort: Response) {
 }
 
 async function bestaetigt(schluessel: string, wert: string, szenario: "ist" | "plan", zeitraum = Q3) {
-  const [d] = await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = ${schluessel}`);
+  const [d] = await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = ${schluessel} AND ${s.kennzahlDefinition.katalogVersion} = 1`);
   await db.insert(s.kennzahlWert).values({ beteiligungId: ID.eigen, definitionId: d!.id, ...zeitraum, szenario, wert, quelle: "intern", erfasstVon: "test", status: "bestaetigt", bestaetigtVon: "test", bestaetigtAm: new Date("2026-10-05T10:00:00Z") });
 }
 
@@ -80,7 +80,7 @@ describe("Quartalsbericht mit Kennzahlen des Unternehmens", () => {
   });
 
   it("Entwürfe, nicht bestätigte Werte und spätere Zeiträume als der Stichtag zählen nicht; ein Wissensstand davor ergibt keinen Wert", async () => {
-    const [d] = await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = 'umsatz'`);
+    const [d] = await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = 'umsatz' AND ${s.kennzahlDefinition.katalogVersion} = 1`);
     await db.insert(s.kennzahlWert).values({ beteiligungId: ID.eigen, definitionId: d!.id, ...Q3, szenario: "ist", wert: "999", quelle: "intern", erfasstVon: "test", status: "eingereicht" });
     await db.insert(s.kennzahlWert).values({ beteiligungId: ID.eigen, definitionId: d!.id, periodeBeginn: "2026-10-01", periodeEnde: "2026-12-31", szenario: "ist", wert: "888", quelle: "intern", erfasstVon: "test", status: "bestaetigt", bestaetigtVon: "test", bestaetigtAm: new Date("2026-10-06T10:00:00Z") });
     const { text: x } = await text(await bericht("de"));

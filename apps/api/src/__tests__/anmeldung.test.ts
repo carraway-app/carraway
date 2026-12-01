@@ -552,12 +552,20 @@ describe("Umgebung", () => {
       modules: [],
       setupOpen: expect.any(Boolean),
       pseudonymized: false,
+      legal: { imprintUrl: null, privacyUrl: null, termsUrl: null },
       // Anmeldeanbieter (Single Sign-On) bringt nur die Erweiterung mit (ee/api/src/__tests__/sso.test.ts).
       signIn: { twoFactorRequired: true, registrationOpen: false, providers: [], passwordResetAvailable: false, invitationMailAvailable: false },
     });
     for (const [umgebung, erwartet] of [["demo", "demo"], ["echt", "production"]] as const) {
       expect((await json(await erstelleTestApp(db, { umgebung }).request("/environment", { als: null }))).environment).toBe(erwartet);
     }
+  });
+
+  it("GET /environment nennt nur die drei Rechtsverweise, ohne Betreiberzeile", async () => {
+    const t = erstelleTestApp(db, { mailRechtliches: { impressum: "https://fonds.example.org/impressum", datenschutz: "https://fonds.example.org/datenschutz", nutzungsbedingungen: "https://fonds.example.org/bedingungen", zeile: "Beispiel GmbH" } });
+    const koerper = await json(await t.request("/environment", { als: null }));
+    expect(koerper.legal).toEqual({ imprintUrl: "https://fonds.example.org/impressum", privacyUrl: "https://fonds.example.org/datenschutz", termsUrl: "https://fonds.example.org/bedingungen" });
+    expect(JSON.stringify(koerper)).not.toContain("Beispiel GmbH");
   });
 
   it("GET /health bleibt ohne Anmeldung erreichbar", async () => {

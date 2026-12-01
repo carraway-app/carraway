@@ -62,6 +62,20 @@ export interface KursImportErgebnis {
 type ImportEingabe = FondsEingabe<(typeof api.api.v1)["exchange-rates"]["import"]["$post"]>["json"];
 const importiere = (json: ImportEingabe) => ausFonds(api.api.v1["exchange-rates"].import.$post, { json }) as unknown as Promise<KursImportErgebnis>;
 
+type EzbEingabe = FondsEingabe<(typeof api.api.v1)["exchange-rates"]["import"]["ecb"]["$post"]>["json"];
+const importiereEzb = (json: EzbEingabe) => ausFonds(api.api.v1["exchange-rates"].import.ecb.$post, { json }) as unknown as Promise<KursImportErgebnis>;
+
+/** Einstellung des automatischen Kursimports mit dem Ergebnis des letzten Laufs (`GET /exchange-rates/auto-import`). */
+export interface KursAbrufZustand {
+  aktiv: boolean;
+  letzterLaufAm: string | null;
+  letztesErgebnis: "ok" | "error" | null;
+  letzterFehler: string | null;
+  letzteNeue: number | null;
+  letzteAbweichende: number | null;
+}
+const ladeKursAbruf = async (): Promise<KursAbrufZustand> => (await ausFonds(api.api.v1["exchange-rates"]["auto-import"].$get)) as unknown as KursAbrufZustand;
+
 export const beteiligungWaehrungssicht = (id: string, q: SichtAbfrage) => queryOptions({ queryKey: [...wurzel, "beteiligung", id, bereinigt(q)], queryFn: () => ladeBeteiligungSicht(id, q) });
 export const fondsWaehrungssicht = (id: string, q: SichtAbfrage) => queryOptions({ queryKey: [...wurzel, "fonds", id, bereinigt(q)], queryFn: () => ladeFondsSicht(id, q) });
 export const kursWaehrungen = () => queryOptions({ queryKey: [...wurzel, "waehrungen"], queryFn: ladeWaehrungen, staleTime: 30_000 });
@@ -80,6 +94,21 @@ export const useKursImport = () =>
   useApiMutation({
     aufruf: (json: ImportEingabe) => importiere(json),
     invalidiert: (ergebnis) => (ergebnis.uebernommen ? alles : []),
+  });
+
+/** Historie der EZB-Referenzkurse abrufen (Vorschau oder Übernahme), derselbe Weg wie der Dateiimport. */
+export const useKursImportEzb = () =>
+  useApiMutation({
+    aufruf: (json: EzbEingabe) => importiereEzb(json),
+    invalidiert: (ergebnis) => (ergebnis.uebernommen ? alles : []),
+  });
+
+export const kursAbrufZustand = () => queryOptions({ queryKey: [...wurzel, "auto-import"], queryFn: ladeKursAbruf });
+
+export const useKursAbrufSetzen = () =>
+  useApiMutation({
+    aufruf: (aktiv: boolean) => ausFonds(api.api.v1["exchange-rates"]["auto-import"].$put, { json: { aktiv } }),
+    invalidiert: () => [wurzel],
   });
 
 export const useLokaleWaehrung = (beteiligungId: string) =>

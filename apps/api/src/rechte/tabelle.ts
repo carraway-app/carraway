@@ -486,6 +486,10 @@ const ROH: Regel[] = [
   regel("GET", "/exchange-rates/currencies", "betrachter"),
   global("POST", "/exchange-rates"),
   global("POST", "/exchange-rates/import"),
+  // Automatischer Kursimport: Einstellung und Abruf der Historie (ausgehender Netzverkehr) nur durch globale Verwalter; der geplante Lauf gehört dem Worker.
+  global("GET", "/exchange-rates/auto-import"),
+  global("PUT", "/exchange-rates/auto-import"),
+  global("POST", "/exchange-rates/import/ecb"),
   regel("GET", "/investments/:id/currency-view", "betrachter", [pfad("beteiligung")]),
   regel("PUT", "/investments/:id/currency", "bearbeiter", [pfad("beteiligung")]),
   regel("GET", "/funds/:id/currency-view", "betrachter", [pfad("fonds")]),

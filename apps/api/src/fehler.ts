@@ -462,6 +462,8 @@ export type Fehlercode =
   | "rate_exists"
   | "rate_not_found"
   | "rate_file_invalid"
+  | "rate_source_unavailable"
+  | "rate_source_invalid"
   | "currency_not_changeable"
   | "list_not_found"
   | "list_name_exists"

@@ -49,6 +49,21 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cw-primary); }
 .cw-feld__eingabe::placeholder { color: var(--cw-text-subtle); }
 .cw-feld__eingabe:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 1px; }
 .cw-feld__eingabe:disabled { color: var(--cw-text-disabled); cursor: not-allowed; }
+select.cw-auswahl {
+  --cw-auswahl-abstand: var(--cw-auswahl-innenabstand, var(--s-1h));
+  appearance: none;
+  padding-inline-end: calc(var(--cw-auswahl-abstand) + var(--s-1h) + var(--s-0));
+  /* tinte-600 hebt sich in beiden Farbschemata vom Feld ab. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m1 4 5 5 5-5' fill='none' stroke='%23717D77' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--cw-auswahl-abstand) center;
+  background-size: var(--s-1h);
+  text-overflow: ellipsis;
+}
+.cw-auswahl:dir(rtl) { background-position: left var(--cw-auswahl-abstand) center; }
+@media (forced-colors: active) {
+  select.cw-auswahl { appearance: auto; background-image: none; padding-inline-end: var(--cw-auswahl-abstand); }
+}
 .cw-feld__eingabe[type="file"] {
   min-width: 0;
   padding-inline: var(--s-0);

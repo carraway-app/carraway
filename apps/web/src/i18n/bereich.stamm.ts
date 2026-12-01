@@ -625,6 +625,7 @@ export const stammBereichDe = {
     gewaehlt: (name: string) => `Ausgewählt: ${name}`,
     keine: "Keine Treffer.",
     hinweis: "Mindestens zwei Zeichen eingeben.",
+    listeFiltern: "Tippen, um die Liste zu filtern.",
     waehlen: "Bitte eine Auswahl treffen.",
     anlegen: (eingabe: string) => `„${eingabe}“ anlegen`,
     trefferZu: (feld: string) => `Treffer für ${feld}`,

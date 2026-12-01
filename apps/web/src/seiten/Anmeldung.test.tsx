@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { authFehler, fehler, FONDS_ID, ichDaten, rendereApp, spieleApi, umgebungDaten } from "../test/hilfen";
+import { authFehler, fehler, FONDS_ID, ichDaten, rendereApp, spieleApi, umgebungAlsApi, umgebungDaten } from "../test/hilfen";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
 
@@ -194,6 +194,31 @@ describe("Anmeldung", () => {
     rendereApp("/sign-in");
     expect(await screen.findByText("Pseudonymisierte Kopie")).toBeTruthy();
     expect(screen.getByText("Demobestand")).toBeTruthy();
+  });
+
+  it("zeigt Impressum, Datenschutz und Nutzungsbedingungen als Fußzeile der Anmeldeseite und in der Seitenleiste, nur wenn hinterlegt", async () => {
+    const legal = { imprintUrl: "https://fonds.example.org/impressum", privacyUrl: "https://fonds.example.org/datenschutz", termsUrl: "https://fonds.example.org/bedingungen" };
+    const r = de.rechtsverweise;
+    spieleApi({ "/api/v1/environment": { koerper: { ...umgebungAlsApi(umgebungDaten), legal } }, "/api/v1/me": nichtAngemeldet });
+    const anmeldung = rendereApp("/sign-in");
+    const leiste = within(await screen.findByRole("navigation", { name: r.beschriftung }));
+    expect(leiste.getByRole("link", { name: r.impressum }).getAttribute("href")).toBe(legal.imprintUrl);
+    expect(leiste.getByRole("link", { name: r.datenschutz }).getAttribute("href")).toBe(legal.privacyUrl);
+    expect(leiste.getByRole("link", { name: r.nutzungsbedingungen }).getAttribute("href")).toBe(legal.termsUrl);
+    anmeldung.unmount();
+    spieleApi({ "/api/v1/environment": { koerper: { ...umgebungAlsApi(umgebungDaten), legal: { ...legal, termsUrl: null } } } });
+    rendereApp("/dealflow");
+    await screen.findByRole("heading", { name: /Dealflow/i });
+    const seitenleiste = within(await screen.findByRole("navigation", { name: r.beschriftung }));
+    expect(seitenleiste.getByRole("link", { name: r.impressum })).toBeTruthy();
+    expect(seitenleiste.queryByRole("link", { name: r.nutzungsbedingungen })).toBeNull();
+  });
+
+  it("ohne hinterlegte Verweise erscheint keine Fußzeile", async () => {
+    spieleApi({ "/api/v1/environment": { koerper: umgebungDaten }, "/api/v1/me": { status: 401, koerper: { error: { code: "not_authenticated", message: "x" } } } });
+    rendereApp("/sign-in");
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("navigation", { name: de.rechtsverweise.beschriftung })).toBeNull();
   });
 });
 

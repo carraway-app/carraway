@@ -222,7 +222,7 @@ export function Editor({ feld, wert, t, onFertig, beschriftung }: EditorProps) {
     return (
       <select
         ref={eingabe}
-        className="app-zelleneingabe"
+        className="app-zelleneingabe cw-auswahl"
         aria-label={beschriftung}
         value={typeof wert === "string" ? wert : ""}
         onChange={(e) => beende(e.target.value === "" ? null : e.target.value)}

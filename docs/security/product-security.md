@@ -1,0 +1,14 @@
+# Product security and support for the public core
+
+Assessment date 1 December 2026. The AGPL core and its container can be installed and updated independently. The operator controls the server, data and update schedule. The current assessment assumes the core is supplied by a natural person outside commercial activity for this product. Free and open-source software supplied under those conditions falls outside the CRA. Charging for the software, monetising associated data or making commercial support integral to supply requires a fresh assessment. The open-source software steward definition concerns a legal person providing sustained support for development of software intended for commercial activities. A licence alone does not determine the role. Obtain external legal review before relying on this assessment. [CRA, Articles 2, 3 and 24](https://eur-lex.europa.eu/eli/reg/2024/2847/oj)
+
+| Evidence | Status and source |
+|---|---|
+| Licence and distribution | Available in [LICENSE](../../LICENSE) and [release snapshots](https://github.com/carraway-app/carraway/releases). |
+| Component inventory and origin | Both architecture-specific SPDX files and provenance verified for [v0.9.0](https://github.com/carraway-app/carraway/releases/tag/v0.9.0). Check each later digest separately. |
+| Secure configuration and updates | [Operations guide](../operations/README.md) and [Compose configuration](../../deploy/docker-compose.yml). Back up before upgrading and check restored data. |
+| Vulnerability reporting and supported versions | The [security policy](../../SECURITY.md) describes the reporting channel and maintenance of the latest release. A dated support period and end-of-support table per version still require a decision. |
+| Scans, exceptions and remediation | Keep the scan run, affected release, digest, mitigation, owner and expiry with each release. Review dependencies and update affected images. |
+| Conformity documentation | Role and applicable obligations need external review. Risk assessment, support period, technical file and declaration remain open if a manufacturer role applies. |
+
+For a product subject to Article 14, record the time of awareness and immediately assess active exploitation or a severe product-security incident. Manufacturers report via the ENISA single reporting platform to the coordinator CSIRT and ENISA. Early warning is due within 24 hours, notification within 72 hours of awareness. For an exploited vulnerability the final report is due within 14 days after a corrective or mitigating measure is available. For a severe incident it is due within one month after the incident notification. Inform affected users about corrective actions as applicable. Article 14 applies from 11 September 2026. Most other obligations apply from 11 December 2027. [CRA, Articles 14, 16 and 71](https://eur-lex.europa.eu/eli/reg/2024/2847/oj)

@@ -18,7 +18,7 @@ export interface AuswahlProps extends SelectHTMLAttributes<HTMLSelectElement> {
 }
 
 /** Auswahlfeld im Aussehen von `Feld`; die Optionen kommen als `<option>` in die Kinder. */
-export function Auswahl({ label, hilfe, zusatz, fehler, kompakt, labelVersteckt, breit, id, className, children, ...rest }: AuswahlProps) {
+export function Auswahl({ label, hilfe, zusatz, fehler, kompakt, labelVersteckt, breit, id, className, children, multiple, size, ...rest }: AuswahlProps) {
   const erzeugt = useId();
   const feldId = id ?? erzeugt;
   const meldung = fehler ?? hilfe;
@@ -32,7 +32,7 @@ export function Auswahl({ label, hilfe, zusatz, fehler, kompakt, labelVersteckt,
   return (
     <div className={klassen("cw-feld", ungueltig && "cw-feld--fehler", kompakt && "cw-feld--kompakt", breit && "cw-feld--breit", className)}>
       {zusatz ? <div className="cw-feld__kopfzeile">{beschriftung}{zusatz}</div> : beschriftung}
-      <select {...OHNE_PASSWORTMANAGER} {...rest} id={feldId} className="cw-feld__eingabe" aria-invalid={ungueltig || undefined} aria-describedby={meldung ? meldungId : undefined}>
+      <select {...OHNE_PASSWORTMANAGER} {...rest} id={feldId} multiple={multiple} size={size} className={klassen("cw-feld__eingabe", !multiple && (size ?? 1) <= 1 && "cw-auswahl")} aria-invalid={ungueltig || undefined} aria-describedby={meldung ? meldungId : undefined}>
         {children}
       </select>
       {meldung ? (

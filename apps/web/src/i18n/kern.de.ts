@@ -10,6 +10,7 @@ export const kernDe = {
   marke: "Carraway",
   version: "Version 0.1 · Beispieldaten",
   uebersprungLink: "Zum Inhalt springen",
+  rechtsverweise: { beschriftung: "Rechtliches", impressum: "Impressum", datenschutz: "Datenschutz", nutzungsbedingungen: "Nutzungsbedingungen" },
   portalFehlt: "Das Investorenportal ist in dieser Installation nicht verfügbar.",
   nav: {
     beschriftung: "Hauptnavigation",

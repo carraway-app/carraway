@@ -186,7 +186,7 @@ describe("Gruppierung von Deals folgt der Sichtbarkeit", () => {
     expect(antwort.daten[0]).toMatchObject({ unternehmenEmail: "info@alpha.example", unternehmenTelefon: "+49 40 1", unternehmenWebsite: "https://alpha.example" });
     const felder = (await json(await t.request("/crm/objekte/deal/felder", { als: ADMIN }))).daten as { schluessel: string; schreibbar: boolean }[];
     expect(felder.find((f) => f.schluessel === "unternehmenEmail")!.schreibbar).toBe(false);
-    const schreiben = await t.request(`/crm/datensaetze/deal/${(await db.select().from(s.deal).limit(1))[0]!.id}`, { method: "PATCH", als: ADMIN, headers: { "content-type": "application/json" }, body: JSON.stringify({ system: { unternehmenEmail: "x@y.example" } }) });
+    const schreiben = await t.request(`/crm/datensaetze/deal/${(await db.select().from(s.deal).orderBy(s.deal.titel, s.deal.id).limit(1))[0]!.id}`, { method: "PATCH", als: ADMIN, headers: { "content-type": "application/json" }, body: JSON.stringify({ system: { unternehmenEmail: "x@y.example" } }) });
     expect(schreiben.status).toBe(400);
   });
 });

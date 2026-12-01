@@ -93,6 +93,21 @@ it.each([
   expect(within(abschnitt.getByRole("region", { name: tabellenName })).getByRole("table")).toBeTruthy();
 });
 
+it("schaltet den automatischen Kursimport per Haken ein und zeigt Ergebnis und Fehler des letzten Laufs", async () => {
+  const anfragen = verwaltungApi({
+    "/api/v1/exchange-rates": { koerper: { data: [] } },
+    "/api/v1/exchange-rates/auto-import": { koerper: { active: false, lastRunAt: "2026-11-02T16:20:00Z", lastResult: "error", lastError: "rate_source_unavailable", lastNewCount: 0, lastConflictCount: 0 } },
+    "PUT /api/v1/exchange-rates/auto-import": { koerper: { active: true, lastRunAt: null, lastResult: null, lastError: null, lastNewCount: null, lastConflictCount: null } },
+  });
+  rendereApp("/administration?tab=exchange-rates");
+  const abschnitt = within(await karteInnen("Wechselkurse"));
+  const haken = await abschnitt.findByRole("checkbox", { name: "Kurse automatisch importieren" });
+  expect((haken as HTMLInputElement).checked).toBe(false);
+  expect((await abschnitt.findByRole("status")).textContent).toContain("fehlgeschlagen");
+  await userEvent.setup().click(haken);
+  await waitFor(() => expect(anfragen.anfragen("PUT", "/api/v1/exchange-rates/auto-import")[0]?.koerper).toEqual({ aktiv: true }));
+});
+
 it("bearbeitet die CRM-Zuordnung über beschriftete Felder und eine gemeinsame Formulargruppe", async () => {
   const anfragen = verwaltungApi({
     "/api/v1/integrations": { koerper: { data: [], customFields: [], providers: ["attio", "affinity"], syncAvailable: false } },

@@ -167,6 +167,7 @@ export const EXPORT_TABELLEN: readonly Tabelle[] = [
   { name: "register_beobachtung", ordnung: ["organisation_id"] },
   { name: "register_meldung", ordnung: ["id"] },
   { name: "wechselkurs", ordnung: ["id"] },
+  { name: "kurs_import_einstellung", ordnung: ["id"] },
   { name: "szenario", ordnung: ["id"] },
   { name: "reserve", ordnung: ["id"] },
   // Manager-Profil und Dachfonds (Zielfondsbeteiligungen mit Bewegungen und Meldungen)

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Hinweis } from "@carraway/ui";
+import { Button, Hinweis } from "@carraway/ui";
 import { organisationDetail } from "../api/abfragen";
 import { useAbfragePerMail } from "../api/mail";
 import type { Link as AbfrageLink } from "../api/kennzahlen";
@@ -8,6 +8,7 @@ import { useT } from "../i18n";
 import { Seitenpanel } from "@carraway/ui";
 import { VersandVoraussetzung } from "./MailEinrichtungHinweis";
 import { FehlerHinweis } from "./FehlerHinweis";
+import { ListenAuswahl } from "./ListenAuswahl";
 
 /** Kontakte des Unternehmens mit Mailadresse (Empfänger des Links); zusammengeführte Personen liefert die API nicht. */
 function useKontakteMitMail(organisationId: string) {
@@ -24,14 +25,10 @@ export function EmpfaengerAuswahl({ organisationId, wert, onChange, pflicht = fa
   return (
     <>
       <VersandVoraussetzung />
-      <Auswahl label={pflicht ? a.empfaenger : a.perMail} value={wert} onChange={(e) => onChange(e.target.value)}>
-        {pflicht ? null : <option value="">{a.niemand}</option>}
-        {kontakte.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.vorname} {p.nachname} ({p.email})
-          </option>
-        ))}
-      </Auswahl>
+      <ListenAuswahl label={pflicht ? a.empfaenger : a.perMail} wert={wert} onWahl={onChange}
+        {...(!pflicht && { leeroption: a.niemand })}
+        eintraege={kontakte.map((p) => ({ id: p.id, label: `${p.vorname} ${p.nachname}`, info: p.email ?? undefined }))}
+      />
       {pflicht ? null : <p className="app-leer-text">{a.hilfe}</p>}
     </>
   );
@@ -43,8 +40,8 @@ export function PerMailDialog({ name, organisationId, abfrageId, onFertig, onSch
   const a = t.mail.abfrage;
   const senden = useAbfragePerMail();
   const { kontakte } = useKontakteMitMail(organisationId);
-  const [auswahl, setAuswahl] = useState("");
-  const personId = auswahl || kontakte[0]?.id || "";
+  const [auswahl, setAuswahl] = useState<string | null>(null);
+  const personId = auswahl ?? kontakte[0]?.id ?? "";
   return (
     <Seitenpanel titel={a.dialogTitel} onSchliessen={onSchliessen}>
       <h2 className="cw-t-untertitel">

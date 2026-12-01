@@ -348,6 +348,10 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-auth__anbieter-knopf { justify-content: center; }
 .app-auth__anbieter-symbol { flex: none; width: 18px; height: 18px; }
 .app-auth__fuss { font-size: var(--fs-klein); }
+.app-rechtsverweise { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); font-size: var(--fs-klein); color: var(--cw-text-muted); }
+.app-rechtsverweise a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.app-rechtsverweise--leiste { padding: var(--s-1) var(--s-1) 0; }
+.app-auth__rechtliches { display: flex; justify-content: center; }
 .app-schritte { display: flex; flex-direction: column; gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
 .app-schritte > li { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
 .app-schritte h2 { margin: 0; }
@@ -630,6 +634,10 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 
 /* Datenanbieter: Schriftgröße und Abstände der bisherigen Überschriften. */
 .app-datenanbieter__titel { font-size: 1.17em; margin-block: 1em; }
+.app-integrationsschluessel .cw-feld__kopfzeile { justify-content: flex-start; gap: var(--s-0); }
+.app-schluesselbeschreibung { display: grid; gap: var(--s-1); overflow-wrap: anywhere; }
+.app-schluesselbeschreibung dt { font-weight: 600; }
+.app-schluesselbeschreibung dd { margin: 0; }
 
 /* Einstellungen, Postfach: Postfach und Kalender als zwei Karten nebeneinander */
 .app-postfach-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--s-1h); align-items: start; }

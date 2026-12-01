@@ -40,8 +40,8 @@ Migration `0115` erhält die bestehenden SMTP-Werte und verschlüsselten Nachric
 
 | Component | Location | Included in the backup |
 |---|---|---|
-| Database (`public` and `drizzle` schemas) | Postgres | Yes, `datenbank.dump` |
-| File storage: documents, reports, per-investor report versions, notices, vouchers, posting exports, regulatory reporting files | Volume `speicher` (`/daten/speicher`) | Yes, `speicher.tar.gz` |
+| Database (`public` and `drizzle` schemas) | Postgres | Yes, `datenbank.dump.age` |
+| File storage: documents, reports, per-investor report versions, notices, vouchers, posting exports, regulatory reporting files | Volume `speicher` (`/daten/speicher`) | Yes, `speicher.tar.gz.age` |
 | Job queue (`pgboss`) | Postgres | No. Jobs are transient, and metric snapshots can be recalculated. |
 | `.env` with `SECRET_KEY`, `BETTER_AUTH_SECRET` and database passwords | Server | No. Store these separately from the backup. |
 | Proxy configuration and certificates | Server | No |
@@ -50,23 +50,34 @@ Without the matching `SECRET_KEY`, saved mailbox credentials and SMTP outbox con
 
 ## Backup
 
+Install [age](https://age-encryption.org/) 1.1 or later on the backup and restore hosts, including the host that runs Docker Compose. The scripts use the host tools `age` and `age-keygen`. On a trusted machine, generate an identity and derive its public recipient.
+
 ```bash
-BACKUP_DIR=/mnt/sicherung ./sicherung.sh
+umask 077
+age-keygen -o backup.agekey
+age-keygen -y backup.agekey
 ```
 
-The script dumps the database first (`pg_dump` in custom format, excluding `pgboss`), then archives file storage (`tar`). It checks both (`pg_restore -l`, `tar -t`) and adds `SHA256SUMS` and `INFO.txt`. The latter records the timestamps of both steps.
+Set `BACKUP_AGE_RECIPIENT` to the public `age1…` value in the environment of the backup job. Keep the private identity in two secure locations separate from the backup and the source server. **Losing the private identity makes all backups encrypted for that recipient unrecoverable.** Keep the matching `.env` values, including `SECRET_KEY`, any needed `SECRET_KEY_PREVIOUS`, `BETTER_AUTH_SECRET` and database passwords, in protected storage separate from the archives.
+
+```bash
+export BACKUP_AGE_RECIPIENT="<public age recipient>"
+BACKUP_DIR=/mnt/backup ./sicherung.sh
+```
+
+The script pipes the database dump and file archive through age before writing them. The dump uses the custom format and excludes the `pgboss` queue. `SHA256SUMS` covers the encrypted files and `INFO.txt`, which records the database and archive timestamps in plaintext. Missing or invalid recipients abort the backup. For local development or tests, setting `BACKUP_ENCRYPTION=off` writes plaintext and emits a warning.
 
 **Order and consistency.** Files are immutable and are written before their referring database rows. Every row in the dump therefore has its file in the later archive. The archive may contain extra files created between the two steps, which is harmless. Reversing the order could leave rows pointing to files missing from the archive. One exception occurs if the retention job removes an expired document file between the steps. The row in the dump still says deleted and the file is absent. The first retention run after restoration marks it permanently deleted, since its retention period had already elapsed.
 
-For scheduling, retention (`BACKUP_RETENTION_DAYS`, default 14) and storage location, see [Backup and restore](../../deploy/README.en.md#backup-and-restore). Keep backups on separate media at another location. Take an additional backup before each upgrade involving a migration.
+For scheduling, retention (`BACKUP_RETENTION_DAYS`, default 30) and storage location, see [Backup and restore](../../deploy/README.en.md#backup-and-restore). Keep backups on separate media at another location. Take an additional backup before each upgrade involving a migration.
 
 ## Restore
 
 ```bash
-./wiederherstellung.sh /mnt/sicherung/carraway-carraway-20261120-120000
+BACKUP_AGE_IDENTITY=/secure/backup.agekey ./wiederherstellung.sh /mnt/backup/BACKUP-DIRECTORY
 ```
 
-The script verifies checksums, stops `carraway` and `carraway-worker`, recreates the database with the same roles and privileges, restores the dump, empties file storage and restores the archive, then starts `carraway` and `carraway-worker`. It overwrites the current installation and prompts for confirmation. `--ja` skips the prompt. Startup migrations have no effect when the schema is already current.
+The script verifies checksums and reads both decrypted streams before changing the destination. It also reads older unencrypted backups and prints a warning. In Compose mode it stops `carraway` and `carraway-worker`, recreates the database with the same roles and privileges, restores the dump, empties file storage and restores the archive, then starts `carraway` and `carraway-worker`. It overwrites the current installation and prompts for confirmation. `--ja` skips the prompt. Startup migrations have no effect when the schema is already current.
 
 Then verify the following.
 
@@ -80,9 +91,13 @@ Then verify the following.
 
    The repository script is read-only and covers all file types. For Compose, set `SPEICHER_VERZEICHNIS` to the host's `speicher` volume mount point and `DATABASE_URL` to a read connection to the database.
 
-**Practise restoring** once a quarter and after major changes. Restore to an empty test stack with a separate `COMPOSE_PROJECT_NAME` and run all three checks. `pnpm ops:sicherung-test` also checks the procedure on every revision of `main` in CI. It dumps and restores to a fresh database, compares the row counts and checksums of all tables and verifies the SHA-256 of one file of **each** type after extraction. It also verifies that a corrupt file is detected. The test fails if a new file column lacks an entry in `scripts/ops/dateiablage.ts`.
+**Practise restoring** once a quarter and after major changes. Use the [drill protocols](recovery-drills.md) to record the recovery time and data-loss window. Restore to an empty test stack with a separate `COMPOSE_PROJECT_NAME` and run all three checks. `pnpm ops:sicherung-test` also checks the procedure on every revision of `main` in CI. It dumps and restores to a fresh database, compares the row counts and checksums of all tables and verifies the SHA-256 of one file of **each** type after extraction. It also verifies that a corrupt file is detected. The test fails if a new file column lacks an entry in `scripts/ops/dateiablage.ts`.
 
 ## Key rotation
+
+### Backup identity
+
+Generate a new identity, store both secure copies, and set its public recipient on the backup host. Make a new backup and verify a restore before relying on the new key. Record which identity protects each backup generation. Retain the previous identity until every backup that requires it has expired or been replaced by a verified copy encrypted for the new recipient.
 
 ### `SECRET_KEY` (stored credentials)
 
@@ -172,12 +187,12 @@ The check used a running stack with migrations, demo data and a fictional scanne
 
 ## Backup and restore verification with Docker Compose
 
-The following run exercised `sicherung.sh` and `wiederherstellung.sh` against a real Compose stack with a separate `COMPOSE_PROJECT_NAME`, separate volumes and fictional demo data. The run ended with `docker compose down -v`.
+The earlier run below used the legacy unencrypted format and exercised `sicherung.sh` and `wiederherstellung.sh` against a real Compose stack with a separate `COMPOSE_PROJECT_NAME`, separate volumes and fictional demo data. The run ended with `docker compose down -v`.
 
-1. Start the stack and load demo data (`pnpm db:seed` with the stack's `BETTER_AUTH_SECRET` so the demo accounts' second factors can be decrypted). Publish the test stack's database port locally only. Create a file of each type (`tsx scripts/ops/compose-sicherung-probe.ts anlegen <Adresse> <Verzeichnis>`, then copy to file storage with `tar`).
+1. Start the stack and load demo data (`pnpm db:seed` with the stack's `BETTER_AUTH_SECRET` so the demo accounts' second factors can be decrypted). Publish the test stack's database port locally only. Create a file of each type (`tsx scripts/ops/compose-sicherung-probe.ts anlegen <Adresse> <Verzeichnis>`, then copy to file storage with `tar`. On macOS, use `COPYFILE_DISABLE=1 tar -cf -` for the fixture stream).
 2. Stop `carraway` and `carraway-worker` because the worker recalculates metrics and changes tables. Capture the database state
    (`… compose-sicherung-probe.ts abbild <Adresse> vorher.json`, row count and checksum per table, columns, triggers and migrations) and list SHA-256 checksums for every stored file (`find /daten/speicher -type f | sort | xargs sha256sum` in the container).
-3. Run `./sicherung.sh`, then `docker compose down -v` (removes the database and file storage), `docker compose up -d` (empty stack) and `./wiederherstellung.sh <Sicherung> --ja`.
+3. Set `BACKUP_AGE_RECIPIENT` and run `./sicherung.sh`, then `docker compose down -v` (removes the database and file storage), `docker compose up -d` (empty stack) and `BACKUP_AGE_IDENTITY=/secure/backup.agekey ./wiederherstellung.sh <Sicherung> --ja`.
 4. Stop the services again, capture and compare the database state (`… compose-sicherung-probe.ts vergleichen vorher.json nachher.json`), compare the file list and run `pnpm ops:dateien-pruefen` against a copy of file storage. Restart `carraway` and `carraway-worker` and run `node scripts/ops/betrieb-status-pruefen.mjs --basis http://127.0.0.1:<Port>`.
 
 Results (Docker 29, arm64, Postgres 18):

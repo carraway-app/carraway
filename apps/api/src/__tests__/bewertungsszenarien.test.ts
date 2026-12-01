@@ -55,7 +55,7 @@ async function bestand(mitKennzahl = true) {
     { rundeId: runde!.id, vehikelId: await vehikelVon(db, ID.orgC), betrag: "1500000.00", anteile: "150000", rolle: "co", anteilsklasseId: KLASSE },
   ]);
   if (mitKennzahl) {
-    const [def] = await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = 'umsatz'`).limit(1);
+    const [def] = await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = 'umsatz' AND ${s.kennzahlDefinition.katalogVersion} = 1`);
     await db.insert(s.kennzahlWert).values({
       beteiligungId: ID.eigen,
       definitionId: def!.id,
@@ -313,7 +313,7 @@ describe("Bewertungsszenarien: Kennzahl in Fremdwährung und Exit-Wasserfall (Na
       expect(b.beteiligungen[0].erwartet).toBe(((691244.24 + 4838709.68) / 2).toFixed(2));
 
       // Ein Unternehmen ohne Positionen des Fonds in der Kapitaltabelle hat keinen Erlös aus dem Wasserfall.
-      const [def] = await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = 'umsatz'`).limit(1);
+      const [def] = await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = 'umsatz' AND ${s.kennzahlDefinition.katalogVersion} = 1`);
       await db.insert(s.kennzahlWert).values({ beteiligungId: ID.darlehen, definitionId: def!.id, periodeBeginn: "2026-07-01", periodeEnde: "2026-09-30", szenario: "ist", wert: "2000000.00", quelle: "intern", erfasstVon: "test", status: "bestaetigt", bestaetigtAm: new Date("2026-02-01T00:00:00Z") });
       const ohneTabelle = {
         beteiligungen: {

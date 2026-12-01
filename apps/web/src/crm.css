@@ -83,6 +83,7 @@ span.app-gitter__sortieren { cursor: default; }
 .app-zelle__name { font-weight: 600; }
 .app-zelleneingabe { width: 100%; height: calc(var(--zeile) - 6px); padding: 0 var(--s-1); border: 1px solid var(--cw-focus); border-radius: var(--r-s); background: var(--cw-field); color: var(--cw-text); font: inherit; }
 .app-zelleneingabe:focus-visible { outline: none; }
+.app-zelleneingabe.cw-auswahl { --cw-auswahl-innenabstand: var(--s-1); }
 .app-zellenmehrfach { position: absolute; left: 0; top: 100%; z-index: 5; display: flex; flex-direction: column; gap: var(--s-0); min-width: 200px; margin: 0; padding: var(--s-1); border: 1px solid var(--cw-line-strong); border-radius: var(--r-m); background: var(--cw-raised); }
 .app-zellenmehrfach label { display: flex; align-items: center; gap: var(--s-1); white-space: nowrap; }
 

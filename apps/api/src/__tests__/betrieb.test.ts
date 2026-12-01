@@ -1,9 +1,10 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { erstelleApp } from "../app";
+import { setzeRechtsverweiseEin } from "../rechtsverweise";
 import { leseBetriebszustand, richteHerzschlagEin, schreibeHerzschlag } from "../beobachtung/betrieb";
 import { Metriken } from "../beobachtung/metriken";
 import { erstelleLogger, fehlerFelder } from "../beobachtung/protokoll";
@@ -147,6 +148,42 @@ describe("Metriken", () => {
     expect(text).toMatch(/le="0.005"\} 1\n/);
     expect(text).toMatch(/le="0.25"\} 2\n/);
     expect(text).toMatch(/_sum\{[^}]*\} 0.204/);
+  });
+});
+
+describe("Rechtsverweise im ausgelieferten HTML", () => {
+  const SEITE = "<!doctype html><title>Carraway</title><body><div id=\"root\"></div></body>";
+  let verzeichnis: string;
+  beforeAll(async () => {
+    verzeichnis = await mkdtemp(join(tmpdir(), "carraway-web-"));
+    await writeFile(join(verzeichnis, "index.html"), SEITE);
+  });
+  afterAll(() => rm(verzeichnis, { recursive: true, force: true }));
+
+  it("ohne Einstellungen bleibt das HTML unverändert", async () => {
+    const antwort = await erstelleApp(db, { webVerzeichnis: verzeichnis, mailRechtliches: {} }).request("/sign-in");
+    expect(await antwort.text()).toBe(SEITE);
+  });
+
+  it("mit Einstellungen stehen die Verweise ohne Skript im HTML, maskiert; ETag und Länge gelten für den Inhalt", async () => {
+    const app = erstelleApp(db, { webVerzeichnis: verzeichnis, mailRechtliches: { impressum: "https://fonds.example.org/impressum?a=1&b=\"2\"", datenschutz: "https://fonds.example.org/datenschutz", nutzungsbedingungen: "https://fonds.example.org/bedingungen" } });
+    const antwort = await app.request("/sign-in");
+    const html = await antwort.text();
+    expect(html).toContain('<a href="https://fonds.example.org/impressum?a=1&amp;b=&quot;2&quot;" rel="noopener noreferrer">Impressum</a>');
+    expect(html).toContain(">Datenschutz</a>");
+    expect(html).toContain(">Nutzungsbedingungen</a>");
+    expect(html).not.toContain("<script");
+    expect(antwort.headers.get("Content-Length")).toBe(String(new TextEncoder().encode(html).length));
+    const etag = antwort.headers.get("ETag")!;
+    expect(etag).not.toBe((await erstelleApp(db, { webVerzeichnis: verzeichnis, mailRechtliches: {} }).request("/sign-in")).headers.get("ETag"));
+    expect((await app.request("/sign-in", { headers: { "If-None-Match": etag } })).status).toBe(304);
+    const anders = erstelleApp(db, { webVerzeichnis: verzeichnis, mailRechtliches: { impressum: "https://fonds.example.org/anderes-impressum" } });
+    expect((await anders.request("/sign-in", { headers: { "If-None-Match": etag } })).status).toBe(200);
+  });
+
+  it("die echte index.html der Oberfläche trägt das Wurzelelement, in das die Verweise gesetzt werden", async () => {
+    const echt = await readFile(join(__dirname, "../../../web/index.html"), "utf8");
+    expect(setzeRechtsverweiseEin(echt, { impressum: "https://fonds.example.org/impressum" })).toContain('<div id="root"><nav id="rechtsverweise"');
   });
 });
 

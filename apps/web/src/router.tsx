@@ -707,6 +707,13 @@ const datenuebernahmeLauf = createRoute({
   component: lazyRouteComponent(() => import("./seiten/ImportLauf"), "ImportLaufSeite"),
 });
 
+/** Hilfe zum Wiederöffnen der Einrichtungsliste (Rahmen der Anwendung, jede angemeldete Person). */
+const hilfeEinrichtungsliste = createRoute({
+  getParentRoute: () => wurzel,
+  path: "/help/setup-list",
+  component: lazyRouteComponent(() => import("./seiten/HilfeEinrichtungsliste"), "HilfeEinrichtungslisteSeite"),
+});
+
 const portalHinweis = createRoute({
   getParentRoute: () => wurzel,
   path: "/portal-notice",
@@ -804,7 +811,7 @@ const verwaltung = createRoute({
 
 const fondsKinder = [portfolio, kennzahlenabfragen, szenarien, reserven, fondsZinsenRoute, bewertungsrunde, zielfondsRoute];
 const unbekannt = createRoute({ getParentRoute: () => wurzel, path: "$", component: NichtGefunden });
-const wurzelKinder = [unbekannt, start, fondsVerwaltung, portfolioDashboardRoute, fondsRahmen.addChildren(fondsKinder), meldungen, meldelauf, journalRoute, dealflow, auswertung, deal, organisation, person, beteiligung, kapitalQuelle, dokumentRoute, kontakte, kontaktImport, kontaktVorschlaege, registerUebersicht, wiedervorlagen, beschlussvorlagen, berichte, vorlagen, bericht, zinslaeufe, zinslauf, belege, beleg, buchhaltung, datenuebernahme, datenuebernahmeLauf, portalHinweis, anmelden, einrichtung, passwortVergessen, passwortSetzen, passwortAendern, zweiFaktor, verwaltung, einstellungenPostfach, mailversand];
+const wurzelKinder = [unbekannt, start, fondsVerwaltung, portfolioDashboardRoute, fondsRahmen.addChildren(fondsKinder), meldungen, meldelauf, journalRoute, dealflow, auswertung, deal, organisation, person, beteiligung, kapitalQuelle, dokumentRoute, kontakte, kontaktImport, kontaktVorschlaege, registerUebersicht, wiedervorlagen, beschlussvorlagen, berichte, vorlagen, bericht, zinslaeufe, zinslauf, belege, beleg, buchhaltung, datenuebernahme, datenuebernahmeLauf, hilfeEinrichtungsliste, portalHinweis, anmelden, einrichtung, passwortVergessen, passwortSetzen, passwortAendern, zweiFaktor, verwaltung, einstellungenPostfach, mailversand];
 /** Der Baum des Kerns (Typ aller Adressen der Anwendung). */
 const kernBaum = () => wurzel.addChildren(wurzelKinder);
 

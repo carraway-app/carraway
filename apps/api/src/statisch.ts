@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { stat, readFile } from "node:fs/promises";
+import { setzeRechtsverweiseEin, type RechtsverweiseLeser } from "./rechtsverweise";
 import { extname, join, relative, resolve, sep } from "node:path";
 import type { MiddlewareHandler } from "hono";
 
@@ -47,7 +49,7 @@ async function dateiOderNull(pfad: string) {
   }
 }
 
-export function statischeDateien(verzeichnis: string, optionen: { hsts?: boolean } = {}): MiddlewareHandler {
+export function statischeDateien(verzeichnis: string, optionen: { hsts?: boolean; rechtsverweise?: RechtsverweiseLeser } = {}): MiddlewareHandler {
   const wurzel = resolve(verzeichnis);
   return async (c, next) => {
     if (c.req.method !== "GET" && c.req.method !== "HEAD") return next();
@@ -102,8 +104,19 @@ export function statischeDateien(verzeichnis: string, optionen: { hsts?: boolean
     if (optionen.hsts) kopf["Strict-Transport-Security"] = "max-age=31536000";
     c.set("routenEtikett", "statisch");
 
-    if (c.req.header("If-None-Match") === etag) return new Response(null, { status: 304, headers: kopf });
-    const koerper = c.req.method === "HEAD" ? null : new Uint8Array(await readFile(vollerPfad));
-    return new Response(koerper, { status: 200, headers: { ...kopf, "Content-Length": String(datei.size) } });
+    // Rechtsverweise stehen im ausgelieferten HTML; ETag und Länge gelten dann für den veränderten Inhalt, damit kein Zwischenspeicher alte Verweise hält.
+    let inhalt: Uint8Array<ArrayBuffer> | null = null;
+    if (istIndex && optionen.rechtsverweise) {
+      const original = await readFile(vollerPfad, "utf8");
+      const eingesetzt = setzeRechtsverweiseEin(original, await optionen.rechtsverweise().catch(() => ({})));
+      if (eingesetzt !== original) {
+        inhalt = new TextEncoder().encode(eingesetzt);
+        kopf.ETag = `W/"r-${createHash("sha256").update(inhalt).digest("hex").slice(0, 16)}"`;
+      }
+    }
+    if (c.req.header("If-None-Match") === kopf.ETag) return new Response(null, { status: 304, headers: kopf });
+    const laenge = inhalt ? inhalt.length : datei.size;
+    const koerper = c.req.method === "HEAD" ? null : (inhalt ?? new Uint8Array(await readFile(vollerPfad)));
+    return new Response(koerper, { status: 200, headers: { ...kopf, "Content-Length": String(laenge) } });
   };
 }

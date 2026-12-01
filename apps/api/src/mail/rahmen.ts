@@ -1,6 +1,6 @@
 /**
  * Bausteine des gemeinsamen Mailrahmens: Anzeigename, Verweise auf Impressum und Datenschutz, Farben.
- * Der Betreiber der Installation setzt `LEGAL_IMPRINT_URL`, `LEGAL_PRIVACY_URL` und optional `LEGAL_OPERATOR_LINE`; der Mandant trägt für seinen
+ * Der Betreiber der Installation setzt `LEGAL_IMPRINT_URL`, `LEGAL_PRIVACY_URL`, optional `LEGAL_TERMS_URL` und `LEGAL_OPERATOR_LINE`; der Mandant trägt für seinen
  * Kanal eigene Verweise ein. Es gibt keine eigenen Rechtstexte: Fehlt ein Verweis, entfällt die Zeile.
  */
 
@@ -10,6 +10,8 @@ export const STANDARD_ANZEIGENAME = "Carraway";
 export interface Rechtliches {
   impressum?: string;
   datenschutz?: string;
+  /** Optionaler Verweis auf Nutzungsbedingungen; nur für die Seiten der Anmeldung, nicht für die Mailfußzeile. */
+  nutzungsbedingungen?: string;
   /** Eine Zeile zum Betreiber (z. B. Name und Ort), reiner Text. */
   zeile?: string;
 }
@@ -54,7 +56,7 @@ export function ladeRechtliches(env: Umgebungsvariablen): Rechtliches {
   };
   const zeile = env.LEGAL_OPERATOR_LINE?.trim();
   if (zeile && !gueltigeRechtszeile(zeile)) throw new RechtlichesFehler("LEGAL_OPERATOR_LINE darf höchstens 200 Zeichen und keine Steuerzeichen enthalten.");
-  return { impressum: adresse("LEGAL_IMPRINT_URL"), datenschutz: adresse("LEGAL_PRIVACY_URL"), zeile: zeile || undefined };
+  return { impressum: adresse("LEGAL_IMPRINT_URL"), datenschutz: adresse("LEGAL_PRIVACY_URL"), nutzungsbedingungen: adresse("LEGAL_TERMS_URL"), zeile: zeile || undefined };
 }
 
 /** Farben der Mail (hell als sicherer Standard, dunkel über `prefers-color-scheme`); die Schaltfläche erfüllt WCAG AA (Test). */

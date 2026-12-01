@@ -157,7 +157,14 @@ function Inhalt({ stand, schmal, ansicht, setAnsicht, aktion, navigiere, href }:
               <Button groesse="s" variante="ruhig" disabled={aktion.isPending} onClick={() => { aktion.mutate("snooze"); setAnsicht(null); }}>{t.spaeter}</Button>
               <Button groesse="s" variante="ruhig" disabled={aktion.isPending} onClick={() => { aktion.mutate("close"); setAnsicht(null); }}>{t.schliessen}</Button>
             </div>
-            <p className="app-einrichtung__beschreibung">{t.schliessenHilfe}</p>
+            <p className="app-einrichtung__beschreibung">{t.schliessenHilfe}{" "}
+              <a href={href({ to: "/help/setup-list" })} onClick={(e: MouseEvent<HTMLAnchorElement>) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                setAnsicht(null);
+                navigiere({ to: "/help/setup-list" });
+              }}>{t.hilfeLink}</a>
+            </p>
           </>
         )}
       </Popover>

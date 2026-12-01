@@ -12,6 +12,22 @@ export const onboardingBereichEn: typeof onboardingBereichDe = {
     spaeter: "Remind me later",
     schliessen: "Close",
     schliessenHilfe: "You can open the list again from the account menu.",
+    hilfeLink: "Help for the setup list",
+    hilfe: {
+      titel: "Reopening the setup list",
+      einleitung: "The setup list appears at the bottom left of the sidebar and guides you through the most important first steps. It is visible to global administrators only and detects on its own what is already done.",
+      schritteTitel: "How to reopen the list",
+      schritte: [
+        "At the bottom left of the sidebar, open the account menu (your name or avatar).",
+        "Choose \u201cShow setup list\u201d.",
+        "The list appears in the sidebar again. Progress is kept because it is derived from your data.",
+      ],
+      hinweisTitel: "Good to know",
+      hinweise: [
+        "\u201cRemind me later\u201d hides the list for now, \u201cClose\u201d hides it for good. Both apply to your account only.",
+        "When everything is done, the sidebar shows \u201cSetup · complete\u201d. If the account menu has no such entry, the list is already visible or your account is not a global administrator.",
+      ],
+    },
     laden: "Loading setup …",
     fehler: "The setup status could not be loaded.",
     willkommen: {

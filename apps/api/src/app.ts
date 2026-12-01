@@ -80,6 +80,7 @@ import { Metriken, type Poolstand } from "./beobachtung/metriken";
 import { fehlerFelder, loggerAusUmgebung, type Logger } from "./beobachtung/protokoll";
 import { zugriffsbeobachtung } from "./beobachtung/zugriff";
 import { statischeDateien } from "./statisch";
+import { erstelleRechtsverweise } from "./rechtsverweise";
 import { mailRouten } from "./routen/mail";
 import { onboardingRouten } from "./routen/einrichtung";
 import { einstellungenRouten } from "./routen/einstellungen";
@@ -172,6 +173,7 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
   const konfig: Konfiguration = { ...ladeKonfiguration(), ...konfigOptionen };
   setzeStandardSicht(konfig.kapitalSicht);
   const anmeldeanbieter = anmeldeanbieterAus(erweiterungen, konfig);
+  const rechtsverweise = erstelleRechtsverweise(db, konfig.mailRechtliches, erweiterungen.flatMap((e) => (e.rechtsverweise ? [e.rechtsverweise] : [])));
   const nachAenderung = erweiterungen.flatMap((e) => (e.nachAnmeldedatenAenderung ? [e.nachAnmeldedatenAenderung({ db, konfig })] : []));
   const nachAnmeldedatenAenderung: NachAnmeldedatenAenderung = async (aenderung) => {
     for (const haken of nachAenderung) {
@@ -239,7 +241,7 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
         200,
       );
     })
-    .route("/", kontoRouten(konfig, db, Object.keys(anmeldeanbieter.socialProviders), [...new Set(erweiterungen.flatMap((e) => (e.modul ? [e.modul] : [])))]))
+    .route("/", kontoRouten(konfig, db, Object.keys(anmeldeanbieter.socialProviders), [...new Set(erweiterungen.flatMap((e) => (e.modul ? [e.modul] : [])))], rechtsverweise))
     .route("/account", kontoSicherheitRouten(db, auth, konfig, nachAnmeldedatenAenderung))
     .route("/auth", authRouten(auth, konfig))
     .route("/setup", einrichtungRouten(db, konfig))
@@ -352,6 +354,7 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
       "*",
       statischeDateien(konfig.webVerzeichnis, {
         hsts: konfig.appOrigins.every((o) => o.startsWith("https://")),
+        rechtsverweise,
       }),
     );
 

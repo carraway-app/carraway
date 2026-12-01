@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSprache } from "../i18n";
 import { api, auspacken, ladeMitSitzung } from "../api/client";
 import { FehlerHinweis } from "./FehlerHinweis";
+import { FehlendeSchluesselbeschreibung, Integrationsschluessel } from "./Integrationsschluessel";
+import { hatSchluesselbeschreibung, type BeschriebeneIntegration } from "../i18n/integrationsschluessel";
 import type { Mapping, Resource } from "@carraway/api/integrationen/provider";
 
 const endpoint = api.api.v1.integrations;
@@ -12,6 +14,7 @@ type Settings = Awaited<ReturnType<typeof load>>;
 const initial: Mapping = { deals: true, notes: true, lists: [], fields: [], stages: {} };
 const stages = ["inbound", "initial_meeting", "screening", "due_diligence", "investment_committee", "closing"] as const;
 const targets = { organization: ["name", "domain"], person: ["firstName", "lastName", "email", "organizationId"], deal: ["name", "organizationId", "stage"], note: ["name", "body"] };
+const anbieterName = (id: string) => id === "attio" ? "Attio" : id === "affinity" ? "Affinity" : id;
 const texts = {
   de: { title: "CRM-Anbindungen", provider: "Anbieter", token: "API-Schlüssel oder Zugriffstoken", mapping: "Feldzuordnung", defaults: "Name und Domain von Organisationen sowie Name und E-Mail von Personen werden automatisch zugeordnet.", lists: "Pipeline-Listen (IDs, durch Komma getrennt)", deals: "Deals übernehmen", notes: "Notizen übernehmen", source: "Quellattribut", target: "Zielfeld", add: "Feld zuordnen", stage: "Phasen zuordnen", originStage: "Phase im CRM", addStage: "Phase hinzufügen", remove: "Entfernen", save: "Verbindung speichern", preview: "Vorschau starten", apply: "Vorschau übernehmen", cancel: "Lauf abbrechen", sync: "Synchronisierung starten", stop: "Synchronisierung beenden", runs: "Läufe", sample: "Vorschau der ersten Datensätze", skipped: "Übersprungen", counts: "Gelesen / bereits vorhanden / verarbeitet", current: "Modus", import: "Einmaliger Import", syncMode: "Laufender Abgleich", date: "Beginn", status: "Status", empty: "Bisher keine Läufe.", resource: "Datensatzart", reading: "Wird gelesen", applying: "Wird übernommen", completed: "Abgeschlossen", cancelled: "Abgebrochen", failed: "Fehlgeschlagen", ready: "Zur Freigabe", organization: "Organisation", person: "Person", deal: "Deal", note: "Notiz" },
   en: { title: "CRM integrations", provider: "Provider", token: "API key or access token", mapping: "Field mapping", defaults: "Organization name and domain, and person name and email are mapped automatically.", lists: "Pipeline lists (comma-separated IDs)", deals: "Include deals", notes: "Include notes", source: "Source attribute", target: "Target field", add: "Map a field", stage: "Map stages", originStage: "CRM stage", addStage: "Add stage", remove: "Remove", save: "Save connection", preview: "Start preview", apply: "Approve preview", cancel: "Cancel run", sync: "Start synchronization", stop: "Stop synchronization", runs: "Runs", sample: "Preview of the first records", skipped: "Skipped", counts: "Read / already present / processed", current: "Mode", import: "One-time import", syncMode: "Continuous sync", date: "Started", status: "Status", empty: "No runs yet.", resource: "Record type", reading: "Reading", applying: "Applying", completed: "Completed", cancelled: "Cancelled", failed: "Failed", ready: "Awaiting approval", organization: "Organization", person: "Person", deal: "Deal", note: "Note" },
@@ -49,10 +52,10 @@ export default function CrmIntegrationen() {
   if (settings.error) return <FehlerHinweis fehler={settings.error} />;
   if (!settings.data) return <section aria-busy="true" />;
   const provider = choice || settings.data.providers[0];
-  return <div className="cw-formularstapel"><h2>{t.title}</h2><div className="cw-formularraster"><Auswahl label={t.provider} value={provider ?? ""} onChange={e => select(e.target.value)}>{settings.data.providers.map(id => <option key={id} value={id}>{id === "attio" ? "Attio" : id === "affinity" ? "Affinity" : id}</option>)}</Auswahl></div>
-    {provider && <Connection key={provider} provider={provider} settings={settings.data} />}</div>;
+  return <div className="cw-formularstapel"><h2>{t.title}</h2><div className="cw-formularraster"><Auswahl label={t.provider} value={provider ?? ""} onChange={e => select(e.target.value)}>{settings.data.providers.map(id => <option key={id} value={id}>{anbieterName(id)}</option>)}</Auswahl></div>
+    {provider && (hatSchluesselbeschreibung(provider) ? <Connection key={provider} provider={provider} settings={settings.data} /> : <FehlendeSchluesselbeschreibung />)}</div>;
 }
-function Connection({ provider, settings }: { provider: string; settings: Settings }) {
+function Connection({ provider, settings }: { provider: BeschriebeneIntegration; settings: Settings }) {
   const language = useSprache();
   const t = texts[language];
   const column = language === "de" ? 0 : 1;
@@ -70,6 +73,7 @@ function Connection({ provider, settings }: { provider: string; settings: Settin
   const active = latest && ["reading", "preview", "applying"].includes(latest.status);
   const sync = conn?.mode === "sync";
   const busy = action.isPending;
+  const gesperrt = !!active || busy || sync;
   function updateField(index: number, update: Partial<Mapping["fields"][number]>) {
     set({ ...mapping, fields: mapping.fields.map((f, i) => i === index ? { ...f, ...update } : f) });
   }
@@ -77,31 +81,33 @@ function Connection({ provider, settings }: { provider: string; settings: Settin
   return <>
     <p>{t.current} · {sync ? t.syncMode : t.import}</p>
     <form onSubmit={e => { e.preventDefault(); action.mutate({ path: provider, method: "PUT", body: { credential: credential || undefined, mapping: { ...mapping, lists: listText.split(",").map(s => s.trim()).filter(Boolean), stages: Object.fromEntries(stageRows) } } }); }}>
-      <Formulargruppe rahmen disabled={!!active || busy || sync}><legend>{t.mapping}</legend>
+      <Formulargruppe rahmen><legend>{t.mapping}</legend>
         <div className="cw-formularstapel">
           <div className="cw-formularzeile">
-            <Feld label={t.token} type="password" autoComplete="new-password" required={!conn} value={credential} onChange={e => token(e.target.value)} />
-            <Feld label={t.lists} value={listText} onChange={e => setLists(e.target.value)} />
+            <Integrationsschluessel anbieter={provider} name={anbieterName(provider)} label={t.token} disabled={gesperrt} required={!conn} value={credential} onChange={e => token(e.target.value)} />
+            <Feld label={t.lists} disabled={gesperrt} value={listText} onChange={e => setLists(e.target.value)} />
           </div>
-          <p>{t.defaults}</p>
-          <div className="cw-formularzeile">
-            <Kontrollfeld label={t.deals} checked={mapping.deals} onChange={e => set({ ...mapping, deals: e.target.checked })} />
-            <Kontrollfeld label={t.notes} checked={mapping.notes} onChange={e => set({ ...mapping, notes: e.target.checked })} />
-          </div>
-          {mapping.fields.map((f, i) => <div className="cw-formularzeile" key={i}>
-            <Auswahl label={t.resource} value={f.resource} onChange={e => { const resource = e.target.value as Resource; updateField(i, { resource, target: targets[resource][0]! }); }}>{Object.keys(targets).map(r => <option key={r} value={r}>{t[r as Resource]}</option>)}</Auswahl>
-            <Feld label={t.source} value={f.source} required onChange={e => updateField(i, { source: e.target.value })} />
-            <Auswahl label={t.target} value={f.target} onChange={e => updateField(i, { target: e.target.value })}>{targets[f.resource].map(k => <option key={k} value={k}>{fieldLabels[k]?.[column] ?? k}</option>)}{settings.customFields.filter(d => d.resource === f.resource).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</Auswahl>
-            <Button variante="sekundaer" onClick={() => set({ ...mapping, fields: mapping.fields.filter((_, idx) => i !== idx) })}>{t.remove}</Button>
-          </div>)}
-          <div className="cw-formularzeile"><Button variante="sekundaer" onClick={() => set({ ...mapping, fields: [...mapping.fields, { resource: "organization", source: "", target: "name" }] })}>{t.add}</Button></div>
-          <h3>{t.stage}</h3>{stageRows.map(([from, to], i) => <div className="cw-formularzeile" key={i}>
-            <Feld label={t.originStage} value={from} required onChange={e => setStages(stageRows.map((row, idx) => idx === i ? [e.target.value, to] : row))} />
-            <Auswahl label={t.target} value={to} onChange={e => setStages(stageRows.map((row, idx) => idx === i ? [from, e.target.value as typeof to] : row))}>{stages.map(s => <option key={s} value={s}>{fieldLabels[s]?.[column] ?? s}</option>)}</Auswahl>
-            <Button variante="sekundaer" onClick={() => setStages(stageRows.filter((_, idx) => idx !== i))}>{t.remove}</Button>
-          </div>)}
-          <div className="cw-formularzeile"><Button variante="sekundaer" onClick={() => setStages([...stageRows, ["", "inbound"]])}>{t.addStage}</Button></div>
-          <div className="cw-formularzeile"><Button type="submit">{t.save}</Button></div>
+          <Formulargruppe className="cw-formularstapel" disabled={gesperrt}>
+            <p>{t.defaults}</p>
+            <div className="cw-formularzeile">
+              <Kontrollfeld label={t.deals} checked={mapping.deals} onChange={e => set({ ...mapping, deals: e.target.checked })} />
+              <Kontrollfeld label={t.notes} checked={mapping.notes} onChange={e => set({ ...mapping, notes: e.target.checked })} />
+            </div>
+            {mapping.fields.map((f, i) => <div className="cw-formularzeile" key={i}>
+              <Auswahl label={t.resource} value={f.resource} onChange={e => { const resource = e.target.value as Resource; updateField(i, { resource, target: targets[resource][0]! }); }}>{Object.keys(targets).map(r => <option key={r} value={r}>{t[r as Resource]}</option>)}</Auswahl>
+              <Feld label={t.source} value={f.source} required onChange={e => updateField(i, { source: e.target.value })} />
+              <Auswahl label={t.target} value={f.target} onChange={e => updateField(i, { target: e.target.value })}>{targets[f.resource].map(k => <option key={k} value={k}>{fieldLabels[k]?.[column] ?? k}</option>)}{settings.customFields.filter(d => d.resource === f.resource).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</Auswahl>
+              <Button variante="sekundaer" onClick={() => set({ ...mapping, fields: mapping.fields.filter((_, idx) => i !== idx) })}>{t.remove}</Button>
+            </div>)}
+            <div className="cw-formularzeile"><Button variante="sekundaer" onClick={() => set({ ...mapping, fields: [...mapping.fields, { resource: "organization", source: "", target: "name" }] })}>{t.add}</Button></div>
+            <h3>{t.stage}</h3>{stageRows.map(([from, to], i) => <div className="cw-formularzeile" key={i}>
+              <Feld label={t.originStage} value={from} required onChange={e => setStages(stageRows.map((row, idx) => idx === i ? [e.target.value, to] : row))} />
+              <Auswahl label={t.target} value={to} onChange={e => setStages(stageRows.map((row, idx) => idx === i ? [from, e.target.value as typeof to] : row))}>{stages.map(s => <option key={s} value={s}>{fieldLabels[s]?.[column] ?? s}</option>)}</Auswahl>
+              <Button variante="sekundaer" onClick={() => setStages(stageRows.filter((_, idx) => idx !== i))}>{t.remove}</Button>
+            </div>)}
+            <div className="cw-formularzeile"><Button variante="sekundaer" onClick={() => setStages([...stageRows, ["", "inbound"]])}>{t.addStage}</Button></div>
+            <div className="cw-formularzeile"><Button type="submit">{t.save}</Button></div>
+          </Formulargruppe>
         </div>
       </Formulargruppe>
     </form>

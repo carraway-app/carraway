@@ -114,8 +114,10 @@ describe("Impressum und Datenschutz", () => {
   });
 
   it("die Umgebung liefert nur https-Adressen; alles andere verhindert den Start", () => {
-    expect(ladeRechtliches({})).toEqual({ impressum: undefined, datenschutz: undefined, zeile: undefined });
-    expect(ladeRechtliches({ LEGAL_IMPRINT_URL: " https://fonds.example.org/impressum ", LEGAL_OPERATOR_LINE: "Beispiel GmbH" })).toEqual({ impressum: "https://fonds.example.org/impressum", datenschutz: undefined, zeile: "Beispiel GmbH" });
+    expect(ladeRechtliches({})).toEqual({ impressum: undefined, datenschutz: undefined, nutzungsbedingungen: undefined, zeile: undefined });
+    expect(ladeRechtliches({ LEGAL_IMPRINT_URL: " https://fonds.example.org/impressum ", LEGAL_OPERATOR_LINE: "Beispiel GmbH" })).toEqual({ impressum: "https://fonds.example.org/impressum", datenschutz: undefined, nutzungsbedingungen: undefined, zeile: "Beispiel GmbH" });
+    expect(ladeRechtliches({ LEGAL_TERMS_URL: "https://fonds.example.org/bedingungen" }).nutzungsbedingungen).toBe("https://fonds.example.org/bedingungen");
+    expect(() => ladeRechtliches({ LEGAL_TERMS_URL: "http://fonds.example.org/bedingungen" })).toThrow(/LEGAL_TERMS_URL/);
     for (const schlecht of ["http://fonds.example.org/impressum", "javascript:alert(1)", "ftp://fonds.example.org/", "//fonds.example.org/x", "https://", "https://user:pw@fonds.example.org/", "fonds.example.org/impressum", 'https://fonds.example.org/"onmouseover="x', "https://fonds.example.org/a b", "data:text/html,x", `https://fonds.example.org/${"a".repeat(500)}`]) {
       expect(gueltigeHttpsAdresse(schlecht), schlecht).toBe(false);
       expect(() => ladeRechtliches({ LEGAL_PRIVACY_URL: schlecht }), schlecht).toThrow(/LEGAL_PRIVACY_URL/);

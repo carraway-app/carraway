@@ -84,7 +84,7 @@ App registrations at Microsoft and
 Google (`MAILBOX_*`, read-only), IMAP, key rotation and the privacy notes are described in `docs/security/mail-and-calendar.md`; all variables
 are explained in `.env.example`.
 
-Set `SMTP_FROM` to the sender email address. To show a display name alongside it, set `SMTP_FROM_NAME`; without a value the sender is called `Carraway`. `LEGAL_IMPRINT_URL` and `LEGAL_PRIVACY_URL` (https only) put links to your legal notice and privacy policy into the footer of operator emails, and `LEGAL_OPERATOR_LINE` adds an optional line about the operator. Missing entries are left out; both links are recommended for emails to third parties. Emails of the tenant channel carry only the links the tenant enters under Administration → Mail.
+Set `SMTP_FROM` to the sender email address. To show a display name alongside it, set `SMTP_FROM_NAME`; without a value the sender is called `Carraway`. `LEGAL_IMPRINT_URL` and `LEGAL_PRIVACY_URL` (https only) put links to your legal notice and privacy policy into the footer of operator emails, and `LEGAL_OPERATOR_LINE` adds an optional line about the operator. Missing entries are left out; both links are recommended for emails to third parties. The same links appear as a footer on the pages before sign-in (in the served HTML and in the interface) and in the sidebar of the application; `LEGAL_TERMS_URL` (https only) can additionally set a link to terms of use, which appears only there. Emails of the tenant channel carry only the links the tenant enters under Administration → Mail.
 The optional name takes up to 100 characters on one line. An empty value sends the address alone.
 After changing the Compose environment, recreate the API and worker with `docker compose up -d`.
 
@@ -226,18 +226,21 @@ against a newer database). Procedure and rollback rule: [docs/operations/README.
 ## Backup and restore
 
 ```bash
-BACKUP_DIR=/mnt/backup ./sicherung.sh                 # database + file storage, checksums, 14 days retention
-./wiederherstellung.sh /mnt/backup/carraway-carraway-20261120-120000
+export BACKUP_AGE_RECIPIENT="<public age recipient>"
+BACKUP_DIR=/mnt/backup ./sicherung.sh
+BACKUP_AGE_IDENTITY=/secure/backup.agekey ./wiederherstellung.sh /mnt/backup/BACKUP-DIRECTORY
 ```
 
-A backup consists of `datenbank.dump` (`pg_dump` custom format, schemas `public` and `drizzle`), `speicher.tar.gz` (all files of the
+A backup consists of `datenbank.dump.age` (`pg_dump` custom format, schemas `public` and `drizzle`), `speicher.tar.gz.age` (all files of the
 storage: documents, reports, per-investor report versions, notices, receipts, booking exports, reporting files), `SHA256SUMS` and
 `INFO.txt` (with the times of database and file storage; database first, then files). The queue (`pgboss`) is not included; it only holds transient jobs, KPI snapshots can be
 recomputed.
 
+- Install age 1.1 or later on the host. On a trusted machine, run `umask 077` and `age-keygen -o backup.agekey`. Use the public recipient printed by `age-keygen -y backup.agekey` as `BACKUP_AGE_RECIPIENT`. A missing recipient aborts the backup. For development or tests, `BACKUP_ENCRYPTION=off` writes plaintext and logs a warning.
+- Keep the private identity in two secure locations separate from the backup and source server. **Without it, decryption is impossible.** When rotating a key, keep each previous identity as long as backups that depend on it. Restoring legacy unencrypted backups emits a warning.
 - Store backups on another medium and in another place than the data (another server, object storage, tape). Schedule with `cron`
-  or a systemd timer, for example daily at 02:00: `0 2 * * * cd /opt/carraway/deploy && BACKUP_DIR=/mnt/backup ./sicherung.sh`.
-- `BACKUP_RETENTION_DAYS` (default 14) deletes older backups of this tenant; `0` never deletes.
+  or a systemd timer, for example daily at 02:00: `0 2 * * * cd /opt/carraway/deploy && BACKUP_AGE_RECIPIENT=age1… BACKUP_DIR=/mnt/backup ./sicherung.sh`.
+- `BACKUP_RETENTION_DAYS` (default 30) deletes older backups of this tenant; `0` never deletes.
 - Compose mode runs `pg_dump` inside the database container so client and server have the same version. Direct mode requires Python 3 and a PostgreSQL client (`--direkt`,
   own instance) aborts if the client is older than the server.
 - Restore stops `carraway` and `carraway-worker`, recreates the database with the same roles and privileges, loads dump and files, and starts
@@ -248,7 +251,7 @@ recomputed.
   file kind); it runs in CI for every state of `main`. After a real restore, `pnpm ops:dateien-pruefen` checks database and file
   storage against each other. Full runbook: [docs/operations/README.md](../docs/operations/README.md).
 
-Not part of the backup and managed separately: the `.env` file (secrets) and the proxy configuration. Without the
+Not part of the backup and managed separately: the `.env` file (secrets) and the proxy configuration. Store `SECRET_KEY`, `BETTER_AUTH_SECRET` and database passwords separately from the archives. Without the
 `BETTER_AUTH_SECRET` of the time of the backup, authenticator apps stay invalid (the TOTP secrets are encrypted with it);
 passwords themselves are hashed and stay valid.
 

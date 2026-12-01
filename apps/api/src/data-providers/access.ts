@@ -27,6 +27,7 @@ function safeError(error: unknown) {
 /** Reserve each outbound request under the connection lock, including searches, tests and pagination. */
 export async function callProvider<T>(db: Db, ring: Schluesselring | undefined, adapter: DataProvider,
   run: (request: ProviderRequest, connectionId: string) => Promise<T>, http?: AbrufOptionen) {
+  adapter.checkAllowed?.();
   if (!ring) throw new Fachfehler(409, "secret_missing", "Credential encryption is unavailable.");
   const [connection] = await db.select().from(connections).where(eq(connections.provider, adapter.id));
   if (!connection) throw missing();

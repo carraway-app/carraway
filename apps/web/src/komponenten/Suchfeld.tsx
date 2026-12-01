@@ -151,9 +151,9 @@ export function VerknuepfungsFeld({ label, wert, onWahl, ziel, art, fondsId, aus
   }
   const suchtext = wert ? "" : text.trim();
   const q = useEntprellt(suchtext, 200);
-  const abfrage = useQuery({ ...suchfeldTreffer(q, ziel, art, fondsId), enabled: q.length >= 2 });
+  const abfrage = useQuery({ ...suchfeldTreffer(q, ziel, art, fondsId), enabled: q.length >= 2 && q === suchtext });
   const treffer: SuchfeldTreffer[] =
-    q.length < 2 || !abfrage.data
+    q.length < 2 || q !== suchtext || !abfrage.data
       ? []
       : ziel === "organisation"
         ? abfrage.data.organisationen.map((o) => ({ id: o.id, label: o.name, info: [t.organisationArt[o.art], o.ort].filter(Boolean).join(" · ") }))

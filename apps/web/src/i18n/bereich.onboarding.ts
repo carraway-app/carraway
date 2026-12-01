@@ -11,6 +11,22 @@ export const onboardingBereichDe = {
     spaeter: "Später erinnern",
     schliessen: "Schließen",
     schliessenHilfe: "Die Liste bleibt über das Kontomenü wieder zu öffnen.",
+    hilfeLink: "Hilfe zur Einrichtungsliste",
+    hilfe: {
+      titel: "Einrichtungsliste wieder öffnen",
+      einleitung: "Die Einrichtungsliste erscheint unten links in der Seitenleiste und führt durch die wichtigsten ersten Schritte. Sie ist nur für globale Verwalter sichtbar und erkennt selbst, was schon erledigt ist.",
+      schritteTitel: "So öffnen Sie die Liste wieder",
+      schritte: [
+        "Öffnen Sie unten links in der Seitenleiste das Kontomenü (Ihr Name oder Avatar).",
+        "Wählen Sie „Einrichtungsliste anzeigen“.",
+        "Die Liste erscheint wieder in der Seitenleiste. Der Fortschritt bleibt erhalten, denn er wird aus Ihren Daten abgeleitet.",
+      ],
+      hinweisTitel: "Gut zu wissen",
+      hinweise: [
+        "„Später erinnern“ blendet die Liste vorübergehend aus, „Schließen“ dauerhaft. Beides gilt nur für Ihr Konto.",
+        "Ist alles erledigt, steht in der Seitenleiste „Einrichtung · abgeschlossen“. Fehlt der Eintrag im Kontomenü, ist die Liste bereits sichtbar oder Ihr Konto ist kein globaler Verwalter.",
+      ],
+    },
     laden: "Einrichtung wird geladen …",
     fehler: "Der Stand der Einrichtung konnte nicht geladen werden.",
     willkommen: {

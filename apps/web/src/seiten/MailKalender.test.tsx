@@ -585,6 +585,25 @@ describe("Verwaltung: Mailversand", () => {
     expect(api.anfragen("PUT", "/api/v1/mail/legal")[0]?.koerper).toEqual({ imprintUrl: "https://verwaltung.example.org/impressum", privacyUrl: "https://verwaltung.example.org/datenschutz", line: "Musterverwaltung" });
   });
 
+  it("nennt bei ungültigen Verweisen der Fußzeile die sichtbare Feldbezeichnung statt des Namens im Aufruf", async () => {
+    spieleApi({
+      "/api/v1/mail/status": { koerper: status() },
+      "/api/v1/mail/auftraege": { koerper: { daten: [] } },
+      "PUT /api/v1/mail/legal": { status: 400, koerper: { error: { code: "invalid_input", message: "The input is invalid.", fields: [
+        { field: "imprintUrl", code: "custom", message: "Invalid input" }, { field: "privacyUrl", code: "custom", message: "Invalid input" }, { field: "line", code: "custom", message: "Invalid input" },
+      ] } } },
+    });
+    rendereApp(MAIL);
+    const nutzer = userEvent.setup();
+    await nutzer.type(await screen.findByLabelText(de.mail.versand.rechtliches.impressum), "http://verwaltung.example.org/impressum");
+    await nutzer.click(screen.getByRole("button", { name: de.mail.versand.rechtliches.speichern }));
+    const r = de.mail.versand.rechtliches;
+    expect(await screen.findByText(r.fehlerFeld(r.impressum, r.fehlerAdresse))).toBeTruthy();
+    expect(screen.getByText(r.fehlerFeld(r.datenschutz, r.fehlerAdresse))).toBeTruthy();
+    expect(screen.getByText(r.fehlerFeld(r.zeile, r.fehlerZeile))).toBeTruthy();
+    for (const roh of ["imprintUrl", "privacyUrl"]) expect(document.body.textContent).not.toContain(roh);
+  });
+
   it("ohne Einrichtung steht der Hinweis da und es gibt keine Testmail", async () => {
     spieleApi({ "/api/v1/mail/status": { koerper: { konfiguriert: false, schluesselVorhanden: false, legal: { imprintUrl: "", privacyUrl: "", line: "" }, ausgangskorb: { wartend: 0, fehlgeschlagen: 0, gesendetLetzteStunde: 0 } } }, "/api/v1/mail/auftraege": { koerper: { daten: [] } } });
     rendereApp(MAIL);

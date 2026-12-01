@@ -184,7 +184,7 @@ describe("Werte: Entwurf, Änderung, Bestätigung und Verlauf", () => {
   });
 
   it("Wissensstand: mit `stand` zählen nur Bestätigungen bis dahin", async () => {
-    const [d] = await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = 'umsatz'`);
+    const [d] = await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = 'umsatz' AND ${s.kennzahlDefinition.katalogVersion} = 1`);
     const basis = { beteiligungId: ID.eigen, definitionId: d!.id, ...Q3, szenario: "ist" as const, quelle: "intern" as const, erfasstVon: "test", status: "bestaetigt" as const, bestaetigtVon: "test" };
     await db.insert(s.kennzahlWert).values({ ...basis, wert: "100", bestaetigtAm: new Date("2026-10-01T10:00:00Z") });
     await db.insert(s.kennzahlWert).values({ ...basis, wert: "120", bestaetigtAm: new Date("2026-11-01T10:00:00Z") });
@@ -199,7 +199,7 @@ describe("Werte: Entwurf, Änderung, Bestätigung und Verlauf", () => {
 
   it("gleicher Bestätigungszeitpunkt: die später angelegte Zeile gewinnt (feste Reihenfolge)", async () => {
     const zeit = new Date("2026-10-05T10:00:00.000Z");
-    const [d] = await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = 'umsatz'`);
+    const [d] = await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = 'umsatz' AND ${s.kennzahlDefinition.katalogVersion} = 1`);
     const basis = { beteiligungId: ID.eigen, definitionId: d!.id, ...Q3, szenario: "ist" as const, quelle: "intern" as const, erfasstVon: "test", status: "bestaetigt" as const, bestaetigtVon: "test", bestaetigtAm: zeit };
     await db.insert(s.kennzahlWert).values({ ...basis, wert: "1" });
     const [spaeter] = await db.insert(s.kennzahlWert).values({ ...basis, wert: "2" }).returning();
@@ -234,7 +234,7 @@ describe("Werte: Entwurf, Änderung, Bestätigung und Verlauf", () => {
   it("Zeiträume vor dem Beginn des Katalogs (2026-01-01) lassen sich erfassen: die erste Version gilt rückwärts; eine außer Kraft gesetzte Kennzahl bleibt für spätere Zeiträume unbekannt", async () => {
     const q4 = { periodeBeginn: "2025-10-01", periodeEnde: "2025-12-31" };
     const w = await bestaetigterWert(ID.eigen, "umsatz", "900.00", "ist", q4);
-    expect(w.definitionId).toBe((await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = 'umsatz'`))[0]!.id);
+    expect(w.definitionId).toBe((await db.select().from(s.kennzahlDefinition).where(sql`${s.kennzahlDefinition.schluessel} = 'umsatz' AND ${s.kennzahlDefinition.katalogVersion} = 1`))[0]!.id);
     const reihe = (await json(await get(`/beteiligungen/${ID.eigen}/kennzahlen?von=2025-01-01&bis=2025-12-31`, betrachter))).kennzahlen.find((x: { schluessel: string }) => x.schluessel === "umsatz");
     expect(reihe.punkte).toHaveLength(1);
     expect((await get(`/fonds/${ID.fonds}/kennzahlen/uebersicht?periode=2025-Q4`, betrachter)).status).toBe(200);

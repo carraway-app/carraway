@@ -66,6 +66,12 @@ jobs:
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
         run: docker build --platform linux/${{ matrix.arch }} --tag carraway:release-candidate .
 
+      - name: Install age for the encrypted restore check
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age
+
       - name: Install Chromium for release checks
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
         run: pnpm exec playwright-core install chromium --with-deps --only-shell --no-progress

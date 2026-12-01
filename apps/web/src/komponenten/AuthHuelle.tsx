@@ -1,6 +1,7 @@
 import { Outlet } from "@tanstack/react-router";
 import { Logo, Segment, type Sprache } from "@carraway/ui";
 import { useSetzeSprache, useSprache, useT } from "../i18n";
+import { Rechtsverweise } from "./Rechtsverweise";
 import { Umgebungsbanner } from "./Umgebungsbanner";
 
 /** Rahmen der Seiten vor der Anmeldung: Logo, Sprachschalter, eine Spalte. Kein Zugriff auf Fonds oder Daten. */
@@ -31,6 +32,7 @@ export function AuthHuelle() {
         <main id="inhalt" tabIndex={-1} className="app-auth__inhalt">
           <Outlet />
         </main>
+        <Rechtsverweise className="app-auth__rechtliches" />
       </div>
     </>
   );

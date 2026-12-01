@@ -50,7 +50,7 @@ beforeAll(async () => {
   // eine bestätigte Zuordnung (Bankumsatz zu Vorgang), damit die Tabelle im Export mit einer Zeile vorkommt
   await db.execute(sql`INSERT INTO vorgang_zuordnung (fonds_id, vorgang_id, quelle_art, quelle_schluessel, valuta, betrag, gruende, bestaetigt_von)
     SELECT b.fonds_id, v.id, 'bankumsatz', 'export-test-schluessel', '2026-01-15', 123.45, '["amount"]'::jsonb, 'test' FROM vorgang v JOIN beteiligung b ON b.id = v.beteiligung_id ORDER BY v.id LIMIT 1`);
-  const [company] = await db.select({ organizationId: organisation.id }).from(organisation).limit(1);
+  const [company] = await db.select({ organizationId: organisation.id }).from(organisation).orderBy(organisation.id).limit(1);
   const source = { ...company!, provider: "example", sourceUrl: "https://fixture.example/funding", retrievedAt: new Date() };
   await db.insert(providerSuggestion).values({ ...source, reference: "fixture", field: "sector", value: "Software" });
   await db.insert(externalFundingRound).values({ ...source, externalId: "fixture", roundType: "Seed", announcedOn: "2026-01-02", investors: [] });
@@ -258,7 +258,7 @@ describe("Vollexport", () => {
   it("der Abruf steht als `gelesen` im Änderungsprotokoll; nur globale Verwalter und nur Anmeldung dürfen", async () => {
     const n = ((await db.execute(sql`SELECT count(*)::int AS n FROM aenderung WHERE aktion = 'gelesen' AND tabelle = 'export'`)).rows[0] as { n: number }).n;
     expect(n).toBe(1);
-    const bearbeiter = person("export-bea", { rollen: { [((await db.execute(sql`SELECT id FROM fonds LIMIT 1`)).rows[0] as { id: string }).id]: "verwalter" } });
+    const bearbeiter = person("export-bea", { rollen: { [((await db.execute(sql`SELECT id FROM fonds ORDER BY id LIMIT 1`)).rows[0] as { id: string }).id]: "verwalter" } });
     expect((await t.request("/export", { als: bearbeiter })).status).toBe(403);
     expect((await t.request("/export", { als: null })).status).toBe(401);
     expect((await t.request("/export?format=tar", { als: ANNA })).status).toBe(400);

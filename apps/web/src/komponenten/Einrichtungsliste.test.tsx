@@ -150,6 +150,17 @@ describe("Einrichtungsliste", () => {
     expect(await screen.findByRole("button", { name: de.onboarding.ausloeserFertig })).toBeTruthy();
   });
 
+  it("verweist auf die Hilfe-Seite, die den Weg zum Wiederöffnen beschreibt", async () => {
+    api();
+    rendereApp("/contacts");
+    const nutzer = userEvent.setup();
+    await nutzer.click(await ausloeser(0));
+    await nutzer.click(await screen.findByRole("link", { name: de.onboarding.hilfeLink }));
+    expect(await screen.findByRole("heading", { level: 1, name: de.onboarding.hilfe.titel })).toBeTruthy();
+    expect(screen.getByText(de.onboarding.hilfe.schritte[1]!)).toBeTruthy();
+    expect(de.onboarding.hilfe.schritte[1]).toContain(de.konto.einrichtungAnzeigen);
+  });
+
   for (const sprache of ["de", "en"] as const) {
     it(`ist ohne axe-Verstöße und in der Sprache der Oberfläche (${sprache})`, async () => {
       localStorage.setItem("carraway.sprache", sprache);

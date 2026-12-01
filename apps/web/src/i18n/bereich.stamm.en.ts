@@ -626,6 +626,7 @@ export const stammBereichEn: typeof stammBereichDe = {
     gewaehlt: (name: string) => `Selected: ${name}`,
     keine: "No results.",
     hinweis: "Enter at least two characters.",
+    listeFiltern: "Type to filter the list.",
     waehlen: "Please make a selection.",
     anlegen: (eingabe: string) => `Create “${eingabe}”`,
     trefferZu: (feld: string) => `Results for ${feld}`,

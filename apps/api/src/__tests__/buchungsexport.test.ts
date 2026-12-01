@@ -169,9 +169,8 @@ describe("Export", () => {
     expect(antworten.map((a) => a.status).sort()).toEqual([201, 409]);
     expect(await db.select().from(s.buchungsexportPosition)).toHaveLength(2);
     // die Datenbank sperrt eine zweite aktive Markierung auch am Export vorbei
-    const [vorgang] = await db.select().from(s.buchungsexportPosition);
-    const [anderer] = await db.select().from(s.buchungsexport);
-    await expect(db.insert(s.buchungsexportPosition).values({ exportId: anderer!.id, vorgangId: vorgang!.vorgangId, belegfeld: "X", betrag: "1.00" })).rejects.toThrow();
+    const [position] = await db.select().from(s.buchungsexportPosition).orderBy(s.buchungsexportPosition.vorgangId, s.buchungsexportPosition.id).limit(1);
+    await expect(db.insert(s.buchungsexportPosition).values({ exportId: position!.exportId, vorgangId: position!.vorgangId, belegfeld: "X", betrag: "1.00" })).rejects.toThrow();
   });
 
   it("ausgewählte Vorgänge: Storno vertauscht das Soll-Haben-Kennzeichen, fehlende Kontenzuordnung und fremde Fonds werden abgelehnt", async () => {

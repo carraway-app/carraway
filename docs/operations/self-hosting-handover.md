@@ -1,6 +1,6 @@
 # Move an existing installation to the self-hosted core
 
-Use the standard backup to restore an existing installation into a separate deployment of the public core. Keep the full export ZIP as a portable copy of the data and the approved reports it contains. The ZIP has no restore procedure.
+Use the standard backup to restore an existing installation into a separate deployment of the public core. Keep the full export ZIP as a portable copy of the data and the approved reports it contains. The ZIP has no restore procedure. Record rehearsal results in the [hosting-exit protocol](recovery-drills.md#hosting-exit-protocol-template).
 
 ## Before the switch
 
@@ -12,9 +12,10 @@ Use the standard backup to restore an existing installation into a separate depl
 
 ## Export, restore and sign in
 
-1. In the source, as a global administrator, download the full export from **Administration → Export and API**. Check the ZIP and retain its `manifest.json`. Then run the backup on the source. It collects PostgreSQL and the file volume and adds checksums. Transfer the entire backup directory securely to the destination.
+1. In the source, as a global administrator, download the full export from **Administration → Export and API**. Check the ZIP and retain its `manifest.json`. Then run the backup on the source. It encrypts the PostgreSQL dump and file archive with age and adds checksums. Install age 1.1 or later on both hosts and configure the public recipient on the source. Keep the matching private identity in two separate secure locations. Transfer it to the authorized operator separately from the backup. Transfer the entire backup directory securely to the destination.
 
    ```bash
+   export BACKUP_AGE_RECIPIENT="<public age recipient>"
    BACKUP_DIR=/secure/backup ./sicherung.sh --env-datei /secure/source.env
    ```
 
@@ -22,7 +23,7 @@ Use the standard backup to restore an existing installation into a separate depl
 
    ```bash
    docker compose --env-file /secure/target.env up -d --wait postgres
-   ./wiederherstellung.sh /secure/backup/carraway-DATABASE-TIMESTAMP --env-datei /secure/target.env
+   BACKUP_AGE_IDENTITY=/secure/backup.agekey ./wiederherstellung.sh /secure/backup/BACKUP-DIRECTORY --env-datei /secure/target.env
    docker compose --env-file /secure/target.env ps -a
    ```
 

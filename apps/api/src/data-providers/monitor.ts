@@ -18,7 +18,7 @@ export async function refreshLinked(db: Db, ring: Schluesselring | undefined, pr
   if (!previous) return { status: "provider_not_found", entries: 0, events: 0 };
   const started = new Date();
   const { data, connectionId } = await callProvider(db, ring, provider, async (request, connectionId) =>
-    ({ data: await provider.retrieve(request, previous.company, previous.reference), connectionId }), http);
+    ({ data: await provider.retrieve(request, previous.company, previous.reference, db), connectionId }), http);
   return schreibe(db, "system", async (tx, audit) => {
     await activeCompany(tx, id, true);
     const [watch] = await tx.select().from(registerBeobachtung).where(eq(registerBeobachtung.organisationId, id)).for("update");

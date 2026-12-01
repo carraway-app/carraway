@@ -696,6 +696,7 @@ export const umgebungAlsApi = (u: typeof umgebungDaten) => ({
   pseudonymized: u.pseudonymisiert,
   setupOpen: u.einrichtungOffen,
   modules: [] as string[],
+  legal: { imprintUrl: null, privacyUrl: null, termsUrl: null } as { imprintUrl: string | null; privacyUrl: string | null; termsUrl: string | null },
   signIn: { twoFactorRequired: u.anmeldung.zweiFaktorPflicht, registrationOpen: u.anmeldung.registrierungOffen, providers: u.anmeldung.anbieter, invitationMailAvailable: u.anmeldung.einladungsmail, passwordResetAvailable: u.anmeldung.passwortZuruecksetzen },
 });
 

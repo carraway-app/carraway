@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import * as s from "@carraway/db";
 import { erstelleTestApp, legePersonAn, person } from "./hilfen-auth";
@@ -188,7 +188,7 @@ describe("Instrumentdaten und Instrumentfelder je Instrument", () => {
     const zweites = await json(await post(`/beteiligungen/${ID.darlehen}/instrumente`, { art: "venture_debt", bezeichnung: "Venture Debt 2026" }));
     // Ohne instrumentId: Hauptinstrument (das Darlehen); die Beteiligung spiegelt es.
     expect((await put(`/beteiligungen/${ID.darlehen}/instrumentfelder`, { werte: { [feld]: "3 Monate" } }, bearbeiter)).status).toBe(200);
-    const [haupt] = await db.select().from(s.instrument).where(eq(s.instrument.beteiligungId, ID.darlehen));
+    const [haupt] = await db.select().from(s.instrument).where(and(eq(s.instrument.beteiligungId, ID.darlehen), eq(s.instrument.art, "darlehen")));
     expect(haupt!.felder).toEqual({ [feld]: "3 Monate" });
     expect((await db.select().from(s.beteiligung).where(eq(s.beteiligung.id, ID.darlehen)))[0]!.instrumentFelder).toEqual({ [feld]: "3 Monate" });
     // Mit instrumentId: nur dieses Instrument; die Spiegelung bleibt beim Hauptinstrument.

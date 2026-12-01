@@ -6,6 +6,7 @@ import { rechneUndSpeichere, stichtageZumNeuRechnen, wirdGespeichert } from "./k
 import { schreibe } from "./schreiben";
 import { lese } from "./zeitlimit";
 import { REGISTER_PRUEFUNG } from "./register/beobachtung";
+import { KURSABRUF } from "./waehrung/kursabruf";
 import { WARTESCHLANGE, WEBHOOK_ZUSTELLUNG } from "./webhooks/zustellung";
 import type { ApiErweiterung } from "./erweiterung";
 
@@ -36,6 +37,8 @@ export async function starteJobs(url: string, logger: Logger = loggerAusUmgebung
   await boss.createQueue(NEUBERECHNUNG, { policy: "short", retryLimit: 3, retryDelay: 5 });
   // Registerbeobachtung (Etappe 18): geplant nur, wenn der Worker einen Plan und einen Anbieter hat.
   await boss.createQueue(REGISTER_PRUEFUNG, { retryLimit: 0, expireInSeconds: 1800 });
+  // Automatischer Kursimport: geplant vom Worker (`worker-start.ts`), der Lauf tut nur etwas, wenn der Haken in der Verwaltung gesetzt ist. Bei Fehlern zwei Wiederholungen im Abstand von 30 Minuten.
+  await boss.createQueue(KURSABRUF, { retryLimit: 2, retryDelay: 1800, expireInSeconds: 900 });
   // Webhooks (#154): eine Zustellung je Job, Wiederholung mit wachsender Wartezeit (`webhooks/zustellung.ts`).
   await boss.createQueue(WEBHOOK_ZUSTELLUNG, { ...WARTESCHLANGE });
   // Warteschlangen der Erweiterungen (z. B. die KI-Auslesung).

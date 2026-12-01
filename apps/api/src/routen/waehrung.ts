@@ -3,17 +3,18 @@ import { fondsAnApi } from "../fonds-vertrag";
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { beteiligung, fonds, wechselkurs, type Db } from "@carraway/db";
+import { beteiligung, fonds, kursImportEinstellung, wechselkurs, type Db } from "@carraway/db";
 import { Decimal } from "@carraway/rechenkern";
 import { Fachfehler, fehlerAntwort } from "../fehler";
 import { idParam, schreibe, textEingabe } from "../schreiben";
 import { lese } from "../zeitlimit";
-import { leseKursdatei } from "../waehrung/kursdatei";
+import { importiereKursdatei } from "../waehrung/kursimport";
+import { holeEzbKurse } from "../waehrung/ezb-abruf";
+import { ladeKursAbrufStatus } from "../waehrung/kursabruf";
 import { ladeBeteiligungSicht, ladeFondsSicht } from "../waehrung/sicht";
-import { feldArray } from "../crm/felder";
 
 /**
- * Währungen (Etappe 21): Kurstabelle (nur anhängend, Korrektur als neuer Eintrag), Kursimport aus einer Datei (kein Abruf aus dem Netz), lokale Währung einer
+ * Währungen (Etappe 21): Kurstabelle (nur anhängend, Korrektur als neuer Eintrag), Kursimport aus einer Datei, optionaler Abruf der EZB-Referenzkurse (Knopf und geplanter Lauf), lokale Währung einer
  * Beteiligung und die Währungssicht auf Beteiligung und Fonds. Regeln und Rechenwege: `docs/currency.md`, Rechenkern `waehrung.ts`.
  */
 
@@ -56,8 +57,20 @@ const importEingabe = z.object({
   ab: z.iso.date().optional(),
 });
 
+const ezbImportEingabe = z.object({
+  /** Nur lesen und prüfen (Standard); erst mit `false` wird übernommen. */
+  vorschau: z.boolean().default(true),
+  /** Nur diese Währungen übernehmen; ohne Angabe alle. */
+  waehrungen: z.array(code).max(60).optional(),
+  /** Nur Tage ab diesem Datum übernehmen. */
+  ab: z.iso.date().optional(),
+});
+
+const autoImportEingabe = z.object({ aktiv: z.boolean() });
+/** Alle Zeilen mit Einstellung des automatischen Kursimports gehören zu dieser einen Zeile. */
+const EINSTELLUNG_ID = "00000000-0000-0000-0000-000000000001";
+
 const sichtAbfrage = z.object({ stichtag: z.iso.date().optional(), stand: stand.optional(), vergleich: code.optional() });
-const MAX_NEUE_KURSE = 100_000;
 
 /** Mount unter `/exchange-rates`. */
 export function wechselkursRouten(db: Db) {
@@ -118,61 +131,32 @@ export function wechselkursRouten(db: Db) {
      */
     .post("/import", pruefeFonds("json", importEingabe), async (c) => {
       const e = c.req.valid("json");
-      const gelesen = leseKursdatei(e.inhalt);
-      if (gelesen.eintraege.length === 0 && gelesen.fehler.length > 0) {
-        throw new Fachfehler(400, "rate_file_invalid", "The rate file cannot be read.", { dateifehler: gelesen.fehler.slice(0, 20) });
-      }
-      const waehle = new Set(e.waehrungen ?? []);
-      const kandidaten = gelesen.eintraege.filter((x) => (e.ab ? x.datum >= e.ab : true) && (waehle.size === 0 || waehle.has(x.quote) || waehle.has(x.basis)));
-      const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
-        const vorhanden = new Map<string, string>();
-        if (kandidaten.length > 0) {
-          const tage = kandidaten.map((x) => x.datum).sort();
-          const { rows } = await tx.execute<{ datum: string; basis: string; quote: string; kurs: string }>(sql`
-            SELECT DISTINCT ON (datum, basis, quote) datum::text AS datum, basis, quote, kurs::text AS kurs FROM wechselkurs
-            WHERE datum >= ${tage[0]!}::date AND datum <= ${tage[tage.length - 1]!}::date AND basis = ANY(${feldArray([...new Set(kandidaten.map((x) => x.basis))], "text")})
-            ORDER BY datum, basis, quote, erfasst_am DESC, id DESC`);
-          for (const r of rows) vorhanden.set(`${r.datum}|${r.basis}|${r.quote}`, r.kurs);
-        }
-        const neu: typeof kandidaten = [];
-        const abweichend: { datum: string; basis: string; quote: string; kurs: string; vorhanden: string }[] = [];
-        let unveraendert = 0;
-        for (const k of kandidaten) {
-          const v = vorhanden.get(`${k.datum}|${k.basis}|${k.quote}`);
-          if (v === undefined) neu.push(k);
-          else if (new Decimal(v).equals(k.kurs)) unveraendert++;
-          else abweichend.push({ datum: k.datum, basis: k.basis, quote: k.quote, kurs: k.kurs, vorhanden: new Decimal(v).toFixed() });
-        }
-        if (neu.length > MAX_NEUE_KURSE) {
-          throw new Fachfehler(400, "rate_file_invalid", `The file contains more than ${MAX_NEUE_KURSE} new rates; narrow it down by currencies and start date.`, { neu: neu.length });
-        }
-        if (!e.vorschau && neu.length > 0) {
-          for (let i = 0; i < neu.length; i += 1000) {
-            const block = neu.slice(i, i + 1000);
-            const zeilen = await tx.insert(wechselkurs).values(block.map((k) => ({ datum: k.datum, basis: k.basis, quote: k.quote, kurs: k.kurs, quelle: "import" as const, quelleDatei: e.dateiname, erfasstVon: protokoll.akteur }))).returning({ id: wechselkurs.id });
-            await protokoll.mehrere(zeilen.map((z, j) => ({ aktion: "importieren", tabelle: "wechselkurs", datensatzId: z.id, nachher: { ...block[j], quelleDatei: e.dateiname } })));
-          }
-        }
-        return { neu: neu.length, unveraendert, abweichend, beispiele: neu.slice(0, 5) };
+      const ergebnis = await importiereKursdatei(db, c, e);
+      return c.json(fondsAnApi(ergebnis), e.vorschau ? 200 : 201);
+    })
+    /**
+     * Kurshistorie der EZB-Referenzkurse abrufen und über denselben Weg wie eine Datei einlesen (Vorschau oder Übernahme, optional nach Währungen und Beginn
+     * eingeschränkt). Das ist ausgehender Netzverkehr; Fehler der Quelle kommen als 502 `rate_source_unavailable` oder `rate_source_invalid`.
+     */
+    .post("/import/ecb", pruefeFonds("json", ezbImportEingabe), async (c) => {
+      const e = c.req.valid("json");
+      const abruf = await holeEzbKurse("historie");
+      const ergebnis = await importiereKursdatei(db, c, { inhalt: abruf.inhalt, dateiname: abruf.dateiname, vorschau: e.vorschau, waehrungen: e.waehrungen, ab: e.ab });
+      return c.json(fondsAnApi(ergebnis), e.vorschau ? 200 : 201);
+    })
+    /** Einstellung des automatischen Kursimports mit dem Ergebnis des letzten Laufs (nur globale Verwalter). */
+    .get("/auto-import", async (c) => c.json(fondsAnApi(await lese(db, (tx) => ladeKursAbrufStatus(tx))), 200))
+    /** Haken „Kurse automatisch importieren“ setzen oder entfernen. Standard ist aus; ohne Haken ruft der Worker nichts ab. */
+    .put("/auto-import", pruefeFonds("json", autoImportEingabe), async (c) => {
+      const { aktiv } = c.req.valid("json");
+      await schreibe(db, c, async (tx, protokoll) => {
+        const vorher = await ladeKursAbrufStatus(tx);
+        if (vorher.aktiv === aktiv) return;
+        const werte = { aktiv, geaendertAm: new Date() };
+        await tx.insert(kursImportEinstellung).values({ id: 1, ...werte }).onConflictDoUpdate({ target: kursImportEinstellung.id, set: werte });
+        await protokoll("aendern", "kurs_import_einstellung", EINSTELLUNG_ID, { aktiv: vorher.aktiv }, { aktiv });
       });
-      return c.json(
-        fondsAnApi({
-          dateiname: e.dateiname,
-          format: gelesen.format,
-          zeilen: gelesen.zeilen,
-          gelesen: gelesen.eintraege.length,
-          ausgewaehlt: kandidaten.length,
-          neu: ergebnis.neu,
-          unveraendert: ergebnis.unveraendert,
-          abweichend: ergebnis.abweichend.slice(0, 50),
-          abweichendAnzahl: ergebnis.abweichend.length,
-          dateifehler: gelesen.fehler.slice(0, 50),
-          fehlerAnzahl: gelesen.fehler.length,
-          beispiele: ergebnis.beispiele,
-          uebernommen: !e.vorschau,
-        }),
-        e.vorschau ? 200 : 201,
-      );
+      return c.json(fondsAnApi(await lese(db, (tx) => ladeKursAbrufStatus(tx))), 200);
     });
 }
 

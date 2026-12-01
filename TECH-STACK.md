@@ -113,3 +113,7 @@ Rust would measurably reduce server resource use but users would see little impr
 2. One database per installation (proposed) or one schema per installation. Finalise with the hosting model.
 3. AGPL or FSL licensing affects dependency selection. Check compatibility for every library.
 4. AI features use only EU providers and can be disabled per installation. Define the architecture with the first AI feature.
+
+## Optional AI services in managed hosting
+
+The operator selects permitted provider and region pairs. EU endpoints for Mistral, Munito and selected Amazon Bedrock regions form the initial list. The direct OpenAI, Anthropic and Firecrawl endpoints require explicit approval for processing at the provider location. The public core runs independently of these services.

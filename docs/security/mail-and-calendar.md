@@ -19,7 +19,8 @@ Deployment settings configure operator SMTP. A tenant administrator can configur
 | `SMTP_BENUTZER`, `SMTP_PASSWORT` or `SMTP_PASSWORT_DATEI` | Server credentials. Use an environment value, mounted secret or encrypted operator setting. API responses and logs omit the password. |
 | `SMTP_ABSENDER` (`SMTP_FROM` in Compose) | Sender email address. Required with `SMTP_HOST`. |
 | `SMTP_FROM_NAME` | Optional sender display name, up to 100 characters. Line breaks and control characters are rejected. Leave empty to use "Carraway". |
-| `LEGAL_IMPRINT_URL`, `LEGAL_PRIVACY_URL` | Optional absolute `https` links shown in the footer of operator emails. Anything else is rejected at startup. Empty entries are left out. |
+| `LEGAL_IMPRINT_URL`, `LEGAL_PRIVACY_URL` | Optional absolute `https` links shown in the footer of operator emails and on the pages before sign-in. Anything else is rejected at startup. Empty entries are left out. |
+| `LEGAL_TERMS_URL` | Optional absolute `https` link to terms of use, shown on the pages before sign-in and in the sidebar only (not in emails). |
 | `LEGAL_OPERATOR_LINE` | Optional footer line about the operator, up to 200 characters, no control characters. |
 | `MAIL_LIMIT_PRO_STUNDE` | Maximum attempts per channel per hour (default 200). Excess jobs stay pending until later. |
 | `GEHEIMNIS_SCHLUESSEL` | Required for every message carrying a one-time link and for mailbox connections. See [Credentials and keys](#credentials-and-keys). |
