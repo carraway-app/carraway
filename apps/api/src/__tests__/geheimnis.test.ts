@@ -27,6 +27,15 @@ describe("AES-256-GCM", () => {
     expect(() => ring.entschluessele("kein-gueltiger-wert", "x")).toThrow(GeheimnisFehler);
   });
 
+  it("weist einen verkürzten GCM-Tag als TEXT_UNGUELTIG zurück", () => {
+    const ring = new Schluesselring(neu());
+    const teile = ring.verschluessele("wert", "aad").split(".");
+    const tag = Buffer.from(teile[3]!, "base64url");
+    expect(tag).toHaveLength(16);
+    teile[3] = tag.subarray(0, 12).toString("base64url");
+    expect(() => ring.entschluessele(teile.join("."), "aad")).toThrow(expect.objectContaining({ code: "TEXT_UNGUELTIG" }));
+  });
+
   it("Schlüsselwechsel: alte Werte bleiben mit dem alten Schlüssel lesbar, `brauchtRotation` meldet sie, ohne den alten Schlüssel scheitert es", () => {
     const alt = neu();
     const neuerSchluessel = neu();

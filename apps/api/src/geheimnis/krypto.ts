@@ -22,6 +22,7 @@ export class GeheimnisFehler extends Error {
 }
 
 const FORMAT = "f1";
+const GCM_TAG_LAENGE = 16;
 
 /** Öffentlicher Schlüssel nur für lokale Entwicklung und Tests; nie in Produktion oder im Echtbestand. */
 export const ENTWICKLUNGSSCHLUESSEL = createHash("sha256").update("carraway-nur-lokale-entwicklung-geheimnis-schluessel").digest("base64");
@@ -61,9 +62,11 @@ export class Schluesselring {
     const schluessel = this.#alle.get(teile[1]!);
     if (!schluessel) throw new GeheimnisFehler("SCHLUESSEL_UNBEKANNT", "Der Schlüssel zu diesem Wert fehlt (GEHEIMNIS_SCHLUESSEL_ALT).");
     try {
-      const d = createDecipheriv("aes-256-gcm", schluessel, Buffer.from(teile[2]!, "base64url"));
+      const tag = Buffer.from(teile[3]!, "base64url");
+      if (tag.length !== GCM_TAG_LAENGE) throw new Error("Ungültige GCM-Tag-Länge.");
+      const d = createDecipheriv("aes-256-gcm", schluessel, Buffer.from(teile[2]!, "base64url"), { authTagLength: GCM_TAG_LAENGE });
       d.setAAD(Buffer.from(aad, "utf8"));
-      d.setAuthTag(Buffer.from(teile[3]!, "base64url"));
+      d.setAuthTag(tag);
       return Buffer.concat([d.update(Buffer.from(teile[4]!, "base64url")), d.final()]).toString("utf8");
     } catch {
       throw new GeheimnisFehler("TEXT_UNGUELTIG", "Verschlüsselter Wert lässt sich nicht entschlüsseln (verändert oder anderer Datensatz).");

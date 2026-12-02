@@ -26,7 +26,7 @@
     "@carraway/db": "workspace:*",
     "@carraway/import": "workspace:*",
     "@carraway/rechenkern": "workspace:*",
-    "@hono/node-server": "^1.19.0",
+    "@hono/node-server": "^2.1.11",
     "@hono/zod-validator": "^0.7.0",
     "@myriaddreamin/typst-ts-node-compiler": "0.7.0",
     "@napi-rs/canvas": "0.1.100",
@@ -41,7 +41,7 @@
     "pg-boss": "12.38.0",
     "tesseract.js": "7.0.0",
     "unpdf": "2.1.0",
-    "ws": "8.22.2",
+    "ws": "8.23.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
