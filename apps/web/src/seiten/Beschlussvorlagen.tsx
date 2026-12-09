@@ -76,7 +76,7 @@ function BeschlussvorlagenInhalt({ aktuell, fonds }: { aktuell: { id: string; na
 
   const spalten: TabelleSpalte<Beschlussvorlage>[] = [
     { schluessel: "name", kopf: v.spalten.name, zelle: (x) => x.name },
-    { schluessel: "text", kopf: v.spalten.text, umbruch: true, zelle: (x) => <span className="app-mehrzeilig">{x.text}</span> },
+    { schluessel: "text", kopf: v.spalten.text, umbruch: "vorschau", zelle: (x) => <span className="app-mehrzeilig">{x.text}</span> },
     { schluessel: "aktualisiert", kopf: v.spalten.aktualisiert, zelle: (x) => formatDatum(x.aktualisiertAm, sprache) },
     {
       schluessel: "aktion",

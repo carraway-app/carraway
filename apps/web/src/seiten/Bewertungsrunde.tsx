@@ -8,6 +8,7 @@ import { heuteIso } from "../api/datum";
 import { useBewertungAendern, useRundeAktion, useRundeAnlegen } from "../api/mutationen";
 import { Seitenpanel } from "@carraway/ui";
 import { betragFuerFeld, betragOderNichts, textOderNull, useFormular } from "../komponenten/formular";
+import { Bewertungspruefung } from "../komponenten/Bewertungspruefung";
 import { BetragFeld } from "../komponenten/BetragFeld";
 import { betragRegel, datumRegel, pflichtRegel } from "../lib/feldpruefung";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
@@ -42,6 +43,7 @@ export function BewertungsrundeSeite() {
   const [vorschlag, setVorschlag] = useState<Vorschlag>("fortschreiben");
   const { werte: rundenwerte, feld: rundenfeld, pruefeAlle: rundePruefen } = useFormular({ datum: stichtag ?? heuteIso() }, { datum: datumRegel({ pflicht: true }) });
   const datum = rundenwerte.datum;
+  const [historie, setHistorie] = useState<RundeZeile | null>(null);
   const [meldung, setMeldung] = useState<string | null>(null);
 
   const offene = (runden ?? []).filter((x) => x.status === "entwurf");
@@ -65,6 +67,8 @@ export function BewertungsrundeSeite() {
     { schluessel: "vorschlag", kopf: r.fruehereSpalten.vorschlag, zelle: (x) => aufzaehlung(r.vorschlaege, x.vorschlag) },
     { schluessel: "status", kopf: r.fruehereSpalten.status, zelle: (x) => <Status variante={STATUS[x.status] ?? "entwurf"}>{aufzaehlung(r.status, x.status)}</Status> },
     { schluessel: "erstelltVon", kopf: r.fruehereSpalten.erstelltVon, zelle: (x) => r.erstelltVon(person(x.erstelltVon) ?? "", formatZeitpunkt(x.erstelltAm, sprache)) },
+    { schluessel: "pruefung", kopf: r.pruefungen, zelle: (x) =>
+      /-(06-30|12-31)$/.test(x.stichtag) ? <Button variante="sekundaer" onClick={() => setHistorie(x)}>{r.pruefungOeffnen}</Button> : null },
   ];
 
   return (
@@ -131,8 +135,20 @@ export function BewertungsrundeSeite() {
           <Tabelle dicht beschriftung={r.fruehereTabelle} spalten={fruehereSpalten} zeilen={fruehere} zeilenSchluessel={(x) => x.id} />
         </section>
       ) : null}
+      {historie ? <RundenpruefungHistorie runde={historie} onSchliessen={() => setHistorie(null)} /> : null}
     </div>
   );
+}
+
+function RundenpruefungHistorie({ runde, onSchliessen }: { runde: RundeZeile; onSchliessen: () => void }) {
+  const t = useT();
+  const sprache = useSprache();
+  const { data, error, isPending } = useQuery(rundeDetail(runde.id));
+  return <Seitenpanel titel={t.runde.offeneRunde(formatDatum(runde.stichtag, sprache))} onSchliessen={onSchliessen}>
+    <FehlerHinweis fehler={error} />
+    {isPending ? <Skelettzeilen anzahl={3} /> : null}
+    {data?.pruefung ? <Bewertungspruefung pruefung={data.pruefung} rundeId={runde.id} stichtag={runde.stichtag} darfBearbeiten={false} /> : null}
+  </Seitenpanel>;
 }
 
 function OffeneRunde({ runde, fondsId, onMeldung }: { runde: RundeZeile; fondsId: string; onMeldung: (text: string | null) => void }) {
@@ -142,7 +158,7 @@ function OffeneRunde({ runde, fondsId, onMeldung }: { runde: RundeZeile; fondsId
   const { ich, darf } = useRechte();
   const { data, error, isPending } = useQuery(rundeDetail(runde.id));
   const aktion = useRundeAktion();
-  const person = useNamen([runde.erstelltVon]);
+  const person = useNamen([runde.erstelltVon, ...(data?.bewertungen ?? []).flatMap((x) => (x.freigaben ?? []).map((f) => f.von))]);
   const [aendern, setAendern] = useState<Entwurf | null>(null);
   const darfFreigeben = darf("freigeber", fondsId, "portfolio");
   const darfAendern = darf("bearbeiter", fondsId, "portfolio");
@@ -164,8 +180,14 @@ function OffeneRunde({ runde, fondsId, onMeldung }: { runde: RundeZeile; fondsId
     },
     { schluessel: "wert", kopf: r.spalten.wert, zahl: true, zelle: (x) => formatBetrag(x.wert, sprache) },
     { schluessel: "methode", kopf: r.spalten.methode, zelle: (x) => aufzaehlung(t.bewertungMethode, x.methode) },
-    { schluessel: "begruendung", kopf: r.spalten.begruendung, umbruch: true, zelle: (x) => (x.begruendung ? <Markdown text={x.begruendung} /> : t.gemeinsam.keinWert) },
-    { schluessel: "status", kopf: t.bewertungen.spalten.status, zelle: (x) => <Status variante={x.status === "freigegeben" ? "freigegeben" : x.status === "verworfen" ? "fehlt" : "pruefung"}>{aufzaehlung(t.bewertungen.status, x.status)}</Status> },
+    { schluessel: "begruendung", kopf: r.spalten.begruendung, umbruch: "vorschau", zelle: (x) => (x.begruendung ? <Markdown text={x.begruendung} /> : t.gemeinsam.keinWert) },
+    { schluessel: "status", kopf: t.bewertungen.spalten.status, zelle: (x) => <>
+      <Status variante={x.status === "freigegeben" ? "freigegeben" : x.status === "verworfen" ? "fehlt" : "pruefung"}>{aufzaehlung(t.bewertungen.status, x.status)}</Status>
+      {x.freigaben?.length || (x.status === "entwurf" && x.bewertungsfreigaben === 2) ? <div>
+        <span>{t.bewertungen.freigabestand(x.freigaben?.length ?? 0, x.status === "entwurf" ? x.bewertungsfreigaben : x.freigaben.length)}</span>
+        <ul className="app-liste-klein">{(x.freigaben ?? []).map((f) => <li key={f.von}>{t.bewertungen.freigegebenVon(person(f.von) ?? f.von, formatZeitpunkt(f.am, sprache))}</li>)}</ul>
+      </div> : null}
+    </> },
     ...(darfAendern
       ? [
           {
@@ -190,8 +212,9 @@ function OffeneRunde({ runde, fondsId, onMeldung }: { runde: RundeZeile; fondsId
       { id: runde.id, aktion: a },
       {
         onSuccess: (antwort) => {
-          if (a === "freigeben" && "freigegeben" in antwort) onMeldung(r.freigegeben(antwort.freigegeben));
-          else onMeldung(r.verworfenMeldung);
+          if (a === "freigeben" && "freigegeben" in antwort) {
+            onMeldung(antwort.ausstehend ? r.weitereFreigaben(antwort.ausstehend) : r.freigegeben(antwort.freigegeben));
+          } else onMeldung(r.verworfenMeldung);
         },
       },
     );
@@ -231,6 +254,7 @@ function OffeneRunde({ runde, fondsId, onMeldung }: { runde: RundeZeile; fondsId
         <p className="app-leer-text">{r.keineUebersprungen}</p>
       ) : null}
 
+      {data?.pruefung ? <Bewertungspruefung pruefung={data.pruefung} rundeId={runde.id} stichtag={runde.stichtag} darfBearbeiten={darfAendern} /> : null}
       <FehlerHinweis fehler={aktion.error} />
       <div className="app-aktionen__knoepfe">
         <Button disabled={aktion.isPending || grund !== null} aria-describedby={grund ? `runde-grund-${runde.id}` : undefined} onClick={() => ausfuehren("freigeben")}>

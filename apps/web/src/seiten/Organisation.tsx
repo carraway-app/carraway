@@ -83,6 +83,7 @@ export function OrganisationSeite() {
     { schluessel: "ticket", kopf: s.ticket, zahl: true, zelle: (d) => (d.ticket === null ? keinWert : formatBetrag(d.ticket, sprache)) },
     { schluessel: "aktualisiert", kopf: s.aktualisiert, zelle: (d) => formatDatum(d.aktualisiertAm, sprache) },
   ];
+  const unternehmen = o.art === "unternehmen";
   const beteiligungen: TabelleSpalte<OrgBeteiligung>[] = [
     {
       schluessel: "fonds",
@@ -104,9 +105,15 @@ export function OrganisationSeite() {
     },
     { schluessel: "status", kopf: s.status, zelle: (b) => <Status variante={BETEILIGUNG_STATUS[b.status] ?? "entwurf"}>{aufzaehlung(t.beteiligungStatus, b.status)}</Status> },
     { schluessel: "erstinvestment", kopf: s.erstinvestment, zahl: true, zelle: (b) => formatDatum(b.erstinvestment, sprache) },
+    ...(unternehmen ? [{
+      schluessel: "kennzahlen",
+      kopf: t.tabs.kennzahlen,
+      zelle: (b: OrgBeteiligung) => darf("betrachter", b.fonds.id, "kennzahlen")
+        ? <Link to="/investments/$id" params={{ id: b.id }} search={{ tab: "kennzahlen" }} aria-label={t.organisation.kennzahlenImFonds(b.fonds.name)}>{t.tabs.kennzahlen}</Link>
+        : keinWert,
+    }] : []),
   ];
 
-  const unternehmen = o.art === "unternehmen";
   const alle: Eintrag[] = [
     { gruppe: "unternehmen", id: "kontakte", tab: "uebersicht", icon: <UsersIcon />, label: t.crm.tabKontakte, zaehler: verbindungen.length, inhalt: () => <Verbindungen seite="organisation" id={o.id} rollen={o.rollen} altePersonen={o.personen} schreiben={schreiben} /> },
     { gruppe: "unternehmen", id: "beziehungen", tab: "uebersicht", unter: "beziehungen", icon: <HandshakeIcon />, label: t.crm.tabBeziehungen, zaehler: o.beziehungen.length, inhalt: () => <BeziehungenAbschnitt organisationId={o.id} zeilen={o.beziehungen} /> },

@@ -106,8 +106,8 @@ export function DealSeite() {
     { schluessel: "gremium", kopf: s.beschluss.gremium, zelle: (b) => b.gremium },
     { schluessel: "ergebnis", kopf: s.beschluss.ergebnis, zelle: (b) => <Status variante={ERGEBNIS_VARIANTE[b.ergebnis] ?? "entwurf"}>{aufzaehlung(t.beschlussErgebnis, b.ergebnis)}</Status> },
     { schluessel: "betrag", kopf: s.beschluss.betrag, zahl: true, zelle: (b) => (b.betrag === null ? keinWert : formatBetrag(b.betrag, sprache)) },
-    { schluessel: "auflagen", kopf: s.beschluss.auflagen, umbruch: true, zelle: (b) => (b.auflagen ? <Markdown text={b.auflagen} /> : keinWert) },
-    { schluessel: "protokoll", kopf: s.beschluss.protokoll, umbruch: true, zelle: (b) => (b.protokoll ? <Markdown text={b.protokoll} /> : keinWert) },
+    { schluessel: "auflagen", kopf: s.beschluss.auflagen, umbruch: "vorschau", zelle: (b) => (b.auflagen ? <Markdown text={b.auflagen} /> : keinWert) },
+    { schluessel: "protokoll", kopf: s.beschluss.protokoll, umbruch: "vorschau", zelle: (b) => (b.protokoll ? <Markdown text={b.protokoll} /> : keinWert) },
     { schluessel: "erfasstVon", kopf: s.beschluss.erfasstVon, zelle: (b) => name(b.erfasstVon) ?? keinWert },
   ];
 

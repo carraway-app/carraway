@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Feld, Karte, Seitenpanel } from "@carraway/ui";
+import { Auswahl, Button, Kontrollfeld, Feld, Karte, Seitenpanel } from "@carraway/ui";
 import { fondsStammdaten, useFondsAendern, useFondsAnlegen, type FondsDaten } from "../api/fonds-stammdaten";
 import { useSprache, useT } from "../i18n";
 import { feldText } from "../i18n/fehler";
@@ -70,6 +70,7 @@ function FondsDetails({ fondsId }: { fondsId: string }) {
           <div><dt>{f.vintage}</dt><dd>{data.vintage}</dd></div>
           <div><dt>{f.zeichnungskapital}</dt><dd className="app-zahl">{formatBetragCent(data.zeichnungskapital, sprache, data.waehrung)}</dd></div>
           <div><dt>{f.waehrung}</dt><dd>{data.waehrung}</dd></div>
+          <div><dt>{f.bewertungsfreigaben}</dt><dd>{data.bewertungsfreigaben ?? 1}</dd></div>
         </dl>
       )}
       {data && offen && kannBearbeiten && (
@@ -94,12 +95,18 @@ function FondsFormular({ fonds: aktuelleDaten, onSchliessen, onGespeichert }: {
   // Änderungen werden gegen den Stand bei Öffnen ermittelt, auch wenn die Abfrage im Hintergrund neu lädt.
   const [fonds] = useState(aktuelleDaten);
   const mutation = fonds ? aendern : anlegen;
+  const [freigaben, setFreigaben] = useState<1 | 2>(fonds?.bewertungsfreigaben ?? 1);
+  const [pruefpflicht, setPruefpflicht] = useState(fonds?.bewertungspruefung?.aktiv ?? false);
+  const schwellen = fonds?.bewertungspruefung ?? { begruendungMonate: 12, grossMonate: 24, grossProzent: 15 };
   const { werte, feld, pruefeAlle } = useFormular({
     name: fonds?.name ?? "",
     kurzname: fonds?.kurzname ?? "",
     vintage: fonds ? String(fonds.vintage) : "",
     zeichnungskapital: betragFuerFeld(fonds?.zeichnungskapital),
     waehrung: fonds?.waehrung ?? "EUR",
+    begruendungMonate: String(schwellen.begruendungMonate),
+    grossMonate: String(schwellen.grossMonate),
+    grossProzent: String(schwellen.grossProzent),
   },
   {
     name: pflichtRegel(),
@@ -107,6 +114,10 @@ function FondsFormular({ fonds: aktuelleDaten, onSchliessen, onGespeichert }: {
     vintage: ganzzahlRegel({ min: 1, pflicht: true, stellen: 4 }),
     zeichnungskapital: betragRegel({ vorzeichen: "positiv", pflicht: true }),
     waehrung: waehrungRegel({ pflicht: true }),
+    begruendungMonate: ganzzahlRegel({ min: 1, max: 120, pflicht: true }),
+    grossMonate: ganzzahlRegel({ min: 1, max: 120, pflicht: true }),
+    grossProzent: (wert) => wert.trim() && Number.isFinite(Number(wert)) && Number(wert) >= 0 && Number(wert) <= 100
+      ? undefined : { code: "bereich", werte: [0, 100] },
   });
   const titel = fonds ? f.bearbeiten : f.anlegen;
   const feldfehler = (name: string) => feldText(t, mutation.error, name);
@@ -117,12 +128,17 @@ function FondsFormular({ fonds: aktuelleDaten, onSchliessen, onGespeichert }: {
     const kurzname = werte.kurzname.trim();
     const vintage = Number(werte.vintage);
     const zeichnungskapital = betragOderNichts(werte.zeichnungskapital, sprache) ?? "";
-    const onSuccess = (neu: FondsDaten) => onGespeichert(neu.id);
+    const onSuccess = (neu: { id: string }) => onGespeichert(neu.id);
     if (!fonds) {
       anlegen.mutate({ name, kurzname, vintage, zeichnungskapital, waehrung: werte.waehrung }, { onSuccess });
       return;
     }
+    const bewertungspruefung = { aktiv: pruefpflicht, begruendungMonate: Number(werte.begruendungMonate), grossMonate: Number(werte.grossMonate), grossProzent: Number(werte.grossProzent) };
+    const schwellenGeaendert = pruefpflicht !== (fonds.bewertungspruefung?.aktiv ?? false) || bewertungspruefung.begruendungMonate !== schwellen.begruendungMonate ||
+      bewertungspruefung.grossMonate !== schwellen.grossMonate || bewertungspruefung.grossProzent !== schwellen.grossProzent;
     const json = {
+      ...(schwellenGeaendert ? { bewertungspruefung } : {}),
+      ...(freigaben !== (fonds.bewertungsfreigaben ?? 1) ? { bewertungsfreigaben: freigaben } : {}),
       ...(werte.name !== fonds.name ? { name } : {}),
       ...(werte.kurzname !== fonds.kurzname ? { kurzname } : {}),
       ...(vintage !== fonds.vintage ? { vintage } : {}),
@@ -142,6 +158,16 @@ function FondsFormular({ fonds: aktuelleDaten, onSchliessen, onGespeichert }: {
         <Feld label={f.vintage} type="number" min={1} max={9999} step={1} required {...feld("vintage", feldfehler("vintage"))} />
         <BetragFeld label={f.zeichnungskapital} required {...feld("zeichnungskapital", feldfehler("zeichnungskapital"))} />
         <WaehrungAuswahl label={f.waehrung} hilfe={fonds ? undefined : f.waehrungHinweis} required={!fonds} disabled={Boolean(fonds)} {...feld("waehrung", feldfehler("waehrung"))} />
+        {fonds ? <Auswahl label={f.bewertungsfreigaben} value={freigaben} onChange={(e) => setFreigaben(e.target.value === "2" ? 2 : 1)}>
+          <option value="1">1</option>
+          <option value="2">2</option>
+        </Auswahl> : null}
+        {fonds ? <>
+          <Kontrollfeld label={f.bewertungspruefungPflicht} checked={pruefpflicht} onChange={(e) => setPruefpflicht(e.target.checked)} />
+          <Feld label={f.begruendungMonate} type="number" min={1} max={120} required {...feld("begruendungMonate")} />
+          <Feld label={f.grossProzent} type="number" min={0} max={100} step="any" required {...feld("grossProzent")} />
+          <Feld label={f.grossMonate} type="number" min={1} max={120} required {...feld("grossMonate")} />
+        </> : null}
         <div className="app-aktionen__knoepfe">
           <Button variante="sekundaer" onClick={onSchliessen}>{f.abbrechen}</Button>
           <Button variante="primaer" type="submit" disabled={mutation.isPending}>{fonds ? f.speichern : f.anlegen}</Button>

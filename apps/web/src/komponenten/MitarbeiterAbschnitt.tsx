@@ -100,7 +100,7 @@ function PoolKarte({ organisationId, pool, darfSchreiben, onDialog }: { organisa
       // Kennung (oder „anonymisiert“) mit Kategorie darunter; der Name steht nicht in der Tabelle.
       schluessel: "kennung",
       kopf: m.spalten.kennung,
-      umbruch: true,
+      umbruch: "voll",
       zelle: (z) => (
         <>
           {z.kennung ?? (z.anonymisiertAm ? m.anonymisiert : m.ohneKennung)}
@@ -112,7 +112,7 @@ function PoolKarte({ organisationId, pool, darfSchreiben, onDialog }: { organisa
       schluessel: "anzahl",
       kopf: m.spalten.anzahl,
       zahl: true,
-      umbruch: true,
+      umbruch: "voll",
       zelle: (z) => (
         <>
           {formatAnzahl(z.anzahl, sprache)}

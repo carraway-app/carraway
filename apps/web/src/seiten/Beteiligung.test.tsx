@@ -120,6 +120,20 @@ describe("Beteiligung", () => {
     expect(verlauf.getByRole("button", { name: "Tabelle" }).getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("zeigt die Werte der Bewertungsliste und die ersetzten Werte im Verlauf in Fondswährung", async () => {
+    spieleApi({
+      [`/api/v1/beteiligungen/${BET_ID}`]: {
+        koerper: { ...beteiligungDaten, fonds: { ...beteiligungDaten.fonds, waehrung: "CHF" } },
+      },
+    });
+    rendereApp(`${url}?tab=valuation`);
+    const tabelle = await screen.findByRole("table", { name: "Bewertungen mit Status und Verlauf" });
+    expect(schmal(within(tabelle).getByRole("cell", { name: /2\.200\.000/ }).textContent)).toBe("2.200.000 CHF");
+    const text = schmal(tabelle.textContent);
+    expect(text).toContain("Ersetzt bei der Freigabe die geltende Bewertung über 2.000.000 CHF");
+    expect(text).toContain("Ersetzt die Bewertung über 1.800.000 CHF");
+  });
+
   it("verknüpft Storno-Paare sichtbar, mit Text und Sprung zum Gegenstück", async () => {
     spieleApi();
     rendereApp(vorgaengeUrl);

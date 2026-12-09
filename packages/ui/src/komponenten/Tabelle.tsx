@@ -19,11 +19,14 @@ export interface TabelleSpalte<T> {
   zeilenkopf?: boolean;
   /** Macht die Kopfzelle zum Knopf (braucht `onSortieren` an der Tabelle). */
   sortierbar?: boolean;
+  /** Zusätzliche Klasse für Kopf- und Datenzellen dieser Spalte. */
+  className?: string;
   /**
-   * Zeigt Freitext in bis zu zwei Zeilen bei 16 bis 32 Zeichen Breite. Der Hinweis enthält den vollständigen Text.
+   * Erlaubt Umbruch bei 16 bis 32 Zeichen Breite. Mit `"vorschau"` (oder `true`) steht der vollständige Freitext
+   * im Hinweis zur zweizeiligen Vorschau. Mit `"voll"` wächst die Zeile mit ihrem Inhalt.
    * Ohne Angabe bleibt jede Zelle einzeilig; die Tabelle wird dann breiter und scrollt waagerecht.
    */
-  umbruch?: boolean;
+  umbruch?: boolean | "vorschau" | "voll";
 }
 
 export interface TabelleProps<T> {
@@ -60,7 +63,9 @@ export interface TabelleProps<T> {
   festeSpalten?: number;
 }
 
-function umbruchInhalt(inhalt: ReactNode) {
+function zellInhalt(inhalt: ReactNode, umbruch: TabelleSpalte<unknown>["umbruch"]) {
+  if (!umbruch || inhalt == null || typeof inhalt === "boolean") return inhalt;
+  if (umbruch === "voll") return <div className="cw-tabelle__inhalt">{inhalt}</div>;
   return (
     <div
       className="cw-tabelle__vorschau"
@@ -77,7 +82,6 @@ export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, au
   const t = useUiTexte();
   const spaltenzahl = spalten.length + (aktionen ? 1 : 0);
   const fest = Math.max(0, Math.min(2, Math.floor(festeSpalten), spalten.length));
-  /** Klassen je Spalte: Zahl, Umbruch, feste Spalte (die letzte feste trägt die Kante). */
   // Breite Tabellen scrollen waagerecht in ihrem eigenen Rahmen; eine Kante zeigt, dass links oder rechts noch Spalten folgen.
   const huelle = useRef<HTMLDivElement>(null);
   const [kanten, setKanten] = useState({ links: false, rechts: false });
@@ -100,7 +104,7 @@ export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, au
     };
   }, []);
   const zellKlasse = (s: TabelleSpalte<T>, i: number) =>
-    klassen(s.zahl && "cw-zahl", s.umbruch && "cw-tabelle__umbruch", i < fest && "cw-fest", i < fest && i === fest - 1 && "cw-fest--kante", i === 1 && fest === 2 && "cw-fest--zweite") || undefined;
+    klassen(s.zahl && "cw-zahl", s.umbruch && "cw-tabelle__umbruch", i < fest && "cw-fest", i < fest && i === fest - 1 && "cw-fest--kante", i === 1 && fest === 2 && "cw-fest--zweite", s.className) || undefined;
   return (
     <div className="cw-tabelle-rahmen" data-fest={fest > 0 || undefined} data-links={kanten.links || undefined} data-rechts={kanten.rechts || undefined}>
     <div ref={huelle} className={klassen("cw-tabelle-huelle", zeilen.length > langAb && "cw-tabelle-huelle--lang")} role="region" aria-label={beschriftung} tabIndex={0}>
@@ -163,7 +167,7 @@ export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, au
                     {spalten.map((s, i) => {
                       const Zelle = s.zeilenkopf ? "th" : "td";
                       return <Zelle key={s.schluessel} className={zellKlasse(s, i)} scope={s.zeilenkopf ? "row" : undefined}>
-                        {s.umbruch ? umbruchInhalt(s.zelle(z)) : s.zelle(z)}
+                        {zellInhalt(s.zelle(z), s.umbruch)}
                       </Zelle>;
                     })}
                     {aktionen ? (
@@ -185,11 +189,11 @@ export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, au
               {spalten.map((s, i) =>
                 i === 0 ? (
                   <th key={s.schluessel} scope="row" className={zellKlasse(s, i)}>
-                    {s.umbruch ? umbruchInhalt(fusszeile[s.schluessel]) : fusszeile[s.schluessel]}
+                    {zellInhalt(fusszeile[s.schluessel], s.umbruch)}
                   </th>
                 ) : (
                   <td key={s.schluessel} className={zellKlasse(s, i)}>
-                    {s.umbruch ? umbruchInhalt(fusszeile[s.schluessel]) : fusszeile[s.schluessel]}
+                    {zellInhalt(fusszeile[s.schluessel], s.umbruch)}
                   </td>
                 ),
               )}

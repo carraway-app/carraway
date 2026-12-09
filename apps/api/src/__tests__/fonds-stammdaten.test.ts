@@ -34,7 +34,7 @@ describe("Fondsstammdaten", () => {
     expect(angelegt.status).toBe(201);
     const neu = await json(angelegt);
     expect(neu).toEqual({ ...eingabe, id: expect.any(String), name: "Neuer Fonds", kurzname: "NF", waehrung: "USD" });
-    expect(await json(await get(`/fonds/${neu.id}`))).toEqual(neu);
+    expect(await json(await get(`/fonds/${neu.id}`))).toEqual({ ...neu, bewertungsfreigaben: 1, bewertungspruefung: null });
     expect((await json(await get("/fonds"))).daten).toContainEqual({ ...neu, abgedeckt: "0.00", zusagenVollstaendig: true });
     expect((await json(await get("/fonds", verwalter))).daten).not.toContainEqual(expect.objectContaining({ id: neu.id }));
 
@@ -49,7 +49,12 @@ describe("Fondsstammdaten", () => {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
     });
     const english = { name: "Example Fund", shortName: "EF", vintage: 2026, subscribedCapital: "100000.50", currency: "USD" };
+    const einstellungen = {
+      valuationApprovalsRequired: 2,
+      valuationReview: { active: true, justificationMonths: 6, concentrationMonths: 3, concentrationPercent: 20 },
+    };
     expect((await senden(eingabe)).status).toBe(400);
+    expect((await senden({ ...english, ...einstellungen })).status).toBe(400);
     const invalid = await senden({ ...english, subscribedCapital: "100.123" });
     expect(invalid.status).toBe(400);
     expect((await json(invalid)).error.fields).toContainEqual(expect.objectContaining({ field: "subscribedCapital" }));
@@ -57,6 +62,20 @@ describe("Fondsstammdaten", () => {
     expect(erstellt.status).toBe(201);
     const fonds = await json(erstellt);
     expect(fonds).toEqual({ ...english, id: expect.any(String) });
+    const detailPfad = `/funds/${fonds.id}`;
+    const detail = await app.requestApi(detailPfad);
+    expect(detail.status).toBe(200);
+    expect(await json(detail)).toEqual({ ...fonds, valuationApprovalsRequired: 1, valuationReview: null });
+
+    const geaendert = await app.requestApi(detailPfad, {
+      method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(einstellungen),
+    });
+    expect(geaendert.status).toBe(200);
+    expect(await json(geaendert)).toEqual({ ...fonds, ...einstellungen });
+    const gespeichert = await app.requestApi(detailPfad);
+    expect(gespeichert.status).toBe(200);
+    expect(await json(gespeichert)).toEqual({ ...fonds, ...einstellungen });
+
     const liste = await app.requestApi("/funds?changedSince=2020-01-01T00:00:00Z");
     expect(liste.status).toBe(200);
     expect((await json(liste)).data).toContainEqual({ ...fonds, covered: "0.00", commitmentsComplete: true });

@@ -200,6 +200,31 @@ const FELDER = {
   freigabeAm: "approvalDate",
   freigegeben: "approved",
   freigegebenAm: "approvedAt",
+  ereignisbewertung: "eventBased",
+  entwurfUrheber: "draftAuthors",
+  freigaben: "approvals",
+  bewertungsfreigaben: "valuationApprovalsRequired",
+  kurzMemos: "memos",
+  nebenkosten: "acquisitionExpenses",
+  letzteFinanzierungsrunde: "lastFinancingRound",
+  begruendungMonate: "justificationMonths",
+  grossMonate: "concentrationMonths",
+  grossProzent: "concentrationPercent",
+  begruendungNoetig: "justificationRequired",
+  grossePosition: "largePosition",
+  navAnteil: "navShare",
+  navFehlt: "navMissing",
+  navNichtPositiv: "navNotPositive",
+  vergleiche: "backtests",
+  vergleichswert: "comparisonValue",
+  anschaffungskosten: "acquisitionCost",
+  differenz: "difference",
+  hatAbschlag: "hasDiscount",
+  pruefpflicht: "valuationReviewRequired",
+  neuerWert: "newValue",
+  bewertungsdatum: "valuationDate",
+  jahresende: "yearEnd",
+  pruefschwellen: "reviewThresholds",
   freigegebenVon: "approvedBy",
   frist: "deadline",
   fundstellen: "citations",
@@ -230,6 +255,7 @@ const FELDER = {
   groesse: "size",
   grund: "reason",
   grundlage: "basisDescription",
+  bogen: "valuationSheet",
   gueltig: "valid",
   gueltigAb: "validFrom",
   gueltigAbBisher: "previousValidFrom",
@@ -710,7 +736,7 @@ type Abbildung<T, F, E, A extends PropertyKey, D extends keyof Tiefe & number = 
   : T extends Date ? T
   : T extends readonly unknown[] ? { [K in keyof T]: Abbildung<T[K], F, E, A, Tiefe[D]> }
   : T extends object ? { [K in keyof T as Schluessel<K, T[K], F> & PropertyKey]:
-    K extends "felder" | "instrumentFelder" | "fields" | "instrumentFields"
+    K extends "felder" | "instrumentFelder" | "fields" | "instrumentFields" | "bogen" | "valuationSheet"
       ? T[K] extends readonly unknown[] ? EnumWert<T[K], E> : T[K]
       : K extends A
         ? Abbildung<EnumWert<T[K], E>, F, E, A, Tiefe[D]>
@@ -728,7 +754,7 @@ function umkehr<T extends Record<string, string>>(liste: T): Umkehr<T> {
 const FELDER_INTERN = umkehr(FELDER);
 const ENUMS_INTERN = umkehr(ENUMS);
 const ENUM_AN_API = new Set<string>(ENUM_FELDER);
-const NUTZERFELDER = new Set(["felder", "instrumentFelder"]);
+const NUTZERFELDER = new Set(["felder", "instrumentFelder", "bogen"]);
 
 const nameAus = (liste: Record<string, string>, name: string) => Object.hasOwn(liste, name) ? liste[name]! : name;
 

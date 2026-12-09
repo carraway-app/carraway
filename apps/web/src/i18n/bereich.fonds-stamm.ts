@@ -9,5 +9,10 @@ export const fondsStammDe = {
   vintage: "Auflagejahr (Vintage)",
   zeichnungskapital: "Zeichnungskapital",
   waehrung: "Fondswährung",
+  bewertungsfreigaben: "Freigaben je Bewertung",
+  bewertungspruefungPflicht: "Prüfhinweise mit Pflichtangaben aktivieren",
+  begruendungMonate: "Ausführliche Begründung nach Monaten ohne Runde",
+  grossProzent: "Schwelle für große Positionen (% des NAV)",
+  grossMonate: "Große Position nach Monaten ohne Runde",
   waehrungHinweis: "Die Fondswährung ist nach der Anlage festgelegt.",
 };

@@ -7,7 +7,7 @@ import { erstelleTestApp } from "./hilfen-auth";
 const { db, pool } = oeffneTestdb();
 const t = erstelleTestApp(db);
 
-type Operation = { parameters?: { name?: string; in?: string; required?: boolean; schema?: Record<string, unknown>; $ref?: string }[]; requestBody?: { content: Record<string, { schema: Record<string, unknown> }> }; "x-carraway-access": unknown; security: unknown[] };
+type Operation = { parameters?: { name?: string; in?: string; required?: boolean; schema?: Record<string, unknown>; $ref?: string }[]; requestBody?: { content: Record<string, { schema: Record<string, unknown> }> }; responses: Record<string, { description: string }>; "x-carraway-access": unknown; security: unknown[] };
 let doc: { openapi: string; paths: Record<string, Record<string, Operation>>; components: { schemas: Record<string, unknown> } };
 
 beforeAll(async () => {
@@ -74,6 +74,36 @@ describe("OpenAPI 3.1", () => {
     expect(doc.paths["/funds/{id}/fees-and-expenses"]!.post!.requestBody!.content["application/json"]!.schema)
       .toMatchObject({ properties: { type: { enum: ["management_fee", "fund_expense"] } } });
     expect(Object.keys(doc.components.schemas)).toEqual(expect.arrayContaining(["ErrorResponse", "FieldError"]));
+  });
+
+  it("dokumentiert die Bewertungseinstellungen bei Fondsdetails und Änderungen", () => {
+    const fonds = doc.paths["/funds"]!;
+    const fondsDetail = doc.paths["/funds/{id}"]!;
+    const anlage = fonds.post!.requestBody!.content["application/json"]!.schema;
+    expect(Object.keys(anlage.properties as object).sort()).toEqual(["currency", "name", "shortName", "subscribedCapital", "vintage"]);
+    const aenderung = fondsDetail.patch!.requestBody!.content["application/json"]!.schema;
+    expect(aenderung).toMatchObject({
+      properties: {
+        valuationApprovalsRequired: { anyOf: [{ const: 1 }, { const: 2 }] },
+        valuationReview: {
+          anyOf: [
+            { properties: {
+              active: { type: "boolean" },
+              justificationMonths: { type: "integer", minimum: 1, maximum: 120 },
+              concentrationMonths: { type: "integer", minimum: 1, maximum: 120 },
+              concentrationPercent: { type: "number", minimum: 0, maximum: 100 },
+            } },
+            { type: "null" },
+          ],
+        },
+      },
+    });
+    for (const feld of ["valuationApprovalsRequired", "valuationReview"]) {
+      expect(fondsDetail.get!.responses["2XX"]!.description).toContain(feld);
+      expect(fondsDetail.patch!.responses["2XX"]!.description).toContain(feld);
+      expect(fonds.get!.responses["2XX"]!.description).not.toContain(feld);
+      expect(fonds.post!.responses["2XX"]!.description).not.toContain(feld);
+    }
   });
 
   it("beschreibt die englischen Buchhaltungsrouten einschließlich Upload und Belegprüfung", () => {

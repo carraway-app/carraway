@@ -120,6 +120,7 @@ describe("Berechtigungstabelle", () => {
       "GET /external/requests/:token",
       "PUT /external/requests/:token",
       "POST /external/requests/:token/submit",
+      "POST /external/requests/:token/documents",
       // Kalenderabonnement (ICS) einer Person (Etappe 17): Das Token vor `.ics` ist der Zugang, siehe `kalender-ics.test.ts`.
       "GET /calendar/:file",
     ]);

@@ -11,7 +11,8 @@ import type {
   UnternehmensKennzahl,
 } from "@carraway/berichte";
 import { quartalsbeginn } from "@carraway/berichte";
-import { aktivitaet, beschluss, deal, fonds, fondsKennzahl, kennzahlDefinition, kennzahlWert, organisation } from "@carraway/db";
+import { ladeKennzahlAuswahl } from "../kpi/auswahl";
+import { aktivitaet, beschluss, deal, fonds, kennzahlDefinition, kennzahlWert, organisation } from "@carraway/db";
 import { buchwert as rechneBuchwert, Decimal, geltendeWerte, kapitalkontenMitKosten, kpiAbweichung, xirr, type Zahlungsstrom } from "@carraway/rechenkern";
 import { ladeKapitalstand as ladeVerteilung } from "../instrumente/kapitalstand";
 import { istDarlehensartig } from "../instrumente/zustand";
@@ -163,12 +164,10 @@ export async function ladeLpBerichtDatenMitInvestoren(
 
 /**
  * Kennzahlen des Unternehmens für den Quartalsbericht: je ausgewählter Kennzahl der zuletzt bestätigte Ist-Wert bis zum Stichtag (späteste Periode,
- * bei gleichem Ende die längste) und der bestätigte Plan desselben Zeitraums; Bestätigungen bis zum Wissensstand. Ohne Angabe gilt die Auswahl des Fonds.
+ * bei gleichem Ende die längste) und der bestätigte Plan desselben Zeitraums; Bestätigungen bis zum Wissensstand. Die Vorlage kann eigene Kennzahlen festlegen.
  */
 export async function ladeUnternehmensKennzahlen(tx: Abfrage, beteiligungId: string, fondsId: string, stichtag: string, wissensstand: string, schluessel: string[]): Promise<UnternehmensKennzahl[]> {
-  const gewaehlt = schluessel.length
-    ? schluessel
-    : (await tx.select({ s: fondsKennzahl.schluessel }).from(fondsKennzahl).where(eq(fondsKennzahl.fondsId, fondsId)).orderBy(asc(fondsKennzahl.reihenfolge), asc(fondsKennzahl.schluessel))).map((x) => x.s);
+  const gewaehlt = schluessel.length ? schluessel : (await ladeKennzahlAuswahl(tx, fondsId, beteiligungId, wissensstand)).fuer(beteiligungId);
   if (gewaehlt.length === 0) return [];
   const zeilen = await tx
     .select({ w: kennzahlWert, schluessel: kennzahlDefinition.schluessel })

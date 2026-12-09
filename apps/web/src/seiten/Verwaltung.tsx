@@ -36,6 +36,7 @@ import { ManagerProfilBereich } from "../komponenten/ManagerProfilBereich";
 import { KontaktabgleichVerwaltung } from "../komponenten/KontakteAusPostfach";
 import { Seitenpanel } from "@carraway/ui";
 import { MailversandBereich } from "../komponenten/MailversandBereich";
+import { RichtlinienVerwaltung } from "../komponenten/Bewertungsrichtlinie";
 import { KennzahlenBereich } from "../komponenten/KennzahlKatalog";
 import { MeldewesenBereich } from "../komponenten/MeldeVerwaltung";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
@@ -121,7 +122,7 @@ export function VerwaltungSeite() {
     ),
     schluessel: () => <SchluesselBereich />,
     sperre: () => <SperreBereich />,
-    kennzahlen: () => <KennzahlenBereich />,
+    kennzahlen: () => <><KennzahlenBereich /><RichtlinienVerwaltung /></>,
     meldewesen: () => <MeldewesenBereich />,
     profil: () => <ManagerProfilBereich />,
     kurse: () => <Wechselkurse />,
@@ -851,7 +852,7 @@ function BetriebBereich() {
   const spalten: TabelleSpalte<BetriebZeile>[] = [
     { schluessel: "pruefung", kopf: b.spalten.pruefung, zelle: (z) => z.pruefung },
     { schluessel: "zustand", kopf: b.spalten.zustand, zelle: (z) => (z.zustand ? <Status variante={STATUS_VARIANTE[z.zustand]}>{b.zustand[z.zustand]}</Status> : b.zustand.info) },
-    { schluessel: "einzelheit", kopf: b.spalten.einzelheit, umbruch: true, zelle: (z) => z.einzelheit },
+    { schluessel: "einzelheit", kopf: b.spalten.einzelheit, umbruch: "vorschau", zelle: (z) => z.einzelheit },
   ];
   return (
     <>

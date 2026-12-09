@@ -85,12 +85,24 @@ describe("Tabelle: feste Spalten und Umbruch", () => {
     expect(rahmen.hasAttribute("data-fest")).toBe(false);
     expect(rahmen).toHaveProperty("dataset.links", "true");
   });
-  it("behält bei der zweizeiligen Vorschau den vollständigen Text samt Zusätzen", () => {
+  it("kürzt auch Freitext in einem Element und zeigt strukturierte Zellen vollständig", () => {
     const hinweis = "6 Energieverbrauchsintensität je klimaintensivem Sektor · Sektor A";
-    render(<Tabelle beschriftung="C" spalten={[...spalten, { schluessel: "bem", kopf: "Bemerkung", umbruch: true, zelle: () => <span>6 Energieverbrauchsintensität je klimaintensivem Sektor <small>· Sektor A</small></span> }]} zeilen={zeilen} zeilenSchluessel={(z) => z.id} />);
+    render(<Tabelle beschriftung="C" spalten={[
+      ...spalten,
+      { schluessel: "bem", kopf: "Bemerkung", umbruch: "vorschau", zelle: () => <span>{hinweis}</span> },
+      { schluessel: "status", kopf: "Status und Verlauf", umbruch: "voll", zelle: () => <><strong>Freigegeben</strong><ul><li>Erfasst</li><li>Freigegeben</li></ul></> },
+      { schluessel: "aktion", kopf: "Aktion", className: "bewertung-aktion", umbruch: "voll", zelle: () => "Ein Entwurf zu diesem Stichtag ist offen." },
+    ]} zeilen={zeilen} zeilenSchluessel={(z) => z.id} />);
     expect(screen.getByRole("columnheader", { name: "Bemerkung" }).className).toContain("cw-tabelle__umbruch");
     const zelle = screen.getAllByRole("cell", { name: hinweis })[0]!;
     expect(within(zelle).getByTitle(hinweis).className).toContain("cw-tabelle__vorschau");
     expect(screen.getByRole("columnheader", { name: "Betrag" }).className).not.toContain("cw-tabelle__umbruch");
+    const verlauf = screen.getAllByRole("list")[0]!;
+    expect(verlauf.closest(".cw-tabelle__vorschau")).toBeNull();
+    expect(verlauf.closest(".cw-tabelle__inhalt")).toBeTruthy();
+    const aktion = screen.getAllByText("Ein Entwurf zu diesem Stichtag ist offen.")[0]!;
+    expect(aktion.className).toBe("cw-tabelle__inhalt");
+    expect(aktion.closest("td")?.classList.contains("bewertung-aktion")).toBe(true);
+    expect(screen.getByRole("columnheader", { name: "Aktion" }).classList.contains("bewertung-aktion")).toBe(true);
   });
 });

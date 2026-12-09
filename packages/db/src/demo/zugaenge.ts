@@ -1,6 +1,6 @@
 import { inArray, sql } from "drizzle-orm";
 import { hashPassword, symmetricEncrypt } from "better-auth/crypto";
-import type { Db } from "../index";
+import type { Db, DbTransaktion } from "../index";
 import * as s from "../schema";
 import { LOKALES_ENTWICKLUNGSGEHEIMNIS } from "../zugang";
 import { DEMO_FELD } from "./crm";
@@ -157,16 +157,22 @@ export const DEMO_INVESTOR_ZUGAENGE: DemoInvestorZugang[] = [
   },
 ];
 
+export interface DemoAnmeldedaten {
+  intern: DemoZugang[];
+  investoren: DemoInvestorZugang[];
+}
+
 /** Legt die Demo-Zugänge an (vorhandene mit gleicher Adresse werden ersetzt) und weist die Fondsrollen zu. */
 export async function schreibeDemoZugaenge(
-  db: Db,
+  db: Db | DbTransaktion,
   fondsIds: string[],
   geheimnis: string = process.env.BETTER_AUTH_SECRET ?? LOKALES_ENTWICKLUNGSGEHEIMNIS,
   /** IDs der Investor-Organisationen in der Reihenfolge der Demo-Daten; ohne sie entstehen keine Investor-Zugänge. */
   investorIds: string[] = [],
+  zugaenge: DemoAnmeldedaten = { intern: DEMO_ZUGAENGE, investoren: DEMO_INVESTOR_ZUGAENGE },
 ) {
   const zeilen: { zugang: DemoZugang; hash: string; secret: string; codes: string }[] = [];
-  for (const z of DEMO_ZUGAENGE) {
+  for (const z of zugaenge.intern) {
     zeilen.push({
       zugang: z,
       hash: await hashPassword(z.passwort),
@@ -175,7 +181,7 @@ export async function schreibeDemoZugaenge(
     });
   }
   const investorZeilen: { zugang: DemoInvestorZugang; hash: string; secret: string; codes: string }[] = [];
-  for (const z of investorIds.length ? DEMO_INVESTOR_ZUGAENGE : []) {
+  for (const z of investorIds.length ? zugaenge.investoren : []) {
     investorZeilen.push({
       zugang: z,
       hash: await hashPassword(z.passwort),
@@ -184,7 +190,7 @@ export async function schreibeDemoZugaenge(
     });
   }
   await db.transaction(async (tx) => {
-    await tx.delete(s.benutzer).where(inArray(s.benutzer.email, [...DEMO_ZUGAENGE, ...DEMO_INVESTOR_ZUGAENGE].map((z) => z.email)));
+    await tx.delete(s.benutzer).where(inArray(s.benutzer.email, [...zugaenge.intern, ...zugaenge.investoren].map((z) => z.email)));
     await tx.delete(s.nutzergruppe).where(inArray(s.nutzergruppe.name, DEMO_GRUPPEN.map((g) => g.name)));
     await tx.delete(s.rechterolle).where(inArray(s.rechterolle.name, DEMO_ROLLEN.map((r) => r.name)));
     const rollen = await tx.insert(s.rechterolle).values(DEMO_ROLLEN).returning();
@@ -287,7 +293,7 @@ Notices appear in the portal once an approver approves them for a fund movement
 }
 
 /** Entfernt die Demo-Zugänge wieder (z. B. in Tests). */
-export async function entferneDemoZugaenge(db: Db) {
+export async function entferneDemoZugaenge(db: Db | DbTransaktion) {
   await db.transaction(async (tx) => {
     const ids = (await tx.select({ id: s.benutzer.id }).from(s.benutzer).where(inArray(s.benutzer.email, [...DEMO_ZUGAENGE, ...DEMO_INVESTOR_ZUGAENGE].map((z) => z.email)))).map((b) => b.id);
     if (ids.length > 0) {

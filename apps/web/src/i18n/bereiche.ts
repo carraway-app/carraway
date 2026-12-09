@@ -226,7 +226,7 @@ const SEITEN: [RegExp, readonly Bereich[]][] = [
   [/^\/accounting\/?$/, ["buchhaltung", "journal", "melde", "stamm"]],
   [/^\/import(\/[^/]+)?\/?$/, ["datenuebernahme", "stamm"]],
   [/^\/settings\/mailbox\/?$/, ["berichte", "konto", "mail", "stamm"]],
-  [/^\/administration\/?$/, ["datenuebernahme", "kennzahlen", "konto", "mail", "melde", "verwaltung", "stamm", "waehrung"]],
+  [/^\/administration\/?$/, ["datenuebernahme", "kennzahlen", "konto", "mail", "melde", "verwaltung", "stamm", "waehrung", "runden"]],
 ];
 
 /** Seiten ohne Anmeldung: Sie brauchen nur den Rahmen, die Fehlertexte der übrigen Seiten kommen erst nach der Anmeldung. */

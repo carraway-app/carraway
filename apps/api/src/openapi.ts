@@ -23,6 +23,13 @@ const ZUSATZ_ABFRAGEN: Record<string, ZodType> = {
   "GET /funds": fondsListenAbfrage,
 };
 
+const FONDSDETAIL_ANTWORT =
+  "Fund details with valuationApprovalsRequired (1 or 2, default 1) and valuationReview (null when using the default review rules).";
+const ERFOLGSBESCHREIBUNGEN: Record<string, string> = {
+  "GET /funds/:id": FONDSDETAIL_ANTWORT,
+  "PATCH /funds/:id": FONDSDETAIL_ANTWORT,
+};
+
 function internesJsonSchema(schema: ZodType): JsonSchema {
   const roh = z.toJSONSchema(schema, { target: "draft-2020-12", io: "input", unrepresentable: "any", reused: "inline", cycles: "ref" }) as JsonSchema;
   delete roh.$schema;
@@ -103,7 +110,8 @@ export function erzeugeOpenApi(app: Hono, version = "0.1.0", regelwerk: Regelwer
       const eigenschaft = (pfadSchema?.properties as Record<string, unknown> | undefined)?.[name];
       parameter.push({ name, in: "path", required: true, schema: eigenschaft ?? { type: "string" } });
     }
-    const abfrageSchema = marke("query") ?? ZUSATZ_ABFRAGEN[`${e.methode} ${e.pfad}`];
+    const routenSchluessel = `${e.methode} ${e.pfad}`;
+    const abfrageSchema = marke("query") ?? ZUSATZ_ABFRAGEN[routenSchluessel];
     if (abfrageSchema) {
       const s = jsonSchema(abfrageSchema);
       const pflicht = new Set((s.required as string[] | undefined) ?? []);
@@ -120,7 +128,7 @@ export function erzeugeOpenApi(app: Hono, version = "0.1.0", regelwerk: Regelwer
       tags: [tag],
       ...(parameter.length ? { parameters: parameter } : {}),
       responses: {
-        "2XX": { description: "Success" },
+        "2XX": { description: ERFOLGSBESCHREIBUNGEN[routenSchluessel] ?? "Success" },
         "4XX": { description: "Client error (input, permissions, state) in the uniform error format", content: { "application/json": { schema: fehlerReferenz } } },
         "5XX": { description: "Server error or timeout", content: { "application/json": { schema: fehlerReferenz } } },
       },

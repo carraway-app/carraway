@@ -65,6 +65,8 @@ export interface Regel {
   ziele?: Ziel[];
   /** Freigaben brauchen Menschen: technische Benutzer (API-Schlüssel) bekommen 403 `technical_user`. */
   nurMensch?: boolean;
+  /** Eine intern geprüfte MCP-Änderung darf nach menschlicher Bestätigung einen Entwurf anlegen. */
+  mcpEntwurf?: boolean;
   /** Nur hier darf ein explizit freigeschalteter Werteschlüssel höhere Fondsrollen verwenden. */
   werteSchreiben?: boolean;
   /** Eigenständiges Leseprotokoll über HTTP: nur API-Schlüssel, jede Anfrage einzeln und mit aktuellen Rechten. */
@@ -112,6 +114,7 @@ const ROH: Regel[] = [
   offen("GET", "/external/requests/:token"),
   offen("PUT", "/external/requests/:token"),
   offen("POST", "/external/requests/:token/submit"),
+  offen("POST", "/external/requests/:token/documents"),
   // Kalenderabonnement (ICS) einer Person (Etappe 17): Das Token vor `.ics` ist der Zugang, nur als Hash gespeichert und widerrufbar. Begrenzung, Prüfung und Antwort in `routen/kalender.ts`.
   offen("GET", "/calendar/:file"),
 
@@ -287,6 +290,12 @@ const ROH: Regel[] = [
   regel("POST", "/investments/:id/sale", "bearbeiter", [pfad("beteiligung")]),
   regel("POST", "/sales/:id/reverse", "bearbeiter", [pfad("verkauf")]),
   // Bewertungen: Entwurf anlegen = bearbeiter, lesen = betrachter, freigeben und verwerfen = freigeber (nur Menschen).
+  regel("GET", "/valuation-policies", "betrachter"),
+  global("POST", "/valuation-policies"),
+  regel("GET", "/investments/:id/valuation-references", "betrachter", [pfad("beteiligung")]),
+  regel("GET", "/investments/:id/valuation-reference-preview", "bearbeiter", [pfad("beteiligung")], { nurMensch: true }),
+  regel("POST", "/investments/:id/valuation-references", "bearbeiter", [pfad("beteiligung")], { nurMensch: true, mcpEntwurf: true }),
+  regel("POST", "/investments/:id/valuation-sheets", "bearbeiter", [pfad("beteiligung")], { nurMensch: true, mcpEntwurf: true }),
   regel("POST", "/investments/:id/valuations", "bearbeiter", [pfad("beteiligung")]),
   regel("GET", "/investments/:id/valuations", "betrachter", [pfad("beteiligung")]),
   regel("GET", "/valuations/:id", "betrachter", [pfad("bewertung")]),
@@ -294,6 +303,7 @@ const ROH: Regel[] = [
   regel("POST", "/valuations/:id/approve", "freigeber", [pfad("bewertung")], { nurMensch: true }),
   regel("POST", "/valuations/:id/discard", "freigeber", [pfad("bewertung")], { nurMensch: true }),
   regel("GET", "/valuation-rounds/:id", "betrachter", [pfad("bewertungsrunde")]),
+  regel("PUT", "/valuation-rounds/:id/memos/:investmentId", "bearbeiter", [pfad("bewertungsrunde")], { nurMensch: true }),
   regel("POST", "/valuation-rounds/:id/approve", "freigeber", [pfad("bewertungsrunde")], { nurMensch: true }),
   regel("POST", "/valuation-rounds/:id/discard", "freigeber", [pfad("bewertungsrunde")], { nurMensch: true }),
   regel("POST", "/investments/:id/purchase-price-adjustment", "bearbeiter", [pfad("beteiligung")]),
@@ -623,9 +633,21 @@ const ROH: Regel[] = [
   regel("POST", "/metrics/metric-requests/:id/renew-link", "bearbeiter", [pfad("kennzahlabfrage")]),
   regel("POST", "/metrics/metric-requests/:id/send-email", "bearbeiter", [pfad("kennzahlabfrage")]), // Link per Mail (Etappe 17), neuer Link wie `neuer-link`
   regel("POST", "/metrics/metric-requests/:id/confirm", "bearbeiter", [pfad("kennzahlabfrage")]),
+  regel("POST", "/investments/:id/metrics/document-suggestions", "bearbeiter", [pfad("beteiligung")], { nurMensch: true }),
+  regel("GET", "/investments/:id/metrics/budgets", "betrachter", [pfad("beteiligung")]),
+  regel("GET", "/investments/:id/metrics/budgets/template", "betrachter", [pfad("beteiligung")]),
+  regel("GET", "/investments/:id/metrics/budgets/:budgetId", "betrachter", [pfad("beteiligung")]),
+  regel("POST", "/investments/:id/metrics/budgets/preview", "bearbeiter", [pfad("beteiligung")], { nurMensch: true }),
+  regel("POST", "/investments/:id/metrics/budgets", "bearbeiter", [pfad("beteiligung")], { nurMensch: true }),
+  regel("POST", "/investments/:id/metrics/budgets/:budgetId/review", "bearbeiter", [pfad("beteiligung")], { nurMensch: true }),
+  regel("GET", "/investments/:id/metrics/selection", "betrachter", [pfad("beteiligung")]),
+  regel("PUT", "/investments/:id/metrics/thresholds/:metricKey", "verwalter", [pfad("beteiligung")]),
+  regel("PUT", "/investments/:id/metrics/selection", "verwalter", [pfad("beteiligung")]),
   regel("GET", "/investments/:id/metrics", "betrachter", [pfad("beteiligung")]),
   regel("POST", "/investments/:id/metrics/provider-values", "bearbeiter", [pfad("beteiligung")], { nurMensch: true }),
   regel("POST", "/investments/:id/metrics/values", "bearbeiter", [pfad("beteiligung")]),
+  regel("GET", "/investments/:id/metrics/request-schedule", "verwalter", [pfad("beteiligung")]),
+  regel("PUT", "/investments/:id/metrics/request-schedule", "verwalter", [pfad("beteiligung")], { nurMensch: true }),
   regel("GET", "/investments/:id/metrics/metric-requests", "betrachter", [pfad("beteiligung")]),
   regel("POST", "/investments/:id/metrics/metric-requests", "bearbeiter", [pfad("beteiligung")]),
   regel("GET", "/funds/:id/metrics/selection", "betrachter", [pfad("fonds")]),

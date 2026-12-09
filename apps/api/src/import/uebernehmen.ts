@@ -24,6 +24,7 @@ import { Decimal } from "@carraway/rechenkern";
 import { berechneFondsUebersicht, standardStichtag } from "../kennzahlen/fonds";
 import type { Protokollant } from "../schreiben";
 import type { Tx } from "../zeitlimit";
+import { benoetigteBewertungsfreigaben, gibBewertungFrei, legeEntwurfAn } from "../instrumente/bewertung";
 import { hauptinstrumentIds } from "../instrumente/hauptinstrument";
 import { ordneStandardRundenZu } from "../instrumente/vorgang-runde";
 import { standardVehikel } from "../kapital/vehikel";
@@ -269,8 +270,21 @@ export async function schreibePlan(tx: Tx, protokoll: Protokollant, plan: Plan, 
     freigegebenVon: protokoll.akteur,
     freigegebenAm: jetzt,
   }));
-  await blockweise(bewertungen, (t) => tx.insert(bewertung).values(t));
-  anlegen("bewertung", bewertungen);
+  const beteiligungenDerBewertungen = bewertungen.length ? await tx.select({ id: beteiligung.id, fondsId: beteiligung.fondsId })
+    .from(beteiligung).where(inArray(beteiligung.id, [...new Set(bewertungen.map((b) => b.beteiligungId))])) : [];
+  const fondsDerBeteiligung = new Map(beteiligungenDerBewertungen.map((b) => [b.id, b.fondsId]));
+  const zweiFreigaben = new Set<string>();
+  for (const fondsId of [...new Set(fondsDerBeteiligung.values())].sort()) {
+    if (await benoetigteBewertungsfreigaben(tx, fondsId, true) === 2) zweiFreigaben.add(fondsId);
+  }
+  const sofort = bewertungen.filter((b) => !zweiFreigaben.has(fondsDerBeteiligung.get(b.beteiligungId)!));
+  await blockweise(sofort, (t) => tx.insert(bewertung).values(t));
+  anlegen("bewertung", sofort);
+  const erstellung = Object.assign((...args: Parameters<Protokollant>) => protokoll(...args), { akteur: erstelltVon, mehrere: protokoll.mehrere });
+  for (const b of bewertungen.filter((b) => zweiFreigaben.has(fondsDerBeteiligung.get(b.beteiligungId)!))) {
+    const { bewertung: entwurf } = await legeEntwurfAn(tx, erstellung, b.beteiligungId, b);
+    await gibBewertungFrei(tx, protokoll, entwurf.id);
+  }
 
   // Kennzahlenwerte: bestätigt mit der Übernahme (Vier-Augen wie bei den Bewertungen), Quelle `import`, Herkunft als Quellenangabe.
   const kennzahlen = plan.kennzahlen.map((k) => ({

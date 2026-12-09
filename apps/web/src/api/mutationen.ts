@@ -274,7 +274,7 @@ const bestandMitPools = [...bestand, schluessel.organisationen] as const;
 export const useVorgangAnlegen = (id: string) =>
   useApiMutation({
     aufruf: (json: NeuerVorgang) => buchhaltungsAufruf((en) => api.api.v1.investments[":id"].transactions.$post(en({ param: { id }, json }))),
-    invalidiert: () => bestand,
+    invalidiert: (_ergebnis, e) => e.art === "wertberichtigung" ? [...bestand, schluessel.runden] : bestand,
   });
 
 /** Ordnet einen Vorgang einer Runde des Unternehmens zu (`null` = keiner Runde); die Zuordnung steht unter `beteiligungen` (Rundentransaktionen). */

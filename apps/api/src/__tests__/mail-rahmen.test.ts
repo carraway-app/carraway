@@ -17,6 +17,7 @@ const parameter: { [V in Vorlage]: VorlagenParameter[V] } = {
   lp_mitteilung: { fonds: "Beispielfonds Eins", art: "abruf", link: "https://fonds.example.org/portal" },
   bericht_freigegeben: { bericht: "quartalsbericht", fonds: "Beispielfonds Eins", link: "https://fonds.example.org/reports/123" },
   register_ereignis: { unternehmen: "Alpha Beispiel GmbH", art: "insolvenz", link: "https://fonds.example.org/organizations/123" },
+  unternehmen_anmeldecode: { code: "01234567", gueltigMinuten: 10 },
   passwort_zuruecksetzen: { link: "https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx", gueltigMinuten: 30 },
   einladung: { name: "Anna Alpha", link: "https://fonds.example.org/set-password#token=AbCdEfGhIjKlMnOpQrStUvWx", gueltigStunden: 72 },
 };

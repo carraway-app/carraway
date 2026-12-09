@@ -145,6 +145,7 @@ describe("Rechte der Bewertungen, Runden, Berichte und Vorlagen", () => {
         headers: { authorization: `Bearer ${neu.key}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
+    expect((await mit("PATCH", `/funds/${F1}`, { valuationApprovalsRequired: 2 })).status).toBe(403);
     await freigegeben("2025-03-31");
     const angelegt = await mit("POST", `/investments/${E}/valuations`, { asOf: "2025-06-30", value: "1.00", method: "last_round", justification: "Import" });
     expect(angelegt.status).toBe(201);

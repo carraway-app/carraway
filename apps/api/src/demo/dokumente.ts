@@ -1,5 +1,6 @@
 import { asc, eq } from "drizzle-orm";
-import { beteiligung, dokument, organisation, type Db } from "@carraway/db";
+import { beteiligung, dokument, organisation, type Db, type DbTransaktion } from "@carraway/db";
+import type { DemoSprache } from "@carraway/db/demo";
 import type { Speicher } from "../berichte/speicher";
 import { bereiteVor, legeDokumentAn, type Klassifikation } from "../dokumente/speichern";
 import { schreibe } from "../schreiben";
@@ -10,7 +11,7 @@ import { beteiligungsvertragSeiten, bewertungsnachweisSeiten, erzeugeDemoPdf, re
  * damit sich der Weg der Auslesung mit dem regelbasierten Anbieter (`KI_ANBIETER=lokal`) zeigen lässt. Läuft nach `pnpm db:seed`
  * (`pnpm --filter @carraway/api demo:dokumente`); doppelte Läufe legen nichts doppelt an (gleicher SHA-256).
  */
-export async function legeDemoDokumenteAn(db: Db, speicher: Speicher): Promise<{ angelegt: string[]; vorhanden: string[] }> {
+export async function legeDemoDokumenteAn(db: Db | DbTransaktion, speicher: Speicher, sprache: DemoSprache = "de"): Promise<{ angelegt: string[]; vorhanden: string[] }> {
   const zeilen = await db
     .select({ id: beteiligung.id, instrument: beteiligung.instrument, organisationId: beteiligung.organisationId, name: organisation.name })
     .from(beteiligung)
@@ -21,13 +22,20 @@ export async function legeDemoDokumenteAn(db: Db, speicher: Speicher): Promise<{
   const darlehen = wahl(["wandeldarlehen", "darlehen"], runde ? [runde.id] : []);
   const bewertung = wahl(["offene_beteiligung", "stille_beteiligung"], [runde?.id, darlehen?.id].filter((x): x is string => !!x));
   const vorhaben: { titel: string; datei: string; klasse: Klassifikation; ziel: typeof runde; zielTyp?: "beteiligung" | "organisation"; pdf: Uint8Array }[] = [];
-  if (runde) vorhaben.push({ titel: "Beteiligungsvertrag", datei: "beteiligungsvertrag-serie-a.pdf", klasse: "vertrag", ziel: runde, pdf: erzeugeDemoPdf(beteiligungsvertragSeiten(), "Beteiligungsvertrag") });
-  if (darlehen) vorhaben.push({ titel: "Wandeldarlehensvertrag", datei: "wandeldarlehensvertrag.pdf", klasse: "vertrag", ziel: darlehen, pdf: erzeugeDemoPdf(wandeldarlehenSeiten(), "Wandeldarlehensvertrag") });
-  if (bewertung) vorhaben.push({ titel: "Bewertungsnachweis", datei: "bewertungsnachweis.pdf", klasse: "bewertung", ziel: bewertung, pdf: erzeugeDemoPdf(bewertungsnachweisSeiten(), "Bewertungsnachweis") });
+  const en = sprache === "en";
+  const vertrag = en ? "Investment agreement" : "Beteiligungsvertrag";
+  const wandel = en ? "Convertible loan agreement" : "Wandeldarlehensvertrag";
+  const nachweis = en ? "Valuation statement" : "Bewertungsnachweis";
+  const register = en ? "Register extract" : "Registerauszug";
+  if (runde) vorhaben.push({ titel: vertrag, datei: en ? "series-a-investment-agreement.pdf" : "beteiligungsvertrag-serie-a.pdf", klasse: "vertrag", ziel: runde, pdf: erzeugeDemoPdf(beteiligungsvertragSeiten(sprache), vertrag, sprache) });
+  if (darlehen) vorhaben.push({ titel: wandel, datei: en ? "convertible-loan.pdf" : "wandeldarlehensvertrag.pdf", klasse: "vertrag", ziel: darlehen, pdf: erzeugeDemoPdf(wandeldarlehenSeiten(sprache), wandel, sprache) });
+  if (bewertung) vorhaben.push({ titel: nachweis, datei: en ? "valuation-statement.pdf" : "bewertungsnachweis.pdf", klasse: "bewertung", ziel: bewertung, pdf: erzeugeDemoPdf(bewertungsnachweisSeiten(sprache), nachweis, sprache) });
 
-  // Der Registerauszug hängt am Unternehmen selbst (Ziel Organisation), damit sich daraus ein Registereintrag mit Quelle Dokument anlegen lässt.
+  // Ziel ist das Unternehmen selbst, damit aus dem Dokument ein Registereintrag angelegt werden kann.
   const auszugOrg = zeilen[0];
-  if (auszugOrg) vorhaben.push({ titel: "Registerauszug", datei: "registerauszug.pdf", klasse: "sonstiges", ziel: { ...auszugOrg, id: auszugOrg.organisationId }, zielTyp: "organisation", pdf: erzeugeDemoPdf(registerauszugSeiten(`${auszugOrg.name} GmbH`, "Beispielstadt"), "Registerauszug") });
+  if (auszugOrg) vorhaben.push({ titel: register, datei: en ? "register-extract.pdf" : "registerauszug.pdf", klasse: "sonstiges",
+    ziel: { ...auszugOrg, id: auszugOrg.organisationId }, zielTyp: "organisation",
+    pdf: erzeugeDemoPdf(registerauszugSeiten(`${auszugOrg.name} GmbH`, en ? "Example City" : "Beispielstadt", sprache), register, sprache) });
 
   const angelegt: string[] = [];
   const vorhanden: string[] = [];

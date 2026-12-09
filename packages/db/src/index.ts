@@ -13,6 +13,7 @@ export function erstelleDb(url: string) {
 }
 
 export type Db = ReturnType<typeof erstelleDb>["db"];
+export type DbTransaktion = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export type Organisation = typeof schema.organisation.$inferSelect;
 export type NeueOrganisation = typeof schema.organisation.$inferInsert;

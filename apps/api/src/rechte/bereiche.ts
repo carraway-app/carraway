@@ -75,7 +75,7 @@ const ZUORDNUNG: Zuordnung[] = [
   [null, /^\/crm\/deals(\/|$)/, "dealflow"],
   [null, /^\/(organizations|people|contact-roles|organization-relationships|activities|follow-ups|meetings|contact-import|crm|custom-fields|register|vehicles)(\/|$)/, "kontakte"],
   [null, /^\/(deals|dealflow|resolution-templates)(\/|$)/, "dealflow"],
-  [null, /^\/(instruments|tranches|milestones|funds|transactions|receivables|valuations|valuation-rounds|scenarios|sales|financing-rounds|round-positions)(\/|$)/, "portfolio"],
+  [null, /^\/(instruments|tranches|milestones|funds|transactions|receivables|valuations|valuation-policies|valuation-rounds|scenarios|sales|financing-rounds|round-positions)(\/|$)/, "portfolio"],
   [null, /^\/(fund-movements|interest-runs|vouchers|balance-runs|account-rules|posting-exports)(\/|$)/, "finanzen"],
   [null, /^\/metrics(\/|$)/, "kennzahlen"],
   [null, /^\/reports(\/|$)/, "berichte"],

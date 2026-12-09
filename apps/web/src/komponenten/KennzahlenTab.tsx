@@ -1,14 +1,22 @@
-import { useState, type CSSProperties } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Hinweis, Segment, Status, Tabelle, Textbereich, type TabelleSpalte } from "@carraway/ui";
+import { lazy, Suspense, useState, type CSSProperties } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Auswahl, Button, Feld, Hinweis, Kontrollfeld, Segment, Status, Tabelle, Textbereich, type TabelleSpalte } from "@carraway/ui";
 import { parseWert, wertFuerFeld } from "../extern/abfrage";
 import { kennzahlKatalog, kennzahlReihe, useWertAendern, useWertAnlegen, useWertBestaetigen, useWertVerwerfen, SZENARIEN, type OffenerWert, type Punkt, type Reihe, type Szenario } from "../api/kennzahlen";
 import { aufzaehlung, useSprache, useT } from "../i18n";
-import { ABWEICHUNG_SCHWELLE, aktuellesQuartal, formatAbweichung, formatAbweichungKurz, formatKennzahlWert, kennzahlName, periodeKurz, zeitraum, type Periodenart } from "../lib/kennzahlen";
+import { ABWEICHUNG_SCHWELLE, aktuellesQuartal, PERIODENARTEN, formatAbweichung, formatAbweichungKurz, formatKennzahlWert, kennzahlName, periodeKurz, zeitraum, type Periodenart } from "../lib/kennzahlen";
 import { useRechte } from "../lib/rechte";
 import { Seitenpanel } from "@carraway/ui";
 import { FehlerHinweis } from "./FehlerHinweis";
+import { KennzahlUnternehmensAuswahl } from "./KennzahlUnternehmensAuswahl";
+import { SchwellenDialog } from "./KennzahlSchwellen";
 import { Skelettzeilen } from "./Skelett";
+
+const KennzahlDokumentDialog = lazy(() => import("./KennzahlDokumente").then((m) => ({ default: m.KennzahlDokumentDialog })));
+
+const KennzahlBudget = lazy(() => import("./KennzahlBudget").then((m) => ({ default: m.KennzahlBudget })));
+
+type FehlendeAngabe = { schluessel: string; art: Periodenart; jahr: number; nummer: number };
 
 type Ansicht = "tabelle" | "diagramme";
 const ZAHLENTYPEN = new Set(["betrag", "zahl", "prozent"]);
@@ -22,10 +30,25 @@ export function KennzahlenTab({ beteiligungId, fondsId, lesend }: { beteiligungI
   const sprache = useSprache();
   const k = t.kennzahlen;
   const { darf } = useRechte();
-  const { data, error, isPending } = useQuery(kennzahlReihe(beteiligungId));
+  const jahr = new Date().getFullYear();
+  const [zeitraumArt, setZeitraumArt] = useState<Periodenart>("quartal");
+  const [bereich, setBereich] = useState({ von: `${jahr - 2}-01-01`, bis: `${jahr}-12-31` });
+  const [entwurf, setEntwurf] = useState(bereich);
+  const [suche, setSuche] = useState("");
+  const [kategorie, setKategorie] = useState("");
+  const [auffaellig, setAuffaellig] = useState(false);
+  const [schwellen, setSchwellen] = useState<Reihe | null>(null);
+  const granularity = { monat: "month", quartal: "quarter", jahr: "year" }[zeitraumArt] as "month" | "quarter" | "year";
+  const { data, error, isPending, isPlaceholderData } = useQuery({
+    ...kennzahlReihe(beteiligungId, { ...bereich, granularity }), placeholderData: keepPreviousData,
+  });
+  const zt = k.zeitreihe;
+  const [auswahlOffen, setAuswahlOffen] = useState(false);
+  const [budgetOffen, setBudgetOffen] = useState(false);
+  const [auslesen, setAuslesen] = useState(false);
   const [szenario, setSzenario] = useState<Szenario>("ist");
   const [ansicht, setAnsicht] = useState<Ansicht>("tabelle");
-  const [dialog, setDialog] = useState<{ bearbeiten?: OffenerWert } | null>(null);
+  const [dialog, setDialog] = useState<{ bearbeiten?: OffenerWert; nachtragen?: FehlendeAngabe } | null>(null);
   const bestaetigen = useWertBestaetigen();
   const verwerfen = useWertVerwerfen();
   const schreiben = darf("bearbeiter", fondsId, "kennzahlen") && !lesend;
@@ -34,25 +57,35 @@ export function KennzahlenTab({ beteiligungId, fondsId, lesend }: { beteiligungI
   if (error || !data) return <FehlerHinweis fehler={error} />;
 
   const reihen = data.kennzahlen;
+  const sichtbar = reihen.filter((r) =>
+    (!kategorie || r.kategorie === kategorie) &&
+    kennzahlName(r, sprache).toLocaleLowerCase(sprache).includes(suche.trim().toLocaleLowerCase(sprache)) &&
+    (!auffaellig || r.punkte.some((p) => p.thresholdStatus)));
   const zeitraeume = [...new Set(reihen.flatMap((r) => r.punkte.map((p) => `${p.periodeBeginn}|${p.periodeEnde}`)))].sort();
+  const zeitraumIndex = new Map(zeitraeume.map((z, i) => [z, i]));
+  const jeKennzahl = new Map(sichtbar.map((r) => [r.schluessel, new Map(r.punkte.map((p) => [`${p.periodeBeginn}|${p.periodeEnde}`, p]))]));
   const wertDe = (p: Punkt | undefined) => p?.[szenario] ?? null;
 
   const spalten: TabelleSpalte<Reihe>[] = [
     {
       schluessel: "kennzahl",
-      umbruch: true,
+      umbruch: "voll",
+      zeilenkopf: true,
+      className: "app-kz-zeilenkopf",
       kopf: k.spalteKennzahl,
       zelle: (r) => (
-        <span>
-          {kennzahlName(r, sprache)}
-          {r.einheit && r.typ !== "ja_nein" && r.typ !== "text" ? <span className="app-kz-einheit"> ({r.einheit})</span> : null}
-          {r.angefordert ? (
-            <>
-              {" "}
-              <Status variante="pruefung">{k.angefordert}</Status>
-            </>
-          ) : null}
-        </span>
+        <div className="app-kz-zeilentitel">
+          <span>
+            {kennzahlName(r, sprache)}
+            {r.einheit && ZAHLENTYPEN.has(r.typ) ? <span className="app-kz-einheit"> ({r.einheit})</span> : null}
+            {r.angefordert ? <> <span className="app-kz-einheit">{k.angefordert}</span></> : null}
+          </span>
+          <div className="app-zusammenhang">
+            <Verlaufslinie reihe={r} zeitraeume={zeitraumIndex} />
+            {ZAHLENTYPEN.has(r.typ) && !lesend && darf("verwalter", fondsId, "kennzahlen") ?
+              <Button variante="ruhig" groesse="s" aria-label={k.schwellen.fuer(kennzahlName(r, sprache))} onClick={() => setSchwellen(r)}>{r.thresholdOverride ? k.schwellen.eigenKurz : k.schwellen.titel}</Button> : null}
+          </div>
+        </div>
       ),
     },
     ...zeitraeume.map((z): TabelleSpalte<Reihe> => {
@@ -62,15 +95,22 @@ export function KennzahlenTab({ beteiligungId, fondsId, lesend }: { beteiligungI
         kopf: periodeKurz(beginn, ende),
         zahl: true,
         zelle: (r) => {
-          const punkt = r.punkte.find((p) => p.periodeBeginn === beginn && p.periodeEnde === ende);
+          const punkt = jeKennzahl.get(r.schluessel)?.get(z);
           const w = wertDe(punkt);
-          if (!w) return <span className="app-kz-kein">{k.kein}</span>;
+          const plan = szenario === "ist" ? punkt?.plan : null;
+          if (!w && !plan) return <span className="app-kz-kein">{k.kein}</span>;
           const abw = szenario === "ist" ? punkt?.abweichung : null;
           const stark = abw?.prozent != null && Math.abs(Number(abw.prozent)) >= ABWEICHUNG_SCHWELLE;
           const richtung = abw ? (Number(abw.absolut) < 0 ? "neg" : Number(abw.absolut) > 0 ? "pos" : "null") : null;
           return (
             <span className="app-kz-zelle">
-              <span className="app-zahl">{formatKennzahlWert(r.typ, w.wert, r.einheit, sprache, t)}</span>
+              <span className="app-zahl">{szenario === "ist" ? <span className="app-kz-einheit">{k.istLinie} </span> : null}{w ? formatKennzahlWert(r.typ, w.wert, r.einheit, sprache, t) : k.kein}</span>
+              {plan ? <span className="app-zahl"><span className="app-kz-einheit">{k.planLinie} </span>{formatKennzahlWert(r.typ, plan.wert, r.einheit, sprache, t)}</span> : null}
+              {szenario === "ist" && punkt?.thresholdStatus ? (
+                <span className={punkt.thresholdStatus === "critical" ? "app-kz-kritisch" : "app-kz-einheit"}>
+                  <span aria-hidden="true">⚠ </span>{punkt.thresholdStatus === "critical" ? k.schwellen.kritischKurz : k.schwellen.warnung}
+                </span>
+              ) : null}
               {abw ? (
                 // In der Tabelle kurz unter dem Wert (relative Abweichung), die Langform im Titel und für Screenreader; so passt die Tabelle in die Breite.
                 <span className={`app-kz-abw app-kz-abw--${richtung}${stark ? " app-kz-abw--stark" : ""}`} title={formatAbweichung(r.typ, r.einheit, abw.absolut, abw.prozent, sprache, t)}>
@@ -148,6 +188,10 @@ export function KennzahlenTab({ beteiligungId, fondsId, lesend }: { beteiligungI
             {k.titel}
           </h2>
           <div className="app-verlauf__steuerung">
+            <Button variante="sekundaer" onClick={() => setBudgetOffen(true)}>{k.budget.titel}</Button>
+            <Button variante="sekundaer" onClick={() => setAuswahlOffen(true)}>{k.unternehmensAuswahl.titel}</Button>
+            {schreiben && darf("betrachter", fondsId, "dokumente") && darf("betrachter", fondsId, "portfolio") ?
+              <Button variante="sekundaer" onClick={() => setAuslesen(true)}>{sprache === "de" ? "Kennzahlen aus Dokument" : "Metrics from a document"}</Button> : null}
             <Segment<Szenario> aria-label={k.szenarioWahl} value={szenario} onChange={setSzenario} options={SZENARIEN.map((s) => ({ wert: s, label: aufzaehlung(k.szenario, s) }))} />
             <Segment<Ansicht>
               aria-label={k.darstellung}
@@ -161,22 +205,36 @@ export function KennzahlenTab({ beteiligungId, fondsId, lesend }: { beteiligungI
             {schreiben ? <Button onClick={() => setDialog({})}>{k.erfassen}</Button> : null}
           </div>
         </div>
-        <p className="app-leer-text">{k.einleitung}</p>
+        <p className="app-leer-text">{zt.hilfe}</p>
+        <form className="app-kz-filter" onSubmit={(e) => { e.preventDefault(); setBereich(entwurf); }}>
+          <Auswahl label={zt.stufe} value={zeitraumArt} onChange={(e) => setZeitraumArt(e.target.value as Periodenart)}>
+            {PERIODENARTEN.map((art) => <option key={art} value={art}>{aufzaehlung(k.zeitraumArt, art)}</option>)}
+          </Auswahl>
+          <Feld label={zt.von} type="date" max={entwurf.bis} required value={entwurf.von} onChange={(e) => setEntwurf({ ...entwurf, von: e.target.value })} />
+          <Feld label={zt.bis} type="date" min={entwurf.von} required value={entwurf.bis} onChange={(e) => setEntwurf({ ...entwurf, bis: e.target.value })} />
+          <Button type="submit" variante="sekundaer">{zt.anwenden}</Button>
+          <Feld label={zt.suche} type="search" value={suche} onChange={(e) => setSuche(e.target.value)} />
+          <Auswahl label={zt.kategorie} value={kategorie} onChange={(e) => setKategorie(e.target.value)}>
+            <option value="">{zt.alle}</option>
+            {Object.entries(k.kategorie).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </Auswahl>
+          <label className="app-kz-schalter"><Kontrollfeld checked={auffaellig} onChange={(e) => setAuffaellig(e.target.checked)} /> {zt.auffaellig}</label>
+        </form>
         {reihen.length === 0 ? (
           <p className="app-leer-text">{k.keine}</p>
         ) : ansicht === "tabelle" ? (
           <>
-            <Tabelle beschriftung={`${k.titel}, ${aufzaehlung(k.szenario, szenario)}`} spalten={spalten} zeilen={reihen} zeilenSchluessel={(r) => r.schluessel} />
+            <Tabelle beschriftung={`${k.titel}, ${aufzaehlung(k.szenario, szenario)}`} dicht spalten={spalten} zeilen={sichtbar} zeilenSchluessel={(r) => r.schluessel} leer={zt.keineTreffer} laedt={isPlaceholderData} />
             {szenario === "ist" ? <p className="app-leer-text app-kz-hinweis">{k.abweichungHinweis(ABWEICHUNG_SCHWELLE)}</p> : null}
           </>
         ) : (
           <div className="app-kz-multiples">
-            {reihen
+            {sichtbar
               .filter((r) => ZAHLENTYPEN.has(r.typ) && r.punkte.length > 0)
               .map((r) => (
                 <Diagramm key={r.schluessel} reihe={r} />
               ))}
-            {reihen.every((r) => !ZAHLENTYPEN.has(r.typ) || r.punkte.length === 0) ? <p className="app-leer-text">{k.keineWerte}</p> : null}
+            {sichtbar.every((r) => !ZAHLENTYPEN.has(r.typ) || r.punkte.length === 0) ? <p className="app-leer-text">{k.keineWerte}</p> : null}
           </div>
         )}
       </section>
@@ -190,8 +248,38 @@ export function KennzahlenTab({ beteiligungId, fondsId, lesend }: { beteiligungI
         {verwerfen.error ? <FehlerHinweis fehler={verwerfen.error} /> : null}
       </section>
 
-      {dialog ? <WertDialog beteiligungId={beteiligungId} {...(dialog.bearbeiten ? { bearbeiten: dialog.bearbeiten } : {})} onSchliessen={() => setDialog(null)} /> : null}
+      <section className="app-karte">
+        <h2 className="cw-t-untertitel">Runway</h2>
+        {data.runway ? <p>{data.runway.calculation} {sprache === "de" ? "Monate" : "months"} · {data.runway.asOfDate}</p>
+          : <p>{sprache === "de" ? "Offen: Kontostand und drei aufeinanderfolgende Monatswerte für den Netto-Mittelabfluss erforderlich." : "Pending: requires a cash balance and three consecutive monthly net cash burn values."}</p>}
+      </section>
+      <FehlendeKennzahlen beteiligungId={beteiligungId} schreiben={schreiben} nachtragen={(angabe) => setDialog({ nachtragen: angabe })} />
+      {budgetOffen ? <Suspense fallback={<Skelettzeilen anzahl={3} />}>
+        <KennzahlBudget id={beteiligungId} pruefen={schreiben} hochladen={schreiben && darf("bearbeiter", fondsId, "dokumente") && darf("bearbeiter", fondsId, "portfolio")} schliessen={() => setBudgetOffen(false)} />
+      </Suspense> : null}
+      {schwellen ? <SchwellenDialog id={beteiligungId} reihe={schwellen} onSchliessen={() => setSchwellen(null)} /> : null}
+      {auswahlOffen ? <KennzahlUnternehmensAuswahl beteiligungId={beteiligungId} fondsId={fondsId} kannAendern={!lesend && darf("verwalter", fondsId, "kennzahlen")} onSchliessen={() => setAuswahlOffen(false)} /> : null}
+      {auslesen ? <Suspense fallback={null}><KennzahlDokumentDialog id={beteiligungId} hochladen={darf("bearbeiter", fondsId, "dokumente") && darf("bearbeiter", fondsId, "portfolio")} schliessen={() => setAuslesen(false)} /></Suspense> : null}
+      {dialog ? <WertDialog beteiligungId={beteiligungId} {...(dialog.bearbeiten ? { bearbeiten: dialog.bearbeiten } : {})} {...(dialog.nachtragen ? { nachtragen: dialog.nachtragen } : {})} onSchliessen={() => setDialog(null)} /> : null}
     </>
+  );
+}
+
+function Verlaufslinie({ reihe, zeitraeume }: { reihe: Reihe; zeitraeume: Map<string, number> }) {
+  const k = useT().kennzahlen.zeitreihe;
+  if (!ZAHLENTYPEN.has(reihe.typ)) return null;
+  const punkte = reihe.punkte.flatMap((p) => p.ist ? [{ x: zeitraeume.get(`${p.periodeBeginn}|${p.periodeEnde}`)!, y: Number(p.ist.wert) }] : []);
+  if (punkte.length < 2) return <span className="app-kz-einheit">{k.keinTrend}</span>;
+  const werte = punkte.map((p) => p.y);
+  const min = Math.min(...werte);
+  const max = Math.max(...werte);
+  const graph = punkte.map(({ x, y }) => `${2 + 62 * x / (zeitraeume.size - 1)},${max === min ? 10 : 18 - 16 * (y - min) / (max - min)}`).join(" ");
+  const differenz = werte.at(-1)! - werte[0]!;
+  return (
+    <span className="app-kz-trend">
+      <svg viewBox="0 0 66 20" aria-hidden="true"><polyline className="app-kz-linie" points={graph} /></svg>
+      <span>{differenz > 0 ? k.steigend : differenz < 0 ? k.fallend : k.stabil}</span>
+    </span>
   );
 }
 
@@ -243,7 +331,43 @@ function Diagramm({ reihe }: { reihe: Reihe }) {
 }
 
 /** Erfassen eines neuen Wertes oder Ändern eines offenen Wertes eigener Eingabe. */
-function WertDialog({ beteiligungId, bearbeiten, onSchliessen }: { beteiligungId: string; bearbeiten?: OffenerWert; onSchliessen: () => void }) {
+function FehlendeKennzahlen({ beteiligungId, schreiben, nachtragen }: { beteiligungId: string; schreiben: boolean; nachtragen: (e: FehlendeAngabe) => void }) {
+  const sprache = useSprache();
+  const de = sprache === "de";
+  const vorigerMonat = new Date();
+  vorigerMonat.setDate(1);
+  vorigerMonat.setMonth(vorigerMonat.getMonth() - 1);
+  const [monat, setMonat] = useState(`${vorigerMonat.getFullYear()}-${String(vorigerMonat.getMonth() + 1).padStart(2, "0")}`);
+  const [art, setArt] = useState<"monat" | "quartal">("quartal");
+  const [jahr, m] = monat.split("-").map(Number);
+  const nummer = art === "quartal" ? Math.ceil((m ?? 1) / 3) : (m ?? 1);
+  const z = jahr && m ? zeitraum(art, jahr, nummer) : null;
+  const { data, error, isPending } = useQuery({ ...kennzahlReihe(beteiligungId, z ? { von: z.beginn, bis: z.ende } : {}), enabled: !!z });
+  const fehlend = z ? (data?.kennzahlen ?? []).filter((r) => r.angefordert && r.periodizitaet !== "jahr" &&
+    (art === "quartal" || r.periodizitaet === "monat") &&
+    !r.punkte.some((p) => p.periodeBeginn === z.beginn && p.periodeEnde === z.ende && p.ist)) : [];
+  return (
+    <section className="app-karte">
+      <h2 className="cw-t-untertitel">{de ? "Fehlende bestätigte Ist-Angaben" : "Missing confirmed actuals"}</h2>
+      <div className="app-knoepfe">
+        <Feld label={de ? "Monat der Periode" : "Month in period"} type="month" value={monat} onChange={(e) => setMonat(e.target.value)} />
+        <Auswahl label={de ? "Periode" : "Period"} value={art} onChange={(e) => setArt(e.target.value === "monat" ? "monat" : "quartal")}>
+          <option value="monat">{de ? "Monat" : "Month"}</option>
+          <option value="quartal">{de ? "Quartal" : "Quarter"}</option>
+        </Auswahl>
+      </div>
+      {z && isPending ? <Skelettzeilen anzahl={2} /> : null}
+      {error ? <FehlerHinweis fehler={error} /> : null}
+      {z && data ? <p>{z.kurz} · {fehlend.length ? (de ? "Fehlende Angaben aus dem Kennzahlensatz" : "Missing metrics from the company’s metric set") : (de ? "Keine fehlenden Angaben aus dem Kennzahlensatz" : "No missing metrics from the company’s metric set")}</p> : null}
+      {fehlend.length && jahr ? <ul>{fehlend.map((r) => <li key={r.schluessel}>
+        {kennzahlName(r, sprache)}
+        {schreiben ? <Button variante="ruhig" onClick={() => nachtragen({ schluessel: r.schluessel, art, jahr, nummer })}>{de ? "Nachtragen" : "Enter value"}</Button> : null}
+      </li>)}</ul> : null}
+    </section>
+  );
+}
+
+function WertDialog({ beteiligungId, bearbeiten, nachtragen, onSchliessen }: { beteiligungId: string; bearbeiten?: OffenerWert; nachtragen?: FehlendeAngabe; onSchliessen: () => void }) {
   const t = useT();
   const sprache = useSprache();
   const k = t.kennzahlen;
@@ -251,10 +375,10 @@ function WertDialog({ beteiligungId, bearbeiten, onSchliessen }: { beteiligungId
   const anlegen = useWertAnlegen(beteiligungId);
   const aendern = useWertAendern();
   const q = aktuellesQuartal();
-  const [schluessel, setSchluessel] = useState(bearbeiten?.schluessel ?? "");
-  const [art, setArt] = useState<Periodenart>("quartal");
-  const [jahr, setJahr] = useState(String(q.jahr));
-  const [nummer, setNummer] = useState(String(q.nummer));
+  const [schluessel, setSchluessel] = useState(bearbeiten?.schluessel ?? nachtragen?.schluessel ?? "");
+  const [art, setArt] = useState<Periodenart>(nachtragen?.art ?? "quartal");
+  const [jahr, setJahr] = useState(String(nachtragen?.jahr ?? q.jahr));
+  const [nummer, setNummer] = useState(String(nachtragen?.nummer ?? q.nummer));
   const [szenario, setSzenario] = useState<Szenario>(bearbeiten?.szenario ?? "ist");
   const [wert, setWert] = useState(bearbeiten ? wertFuerFeld(bearbeiten.typ, bearbeiten.wert, sprache) : "");
   const [kommentar, setKommentar] = useState(bearbeiten?.kommentar ?? "");

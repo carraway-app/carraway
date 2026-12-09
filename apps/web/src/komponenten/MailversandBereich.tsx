@@ -26,14 +26,14 @@ export function MailversandBereich() {
   const spalten: TabelleSpalte<MailAuftrag>[] = [
     { schluessel: "empfaenger", kopf: v.korb.spalten.empfaenger, zelle: (z) => z.empfaenger },
     { schluessel: "vorlage", kopf: v.korb.spalten.vorlage, zelle: (z) => aufzaehlung(v.korb.vorlagen, z.vorlage) },
-    { schluessel: "betreff", kopf: v.korb.spalten.betreff, umbruch: true, zelle: (z) => z.betreff },
+    { schluessel: "betreff", kopf: v.korb.spalten.betreff, umbruch: "vorschau", zelle: (z) => z.betreff },
     {
       schluessel: "status",
       kopf: v.korb.spalten.status,
       zelle: (z) => <Status variante={z.status === "gesendet" ? "freigegeben" : z.status === "wartend" ? "pruefung" : "fehlt"}>{aufzaehlung(v.korb.status, z.status)}</Status>,
     },
     { schluessel: "versuche", kopf: v.korb.spalten.versuche, zelle: (z) => z.versuche, zahl: true },
-    { schluessel: "fehler", kopf: v.korb.spalten.fehler, umbruch: true, zelle: (z) => z.letzterFehler ? v.versandfehler[z.letzterFehler] ?? z.letzterFehler : t.gemeinsam.keinWert },
+    { schluessel: "fehler", kopf: v.korb.spalten.fehler, umbruch: "vorschau", zelle: (z) => z.letzterFehler ? v.versandfehler[z.letzterFehler] ?? z.letzterFehler : t.gemeinsam.keinWert },
     { schluessel: "angelegt", kopf: v.korb.spalten.angelegt, zelle: (z) => formatZeitpunkt(z.erstelltAm, sprache) },
     { schluessel: "gesendet", kopf: v.korb.spalten.gesendet, zelle: (z) => (z.gesendetAm ? formatZeitpunkt(z.gesendetAm, sprache) : t.gemeinsam.keinWert) },
   ];

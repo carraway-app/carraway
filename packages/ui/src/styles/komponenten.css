@@ -236,10 +236,10 @@ button.cw-kennzahl:focus-visible { outline: 2px solid var(--cw-focus); outline-o
 .cw-tabelle tbody tr:nth-child(even):where(:not(.cw-tabelle__laden)) { --zeile-ton: color-mix(in srgb, var(--cw-text) 2.5%, transparent); }
 .cw-tabelle tbody tr:is(:hover, :focus-within) { --zeile-ton: var(--cw-hover); }
 .cw-tabelle tbody tr[aria-current="true"] { --zeile-ton: var(--cw-accent-tint); }
-/* Freitextspalten (`umbruch`) dürfen umbrechen; alle anderen Zellen bleiben einzeilig, die Tabelle wird breiter und scrollt. */
-.cw-tabelle :is(th, td).cw-tabelle__umbruch { min-width: 16ch; }
-.cw-tabelle :is(th, td).cw-tabelle__umbruch { max-width: 32ch; }
-.cw-tabelle__vorschau { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-height: calc(var(--tabelle-zeile) - 2px); overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: calc((var(--tabelle-zeile) - 2px) / 2); }
+/* Umbruchspalten begrenzen die Breite. Nur die Vorschau für reinen Text begrenzt auch die Höhe. */
+.cw-tabelle :is(th, td).cw-tabelle__umbruch { min-width: 16ch; max-width: 32ch; }
+.cw-tabelle__inhalt, .cw-tabelle__vorschau { white-space: normal; overflow-wrap: anywhere; }
+.cw-tabelle__vorschau { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-height: calc(var(--tabelle-zeile) - 2px); overflow: hidden; line-height: calc((var(--tabelle-zeile) - 2px) / 2); }
 .cw-tabelle__vorschau .cw-md { line-height: inherit; }
 .cw-tabelle__vorschau:has(:focus-visible) { display: block; max-height: none; overflow: visible; }
 .cw-code-marke { padding: 1px var(--s-0); border-radius: var(--r-s); background: var(--cw-surface-2); font-family: var(--font-mono); font-size: var(--fs-klein); }

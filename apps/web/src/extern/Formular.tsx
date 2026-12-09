@@ -1,8 +1,9 @@
 import { Logo, OHNE_PASSWORTMANAGER } from "@carraway/ui";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
-  anzeigeWert,
   formatDatum,
+  bezeichnung,
+  einheitAnzeige,
   ladeAbfrage,
   parseWert,
   reicheEin,
@@ -25,8 +26,9 @@ import { EXTERN_TEXTE, type ExterneSprache } from "./texte";
  * mit großen Eingabefeldern für Mobilgeräte.
  */
 
-interface Props {
+export interface ExternesFormularProps {
   token: string;
+  navigation?: (sprache: ExterneSprache) => ReactNode;
   /** Für Tests; sonst `fetch`. */
   abrufer?: Abrufer;
   /** Startsprache bis die Anfrage geladen ist. */
@@ -37,15 +39,16 @@ function navigatorSprache(): ExterneSprache {
   return typeof navigator !== "undefined" && navigator.language?.toLowerCase().startsWith("en") ? "en" : "de";
 }
 
-const bezeichnung = (k: ExterneKennzahl, sprache: ExterneSprache) => (sprache === "de" ? k.bezeichnungDe : k.bezeichnungEn);
-const einheitAnzeige = (k: ExterneKennzahl) => (k.typ === "ja_nein" || k.typ === "text" ? "" : k.einheit);
 const erlaeuterung = (k: ExterneKennzahl, sprache: ExterneSprache) => (sprache === "de" ? k.erlaeuterungDe : k.erlaeuterungEn) ?? null;
 /** Zu ESG-Datenpunkten gehören Erläuterung, Schätzkennzeichen und Quelle; im ESG-Fragebogen gilt das für jede Angabe (auch den Umsatz). */
 const istEsg = (k: ExterneKennzahl, a: Pick<ExterneAbfrage, "art">) => k.esg === true || a.art === "esg";
 
+const DateiUpload = lazy(() => import("./DateiUpload"));
+const Lesen = lazy(() => import("./EingereichteWerte"));
+
 const standardAbrufer: Abrufer = (...a) => fetch(...a);
 
-export function ExternesFormular({ token, abrufer = standardAbrufer, startSprache }: Props) {
+export function ExternesFormular({ token, navigation, abrufer = standardAbrufer, startSprache }: ExternesFormularProps) {
   const [sprache, setSprache] = useState<ExterneSprache>(startSprache ?? navigatorSprache());
   const [abfrage, setAbfrage] = useState<ExterneAbfrage | null>(null);
   const [ladefehler, setLadefehler] = useState<ExternerFehler | null>(null);
@@ -191,6 +194,7 @@ export function ExternesFormular({ token, abrufer = standardAbrufer, startSprach
         </div>
       </header>
       <main className="extern__haupt" id="inhalt">
+        {navigation?.(sprache)}
         {ladefehler ? (
           <p role="alert" className="extern__fehler">
             {ladefehlerText(ladefehler, t)}
@@ -203,7 +207,7 @@ export function ExternesFormular({ token, abrufer = standardAbrufer, startSprach
               {t.danke}
             </h1>
             <p>{t.dankeText}</p>
-            <Lesen abfrage={abfrage} sprache={sprache} />
+            <Suspense fallback={null}><Lesen abfrage={abfrage} sprache={sprache} /></Suspense>
           </section>
         ) : (
           <>
@@ -211,14 +215,14 @@ export function ExternesFormular({ token, abrufer = standardAbrufer, startSprach
             <p>{t.einleitung(formatDatum(abfrage.periodeBeginn, sprache), formatDatum(abfrage.periodeEnde, sprache))}</p>
             {abfrage.art === "esg" ? <p className="extern__hinweis">{t.esgEinleitung}</p> : null}
             <p className="extern__frist">
-              <strong>{t.faellig(formatDatum(abfrage.faelligAm, sprache))}</strong> {t.gueltigBis(formatDatum(abfrage.ablauf, sprache))}
+              <strong>{t.faellig(formatDatum(abfrage.faelligAm, sprache))}</strong> {abfrage.ablauf && t.gueltigBis(formatDatum(abfrage.ablauf, sprache))}
             </p>
-            <p className="extern__klein">{t.ohneKonto}</p>
+            {abfrage.ablauf && <p className="extern__klein">{t.ohneKonto}</p>}
             {abfrage.hinweis ? <p className="extern__hinweis">{abfrage.hinweis}</p> : null}
             {abfrage.schreibgeschuetzt ? (
               <>
                 <p role="status">{t.eingereichtHinweis}</p>
-                <Lesen abfrage={abfrage} sprache={sprache} />
+                <Suspense fallback={null}><Lesen abfrage={abfrage} sprache={sprache} /></Suspense>
               </>
             ) : (
               <form ref={formular} onSubmit={absenden} noValidate aria-describedby="extern-meldung">
@@ -239,6 +243,9 @@ export function ExternesFormular({ token, abrufer = standardAbrufer, startSprach
                     onQuelle={(w) => setQuellen((alt) => ({ ...alt, [k.schluessel]: w }))}
                   />
                 ))}
+                {abfrage.art !== "esg" ? <Suspense fallback={null}><DateiUpload token={token} abrufer={abrufer} sprache={sprache}
+                  anzahl={abfrage.uploadedDocumentCount ?? 0} arbeitet={arbeitet} onArbeitet={setArbeitet}
+                  onAnzahl={(uploadedDocumentCount) => setAbfrage((a) => a ? { ...a, uploadedDocumentCount } : a)} /></Suspense> : null}
                 <div className="extern__aktionen">
                   <button type="button" className="cw-button cw-button--sekundaer cw-button--l" disabled={arbeitet} onClick={() => void aktion(false)}>
                     {t.entwurfSpeichern}
@@ -375,24 +382,5 @@ function Feldgruppe({ k, sprache, esg, wert, anmerkung, geschaetzt, quelle, fehl
         <textarea id={`${id}-anmerkung`} className="extern__eingabe" rows={2} maxLength={1000} value={anmerkung} onChange={(e) => onAnmerkung(e.target.value)} />
       </details>
     </div>
-  );
-}
-
-function Lesen({ abfrage, sprache }: { abfrage: ExterneAbfrage; sprache: ExterneSprache }) {
-  const t = EXTERN_TEXTE[sprache];
-  return (
-    <dl className="extern__lesen">
-      {abfrage.kennzahlen.map((k) => (
-        <div key={k.schluessel} className="extern__lesen-zeile">
-          <dt>{t.wertLabel(bezeichnung(k, sprache), einheitAnzeige(k))}</dt>
-          <dd>
-            {k.wert === null ? t.keineAngabe : anzeigeWert(k.typ, k.wert, sprache, t.ja, t.nein)}
-            {k.wert !== null && k.geschaetzt ? <span className="extern__klein"> ({t.geschaetztMarke})</span> : null}
-            {k.quellenangabe ? <span className="extern__klein"> – {t.quelleLesen(k.quellenangabe)}</span> : null}
-            {k.kommentar ? <span className="extern__klein"> – {k.kommentar}</span> : null}
-          </dd>
-        </div>
-      ))}
-    </dl>
   );
 }

@@ -146,6 +146,7 @@ const manifest = () => JSON.parse(zip.get("manifest.json")!.toString("utf8")) as
 
 describe("Vollexport", () => {
   it("Archiv enthält je Tabelle eine CSV, Berichtsdateien, Schema, Rechenregeln, README und Manifest; es kommt gestreamt an", () => {
+    for (const name of ["beteiligung_kennzahl_auswahl", "beteiligung_kennzahl_schwellen", "budget_fassung"]) expect(zip.has(`tabellen/${name}.csv`)).toBe(true);
     for (const tabelle of EXPORT_TABELLEN) expect(zip.has(`tabellen/${tabelle.name}.csv`), tabelle.name).toBe(true);
     for (const name of ["schema.json", "rechenregeln.md", "README.md", "manifest.json"]) expect(zip.has(name), name).toBe(true);
     expect([...zip.keys()].filter((k) => k.startsWith("berichte/"))).toHaveLength(1);

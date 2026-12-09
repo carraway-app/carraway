@@ -9,6 +9,7 @@ import type { Logger } from "./beobachtung/protokoll";
 import type { Konfiguration } from "./konfiguration";
 import type { AnhangDienst } from "./routen/anhaenge";
 import type { NachNeuenMails } from "./postfach/typen";
+import type { OpenApiDokument } from "./openapi";
 import type { Regel } from "./rechte/tabelle";
 
 /**
@@ -16,10 +17,22 @@ import type { Regel } from "./rechte/tabelle";
  * Einstieg „Voll“ (`ee/api/src/server.ts`, `ee/api/src/worker.ts`) sie an `erstelleApp` bzw. `starteWorker` übergibt. Jeder Punkt ist optional.
  */
 
+/** Angaben zu einem geprüften internen Aufruf. Sie werden im Prozess übergeben, nie als HTTP-Kopf. */
+export interface InterneOperation {
+  muster: string;
+  lesend: boolean;
+  nurRechte?: boolean;
+  /** Kennung einer bereits menschlich bestätigten MCP-Änderung für das Änderungsprotokoll. */
+  mcpFreigabe?: string;
+  mcpErwarteterStand?: string;
+}
+
 /** Was eine Erweiterung beim Bau der Anwendung bekommt. */
 export interface ErweiterungsKontext {
   /** Interner Aufruf der fertigen HTTP-App einschließlich Anmeldung, Rechtetabelle und Zugriffsprotokoll. */
-  apiAnfrage: (anfrage: Request) => Response | Promise<Response>;
+  apiAnfrage: (anfrage: Request, operation?: InterneOperation) => Response | Promise<Response>;
+  /** Vertrag der aktiven Routen, nachdem alle Erweiterungen eingehängt sind. */
+  apiVertrag: () => OpenApiDokument;
   db: Db;
   auth: Auth;
   konfig: Konfiguration;

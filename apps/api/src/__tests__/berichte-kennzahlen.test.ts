@@ -70,6 +70,18 @@ describe("Quartalsbericht mit Kennzahlen des Unternehmens", () => {
     expect(x).toContain("Zuletzt bestätigter Ist-Wert je Kennzahl");
   });
 
+  it("berücksichtigt den damaligen Kennzahlensatz und behält ausdrücklich in der Vorlage gesetzte Kennzahlen", async () => {
+    const stand = new Date().toISOString();
+    const auswahl = `/investments/${ID.eigen}/metrics/selection`;
+    await put(auswahl, { overrides: [{ key: "umsatz", included: false }] }, verwalter);
+    expect((await text(await bericht("de"))).text).not.toContain("Umsatz Q3");
+    expect((await text(await bericht("de", `&stand=${stand}`))).text).toContain("Umsatz Q3");
+    await put(`/fonds/${ID.fonds}/kennzahlen/auswahl`, { schluessel: [] }, verwalter);
+    expect((await text(await bericht("de", `&stand=${stand}`))).text).toContain("Umsatz Q3");
+    await put(`/funds/${ID.fonds}/report-templates/quarterly_report`, { unternehmenskennzahlen: ["umsatz"] }, verwalter);
+    expect((await text(await bericht("de"))).text).toContain("Umsatz Q3");
+  });
+
   it("Englisch mit englischen Bezeichnungen und Hinweis", async () => {
     const { text: x } = await text(await bericht("en"));
     expect(x).toContain("Company key figures");
@@ -89,7 +101,7 @@ describe("Quartalsbericht mit Kennzahlen des Unternehmens", () => {
     expect(x).not.toContain("888,00");
     const frueh = await text(await bericht("de", "&stand=2026-10-01T00:00:00Z"));
     expect(frueh.text).not.toContain("1.234.567,89");
-    expect(frueh.text).toMatch(/Umsatz – – – –/);
+    expect(frueh.text).toContain("Für diesen Fonds sind keine Kennzahlen des Unternehmens ausgewählt.");
   });
 
   it("die Vorlage steuert den Abschnitt: weglassen, eigene Kennzahlenliste, Reihenfolge; der Freigabeweg nimmt die festgehaltene Vorlage", async () => {

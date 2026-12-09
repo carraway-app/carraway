@@ -12,7 +12,7 @@ import { fehlerAntwort, Fachfehler } from "./fehler";
 import { ladeKonfiguration, type Konfiguration } from "./konfiguration";
 import { rechtePruefung } from "./rechte/pruefen";
 import { erstelleRegelwerk } from "./rechte/tabelle";
-import { anmeldeanbieterAus, meldeBerichtsartenAn, type ApiErweiterung, type NachAnmeldedatenAenderung } from "./erweiterung";
+import { anmeldeanbieterAus, meldeBerichtsartenAn, type ApiErweiterung, type InterneOperation, type NachAnmeldedatenAenderung } from "./erweiterung";
 import { apiSchluesselRouten } from "./routen/api-schluessel";
 import { benutzerRouten, einrichtungRouten } from "./routen/benutzer";
 import { rechteRouten } from "./routen/rechte";
@@ -30,12 +30,16 @@ import { aenderungenRouten } from "./routen/aenderungen";
 import { webhookRouten } from "./routen/webhooks";
 import { liveRouten } from "./live/route";
 import { exportRoute } from "./routen/export";
+import { erzeugeOpenApi, type OpenApiDokument } from "./openapi";
 import { openapiRouten } from "./routen/openapi";
 import { stapelRouten } from "./routen/stapel";
 import { idempotenz } from "./idempotenz";
 import { importRouten } from "./routen/import";
 import { vorsystemRouten } from "./routen/vorsystem";
 import { externRouten } from "./routen/extern";
+import { beteiligungRichtlinieRouten, bewertungsrichtlinieRouten } from "./routen/bewertungsrichtlinie";
+import { budgetRouten } from "./routen/budgets";
+import { kennzahlDokumentRouten } from "./routen/kennzahl-dokumente";
 import { kennzahlRouten } from "./routen/kennzahlen";
 import { beteiligungRouten } from "./routen/beteiligungen";
 import { aktivitaetRouten, wiedervorlageRouten } from "./routen/aktivitaeten";
@@ -50,6 +54,7 @@ import { beziehungRouten } from "./routen/organisationsbeziehungen";
 import { organisationVehikelRouten, vehikelRouten } from "./routen/vehikel";
 import { beteiligungMandatRouten, fondsMandatRouten } from "./routen/mandate";
 import { sucheRouten } from "./routen/suche";
+import { betriebBelegt, imLaufendenBetrieb } from "./betriebssperre";
 import { betriebRouten, workerAnApi } from "./routen/betrieb";
 import { dokumentRouten } from "./routen/dokumente";
 import { berichtsvorlagenRouten, freigabestufenRouten } from "./routen/berichtsvorlagen";
@@ -150,6 +155,8 @@ export interface AppOptionen {
   logger?: Logger;
   /** Datenbank-Pool der API für `/metriken` (Verbindungen gesamt, frei, wartend). */
   pool?: Poolstand;
+  /** Eigener Pool für die gemeinsame Wartungssperre. Der Wartungseinstieg nimmt die exklusive Sperre selbst. */
+  wartung?: { db: Db; pfad: string };
   /** `fetch` für Aufrufe an Anbieter (OAuth-Token); Tests übergeben eine Fake-Funktion, damit nie ein echter Host erreicht wird. */
   abrufer?: typeof fetch;
   /** Verbindung zu IMAP-Servern; Tests übergeben eine Fake-Fabrik. */
@@ -168,7 +175,7 @@ export interface AppOptionen {
  * die Konfiguration aus den Umgebungsvariablen (Tests, ohne `process.env` zu verändern).
  */
 export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOptionen = {}) {
-  const { speicher, logger, pool, abrufer, imapFabrik, aufloeser, registerAnbieter, providerHttp, erweiterungen = [], ...konfigOptionen } = optionen;
+  const { speicher, logger, pool, wartung, abrufer, imapFabrik, aufloeser, registerAnbieter, providerHttp, erweiterungen = [], ...konfigOptionen } = optionen;
   const anbieter = registerAnbieter === undefined ? erstelleRegisterAnbieter() : registerAnbieter;
   const konfig: Konfiguration = { ...ladeKonfiguration(), ...konfigOptionen };
   setzeStandardSicht(konfig.kapitalSicht);
@@ -207,16 +214,26 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
   /** Stapel und Erweiterungen durchlaufen für jeden internen Aufruf die fertige App. */
   const apiAnfrage = (anfrage: Request) => internerAufruf.exit(() => app.fetch(anfrage));
   /** Aufrufe des MCP-Servers an die eigene App gelten als intern: Nur sie dürfen mit einem Token einer Erweiterung ihre Routen erreichen (`rechtePruefung`). */
-  const interneAnfrage = (anfrage: Request) => internerAufruf.run(true, () => app.fetch(anfrage));
+  const interneAnfrage = (anfrage: Request, operation?: InterneOperation) => internerAufruf.run(operation ? { ...operation } : true, () => app.fetch(anfrage));
   const bearerPruefer = erweiterungen.flatMap((e) => (e.bearerPruefer ? [e.bearerPruefer({ db, konfig })] : []));
   const v1 = new Hono()
     .use("*", ursprungPruefung(konfig))
+    .use("*", async (c, next) => {
+      if (!wartung || (c.req.method === "POST" && c.req.path === wartung.pfad)) return next();
+      const erlaubt = await imLaufendenBetrieb(wartung.db, async () => { await next(); return true; });
+      if (!erlaubt) throw betriebBelegt();
+    })
     .use("*", async (c, next) => {
       // Mail-Einstellungen für Routen, die Aufträge anlegen (Etappe 17).
       c.set("mail", { konfig: konfig.mail, rueckfall: konfig.mailMandantRueckfall, ring: konfig.schluessel, appBasis: konfig.appOrigins[0]!, rechtlich: konfig.mailRechtliches });
       await next();
     })
     .use("*", rechtePruefung(db, auth, konfig, regelwerk, bearerPruefer))
+    .use("*", async (c, next) => {
+      const operation = internerAufruf.getStore();
+      if (typeof operation === "object" && operation.nurRechte) return c.body(null, 204);
+      return next();
+    })
     .use("*", idempotenz(db))
     .get("/health", async (c) => {
       try {
@@ -325,9 +342,13 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
     .route("/receivables", forderungRouten(db))
     .route("/sales", verkaufRouten(db))
     .route("/valuations", bewertungRouten(db))
+    .route("/valuation-policies", bewertungsrichtlinieRouten(db))
+    .route("/investments", beteiligungRichtlinieRouten(db))
     .route("/valuation-rounds", bewertungsrundeRouten(db))
     .route("/metrics", kennzahlRouten(db))
-    .route("/external", externRouten(db, konfig))
+    .route("/investments", kennzahlDokumentRouten(db))
+    .route("/investments", budgetRouten(db, dateiSpeicher))
+    .route("/external", externRouten(db, konfig, dateiSpeicher))
     .route("/onboarding", onboardingRouten(db, erweiterungen.flatMap(e => e.einrichtungsschritte ?? [])))
     .route("/mail", mailRouten(db, konfig.umgebung, konfig.mailLimitProStunde ?? 200))
     .route("/settings", einstellungenRouten(db))
@@ -346,7 +367,9 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
     .route("/batch", stapelRouten(db, apiAnfrage));
   // Routen der Erweiterungen hängen hinter denen des Kerns; ihre Regeln stehen im Regelwerk oben. Der Typ `AppType` kennt nur den Kern.
   // Die interne Markierung (Token einer Erweiterung gilt an den Routen) bekommen nur Erweiterungen mit `interneAufrufe` (der MCP-Server); jede andere Erweiterung ruft die App ohne sie auf.
-  const kontextFuer = (e: ApiErweiterung) => ({ apiAnfrage: e.interneAufrufe === true ? interneAnfrage : apiAnfrage, db, auth, konfig, speicher: dateiSpeicher, anhaenge });
+  let vertrag: OpenApiDokument | undefined;
+  const apiVertrag = () => vertrag ??= erzeugeOpenApi(app, undefined, regelwerk);
+  const kontextFuer = (e: ApiErweiterung) => ({ apiAnfrage: e.interneAufrufe === true ? interneAnfrage : apiAnfrage, apiVertrag, db, auth, konfig, speicher: dateiSpeicher, anhaenge });
   for (const e of erweiterungen) if (e.routen) v1.route("/", e.routen(kontextFuer(e)));
   for (const e of erweiterungen) if (e.wurzelRouten) app.route("/", e.wurzelRouten(kontextFuer(e)));
 

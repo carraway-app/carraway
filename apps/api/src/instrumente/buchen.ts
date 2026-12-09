@@ -4,7 +4,7 @@ import { Decimal } from "@carraway/rechenkern";
 import { Fachfehler } from "../fehler";
 import type { Protokollant } from "../schreiben";
 import type { Tx } from "../zeitlimit";
-import { ladeBuchwertabgang } from "./verkaeufe";
+import { fehlendeBerichtigungsabgaenge, ladeBuchwertabgang } from "./verkaeufe";
 import { loeseBetrag } from "../waehrung/betrag";
 import { loeseInstrument, verlangeInstrumentAktiv, type InstrumentZeile } from "./instrumente";
 import { alsVorgangJson } from "./tranchen";
@@ -156,7 +156,17 @@ export async function bucheVorgang(tx: Tx, protokoll: Protokollant, beteiligungI
     throw new Fachfehler(409, "instrument_mismatch", "A dividend is only possible on equity (direct equity investment).", { instrument: i.art });
   }
   if (eingabe.art === "zinszahlung" && eingabe.beglichenVorgangId) await pruefeBeglichen(vorhandene, i.id, eingabe.beglichenVorgangId);
-  const { gesamt } = pruefeNachBuchung(beteiligungId, i, vorhandene, neu, abgang, BERUEHRT_KAPITAL.has(eingabe.art));
+  const { gesamt, danach } = pruefeNachBuchung(beteiligungId, i, vorhandene, neu, abgang, BERUEHRT_KAPITAL.has(eingabe.art));
+  if (eingabe.art === "wertberichtigung" && new Decimal(neu.betrag).lt(0)) {
+    const historisch = await fehlendeBerichtigungsabgaenge(tx, beteiligungId, vorhandene);
+    const bisValuta = await fehlendeBerichtigungsabgaenge(tx, beteiligungId, vorhandene, neu.valuta);
+    const amStichtag = berechneZustand(vorgaengeDesInstruments(vorhandene, i.id).filter((g) => g.valuta <= neu.valuta));
+    const nachher = Decimal.min(danach.wertberichtigungen.minus(historisch.get(i.id) ?? 0),
+      amStichtag.wertberichtigungen.plus(neu.betrag).minus(bisValuta.get(i.id) ?? 0));
+    if (nachher.lt(0)) {
+      throw new Fachfehler(409, "release_exceeds_adjustment", "The release exceeds the impairments of the remaining holding.", { wertberichtigungen: nachher.toFixed(2) });
+    }
+  }
   // Nach den Invarianten: Eine Auszahlung über die Zusage meldet `disbursement_exceeds_commitment`, erst danach den Rest der Tranche.
   if (trancheId) await pruefeTranche(tx, beteiligungId, i.id, trancheId, new Decimal(lokal.fonds), vorhandene);
 

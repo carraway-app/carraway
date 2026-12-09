@@ -108,7 +108,7 @@ export function RegisterAbschnitt({ organisationId }: { organisationId: string }
   const ereignisSpalten: TabelleSpalte<Ereignis>[] = [
     { schluessel: "datum", kopf: r.ereignisse.spalten.datum, zelle: (e) => formatDatum(e.datum, sprache) },
     { schluessel: "art", kopf: r.ereignisse.spalten.art, zelle: (e) => aufzaehlung(r.ereignisse.art, e.art) },
-    { schluessel: "text", kopf: r.ereignisse.spalten.text, umbruch: true, zelle: (e) => <Markdown text={e.text} /> },
+    { schluessel: "text", kopf: r.ereignisse.spalten.text, umbruch: "vorschau", zelle: (e) => <Markdown text={e.text} /> },
     { schluessel: "quelle", kopf: r.ereignisse.spalten.quelle, zelle: (e) => quelleText(e.quelle) },
     {
       schluessel: "status",

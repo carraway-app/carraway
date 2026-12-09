@@ -247,6 +247,7 @@ export const stammBereichDe = {
     },
   },
   organisation: {
+    kennzahlenImFonds: (name: string) => `Kennzahlen · ${name}`,
     zusammengefuehrt: "Diese Organisation wurde zusammengeführt.",
     zumBleibenden: "Zur bleibenden Organisation",
     personen: "Personen",

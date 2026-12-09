@@ -1,15 +1,19 @@
 import { einmaligeAntwort } from "../idempotenz";
 import { portfolioAnApi } from "../portfolio-vertrag";
+import { pruefe } from "../pruefung";
 import { pruefePortfolio } from "../portfolio-pruefung";
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import {
   beteiligung,
+  beteiligungKennzahlAuswahl,
+  beteiligungKennzahlSchwellen,
   fondsKennzahl,
   kennzahlAbfrage,
   kennzahlAbfragePosition,
+  kennzahlAbfragePlan,
   kennzahlAggregation,
   kennzahlDefinition,
   kennzahlKategorie,
@@ -22,10 +26,14 @@ import {
   type Db,
   type KennzahlDefinition,
 } from "@carraway/db";
-import { geltendeWerte, kpiAbweichung, kpiPeriodenart, kpiVerdichte, kpiZeitraumAus, kpiZeitraumPasst, type KpiTyp, type KpiZeile } from "@carraway/rechenkern";
+import { berechnePortfolioRunway, geltendeWerte, kpiAbweichung, kpiPeriodenart, kpiVerdichte, kpiZeitraumAus, kpiZeitraumPasst, type KpiPeriodenart, type KpiTyp, type KpiZeile } from "@carraway/rechenkern";
 import { Fachfehler, fehlerAntwort } from "../fehler";
-import { geltendeDefinition, kanonischerWert, legeKennzahlEntwurfAn, ohneToken, pruefeZeitraum } from "../kpi/wert";
-import { sendeKennzahlLink } from "../mail/benachrichtigung";
+import { bestaetigeKennzahlWerte, geltendeDefinition, katalogVersionAm, ladeKatalogVersionen, kanonischerWert, legeKennzahlEntwurfAn, ohneToken, pruefeZeitraum } from "../kpi/wert";
+import { ladeKennzahlAuswahl } from "../kpi/auswahl";
+import { pruefeSchwellen, schwellenSchema, schwellenStatus } from "../kpi/schwellen";
+import { verdichteZeitreihe } from "../kpi/verdichtung";
+import type { MailKontext } from "../mail/auftraege";
+import { kennzahlEmpfaenger, sendeKennzahlLink } from "../mail/benachrichtigung";
 import { heute, idParam, ladeFonds, optionalerText, schreibe } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
 
@@ -49,6 +57,7 @@ const definitionSchema = z.object({
   kategorie: z.enum(kennzahlKategorie.enumValues),
   periodizitaet: z.enum(kennzahlPeriodizitaet.enumValues),
   aggregation: z.enum(kennzahlAggregation.enumValues),
+  thresholds: schwellenSchema.nullable().optional(),
   pflicht: z.boolean().default(false),
   reihenfolge: z.number().int().min(0).max(100_000).default(0),
   gueltigAb: datum.optional(),
@@ -60,9 +69,12 @@ const definitionSchema = z.object({
 /** Neue Version: Schlüssel, Typ und Kategorie bleiben (Zeitreihen und Werte behalten ihre Bedeutung). */
 const versionSchema = definitionSchema.omit({ schluessel: true, typ: true, kategorie: true }).partial();
 const schluesselParam = z.object({ schluessel: SCHLUESSEL });
-const katalogAbfrage = z.object({ alle: z.enum(["true", "false"]).default("false") });
+const katalogAbfrage = z.object({ alle: z.enum(["true", "false"]).default("false"), date: datum.optional() });
 
 export const MAX_FONDS_KENNZAHLEN = 100;
+const beteiligungAuswahlSchema = z.object({
+  overrides: z.array(z.object({ key: SCHLUESSEL, included: z.boolean() })).max(2 * MAX_FONDS_KENNZAHLEN),
+});
 const auswahlSchema = z.object({ schluessel: z.array(SCHLUESSEL).max(MAX_FONDS_KENNZAHLEN) });
 
 const neuerWertSchema = z.object({
@@ -79,6 +91,7 @@ const neuerWertSchema = z.object({
 const wertAenderung = z.object({ wert: wertText.optional(), kommentar: optionalerText(1000), geschaetzt: z.boolean().optional(), quellenangabe: optionalerText(500) });
 
 const reiheAbfrage = z.object({
+  granularity: z.enum(["month", "quarter", "year"]).optional(),
   von: datum.optional(),
   bis: datum.optional(),
   szenario: z.enum(kennzahlSzenario.enumValues).optional(),
@@ -89,8 +102,8 @@ const neueAbfrageSchema = z.object({
   periodeBeginn: datum,
   periodeEnde: datum,
   faelligAm: datum,
-  /** Gewünschte Kennzahlen; ohne Angabe die Auswahl des Fonds. */
-  schluessel: z.array(SCHLUESSEL).min(1).max(100).optional(),
+  /** Gewünschte Kennzahlen; ohne Angabe der Satz des Unternehmens. */
+  schluessel: z.array(SCHLUESSEL).min(1).max(3 * MAX_FONDS_KENNZAHLEN).optional(),
   sprache: z.enum(["de", "en"]).default("de"),
   hinweis: optionalerText(500),
   /** Gültigkeit des Links in Tagen, höchstens 30. */
@@ -98,6 +111,17 @@ const neueAbfrageSchema = z.object({
   /** Link per Mail an diese Kontaktperson des Unternehmens senden (Etappe 17); der Link bleibt in der Antwort kopierbar. */
   empfaengerPersonId: z.uuid().optional(),
 });
+const planSchema = z.object({
+  period: z.enum(["monthly", "quarterly"]),
+  recipientId: z.uuid().nullable(),
+  dueDays: z.number().int().min(1).max(28),
+  language: z.enum(["de", "en"]),
+  active: z.boolean(),
+});
+
+async function planAnApi(tx: Tx, p: typeof kennzahlAbfragePlan.$inferSelect) {
+  return { period: p.periodizitaet, recipientId: p.personId, dueDays: p.faelligTage, language: p.sprache, active: p.aktiv, recipientValid: Boolean(await kennzahlEmpfaenger(tx, p.beteiligungId, p.personId)) };
+}
 const perMailSchema = z.object({ personId: z.uuid() });
 const uebersichtAbfrage = z.object({ periode: z.string().max(10) });
 const abfrageListeAbfrage = z.object({ status: z.enum(["offen", "eingereicht", "bestaetigt", "widerrufen"]).optional() });
@@ -112,7 +136,12 @@ const tagDavor = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - TAGE_MS)
 const heuteIso = () => heute();
 
 /** Aktuelle Definition je Schlüssel: die höchste Version, die heute gilt. */
-export async function ladeAktuellenKatalog(tx: Tx, stichtag = heuteIso()): Promise<KennzahlDefinition[]> {
+export async function ladeAktuellenKatalog(tx: Tx, stichtag = heuteIso(), rueckwirkend = false): Promise<KennzahlDefinition[]> {
+  if (rueckwirkend) {
+    const katalog = await ladeKatalogVersionen(tx);
+    return [...katalog.values()].flatMap((versionen) => katalogVersionAm(versionen, stichtag) ?? [])
+      .sort((a, b) => a.reihenfolge - b.reihenfolge || a.schluessel.localeCompare(b.schluessel));
+  }
   const { rows } = await tx.execute<{ id: string }>(sql`
     SELECT DISTINCT ON (schluessel) id FROM kennzahl_definition
     WHERE gueltig_ab <= ${stichtag}::date AND (gueltig_bis IS NULL OR gueltig_bis >= ${stichtag}::date)
@@ -140,6 +169,7 @@ const definitionAntwort = (d: KennzahlDefinition) => ({
   periodizitaet: d.periodizitaet,
   aggregation: d.aggregation,
   pflicht: d.pflicht,
+  thresholds: d.thresholds,
   reihenfolge: d.reihenfolge,
   regelwerk: d.regelwerk,
   erlaeuterungDe: d.erlaeuterungDe,
@@ -172,15 +202,16 @@ export function kennzahlRouten(db: Db) {
   return new Hono()
     /** Katalog: je Kennzahl die heute gültige Version, mit `alle=true` jede Version. */
     .get("/catalog", pruefePortfolio("query", katalogAbfrage), async (c) => {
-      const { alle } = c.req.valid("query");
+      const { alle, date } = c.req.valid("query");
       const daten = await lese(db, async (tx) =>
-        alle === "true" ? tx.select().from(kennzahlDefinition).orderBy(asc(kennzahlDefinition.reihenfolge), asc(kennzahlDefinition.schluessel), desc(kennzahlDefinition.katalogVersion)) : ladeAktuellenKatalog(tx),
+        alle === "true" ? tx.select().from(kennzahlDefinition).orderBy(asc(kennzahlDefinition.reihenfolge), asc(kennzahlDefinition.schluessel), desc(kennzahlDefinition.katalogVersion)) : ladeAktuellenKatalog(tx, date, date !== undefined),
       );
       return c.json(portfolioAnApi({ daten: daten.map(definitionAntwort) }), 200);
     })
     .post("/catalog", pruefePortfolio("json", definitionSchema), async (c) => {
       const e = c.req.valid("json");
       const neu = await schreibe(db, c, async (tx, protokoll) => {
+        pruefeSchwellen(e.typ, e.thresholds);
         const [vorhanden] = await tx.select({ id: kennzahlDefinition.id }).from(kennzahlDefinition).where(eq(kennzahlDefinition.schluessel, e.schluessel)).limit(1);
         if (vorhanden) throw new Fachfehler(409, "metric_exists", "This metric already exists; a change is a new version.", { schluessel: e.schluessel });
         const [zeile] = await tx
@@ -199,6 +230,7 @@ export function kennzahlRouten(db: Db) {
       const neu = await schreibe(db, c, async (tx, protokoll) => {
         const [letzte] = await tx.select().from(kennzahlDefinition).where(eq(kennzahlDefinition.schluessel, schluessel)).orderBy(desc(kennzahlDefinition.katalogVersion)).limit(1).for("update");
         if (!letzte) throw new Fachfehler(404, "metric_not_found", `The metric "${schluessel}" does not exist in the catalog.`, { schluessel });
+        pruefeSchwellen(letzte.typ, e.thresholds);
         const ab = e.gueltigAb ?? heuteIso();
         if (ab <= letzte.gueltigAb) throw new Fachfehler(409, "metric_version_period", "The new version must take effect after the start of the previous one.", { gueltigAbBisher: letzte.gueltigAb });
         const { gueltigAb: _ab, ...felder } = e;
@@ -215,6 +247,7 @@ export function kennzahlRouten(db: Db) {
             periodizitaet: felder.periodizitaet ?? letzte.periodizitaet,
             aggregation: felder.aggregation ?? letzte.aggregation,
             pflicht: felder.pflicht ?? letzte.pflicht,
+            thresholds: felder.thresholds === undefined ? letzte.thresholds : felder.thresholds,
             reihenfolge: felder.reihenfolge ?? letzte.reihenfolge,
             regelwerk: felder.regelwerk !== undefined ? felder.regelwerk : letzte.regelwerk,
             erlaeuterungDe: felder.erlaeuterungDe !== undefined ? felder.erlaeuterungDe : letzte.erlaeuterungDe,
@@ -256,6 +289,7 @@ export function kennzahlRouten(db: Db) {
       const e = c.req.valid("json");
       const nachher = await schreibe(db, c, async (tx, protokoll) => {
         const w = await ladeWertGesperrt(tx, id);
+        if (w.budgetFassungId) throw new Fachfehler(409, "budget_review_required", "Review this value as part of its budget version.");
         if (w.status === "bestaetigt") throw new Fachfehler(409, "metric_value_confirmed", "A confirmed value cannot be changed; a correction is a new value.");
         if (w.verworfenAm !== null) throw new Fachfehler(409, "metric_value_rejected", "The value has been rejected.");
         if (w.quelle !== "intern") throw new Fachfehler(409, "metric_value_foreign", "Values from the metric request cannot be changed; a correction is a new value.");
@@ -276,7 +310,8 @@ export function kennzahlRouten(db: Db) {
       const { id } = c.req.valid("param");
       const nachher = await schreibe(db, c, async (tx, protokoll) => {
         const w = await ladeWertGesperrt(tx, id);
-        const zeile = await bestaetige(tx, protokoll, w);
+        if (w.budgetFassungId) throw new Fachfehler(409, "budget_review_required", "Review this value as part of its budget version.");
+        const [zeile] = await bestaetigeKennzahlWerte(tx, protokoll, [w]);
         if (w.abfrageId) await schliesseAbfrageAb(tx, protokoll, w.abfrageId);
         return zeile;
       });
@@ -286,6 +321,7 @@ export function kennzahlRouten(db: Db) {
       const { id } = c.req.valid("param");
       const nachher = await schreibe(db, c, async (tx, protokoll) => {
         const w = await ladeWertGesperrt(tx, id);
+        if (w.budgetFassungId) throw new Fachfehler(409, "budget_review_required", "Review this value as part of its budget version.");
         if (w.status === "bestaetigt") throw new Fachfehler(409, "metric_value_confirmed", "A confirmed value cannot be rejected.");
         if (w.verworfenAm !== null) throw new Fachfehler(409, "metric_value_rejected", "The value has already been rejected.");
         const [zeile] = await tx.update(kennzahlWert).set({ verworfenAm: new Date(), verworfenVon: protokoll.akteur }).where(eq(kennzahlWert.id, id)).returning();
@@ -339,7 +375,7 @@ export function kennzahlRouten(db: Db) {
       const nachher = await schreibe(db, c, async (tx, protokoll) => {
         const a = await ladeAbfrageGesperrt(tx, id);
         if (a.status !== "offen") throw new Fachfehler(409, "metric_request_status_invalid", "Only an open request can get a new link.", { status: a.status });
-        const [zeile] = await tx.update(kennzahlAbfrage).set({ tokenHash: tokenHash(token), tokenAblauf: ablauf, tokenErzeugtAm: new Date() }).where(eq(kennzahlAbfrage.id, id)).returning();
+        const [zeile] = await tx.update(kennzahlAbfrage).set({ tokenHash: tokenHash(token), tokenAblauf: ablauf, tokenErzeugtAm: new Date(), mailPersonId: null }).where(eq(kennzahlAbfrage.id, id)).returning();
         await protokoll("neuer_link", "kennzahl_abfrage", id, ohneToken(a), ohneToken(zeile!));
         return zeile!;
       });
@@ -362,7 +398,7 @@ export function kennzahlRouten(db: Db) {
           art: a.art, abfrageId: id, beteiligungId: a.beteiligungId, personId, sprache: a.sprache === "en" ? "en" : "de", linkPfad: linkAntwort(token, ablauf).pfad,
           periodeBeginn: a.periodeBeginn, periodeEnde: a.periodeEnde, faelligAm: a.faelligAm, hinweis: a.hinweis,
         });
-        const [zeile] = await tx.update(kennzahlAbfrage).set({ tokenHash: tokenHash(token), tokenAblauf: ablauf, tokenErzeugtAm: new Date() }).where(eq(kennzahlAbfrage.id, id)).returning();
+        const [zeile] = await tx.update(kennzahlAbfrage).set({ tokenHash: tokenHash(token), tokenAblauf: ablauf, tokenErzeugtAm: new Date(), mailPersonId: personId }).where(eq(kennzahlAbfrage.id, id)).returning();
         await protokoll("neuer_link", "kennzahl_abfrage", id, ohneToken(a), ohneToken(zeile!));
         return zeile!;
       });
@@ -376,7 +412,7 @@ export function kennzahlRouten(db: Db) {
         const a = await ladeAbfrageGesperrt(tx, id);
         if (a.status !== "eingereicht") throw new Fachfehler(409, "metric_request_status_invalid", "Only a submitted request can be confirmed.", { status: a.status });
         const werte = await tx.select().from(kennzahlWert).where(and(eq(kennzahlWert.abfrageId, id), eq(kennzahlWert.status, "eingereicht"), isNull(kennzahlWert.verworfenAm))).for("update");
-        for (const w of werte) await bestaetige(tx, protokoll, w);
+        await bestaetigeKennzahlWerte(tx, protokoll, werte);
         return (await schliesseAbfrageAb(tx, protokoll, id)) ?? a;
       });
       return c.json(portfolioAnApi(ohneToken(nachher)), 200);
@@ -390,15 +426,6 @@ async function ladeAbfrageGesperrt(tx: Tx, id: string) {
 }
 
 type Protokoll = Parameters<Parameters<typeof schreibe>[2]>[1];
-
-async function bestaetige(tx: Tx, protokoll: Protokoll, w: typeof kennzahlWert.$inferSelect) {
-  if (w.status === "bestaetigt") throw new Fachfehler(409, "metric_value_confirmed", "The value has already been confirmed.");
-  if (w.verworfenAm !== null) throw new Fachfehler(409, "metric_value_rejected", "The value has been rejected.");
-  if (w.quelle === "unternehmen" && w.status !== "eingereicht") throw new Fachfehler(409, "metric_value_not_submitted", "A value from the metric request can only be confirmed once the company has submitted it.");
-  const [zeile] = await tx.update(kennzahlWert).set({ status: "bestaetigt", bestaetigtVon: protokoll.akteur, bestaetigtAm: new Date() }).where(eq(kennzahlWert.id, w.id)).returning();
-  await protokoll("bestaetigen", "kennzahl_wert", w.id, w, zeile);
-  return zeile!;
-}
 
 /** Sind alle Werte einer eingereichten Anfrage bestätigt oder verworfen und mindestens einer bestätigt, gilt die Anfrage als bestätigt. */
 async function schliesseAbfrageAb(tx: Tx, protokoll: Protokoll, abfrageId: string) {
@@ -422,19 +449,24 @@ export function beteiligungKennzahlRouten(db: Db) {
      */
     .get("/metrics", pruefePortfolio("param", idParam, { query: reiheAbfrage }), pruefePortfolio("query", reiheAbfrage), async (c) => {
       const { id } = c.req.valid("param");
-      const { von, bis, szenario, stand } = c.req.valid("query");
+      const { von, bis, szenario, stand, granularity } = c.req.valid("query");
+      const stufe = granularity && { month: "monat", quarter: "quartal", year: "jahr" }[granularity] as KpiPeriodenart | undefined;
       const bisTag = bis ?? heuteIso();
       const vonTag = von ?? `${Number(bisTag.slice(0, 4)) - 2}-01-01`;
       if (vonTag > bisTag) return fehlerAntwort(c, 400, "invalid_input", "The input is invalid.", [{ feld: "von", code: "custom", meldung: "von is after bis" }]);
       const daten = await lese(db, async (tx) => {
         const b = await ladeBeteiligung(tx, id);
-        const ausgewaehlt = await tx.select({ schluessel: fondsKennzahl.schluessel }).from(fondsKennzahl).where(eq(fondsKennzahl.fondsId, b.fondsId));
+        const ausgewaehlt = (await ladeKennzahlAuswahl(tx, b.fondsId, id)).fuer(id);
+        const imZeitraum = and(gte(kennzahlWert.periodeBeginn, vonTag), lte(kennzahlWert.periodeEnde, bisTag));
+        const schwellen = new Map((await tx.select().from(beteiligungKennzahlSchwellen)
+          .where(eq(beteiligungKennzahlSchwellen.beteiligungId, id))).map((z) => [z.schluessel, z.thresholds]));
+        const aktuell = new Map((await ladeAktuellenKatalog(tx)).map((d) => [d.schluessel, d]));
         const zeilen = await tx
-          .select({ w: kennzahlWert, schluessel: kennzahlDefinition.schluessel })
+          .select({ w: kennzahlWert, schluessel: kennzahlDefinition.schluessel, einheit: kennzahlDefinition.einheit })
           .from(kennzahlWert)
           .innerJoin(kennzahlDefinition, eq(kennzahlDefinition.id, kennzahlWert.definitionId))
-          .where(and(eq(kennzahlWert.beteiligungId, id), gte(kennzahlWert.periodeBeginn, vonTag), lte(kennzahlWert.periodeEnde, bisTag), isNull(kennzahlWert.verworfenAm)));
-        const alsZeile = (z: (typeof zeilen)[number]): KpiZeile & { w: typeof kennzahlWert.$inferSelect } => ({
+          .where(and(eq(kennzahlWert.beteiligungId, id), granularity ? or(imZeitraum, ne(kennzahlWert.status, "bestaetigt")) : imZeitraum, isNull(kennzahlWert.verworfenAm)));
+        const alsZeile = (z: (typeof zeilen)[number]): KpiZeile & { w: typeof kennzahlWert.$inferSelect; einheit: string } => ({
           id: z.w.id,
           schluessel: z.schluessel,
           periodeBeginn: z.w.periodeBeginn,
@@ -445,23 +477,55 @@ export function beteiligungKennzahlRouten(db: Db) {
           bestaetigtAm: z.w.bestaetigtAm,
           folge: z.w.folge,
           w: z.w,
+          einheit: z.einheit,
         });
         const alle = zeilen.map(alsZeile);
         const geltend = [...geltendeWerte(alle, stand).values()];
-        const schluessel = [...new Set([...geltend.map((g) => g.schluessel), ...alle.filter((z) => z.status !== "bestaetigt").map((z) => z.schluessel), ...ausgewaehlt.map((a) => a.schluessel)])];
+        const schluessel = [...new Set([...geltend.map((g) => g.schluessel), ...alle.filter((z) => z.status !== "bestaetigt").map((z) => z.schluessel), ...ausgewaehlt])];
         const definitionen = await ladeNeueste(tx, schluessel);
+        const jeKennzahl = new Map<string, typeof geltend>();
+        for (const w of geltend) {
+          const werte = jeKennzahl.get(w.schluessel) ?? [];
+          werte.push(w);
+          jeKennzahl.set(w.schluessel, werte);
+        }
         const reihen = schluessel
           .map((s) => definitionen.get(s))
           .filter((d): d is KennzahlDefinition => d !== undefined)
           .sort((a, x) => a.reihenfolge - x.reihenfolge || a.schluessel.localeCompare(x.schluessel))
           .map((d) => {
-            const meine = geltend.filter((g) => g.schluessel === d.schluessel);
+            const meine = jeKennzahl.get(d.schluessel) ?? [];
+            const katalogDefinition = aktuell.get(d.schluessel) ?? d;
+            const katalogRegel = katalogDefinition.thresholds;
+            const eigeneRegel = schwellen.get(d.schluessel);
+            const regel = eigeneRegel === undefined ? katalogRegel : eigeneRegel;
+            const wertAntwort = (g: (typeof meine)[number]) => ({ id: g.id, wert: g.wert, quelle: g.w.quelle, bestaetigtAm: g.bestaetigtAm, kommentar: g.w.kommentar, geschaetzt: g.w.geschaetzt, quellenangabe: g.w.quellenangabe, anzahl: 1 });
+            const abweichung = (ist: string | undefined, plan: string | undefined) => {
+              const abw = ist !== undefined && plan !== undefined && (!szenario || szenario === "ist") ? kpiAbweichung(d.typ as KpiTyp, ist, plan) : null;
+              return abw?.wert ? { absolut: abw.wert.absolut.toString(), prozent: abw.wert.prozent === null ? null : abw.wert.prozent.toFixed(2), schritte: abw.schritte } : null;
+            };
             const nachZeitraum = new Map<string, typeof meine>();
             for (const g of meine) {
               const k = `${g.periodeBeginn}|${g.periodeEnde}`;
               nachZeitraum.set(k, [...(nachZeitraum.get(k) ?? []), g]);
             }
-            const punkte = [...nachZeitraum.entries()]
+            const punkte = stufe
+              ? verdichteZeitreihe(meine, stufe, d.typ, (aktuell.get(d.schluessel) ?? d).aggregation, vonTag, bisTag)
+                .filter((p) => !szenario || p[szenario])
+                .map((p) => {
+                  const feld = (sz: "ist" | "plan" | "forecast") => {
+                    const w = p[sz];
+                    if (!w || (szenario && szenario !== sz)) return null;
+                    return w.direkt ? wertAntwort(w.direkt) : { id: null, wert: w.wert, quelle: null, bestaetigtAm: null, kommentar: null, geschaetzt: false, quellenangabe: null, anzahl: w.anzahl };
+                  };
+                  return {
+                    periodeBeginn: p.periodeBeginn, periodeEnde: p.periodeEnde,
+                    ist: feld("ist"), plan: feld("plan"), forecast: feld("forecast"),
+                    abweichung: abweichung(p.ist?.wert, p.plan?.wert),
+                    thresholdStatus: schwellenStatus(regel, p.ist?.wert ?? null, stufe, katalogDefinition.periodizitaet),
+                  };
+                })
+              : [...nachZeitraum.entries()]
               .filter(([, gruppe]) => !szenario || gruppe.some((g) => g.szenario === szenario))
               .sort(([a], [x]) => a.localeCompare(x))
               .map(([, gruppe]) => {
@@ -469,18 +533,18 @@ export function beteiligungKennzahlRouten(db: Db) {
                 const wertVon = (sz: string) => {
                   if (szenario && szenario !== sz) return null;
                   const g = gruppe.find((x) => x.szenario === sz);
-                  return g ? { id: g.id, wert: g.wert, quelle: g.w.quelle, bestaetigtAm: g.bestaetigtAm, kommentar: g.w.kommentar, geschaetzt: g.w.geschaetzt, quellenangabe: g.w.quellenangabe } : null;
+                  return g ? wertAntwort(g) : null;
                 };
                 const ist = gruppe.find((x) => x.szenario === "ist");
                 const plan = gruppe.find((x) => x.szenario === "plan");
-                const abw = ist && plan && (!szenario || szenario === "ist") ? kpiAbweichung(d.typ as KpiTyp, ist.wert, plan.wert) : null;
                 return {
                   periodeBeginn: gruppe[0]!.periodeBeginn,
                   periodeEnde: gruppe[0]!.periodeEnde,
                   ist: wertVon("ist"),
                   plan: wertVon("plan"),
                   forecast: wertVon("forecast"),
-                  abweichung: abw?.wert ? { absolut: abw.wert.absolut.toString(), prozent: abw.wert.prozent === null ? null : abw.wert.prozent.toFixed(2), schritte: abw.schritte } : null,
+                  abweichung: abweichung(ist?.wert, plan?.wert),
+                  thresholdStatus: schwellenStatus(regel, ist?.wert ?? null, kpiPeriodenart(gruppe[0]!.periodeBeginn, gruppe[0]!.periodeEnde), katalogDefinition.periodizitaet),
                 };
               });
             // Verdichtung über alle Ist-Werte gleicher Zeitraumlänge im Bereich (z. B. Quartale zur Jahressumme) nur bei Zahlenkennzahlen.
@@ -488,22 +552,84 @@ export function beteiligungKennzahlRouten(db: Db) {
             const istAlle = meine.filter((g) => g.szenario === "ist");
             const feinste = istAlle.map((g) => kpiPeriodenart(g.periodeBeginn, g.periodeEnde)).sort((a, b) => ({ monat: 0, quartal: 1, jahr: 2 })[a ?? "jahr"] - ({ monat: 0, quartal: 1, jahr: 2 })[b ?? "jahr"])[0];
             const istWerte = istAlle.filter((g) => kpiPeriodenart(g.periodeBeginn, g.periodeEnde) === feinste);
-            const verdichtung = d.typ === "betrag" || d.typ === "zahl" || d.typ === "prozent" ? kpiVerdichte(d.aggregation, istWerte) : null;
+            const zuVerdichten = stufe ? punkte.flatMap((p) => p.ist ? [{ periodeBeginn: p.periodeBeginn, wert: p.ist.wert }] : []) : istWerte;
+            const verdichtung = d.typ === "betrag" || d.typ === "zahl" || d.typ === "prozent"
+              ? kpiVerdichte((aktuell.get(d.schluessel) ?? d).aggregation, zuVerdichten) : null;
             return {
-              ...definitionAntwort(d),
-              angefordert: ausgewaehlt.some((a) => a.schluessel === d.schluessel),
+              ...definitionAntwort(aktuell.get(d.schluessel) ?? d),
+              angefordert: ausgewaehlt.includes(d.schluessel),
+              thresholds: katalogRegel,
+              thresholdOverride: eigeneRegel === undefined ? null : { configuration: eigeneRegel },
               punkte,
-              verdichtung: verdichtung?.wert ? { wert: verdichtung.wert.toString(), schritte: verdichtung.schritte, zeitraeume: istWerte.length } : null,
+              verdichtung: verdichtung?.wert ? { wert: verdichtung.wert.toString(), schritte: verdichtung.schritte, zeitraeume: zuVerdichten.length } : null,
             };
           });
         const offenDefs = await ladeNeueste(tx, [...new Set(alle.filter((z) => z.status !== "bestaetigt").map((z) => z.schluessel))]);
         const offen = alle
-          .filter((z) => z.status !== "bestaetigt")
+          .filter((z) => z.status !== "bestaetigt" && !z.w.budgetFassungId)
           .map((z) => ({ ...z.w, schluessel: z.schluessel, bezeichnungDe: offenDefs.get(z.schluessel)?.bezeichnungDe ?? z.schluessel, bezeichnungEn: offenDefs.get(z.schluessel)?.bezeichnungEn ?? z.schluessel, typ: offenDefs.get(z.schluessel)?.typ ?? "text" }))
           .sort((a, x) => a.periodeBeginn.localeCompare(x.periodeBeginn) || a.schluessel.localeCompare(x.schluessel));
-        return { beteiligungId: id, fondsId: b.fondsId, von: vonTag, bis: bisTag, stand: stand ?? null, kennzahlen: reihen, offen };
+        return {
+          beteiligungId: id, fondsId: b.fondsId, von: vonTag, bis: bisTag, stand: stand ?? null, kennzahlen: reihen, offen,
+          runway: berechnePortfolioRunway(geltend.filter((w) => w.szenario === "ist")),
+        };
       });
       return c.json(portfolioAnApi(daten), 200);
+    })
+    .put("/metrics/thresholds/:metricKey", pruefePortfolio("param", idParam.merge(schluesselParam)), pruefe("json", z.object({
+      override: z.object({ configuration: schwellenSchema.nullable() }).nullable(),
+    })), async (c) => {
+      const { id, schluessel } = c.req.valid("param");
+      const { override } = c.req.valid("json");
+      await schreibe(db, c, async (tx, protokoll) => {
+        await tx.select({ id: beteiligung.id }).from(beteiligung).where(eq(beteiligung.id, id)).for("update");
+        await ladeBeteiligung(tx, id);
+        const bedingung = and(eq(beteiligungKennzahlSchwellen.beteiligungId, id), eq(beteiligungKennzahlSchwellen.schluessel, schluessel));
+        const [vorher] = await tx.select().from(beteiligungKennzahlSchwellen).where(bedingung);
+        if (override) {
+          const definition = (await ladeNeueste(tx, [schluessel])).get(schluessel);
+          if (!definition) throw new Fachfehler(404, "metric_not_found", "The metric does not exist in the catalog.");
+          pruefeSchwellen(definition.typ, override.configuration);
+          await tx.insert(beteiligungKennzahlSchwellen).values({ beteiligungId: id, schluessel, thresholds: override.configuration })
+            .onConflictDoUpdate({ target: [beteiligungKennzahlSchwellen.beteiligungId, beteiligungKennzahlSchwellen.schluessel], set: { thresholds: override.configuration } });
+        } else {
+          await tx.delete(beteiligungKennzahlSchwellen).where(bedingung);
+        }
+        await protokoll("aendern", "beteiligung_kennzahl_schwellen", id, vorher, { schluessel, override });
+      });
+      return c.json({ override }, 200);
+    })
+    .get("/metrics/selection", pruefePortfolio("param", idParam), async (c) => {
+      const { id } = c.req.valid("param");
+      const auswahl = await lese(db, async (tx) => {
+        const b = await ladeBeteiligung(tx, id);
+        const { standard, abweichungen } = await ladeKennzahlAuswahl(tx, b.fondsId, id);
+        return { standard, overrides: [...(abweichungen.get(id) ?? [])].map(([key, included]) => ({ key, included })) };
+      });
+      return c.json(auswahl, 200);
+    })
+    .put("/metrics/selection", pruefePortfolio("param", idParam), pruefe("json", beteiligungAuswahlSchema), async (c) => {
+      const { id } = c.req.valid("param");
+      const { overrides } = c.req.valid("json");
+      if (new Set(overrides.map((z) => z.key)).size !== overrides.length) {
+        return fehlerAntwort(c, 400, "invalid_input", "Metric overrides must be unique.");
+      }
+      await schreibe(db, c, async (tx, protokoll) => {
+        const [b] = await tx.select().from(beteiligung).where(eq(beteiligung.id, id)).for("update");
+        if (!b) throw new Fachfehler(404, "investment_not_found", "Investment not found.");
+        const { abweichungen } = await ladeKennzahlAuswahl(tx, b.fondsId, id);
+        const vorher = abweichungen.get(id);
+        const katalog = new Set((await ladeAktuellenKatalog(tx)).map((d) => d.schluessel));
+        if (overrides.some((z) => !katalog.has(z.key) && vorher?.get(z.key) !== z.included)) {
+          throw new Fachfehler(404, "metric_not_found", "A metric does not exist in the current catalog.");
+        }
+        await tx.delete(beteiligungKennzahlAuswahl).where(eq(beteiligungKennzahlAuswahl.beteiligungId, id));
+        if (overrides.length) {
+          await tx.insert(beteiligungKennzahlAuswahl).values(overrides.map((z) => ({ beteiligungId: id, schluessel: z.key, angefordert: z.included })));
+        }
+        await protokoll("aendern", "beteiligung_kennzahl_auswahl", id, [...(vorher ?? [])], overrides);
+      });
+      return c.json({ overrides }, 200);
     })
     /** Legt einen Wert als Entwurf an. Eine Korrektur eines bestätigten Wertes ist ein neuer Wert für denselben Zeitraum. */
     .post("/metrics/values", pruefePortfolio("param", idParam), pruefePortfolio("json", neuerWertSchema), async (c) => {
@@ -524,6 +650,37 @@ export function beteiligungKennzahlRouten(db: Db) {
       });
       return c.json(portfolioAnApi({ daten }), 200);
     })
+    .get("/metrics/request-schedule", pruefePortfolio("param", idParam), async (c) => {
+      const { id } = c.req.valid("param");
+      const schedule = await lese(db, async (tx) => {
+        const [plan] = await tx.select().from(kennzahlAbfragePlan).where(eq(kennzahlAbfragePlan.beteiligungId, id));
+        return plan ? planAnApi(tx, plan) : null;
+      });
+      return c.json({ schedule }, 200);
+    })
+    .put("/metrics/request-schedule", pruefePortfolio("param", idParam), pruefe("json", planSchema), async (c) => {
+      const { id } = c.req.valid("param");
+      const e = c.req.valid("json");
+      const plan = await schreibe(db, c, async (tx, protokoll) => {
+        await ladeBeteiligung(tx, id);
+        await tx.select({ id: beteiligung.id }).from(beteiligung).where(eq(beteiligung.id, id)).for("update");
+        const [vorher] = await tx.select().from(kennzahlAbfragePlan).where(eq(kennzahlAbfragePlan.beteiligungId, id));
+        if (e.active && !await kennzahlEmpfaenger(tx, id, e.recipientId)) {
+          throw new Fachfehler(400, "mail_recipient_invalid", "The person does not belong to the company or has no valid email address.");
+        }
+        // Beim Abschalten den bisherigen Empfänger behalten, auch falls sein Kontakt nicht mehr verfügbar ist.
+        const einstellung = {
+          periodizitaet: e.period, personId: e.active ? e.recipientId : vorher?.personId ?? null,
+          faelligTage: e.dueDays, sprache: e.language, aktiv: e.active,
+          letztePeriodeEnde: vorher?.periodizitaet === e.period ? vorher.letztePeriodeEnde : null,
+        };
+        const [neu] = await tx.insert(kennzahlAbfragePlan).values({ beteiligungId: id, ...einstellung })
+          .onConflictDoUpdate({ target: kennzahlAbfragePlan.beteiligungId, set: einstellung }).returning();
+        await protokoll("aendern", "kennzahl_abfrage_plan", id, vorher, neu);
+        return planAnApi(tx, neu!);
+      });
+      return c.json({ schedule: plan }, 200);
+    })
     /** Legt eine Anfrage an das Unternehmen an und gibt den Link einmalig aus (nur der Hash wird gespeichert). */
     .post("/metrics/metric-requests", pruefePortfolio("param", idParam), pruefePortfolio("json", neueAbfrageSchema), async (c) => {
       const { id } = c.req.valid("param");
@@ -531,50 +688,57 @@ export function beteiligungKennzahlRouten(db: Db) {
       const token = neuesToken();
       const ablauf = new Date(Date.now() + e.gueltigTage * TAGE_MS);
       const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
-        const b = await ladeBeteiligung(tx, id);
-        pruefeZeitraum(e.periodeBeginn, e.periodeEnde);
         if (e.faelligAm < heuteIso()) throw new Fachfehler(400, "metric_request_due_date_past", "The due date is in the past.");
-        const art = pruefeZeitraum(e.periodeBeginn, e.periodeEnde);
-        let schluessel = e.schluessel;
-        if (!schluessel) {
-          // Ohne Angabe gilt die Auswahl des Fonds, soweit sie zum Zeitraum passt (eine Jahreskennzahl wird nicht für ein Quartal erfragt).
-          const ausgewaehlt = (await tx.select({ s: fondsKennzahl.schluessel }).from(fondsKennzahl).where(eq(fondsKennzahl.fondsId, b.fondsId)).orderBy(asc(fondsKennzahl.reihenfolge), asc(fondsKennzahl.schluessel))).map((x) => x.s);
-          schluessel = [];
-          for (const s of ausgewaehlt) {
-            const d = await geltendeDefinition(tx, s, e.periodeEnde).catch((f: unknown) => (f instanceof Fachfehler && f.status === 404 ? null : Promise.reject(f)));
-            if (d && kpiZeitraumPasst(art, d.periodizitaet)) schluessel.push(s);
-          }
-        }
-        if (schluessel.length === 0) throw new Fachfehler(400, "metric_request_without_metrics", "There is no fund metric to request for this period; please specify metrics or change the fund selection.");
-        if (new Set(schluessel).size !== schluessel.length) throw new Fachfehler(400, "invalid_input", "The input is invalid.", { felder: [{ feld: "metricKeys", code: "custom", meldung: "Duplicate entries" }] });
-        const definitionen: KennzahlDefinition[] = [];
-        for (const s of schluessel) {
-          const d = await geltendeDefinition(tx, s, e.periodeEnde);
-          pruefeZeitraum(e.periodeBeginn, e.periodeEnde, d);
-          definitionen.push(d);
-        }
-        const [vorhanden] = await tx
-          .select({ id: kennzahlAbfrage.id })
-          .from(kennzahlAbfrage)
-          .where(and(eq(kennzahlAbfrage.beteiligungId, id), eq(kennzahlAbfrage.art, "kennzahlen"), eq(kennzahlAbfrage.periodeBeginn, e.periodeBeginn), eq(kennzahlAbfrage.periodeEnde, e.periodeEnde), inArray(kennzahlAbfrage.status, ["offen", "eingereicht"])));
-        if (vorhanden) throw new Fachfehler(409, "metric_request_exists", "There is already an active request for this period.", { abfrageId: vorhanden.id });
-        const [zeile] = await tx
-          .insert(kennzahlAbfrage)
-          .values({ beteiligungId: id, periodeBeginn: e.periodeBeginn, periodeEnde: e.periodeEnde, faelligAm: e.faelligAm, sprache: e.sprache, hinweis: e.hinweis ?? null, tokenHash: tokenHash(token), tokenAblauf: ablauf, erstelltVon: protokoll.akteur })
-          .returning();
-        await tx.insert(kennzahlAbfragePosition).values(definitionen.map((d) => ({ abfrageId: zeile!.id, definitionId: d.id })));
-        await protokoll("anlegen", "kennzahl_abfrage", zeile!.id, null, { ...ohneToken(zeile!), schluessel });
-        if (e.empfaengerPersonId) {
-          await sendeKennzahlLink(tx, protokoll, c.get("mail"), {
-            abfrageId: zeile!.id, beteiligungId: id, personId: e.empfaengerPersonId, sprache: e.sprache, linkPfad: linkAntwort(token, ablauf).pfad,
-            periodeBeginn: e.periodeBeginn, periodeEnde: e.periodeEnde, faelligAm: e.faelligAm, hinweis: e.hinweis ?? null,
-          });
-        }
-        return zeile!;
+        return legeKennzahlAbfrageAn(tx, protokoll, id, e, token, ablauf, c.get("mail"));
       });
       einmaligeAntwort(c);
       return c.json(portfolioAnApi({ abfrage: ohneToken(ergebnis), link: linkAntwort(token, ablauf) }), 201);
     });
+}
+
+export async function legeKennzahlAbfrageAn(
+  tx: Tx, protokoll: Protokoll, id: string, e: Omit<z.infer<typeof neueAbfrageSchema>, "gueltigTage">,
+  token: string, ablauf: Date, mail: MailKontext | undefined,
+) {
+  const b = await ladeBeteiligung(tx, id);
+  const art = pruefeZeitraum(e.periodeBeginn, e.periodeEnde);
+  let schluessel = e.schluessel;
+  if (!schluessel) {
+    const ausgewaehlt = (await ladeKennzahlAuswahl(tx, b.fondsId, id)).fuer(id);
+    const katalog = await ladeKatalogVersionen(tx, ausgewaehlt);
+    schluessel = ausgewaehlt.filter((s) => {
+      const d = katalogVersionAm(katalog.get(s), e.periodeEnde);
+      return d && kpiZeitraumPasst(art, d.periodizitaet);
+    });
+  }
+  if (schluessel.length === 0) throw new Fachfehler(400, "metric_request_without_metrics", "There is no selected metric to request for this period.");
+  if (new Set(schluessel).size !== schluessel.length) throw new Fachfehler(400, "invalid_input", "The input is invalid.", { felder: [{ feld: "metricKeys", code: "custom", meldung: "Duplicate entries" }] });
+  const definitionen: KennzahlDefinition[] = [];
+  for (const s of schluessel) {
+    const d = await geltendeDefinition(tx, s, e.periodeEnde);
+    pruefeZeitraum(e.periodeBeginn, e.periodeEnde, d);
+    definitionen.push(d);
+  }
+  const [vorhanden] = await tx
+    .select({ id: kennzahlAbfrage.id })
+    .from(kennzahlAbfrage)
+    .where(and(eq(kennzahlAbfrage.beteiligungId, id), eq(kennzahlAbfrage.art, "kennzahlen"), eq(kennzahlAbfrage.periodeBeginn, e.periodeBeginn), eq(kennzahlAbfrage.periodeEnde, e.periodeEnde), inArray(kennzahlAbfrage.status, ["offen", "eingereicht"])));
+  if (vorhanden) throw new Fachfehler(409, "metric_request_exists", "There is already an active request for this period.", { abfrageId: vorhanden.id });
+  const [zeile] = await tx
+    .insert(kennzahlAbfrage)
+    .values({ beteiligungId: id, periodeBeginn: e.periodeBeginn, periodeEnde: e.periodeEnde, faelligAm: e.faelligAm, sprache: e.sprache, hinweis: e.hinweis ?? null, tokenHash: tokenHash(token), tokenAblauf: ablauf, erstelltVon: protokoll.akteur })
+    .returning();
+  await tx.insert(kennzahlAbfragePosition).values(definitionen.map((d) => ({ abfrageId: zeile!.id, definitionId: d.id })));
+  if (e.empfaengerPersonId) {
+    await sendeKennzahlLink(tx, protokoll, mail, {
+      abfrageId: zeile!.id, beteiligungId: id, personId: e.empfaengerPersonId, sprache: e.sprache, linkPfad: linkAntwort(token, ablauf).pfad,
+      periodeBeginn: e.periodeBeginn, periodeEnde: e.periodeEnde, faelligAm: e.faelligAm, hinweis: e.hinweis ?? null,
+    });
+    await tx.update(kennzahlAbfrage).set({ mailPersonId: e.empfaengerPersonId }).where(eq(kennzahlAbfrage.id, zeile!.id));
+    zeile!.mailPersonId = e.empfaengerPersonId;
+  }
+  await protokoll("anlegen", "kennzahl_abfrage", zeile!.id, null, { ...ohneToken(zeile!), schluessel });
+  return zeile!;
 }
 
 type AbfrageBedingung = SQL | undefined;
@@ -660,22 +824,20 @@ export function fondsKennzahlRouten(db: Db) {
     });
 }
 
-async function uebersicht(tx: Tx, fondsId: string, zeitraum: { beginn: string; ende: string; art: string }) {
-  const ausgewaehlt = await tx.select({ schluessel: fondsKennzahl.schluessel }).from(fondsKennzahl).where(eq(fondsKennzahl.fondsId, fondsId)).orderBy(asc(fondsKennzahl.reihenfolge), asc(fondsKennzahl.schluessel));
-  const defs: KennzahlDefinition[] = [];
-  for (const a of ausgewaehlt) {
-    const d = await geltendeDefinition(tx, a.schluessel, zeitraum.ende).catch((e: unknown) => {
-      if (e instanceof Fachfehler && e.status === 404) return null;
-      throw e;
-    });
-    if (d && (zeitraum.art === "jahr" || (zeitraum.art === "quartal" && d.periodizitaet !== "jahr") || (zeitraum.art === "monat" && d.periodizitaet === "monat"))) defs.push(d);
-  }
+async function uebersicht(tx: Tx, fondsId: string, zeitraum: { beginn: string; ende: string; art: KpiPeriodenart }) {
+  const auswahl = await ladeKennzahlAuswahl(tx, fondsId);
   const unternehmen = await tx
     .select({ id: beteiligung.id, organisation: organisation.name, organisationId: beteiligung.organisationId })
     .from(beteiligung)
     .innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
     .where(and(eq(beteiligung.fondsId, fondsId), eq(beteiligung.status, "aktiv")))
     .orderBy(asc(organisation.name), asc(beteiligung.id));
+  const jeUnternehmen = new Map(unternehmen.map((u) => [u.id, auswahl.fuer(u.id)]));
+  const schluessel = [...new Set([...jeUnternehmen.values()].flat())];
+  const katalog = await ladeKatalogVersionen(tx, schluessel);
+  const defs = schluessel.flatMap((s) => katalogVersionAm(katalog.get(s), zeitraum.ende) ?? [])
+    .filter((d) => kpiZeitraumPasst(zeitraum.art, d.periodizitaet));
+  const nachSchluessel = new Map(defs.map((d) => [d.schluessel, d]));
   const werte = defs.length
     ? await tx
         .select({ w: kennzahlWert, schluessel: kennzahlDefinition.schluessel })
@@ -687,17 +849,19 @@ async function uebersicht(tx: Tx, fondsId: string, zeitraum: { beginn: string; e
   const abfragen = await abfrageListe(tx, and(eq(beteiligung.fondsId, fondsId), eq(kennzahlAbfrage.art, "kennzahlen"), eq(kennzahlAbfrage.periodeBeginn, zeitraum.beginn), eq(kennzahlAbfrage.periodeEnde, zeitraum.ende)));
   const zeilen = unternehmen.map((u) => {
     const meine = werte.filter((x) => x.w.beteiligungId === u.id);
-    const bestaetigt = defs.filter((d) => meine.some((x) => x.schluessel === d.schluessel && x.w.status === "bestaetigt"));
-    const eingereicht = defs.filter((d) => meine.some((x) => x.schluessel === d.schluessel && (x.w.status === "bestaetigt" || x.w.status === "eingereicht")));
+    const erwartet = (jeUnternehmen.get(u.id) ?? []).flatMap((s) => nachSchluessel.get(s) ?? []);
+    const bestaetigt = erwartet.filter((d) => meine.some((x) => x.schluessel === d.schluessel && x.w.status === "bestaetigt"));
+    const eingereicht = erwartet.filter((d) => meine.some((x) => x.schluessel === d.schluessel && (x.w.status === "bestaetigt" || x.w.status === "eingereicht")));
     const abfrage = abfragen.find((a) => a.beteiligungId === u.id && a.status !== "widerrufen") ?? abfragen.find((a) => a.beteiligungId === u.id) ?? null;
     return {
       beteiligungId: u.id,
       organisation: u.organisation,
       organisationId: u.organisationId,
-      angefordert: defs.length,
+      angefordert: erwartet.length,
+      angeforderteSchluessel: erwartet.map((d) => d.schluessel),
       eingereicht: eingereicht.length,
       bestaetigt: bestaetigt.length,
-      fehlend: defs.filter((d) => !bestaetigt.includes(d)).map((d) => d.schluessel),
+      fehlend: erwartet.filter((d) => !bestaetigt.includes(d)).map((d) => d.schluessel),
       abfrage: abfrage ? { id: abfrage.id, status: abfrage.status, faelligAm: abfrage.faelligAm, erinnerung: abfrage.erinnerung, abgelaufen: abfrage.abgelaufen } : null,
     };
   });

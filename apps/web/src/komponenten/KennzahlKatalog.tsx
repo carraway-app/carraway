@@ -9,7 +9,8 @@ import { kennzahlName } from "../lib/kennzahlen";
 import { useRechte } from "../lib/rechte";
 import { Seitenpanel } from "@carraway/ui";
 import { FehlerHinweis } from "./FehlerHinweis";
-import { KennzahlAuswahl } from "./KennzahlAuswahl";
+import { lokaleSchwellen, normalisiereSchwellen, SchwellenFelder } from "./KennzahlSchwellen";
+import { Link } from "@tanstack/react-router";
 
 const TYPEN = ["betrag", "zahl", "prozent", "ja_nein", "text"] as const;
 const KATEGORIEN = ["finanzen", "betrieb", "esg_umwelt", "esg_sozial", "esg_governance"] as const;
@@ -17,7 +18,7 @@ const PERIODIZITAETEN = ["monat", "quartal", "jahr"] as const;
 const AGGREGATIONEN = ["summe", "stand", "durchschnitt"] as const;
 
 /**
- * Verwaltung: Kennzahlenkatalog (nur globale Verwalter ändern ihn) und die Auswahl je Fonds. Jede Änderung ist eine neue Version;
+ * Verwaltung: Kennzahlenkatalog (nur globale Verwalter ändern ihn). Jede Änderung ist eine neue Version;
  * ältere Versionen bleiben sichtbar (`alle`), Werte behalten ihre Definition.
  */
 export function KennzahlenBereich() {
@@ -99,7 +100,7 @@ export function KennzahlenBereich() {
                 </option>
               ))}
             </Auswahl>
-            <KennzahlAuswahl fondsId={gewaehlterFonds} kannAendern />
+            <Link to="/funds/$fundId/metrics" params={{ fundId: gewaehlterFonds }} search={{ tab: "auswahl" }}>{t.kennzahlen.auswahl.titel}</Link>
           </>
         ) : (
           <p className="app-leer-text">{c.keinFonds}</p>
@@ -115,6 +116,9 @@ function DefinitionDialog({ version, onSchliessen }: { version?: KatalogEintrag;
   const t = useT();
   const c = t.kennzahlen.katalog;
   const f = c.felder;
+  const sprache = useSprache();
+  const [regel, setRegel] = useState(() => lokaleSchwellen(version?.thresholds, sprache));
+  const [schwellenFehler, setSchwellenFehler] = useState(false);
   const neu = useDefinitionAnlegen();
   const neueVersion = useVersionAnlegen();
   const [werte, setWerte] = useState({
@@ -133,14 +137,18 @@ function DefinitionDialog({ version, onSchliessen }: { version?: KatalogEintrag;
   const fehler = version ? neueVersion.error : neu.error;
   const titel = version ? c.dialogVersion(version.bezeichnungDe) : c.dialogNeu;
 
+  const numerisch = werte.typ !== "ja_nein" && werte.typ !== "text";
   function senden() {
+    const eingabe = normalisiereSchwellen(numerisch ? regel : null, sprache);
+    if ("fehler" in eingabe) { setSchwellenFehler(true); return; }
+    setSchwellenFehler(false);
     if (version) {
       neueVersion.mutate(
-        { schluessel: version.schluessel, json: { bezeichnungDe: werte.bezeichnungDe, bezeichnungEn: werte.bezeichnungEn, einheit: werte.einheit, periodizitaet: werte.periodizitaet, aggregation: werte.aggregation, pflicht: werte.pflicht, gueltigAb: werte.gueltigAb } },
+        { schluessel: version.schluessel, json: { bezeichnungDe: werte.bezeichnungDe, bezeichnungEn: werte.bezeichnungEn, einheit: werte.einheit, periodizitaet: werte.periodizitaet, aggregation: werte.aggregation, pflicht: werte.pflicht, gueltigAb: werte.gueltigAb, ...(eingabe.regel || version?.thresholds ? { thresholds: eingabe.regel } : {}) } },
         { onSuccess: onSchliessen },
       );
     } else {
-      neu.mutate({ ...werte, gueltigAb: werte.gueltigAb }, { onSuccess: onSchliessen });
+      neu.mutate({ ...werte, gueltigAb: werte.gueltigAb, ...(eingabe.regel ? { thresholds: eingabe.regel } : {}) }, { onSuccess: onSchliessen });
     }
   }
 
@@ -191,6 +199,8 @@ function DefinitionDialog({ version, onSchliessen }: { version?: KatalogEintrag;
             </option>
           ))}
         </Auswahl>
+        {numerisch ? <SchwellenFelder regel={regel} bezug={werte.periodizitaet} onChange={setRegel} /> : null}
+        {schwellenFehler ? <p role="alert">{t.kennzahlen.schwellen.zahlErwartet}</p> : null}
         <label className="app-kz-schalter">
           <Kontrollfeld checked={werte.pflicht} onChange={(e) => setze("pflicht", e.target.checked)} /> {f.pflicht}
         </label>

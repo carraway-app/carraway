@@ -5,6 +5,8 @@ import { loescheAbgelaufeneSchluessel } from "./idempotenz";
 import { processPage } from "./integrationen/runs";
 import { writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
+import { imLaufendenBetrieb } from "./betriebssperre";
+import { sichereJobverarbeitung } from "./job-betriebssperre";
 import { erstelleDb } from "@carraway/db";
 import { richteHerzschlagEin, schreibeHerzschlag } from "./beobachtung/betrieb";
 import { fehlerFelder, loggerAusUmgebung } from "./beobachtung/protokoll";
@@ -37,6 +39,7 @@ import { ladeOcrKonfiguration } from "./dokumente/ocr";
 import { meldeBerichtsartenAn, type ApiErweiterung, type WorkerKontext } from "./erweiterung";
 import type { JobWithMetadata } from "pg-boss";
 import { raeumeZustellungenAuf, stelleZu, verteileWebhooks, WEBHOOK_ZUSTELLUNG, type ZustellJob } from "./webhooks/zustellung";
+import { KENNZAHL_ABFRAGEN, verarbeiteKennzahlAbfragen } from "./kpi/abfrage-plan";
 import { privateZieleErlaubt } from "./webhooks/ziel";
 
 /**
@@ -50,7 +53,7 @@ import { privateZieleErlaubt } from "./webhooks/ziel";
  * Herzschlag: alle `WORKER_HERZSCHLAG_MS` (Vorgabe 5000) eine Zeile in `pgboss.carraway_herzschlag` für `/api/v1/health`
  * und `/metriken`, dazu eine Datei (`WORKER_HERZSCHLAG_DATEI`) für den Health-Check des Containers.
  */
-export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []): Promise<void> {
+export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = [], wartung = false): Promise<void> {
   const url = datenbankUrl();
   const logger = loggerAusUmgebung("worker");
   const intervallMs = Number(process.env.WORKER_INTERVALL_MS ?? 2000);
@@ -61,6 +64,9 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
   const { db, pool } = erstelleDb(url);
   await verlangeMigrationsstandBeimStart(db, "worker", logger);
   const boss = await starteJobs(url, logger, erweiterungen);
+  const sperrPool = wartung ? erstelleDb(url) : undefined;
+  if (sperrPool) sichereJobverarbeitung(boss, db, sperrPool.db);
+  const betriebsarbeit = async <T>(arbeit: () => Promise<T>) => sperrPool ? imLaufendenBetrieb(sperrPool.db, arbeit) : arbeit();
   await richteHerzschlagEin(db);
 
   meldeBerichtsartenAn(erweiterungen);
@@ -95,6 +101,12 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
       if (ergebnis.ausgefuehrt) logger("info", "Kursabruf gelaufen", { ...ergebnis });
     });
   }
+  await boss.schedule(KENNZAHL_ABFRAGEN, "0 9 * * *", {}, { tz: "Europe/Berlin" });
+  await boss.work(KENNZAHL_ABFRAGEN, { pollingIntervalSeconds: 30, localConcurrency: 1 }, async () => {
+    const ergebnis = await verarbeiteKennzahlAbfragen(db, mail, process.env.KENNZAHL_ABFRAGE_ERINNERUNGEN !== "0");
+    if (ergebnis.angelegt || ergebnis.erinnert || ergebnis.fehler) logger(ergebnis.fehler ? "warn" : "info", "Kennzahlen-Abfragen verarbeitet", ergebnis);
+  });
+
   await boss.work<NeuberechnungsJob>(NEUBERECHNUNG, { pollingIntervalSeconds: 1, localConcurrency: 2 }, async (jobs) => {
     for (const job of jobs) {
       const start = performance.now();
@@ -113,18 +125,22 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
       if (ergebnis === "failed") logger("warn", "Webhook-Zustellung endgültig gescheitert", { zustellungId: job.data.zustellungId });
     }
   });
-  const bereinigeIdempotenz = () => loescheAbgelaufeneSchluessel(db).catch((fehler) => logger("error", "Idempotenzspeicher nicht aufgeräumt", fehlerFelder(fehler)));
+  const bereinigeIdempotenz = () => betriebsarbeit(() => loescheAbgelaufeneSchluessel(db)).catch((fehler) => logger("error", "Idempotenzspeicher nicht aufgeräumt", fehlerFelder(fehler)));
   await bereinigeIdempotenz();
   const webhookAufraeumen = setInterval(() => {
     void bereinigeIdempotenz();
-    raeumeZustellungenAuf(db).catch((fehler) => logger("error", "Zustellprotokoll nicht aufgeräumt", fehlerFelder(fehler)));
+    betriebsarbeit(() => raeumeZustellungenAuf(db)).catch((fehler) => logger("error", "Zustellprotokoll nicht aufgeräumt", fehlerFelder(fehler)));
   }, 6 * 60 * 60_000);
 
   let laeuft = false;
   const takt = setInterval(() => {
     if (laeuft) return;
     laeuft = true;
-    Promise.all([processPage(db, ring), verteileAuftraege(db, boss), verteileWebhooks(db, (job) => boss.send(WEBHOOK_ZUSTELLUNG, job)), ...erweiterungen.map((e) => e.verteilen?.(kontext))])
+    betriebsarbeit(async () => {
+      const ergebnisse = await Promise.allSettled([processPage(db, ring), verteileAuftraege(db, boss),
+        verteileWebhooks(db, (job) => boss.send(WEBHOOK_ZUSTELLUNG, job)), ...erweiterungen.map((e) => e.verteilen?.(kontext))]);
+      for (const e of ergebnisse) if (e.status === "rejected") throw e.reason;
+    })
       .catch((fehler) => logger("error", "Verteilen fehlgeschlagen", fehlerFelder(fehler)))
       .finally(() => {
         laeuft = false;
@@ -161,8 +177,9 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
   const mailTakt = setInterval(() => {
     if (mailLaeuft || !ring) return;
     mailLaeuft = true;
-    verarbeiteMailAuftraege(db, { mailer, ring, limitProStunde, logger })
+    betriebsarbeit(() => verarbeiteMailAuftraege(db, { mailer, ring, limitProStunde, logger }))
       .then((e) => {
+        if (!e) return;
         if (e.gesendet + e.wiederholt + e.fehlgeschlagen > 0) logger("info", "Mails verarbeitet", { gesendet: e.gesendet, wiederholt: e.wiederholt, fehlgeschlagen: e.fehlgeschlagen, begrenzt: e.begrenzt });
       })
       .catch((fehler) => logger("error", "Mailversand fehlgeschlagen", fehlerFelder(fehler)))
@@ -178,8 +195,9 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
   const aufbewahrungLauf = () => {
     if (aufbewahrungLaeuft) return;
     aufbewahrungLaeuft = true;
-    loescheAbgelaufeneDokumente(db, dateiSpeicher, { tage: aufbewahrungTage, logger })
+    betriebsarbeit(() => loescheAbgelaufeneDokumente(db, dateiSpeicher, { tage: aufbewahrungTage, logger }))
       .then((e) => {
+        if (!e) return;
         if (e.geloescht + e.gehalten > 0) logger("info", "Aufbewahrung gelöschter Dokumente", { dateienEntfernt: e.geloescht, dokumente: e.dokumente, gehalten: e.gehalten });
       })
       .catch((fehler) => logger("error", "Aufbewahrungslauf fehlgeschlagen", fehlerFelder(fehler)))
@@ -193,8 +211,9 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
   const officeTakt = setInterval(() => {
     if (officeLaeuft) return;
     officeLaeuft = true;
-    verarbeiteOfficeTexte(db, dateiSpeicher, { logger })
+    betriebsarbeit(() => verarbeiteOfficeTexte(db, dateiSpeicher, { logger }))
       .then((e) => {
+        if (!e) return;
         if (e.verarbeitet + e.fehler > 0) logger("info", "Office-Texte ausgezogen", { ...e });
       })
       .catch((fehler) => logger("error", "Textauszug aus Office-Dateien fehlgeschlagen", fehlerFelder(fehler)))
@@ -210,8 +229,9 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
   const ocrTakt = setInterval(() => {
     if (ocrKonfig.modus !== "lokal" || ocrLaeuft) return;
     ocrLaeuft = true;
-    verarbeiteTexterkennung(db, dateiSpeicher, ocrErkenner, ocrKonfig, { logger })
+    betriebsarbeit(() => verarbeiteTexterkennung(db, dateiSpeicher, ocrErkenner, ocrKonfig, { logger }))
       .then((e) => {
+        if (!e) return;
         if (e.verarbeitet + e.kein_text + e.fehler > 0) logger("info", "Texterkennung gelaufen", { ...e });
       })
       .catch((fehler) => logger("error", "Texterkennung fehlgeschlagen", fehlerFelder(fehler)))
@@ -220,13 +240,17 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
       });
   }, intervallMs);
   const nachMailHaken = erweiterungen.flatMap((e) => e.postfachMails?.(kontext) ?? []);
-  const nachNeuenMails = nachMailHaken.length === 0 ? undefined : async (e: Parameters<NachNeuenMails>[0]) => void (await Promise.all(nachMailHaken.map((h) => h(e))));
+  const nachNeuenMails = nachMailHaken.length === 0 ? undefined : async (e: Parameters<NachNeuenMails>[0]) => {
+    const ergebnisse = await Promise.allSettled(nachMailHaken.map(h => h(e)));
+    for (const ergebnis of ergebnisse) if (ergebnis.status === "rejected") throw ergebnis.reason;
+  };
   let abgleichLaeuft = false;
   const abgleichTakt = setInterval(() => {
     if (abgleichLaeuft || !ring) return;
     abgleichLaeuft = true;
-    gleicheAb(db, { ring, konfig: postfachKonfig, abrufer: fetch, anbieter: anbieterFabrik, logger, nachNeuenMails })
+    betriebsarbeit(() => gleicheAb(db, { ring, konfig: postfachKonfig, abrufer: fetch, anbieter: anbieterFabrik, logger, nachNeuenMails }))
       .then((e) => {
+        if (!e) return;
         if (e.verbindungen > 0) logger("info", "Postfächer abgeglichen", { verbindungen: e.verbindungen, mails: e.mails, termine: e.termine, fehler: e.fehler });
       })
       .catch((fehler) => logger("error", "Postfach-Abgleich fehlgeschlagen", fehlerFelder(fehler)))
@@ -259,7 +283,7 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
     clearInterval(ocrTakt);
     clearInterval(herzschlag);
     await boss.stop({ graceful: true, timeout: 10_000 });
-    await pool.end();
+    await Promise.all([pool.end(), sperrPool?.pool.end()]);
     process.exit(0);
   };
   process.on("SIGINT", () => void beenden());

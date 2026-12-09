@@ -166,16 +166,17 @@ export async function ladeAuswertungsEingabe(tx: Abfrage, p: LaufParameter): Pro
   }
 
   // Letzte wirksame Bewertung je Beteiligung bis zum Stichtag, Forderungen, Buchwertabgang
-  const bewertungen = new Map<string, { wert: string; stichtag: string }>();
+  const bewertungen = new Map<string, NonNullable<BeteiligungDaten["bewertung"]>>();
   const abgaenge = new Map<string, string>();
   const forderungen = new Map<string, string>();
   if (ids.length) {
-    const { rows } = await tx.execute<{ beteiligung_id: string; wert: string; stichtag: string }>(sql`
-      SELECT DISTINCT ON (w.beteiligung_id) w.beteiligung_id, w.wert::text AS wert, w.stichtag::text AS stichtag
+    const { rows } = await tx.execute<{ beteiligung_id: string; id: string; wert: string; stichtag: string; methode: string; begruendung: string | null; referenzwert: string | null; abschlag: string | null }>(sql`
+      SELECT DISTINCT ON (w.beteiligung_id) w.beteiligung_id, w.id, w.wert::text AS wert, w.stichtag::text AS stichtag,
+        w.methode::text AS methode, w.begruendung, w.bogen->>'referenceValue' AS referenzwert, w.bogen->>'discountPercent' AS abschlag
       FROM bewertung w
       WHERE w.beteiligung_id IN (SELECT id FROM beteiligung WHERE fonds_id = ${fondsId}) AND w.stichtag <= ${periode.ende}::date AND ${wirksameBewertung("w", stand)}
       ORDER BY w.beteiligung_id, w.stichtag DESC, w.erfasst_am DESC, w.id`);
-    for (const r of rows) bewertungen.set(r.beteiligung_id, { wert: r.wert, stichtag: r.stichtag });
+    for (const r of rows) bewertungen.set(r.beteiligung_id, { id: r.id, wert: r.wert, stichtag: r.stichtag, methode: r.methode, referenzwert: r.referenzwert, abschlag: r.abschlag, begruendung: r.begruendung });
     for (const r of await offeneForderungen(tx, { fondsId }, periode.ende, stand)) forderungen.set(r.beteiligung_id, r.summe);
     // Buchwertabgang früherer Teilverkäufe: bis zum Stichtag und Wissensstand erfasst, nicht storniert (oder erst nach dem Wissensstand storniert)
     const { rows: verkaeufe } = await tx.execute<{ beteiligung_id: string; summe: string }>(sql`

@@ -8,7 +8,7 @@ import { feldText } from "../i18n/fehler";
 import { useSprache, useT } from "../i18n";
 import { formatBetragCent } from "../lib/zahl";
 import { FehlerHinweis } from "./FehlerHinweis";
-import { betragOderNichts, textOderNichts, useFormular } from "./formular";
+import { betragFuerFeld, betragOderNichts, textOderNichts, useFormular } from "./formular";
 import { BetragFeld } from "./BetragFeld";
 import { betragRegel, datumRegel } from "../lib/feldpruefung";
 
@@ -18,14 +18,16 @@ const FELDER = ["valuta", "betrag", "bemerkung", "instrumentId"];
  * Bilanzielle Wertberichtigung eines Instruments: Technisch ein Vorgang `wertberichtigung`, fachlich gehört sie zur Bewertung. Sie senkt den Buchwert
  * (Zuführung positiv, Auflösung negativ), nicht den beizulegenden Wert.
  */
-export function WertberichtigungDialog({ beteiligungId, onSchliessen }: { beteiligungId: string; onSchliessen: () => void }) {
+export function WertberichtigungDialog({ beteiligungId, vorschlag, onSchliessen }: {
+  beteiligungId: string; vorschlag?: { valuta: string; betrag: string; begruendung: string; instrumentId: string | null }; onSchliessen: () => void;
+}) {
   const t = useT();
   const sprache = useSprache();
   const f = t.bewertungen.wertberichtigung;
   const { data } = useQuery(instrumentdaten(beteiligungId));
   const anlegen = useVorgangAnlegen(beteiligungId);
   const instrumente = (data?.instrumente ?? []).filter((i) => i.status === "aktiv");
-  const { werte, feld, pruefeAlle } = useFormular({ instrumentId: "", valuta: heuteIso(), betrag: "", begruendung: "" }, { valuta: datumRegel({ pflicht: true }), betrag: betragRegel({ vorzeichen: "ungleichNull", pflicht: true }) });
+  const { werte, feld, pruefeAlle } = useFormular({ instrumentId: vorschlag?.instrumentId ?? "", valuta: vorschlag?.valuta ?? heuteIso(), betrag: vorschlag?.instrumentId ? betragFuerFeld(vorschlag.betrag) : "", begruendung: vorschlag?.begruendung ?? "" }, { valuta: datumRegel({ pflicht: true }), betrag: betragRegel({ vorzeichen: "ungleichNull", pflicht: true }) });
   const [buchwert, setBuchwert] = useState<string | null>(null);
   const fehler = (name: string) => feldText(t, anlegen.error, name);
   // Mit genau einem Instrument ist es vorbelegt.
@@ -50,6 +52,7 @@ export function WertberichtigungDialog({ beteiligungId, onSchliessen }: { beteil
           }}
         >
           <p className="app-leer-text">{f.hinweis}</p>
+          {vorschlag && !vorschlag.instrumentId ? <Hinweis>{f.gesamtVorschlag(formatBetragCent(vorschlag.betrag, sprache))}</Hinweis> : null}
           <FehlerHinweis fehler={anlegen.error} bekannt={FELDER} />
           <Auswahl label={f.instrument} {...feld("instrumentId")} value={instrumentId} required fehler={fehler("instrumentId")}>
             {instrumente.length !== 1 ? <option value="" /> : null}

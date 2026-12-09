@@ -14,7 +14,7 @@ export const MAX_DOKUMENT = 25 * 1024 * 1024;
 const MAX_ENTPACKT_OFFICE = 100 * 1024 * 1024;
 const MAX_EINTRAEGE_OFFICE = 2000;
 
-export type DokumentArt = "pdf" | "png" | "jpeg" | "docx" | "xlsx";
+export type DokumentArt = "pdf" | "png" | "jpeg" | "docx" | "xlsx" | "csv";
 
 export interface ErkanntesDokument {
   art: DokumentArt;
@@ -22,6 +22,7 @@ export interface ErkanntesDokument {
 }
 
 const MIME: Record<DokumentArt, string> = {
+  csv: "text/csv",
   pdf: "application/pdf",
   png: "image/png",
   jpeg: "image/jpeg",
@@ -55,7 +56,7 @@ const unzulaessig = () => new Fachfehler(415, "document_type_not_allowed", "Allo
 const unsicher = (grund: string) => new Fachfehler(422, "document_unsafe", `The file is not accepted: ${grund}.`);
 
 /** Erkennt den Typ und prüft die Datei; wirft `Fachfehler` (415, 422), wenn sie nicht angenommen wird. */
-export function pruefeDokument(daten: Uint8Array): ErkanntesDokument {
+export function pruefeDokument(daten: Uint8Array, grenzen = { maxEntpackt: MAX_ENTPACKT_OFFICE, maxEintraege: MAX_EINTRAEGE_OFFICE }): ErkanntesDokument {
   if (daten.length === 0) throw new Fachfehler(422, "file_empty", "The file is empty.");
   if (beginntMit(daten, [0x25, 0x50, 0x44, 0x46, 0x2d])) {
     if (istVerschluesselt(daten)) throw new Fachfehler(422, "pdf_encrypted", "Encrypted or password-protected PDF files are not accepted. Please save without a password and upload again.");
@@ -65,7 +66,7 @@ export function pruefeDokument(daten: Uint8Array): ErkanntesDokument {
   if (beginntMit(daten, [0xff, 0xd8, 0xff])) return { art: "jpeg", mime: MIME.jpeg };
   if (beginntMit(daten, [0x50, 0x4b, 0x03, 0x04])) {
     try {
-      pruefeZip(daten, { maxEntpackt: MAX_ENTPACKT_OFFICE, maxEintraege: MAX_EINTRAEGE_OFFICE });
+      pruefeZip(daten, grenzen);
     } catch (fehler) {
       if (fehler instanceof DateiFehler) {
         throw unsicher(fehler.code === "DATEI_ZU_GROSS" ? "it is too large when unpacked or unusually highly compressed" : "the archive is corrupt");

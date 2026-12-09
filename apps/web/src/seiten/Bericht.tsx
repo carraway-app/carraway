@@ -469,7 +469,7 @@ function ProtokollKachel({ b, person }: { b: BerichtDetail; person: Namen }) {
     {
       schluessel: "kommentar",
       kopf: p.spalten.kommentar,
-      umbruch: true,
+      umbruch: "vorschau",
       zelle: (z) => (
         <>
           {z.kommentar ? <Markdown text={z.kommentar} /> : t.gemeinsam.keinWert}

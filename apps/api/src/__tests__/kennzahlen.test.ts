@@ -60,6 +60,31 @@ async function wertDirekt(beteiligungId: string, schluessel: string, status: "en
   });
 }
 
+it("verdichtet Monatswerte für den Quartalsvergleich und wendet die Schwellen der Beteiligung an", async () => {
+  const basis = `/investments/${ID.eigen}/metrics`;
+  const schwellen = `${basis}/thresholds/revenue`;
+  const override = { configuration: { referencePeriod: "quarter", direction: "higher", critical: "350", warning: "400" } };
+  expect((await put(schwellen, { override }, bearbeiter)).status).toBe(403);
+  expect((await put(schwellen, { override }, verwalter)).status).toBe(200);
+  for (const [monat, ende] of [["07", 31], ["08", 31], ["09", 30]] as const) {
+    await wertDirekt(ID.eigen, "umsatz", "bestaetigt", { periodeBeginn: `2026-${monat}-01`, periodeEnde: `2026-${monat}-${ende}` });
+  }
+  await wertDirekt(ID.eigen, "umsatz", "bestaetigt", Q3, "plan", "500");
+  await wertDirekt(ID.eigen, "liquiditaet", "bestaetigt", { periodeBeginn: "2026-09-01", periodeEnde: "2026-09-30" });
+  const reihe = () => get(`/beteiligungen/${ID.eigen}/kennzahlen?von=2026-07-01&bis=2026-09-30&granularity=quarter`, betrachter).then(json);
+  const a = await reihe();
+  expect(a.kennzahlen.find((k: { schluessel: string }) => k.schluessel === "umsatz").punkte).toEqual([
+    expect.objectContaining({ ist: expect.objectContaining({ wert: "300", anzahl: 3 }), plan: expect.objectContaining({ wert: "500" }), thresholdStatus: "critical" }),
+  ]);
+  expect(a.kennzahlen.find((k: { schluessel: string }) => k.schluessel === "liquiditaet").punkte).toEqual([
+    expect.objectContaining({ ist: expect.objectContaining({ wert: "100", anzahl: 1 }) }),
+  ]);
+  const monat = await json(await get(`/beteiligungen/${ID.eigen}/kennzahlen?von=2026-07-01&bis=2026-09-30&granularity=month`, betrachter));
+  expect(monat.kennzahlen.find((k: { schluessel: string }) => k.schluessel === "umsatz").punkte.map((p: { thresholdStatus: string | null }) => p.thresholdStatus)).toEqual([null, null, null]);
+  expect((await put(schwellen, { override: null }, verwalter)).status).toBe(200);
+  expect((await reihe()).kennzahlen.find((k: { schluessel: string }) => k.schluessel === "umsatz").punkte[0].thresholdStatus).toBeNull();
+});
+
 describe("Katalog (versionierte Konfiguration)", () => {
   it("der Standardkatalog steht in Version 1 bereit, mit dem ESG-Block der Nachhaltigkeitsindikatoren", async () => {
     const antwort = await get("/kennzahlen/katalog", betrachter);

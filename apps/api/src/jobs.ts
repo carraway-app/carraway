@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import type { Db } from "@carraway/db";
 import { fehlerFelder, loggerAusUmgebung, type Logger } from "./beobachtung/protokoll";
+import { KENNZAHL_ABFRAGEN } from "./kpi/abfrage-plan";
 import { rechneUndSpeichere, stichtageZumNeuRechnen, wirdGespeichert } from "./kennzahlen/snapshot";
 import { schreibe } from "./schreiben";
 import { lese } from "./zeitlimit";
@@ -41,6 +42,7 @@ export async function starteJobs(url: string, logger: Logger = loggerAusUmgebung
   await boss.createQueue(KURSABRUF, { retryLimit: 2, retryDelay: 1800, expireInSeconds: 900 });
   // Webhooks (#154): eine Zustellung je Job, Wiederholung mit wachsender Wartezeit (`webhooks/zustellung.ts`).
   await boss.createQueue(WEBHOOK_ZUSTELLUNG, { ...WARTESCHLANGE });
+  await boss.createQueue(KENNZAHL_ABFRAGEN, { retryLimit: 1, retryDelay: 1800, expireInSeconds: 1800 });
   // Warteschlangen der Erweiterungen (z. B. die KI-Auslesung).
   for (const e of erweiterungen) await e.warteschlangen?.(boss);
   return boss;

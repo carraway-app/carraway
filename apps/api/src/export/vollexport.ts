@@ -110,6 +110,7 @@ export const EXPORT_TABELLEN: readonly Tabelle[] = [
   { name: "rechte_einstellung", ordnung: ["id"] },
   { name: "investor_benutzer", ordnung: ["benutzer_id"] },
   { name: "investor_zugang", ordnung: ["benutzer_id", "organisation_id"] },
+  { name: "unternehmen_zugang", ordnung: ["beteiligung_id", "person_id"] },
   { name: "fonds_mitteilung", ordnung: ["id"] },
   { name: "api_schluessel", ordnung: ["id"], nur: ["id", "name", "benutzer_id", "scopes", "mcp_umfang", "ablauf", "vorschau", "erstellt_von", "erstellt_am", "zuletzt_genutzt", "widerrufen_am"] },
   { name: "aenderung", ordnung: ["am", "id"] },
@@ -118,6 +119,9 @@ export const EXPORT_TABELLEN: readonly Tabelle[] = [
   { name: "import_zuordnung", ordnung: ["objekt", "schluessel"] },
   { name: "kennzahl_definition", ordnung: ["id"] },
   { name: "fonds_kennzahl", ordnung: ["fonds_id", "schluessel"] },
+  { name: "beteiligung_kennzahl_auswahl", ordnung: ["beteiligung_id", "schluessel"] },
+  { name: "beteiligung_kennzahl_schwellen", ordnung: ["beteiligung_id", "schluessel"] },
+  { name: "budget_fassung", ordnung: ["beteiligung_id", "nummer"] },
   // Vom Link-Token steht nur der Hash in der Datenbank; er verlässt sie auch im Export nicht.
   { name: "kennzahl_abfrage", ordnung: ["id"], ohne: ["token_hash"] },
   { name: "kennzahl_abfrage_position", ordnung: ["abfrage_id", "definition_id"] },

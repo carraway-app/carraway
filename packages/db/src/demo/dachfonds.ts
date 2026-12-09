@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { SICHTEN, STANDARD_GLIEDERUNG, STANDARD_KONTEN, STANDARD_REGELN } from "@carraway/rechenkern";
-import type { Db } from "../index";
+import type { Db, DbTransaktion } from "../index";
 import * as s from "../schema";
 import type { DemoSprache } from "./texte";
 
@@ -20,7 +20,7 @@ const festeId = (name: string): string => {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 };
 
-export async function schreibeDemoDachfonds(db: Db, optionen: { sprache?: DemoSprache } = {}): Promise<{ fondsId: string; zielfonds: number } | null> {
+export async function schreibeDemoDachfonds(db: Db | DbTransaktion, optionen: { sprache?: DemoSprache } = {}): Promise<{ fondsId: string; zielfonds: number } | null> {
   const de = (optionen.sprache ?? "de") === "de";
   // Zielfonds derselben Installation: der jüngste vorhandene Fonds (vor dem Dachfonds angelegt).
   const alle = await db.select().from(s.fonds).orderBy(asc(s.fonds.vintage), asc(s.fonds.name));

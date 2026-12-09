@@ -10,7 +10,7 @@ import { datenbankUrl, ladeKonfiguration } from "./konfiguration";
 import { verlangeMigrationsstandBeimStart } from "./migrationsstand";
 
 /** Startet die API; Einstieg „Kern“ in `server.ts` (ohne Erweiterungen), „Voll“ in `ee/api/src/server.ts`. */
-export async function starteServer(erweiterungen: readonly ApiErweiterung[] = []): Promise<void> {
+export async function starteServer(erweiterungen: readonly ApiErweiterung[] = [], wartungsPfad?: string): Promise<void> {
   const logger = loggerAusUmgebung("api");
   const port = Number(process.env.PORT ?? 8787);
 
@@ -18,7 +18,9 @@ export async function starteServer(erweiterungen: readonly ApiErweiterung[] = []
   await verlangeMigrationsstandBeimStart(db, "api", logger);
   const konfig = ladeKonfiguration();
   await initialisiereEinrichtung(db, process.env.SETUP_TOKEN, (zeile) => process.stdout.write(`${zeile}\n`));
-  const app = erstelleApp(db, { ...konfig, logger, pool, erweiterungen });
+  const sperrPool = wartungsPfad ? erstelleDb(datenbankUrl()) : undefined;
+  const wartung = sperrPool && wartungsPfad ? { db: sperrPool.db, pfad: wartungsPfad } : undefined;
+  const app = erstelleApp(db, { ...konfig, logger, pool, erweiterungen, ...(wartung && { wartung }) });
   const server = serve({ fetch: app.fetch, port, hostname: process.env.API_HOST || undefined }, (info) => {
     logger("info", "API gestartet", { port: info.port, umgebung: konfig.umgebung, weboberflaeche: konfig.webVerzeichnis !== undefined, metriken: konfig.metrikenToken !== undefined });
   });
@@ -29,7 +31,7 @@ export async function starteServer(erweiterungen: readonly ApiErweiterung[] = []
   const beenden = () => {
     logger("info", "API beendet sich");
     void live.beende();
-    server.close(() => void pool.end());
+    server.close(() => void Promise.all([pool.end(), sperrPool?.pool.end()]));
     // Offene Verbindungen (Keep-Alive) halten `close` auf; nach der Frist wird hart beendet.
     setTimeout(() => process.exit(0), 10_000).unref();
   };

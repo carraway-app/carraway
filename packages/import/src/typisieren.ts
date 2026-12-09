@@ -48,7 +48,7 @@ export function parseDatum(text: string): string | null {
  * gilt er als Dezimaltrenner, außer er ist offensichtlich ein Tausendertrenner (genau drei Ziffern danach in einer Gruppenfolge
  * und mehr als zwei Nachkommastellen wären ohnehin ungültig).
  */
-export function parseZahl(roh: string): string | null {
+export function parseZahl(roh: string, einzelnerPunkt: "automatisch" | "dezimal" = "automatisch"): string | null {
   let t = roh.replace(/[\s'’€$]|EUR/gi, "");
   if (t === "") return null;
   let vorzeichen = "";
@@ -78,7 +78,7 @@ export function parseZahl(roh: string): string | null {
     if (anzahl > 1) {
       if (!gruppen) return null;
       ganz = teile.join("");
-    } else if (gruppen && teile[1]!.length === 3 && z === ".") {
+    } else if (gruppen && teile[1]!.length === 3 && z === "." && einzelnerPunkt === "automatisch") {
       // „1.234“: höchstens zwei Nachkommastellen sind erlaubt, also Tausendertrenner.
       ganz = teile.join("");
     } else {

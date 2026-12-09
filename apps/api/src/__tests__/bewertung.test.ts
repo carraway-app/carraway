@@ -7,7 +7,8 @@ import { leeren, oeffneTestdb } from "./hilfen";
 import { aufrufe, auftraege, grundbestand, ID, json, leereAuftraege, protokollZeilen } from "./hilfen-instrumente";
 
 const { db, pool } = oeffneTestdb();
-const { get, post } = aufrufe(erstelleTestApp(db));
+const app = erstelleTestApp(db);
+const { get, post, patch, put } = aufrufe(app);
 const benutzer = (kuerzel: string) => idVon(db, person(kuerzel));
 
 /** Akteur `""` sendet keinen Header (Akteur `system`). */
@@ -47,6 +48,50 @@ describe("Bewertung mit Freigabe", () => {
     expect(await portfoliowert("2025-03-31")).toBe("120000.00");
     expect(await auftraege(db)).toBe(1);
     expect(await protokollZeilen(db, "bewertung", "freigeben")).toHaveLength(1);
+  });
+
+  it("verlangt zwei verschiedene Freigeber und setzt die Freigabe nach einer Änderung zurück", async () => {
+    const einstellung = await patch(`/fonds/${ID.fonds}`, { bewertungsfreigaben: 2 }, "verwalter");
+    expect(einstellung.status, await einstellung.clone().text()).toBe(200);
+    const { bewertung: entwurf } = await json(await neu(ID.eigen, q1));
+    expect(await json(await frei(entwurf.id))).toMatchObject({
+      status: "entwurf", freigaben: [{ von: await benutzer("pruefer") }],
+    });
+    expect((await frei(entwurf.id)).status).toBe(409);
+    expect(await portfoliowert(q1.stichtag)).toBe("0.00");
+    const aenderung = await patch(`/bewertungen/${entwurf.id}`, { wert: "130000.00" }, "bearbeitung");
+    expect(await json(aenderung)).toMatchObject({ status: "entwurf", freigaben: [] });
+    expect((await frei(entwurf.id, "ersteller")).status).toBe(409);
+    expect((await frei(entwurf.id, "bearbeitung")).status).toBe(409);
+    expect(await json(await frei(entwurf.id))).toMatchObject({ status: "entwurf" });
+    expect(await json(await frei(entwurf.id, "zweite-freigabe"))).toMatchObject({
+      status: "freigegeben", freigaben: [{ von: await benutzer("pruefer") }, { von: await benutzer("zweite-freigabe") }],
+    });
+    expect(await portfoliowert(q1.stichtag)).toBe("130000.00");
+  });
+
+  it("berücksichtigt den ursprünglichen Urheber eines älteren Entwurfs aus dem Protokoll", async () => {
+    const { bewertung: entwurf } = await json(await neu(ID.eigen, q1));
+    expect((await patch(`/bewertungen/${entwurf.id}`, { wert: "110000.00" }, "bearbeitung")).status).toBe(200);
+    await db.update(s.bewertung).set({ entwurfUrheber: [] }).where(eq(s.bewertung.id, entwurf.id));
+    expect((await patch(`/fonds/${ID.fonds}`, { bewertungsfreigaben: 2 }, "verwalter")).status).toBe(200);
+    expect((await frei(entwurf.id, "ersteller")).status).toBe(409);
+  });
+
+  it("lässt eine Runde offen, bis ihre Entwürfe beide Freigaben erhalten haben", async () => {
+    const { bewertung: alt } = await json(await neu(ID.eigen, q1));
+    await frei(alt.id);
+    expect((await patch(`/fonds/${ID.fonds}`, { bewertungsfreigaben: 2 }, "verwalter")).status).toBe(200);
+    const { runde, bewertungen } = await json(await post(`/fonds/${ID.fonds}/bewertungsrunden`, {
+      stichtag: "2025-06-30", vorschlag: "fortschreiben",
+    }, "ersteller"));
+    const pfad = `/bewertungsrunden/${runde.id}/freigeben`;
+    expect(await json(await post(pfad, undefined, "pruefer"))).toMatchObject({
+      runde: { status: "entwurf" }, ausstehend: 1, freigegeben: 0,
+    });
+    expect(await json(await post(pfad, undefined, "pruefer"))).toMatchObject({ ausstehend: 1, freigegeben: 0 });
+    expect(await json(await frei(bewertungen[0].id, "zweite-freigabe"))).toMatchObject({ status: "freigegeben" });
+    expect(await json(await post(pfad, undefined, "zweite-freigabe"))).toMatchObject({ runde: { status: "freigegeben" }, ausstehend: 0 });
   });
 
   it("Vier-Augen: derselbe Akteur darf nicht freigeben, ohne Akteur ebenfalls nicht", async () => {
@@ -238,4 +283,113 @@ describe("Massen-Neubewertung", () => {
     expect((await runde({ stichtag: "2025-06-30", vorschlag: "zufall" })).status).toBe(400);
     expect((await post(`/fonds/00000000-0000-4000-8000-0000000000ff/bewertungsrunde`, { stichtag: "2025-06-30", vorschlag: "fortschreiben" })).status).toBe(404);
   });
+});
+
+it("fixiert Richtlinienversion, Referenz, Datenlücken und höchsten Abschlag im freizugebenden Bogen", async () => {
+  const policy = { name: "Beispielrichtlinie", roundChecks: [], criteria: [
+    { key: "liquiditaet", question: "Wie entwickelt sich die Liquidität?", help: "", observation: "Stabil", levels: [{ discountPercent: 25, label: "Rückgang" }], metrics: ["cash_position"] },
+    { key: "umsatz", question: "Wie entwickelt sich der Umsatz?", help: "", observation: "Stabil", levels: [{ discountPercent: 10, label: "Rückgang" }], metrics: ["revenue"] },
+  ] };
+  const richtlinie = await post("/api/v1/valuation-policies", policy);
+  expect(richtlinie.status).toBe(201);
+  const { version } = await json(richtlinie);
+  const referenz = await post(`/api/v1/investments/${ID.eigen}/valuation-references`, { asOfDate: "2025-01-15", value: "100000.00", source: "entry", justification: "Erster Ansatz" });
+  expect(referenz.status).toBe(201);
+  const { id: referenceId } = await json(referenz);
+  const bogen = {
+    asOfDate: "2025-03-31", policyVersion: version, referenceId, justification: "",
+    answers: [
+      { key: "liquiditaet", answer: "Gesunken", level: 25, evidence: "Beispielbeleg", notes: "" },
+      { key: "umsatz", answer: "Gesunken", level: 10, evidence: "", notes: "Nachweis ausstehend" },
+    ],
+  };
+  const pfad = `/api/v1/investments/${ID.eigen}/valuation-sheets`;
+  expect((await post(pfad, { ...bogen, value: "1.00" }, "ersteller")).status).toBe(400);
+  const antwort = await post(pfad, bogen, "ersteller");
+  expect(antwort.status).toBe(201);
+  const entwurf = await json(antwort);
+  expect(entwurf.valuationSheet).toMatchObject({ policyVersion: version, referenceId, discountPercent: 25, proposedValue: "75000.00", missing: ["cash_position", "revenue"] });
+  expect((await frei(entwurf.id, "ersteller")).status).toBe(409);
+  expect((await frei(entwurf.id, "pruefer")).status).toBe(200);
+});
+
+it("speichert Kriterien ohne Abschlagsstufen und akzeptiert offen oder 0 Prozent im Bogen", async () => {
+  const kriterium = { key: "markt", question: "Was hat sich im Markt verändert?", help: "", observation: "Entwicklung dokumentiert", levels: [], metrics: [] };
+  const richtlinie = await post("/api/v1/valuation-policies", { name: "Marktbeobachtung", roundChecks: [], criteria: [kriterium] });
+  expect(richtlinie.status).toBe(201);
+  const { version, criteria } = await json(richtlinie);
+  expect(criteria).toEqual([kriterium]);
+
+  const pfad = `/api/v1/investments/${ID.eigen}`;
+  const referenz = await post(`${pfad}/valuation-references`, { asOfDate: "2025-01-15", value: "100000.00", source: "entry", justification: "Erster Ansatz" });
+  expect(referenz.status).toBe(201);
+  const { id: referenceId } = await json(referenz);
+  const bogen = (asOfDate: string, level: number | null, justification = "") => post(`${pfad}/valuation-sheets`, {
+    asOfDate, policyVersion: version, referenceId, justification,
+    answers: [{ key: kriterium.key, answer: "Entwicklung erfasst.", level, evidence: "", notes: "" }],
+  }, "ersteller");
+
+  const ungueltig = await bogen("2025-03-31", 1);
+  expect(ungueltig.status).toBe(400);
+  expect((await json(ungueltig)).error.code).toBe("valuation_answers_invalid");
+
+  const beobachtet = await bogen("2025-03-31", 0);
+  expect(beobachtet.status).toBe(201);
+  expect((await json(beobachtet)).valuationSheet).toMatchObject({
+    policyVersion: version, discountPercent: 0, proposedValue: "100000.00", missing: [], answers: [{ key: "markt", level: 0 }],
+  });
+
+  const offen = await bogen("2025-06-30", null, "Die Beobachtung wird nachgereicht.");
+  expect(offen.status).toBe(201);
+  expect((await json(offen)).valuationSheet).toMatchObject({
+    discountPercent: 0, proposedValue: "100000.00", missing: ["criterion:markt"], answers: [{ key: "markt", level: null }],
+  });
+});
+
+it("berechnet die Jahresendprüfung und verlangt bei älteren Anlagen eine gesonderte Begründung", async () => {
+  const alt = { ...q1, stichtag: "2025-03-31", wert: "80.00" };
+  const { bewertung: bestand } = await json(await neu(ID.eigen, alt));
+  expect((await frei(bestand.id)).status).toBe(200);
+  const [instrument] = await db.select().from(s.instrument).where(eq(s.instrument.beteiligungId, ID.eigen));
+  await db.insert(s.vorgang).values({ beteiligungId: ID.eigen, instrumentId: instrument!.id, art: "auszahlung", valuta: "2025-01-15", betrag: "90" });
+  expect((await patch(`/fonds/${ID.fonds}`, { bewertungspruefung: { aktiv: true, begruendungMonate: 12, grossMonate: 24, grossProzent: 15 } }, "verwalter")).status).toBe(200);
+  const stichtag = "2026-12-31";
+  const { runde, bewertungen } = await json(await post(`/fonds/${ID.fonds}/bewertungsrunden`, { stichtag, vorschlag: "fortschreiben" }, "ersteller"));
+  const pfad = `/bewertungsrunden/${runde.id}`;
+  const fehlt = await frei(bewertungen[0].id);
+  expect(fehlt.status).toBe(400);
+  expect(await json(fehlt)).toMatchObject({ error: { code: "valuation_round_memo_required", beteiligungId: ID.eigen } });
+  const oeffentlich = await app.requestApi(`/valuation-rounds/${runde.id}`);
+  expect(oeffentlich.status).toBe(200);
+  expect(await json(oeffentlich)).toMatchObject({
+    check: { valuationReviewRequired: true, reviewThresholds: { justificationMonths: 12, concentrationMonths: 24, concentrationPercent: 15 } },
+  });
+  const detail = await json(await get(pfad));
+  expect(detail.pruefung.pruefpflicht).toBe(true);
+  expect(detail.pruefung.positionen).toContainEqual(expect.objectContaining({
+    beteiligungId: ID.eigen, memo: null, begruendungNoetig: true,
+    hgb: expect.objectContaining({ grund: "no_discount_or_down_round", betrag: null, buchwert: "90.00" }),
+  }));
+  expect((await put(`${pfad}/memos/${ID.eigen}`, { notiz: "Bewertung geprüft", begruendung: "", nebenkosten: null }, "ersteller")).status).toBe(200);
+  expect(await json(await frei(bewertungen[0].id))).toMatchObject({ error: {
+    code: "valuation_round_justification_required", beteiligungId: ID.eigen, investmentName: "Alpha Beispiel",
+  } });
+  const memo = { notiz: "Bewertung geprüft", begruendung: "Die Planannahmen und die Finanzierung wurden abgeglichen.", nebenkosten: "5.00" };
+  const a = await put(`${pfad}/memos/${ID.eigen}`, memo, "ersteller");
+  expect(a.status, await a.clone().text()).toBe(200);
+  expect((await json(await get(pfad))).pruefung.positionen).toContainEqual(expect.objectContaining({
+    beteiligungId: ID.eigen, memo, hgb: expect.objectContaining({ buchwert: "95.00", betrag: null }),
+  }));
+  expect((await frei(bewertungen[0].id)).status).toBe(200);
+  expect(await db.select().from(s.vorgang).where(eq(s.vorgang.art, "wertberichtigung"))).toHaveLength(0);
+});
+
+it("lässt ältere Halbjahresrunden auch nach dem Einschalten der Pflichtangaben frei", async () => {
+  const { bewertung: bestand } = await json(await neu(ID.eigen, q1));
+  expect((await frei(bestand.id)).status).toBe(200);
+  const { bewertungen } = await json(await post(`/fonds/${ID.fonds}/bewertungsrunden`, {
+    stichtag: "2026-06-30", vorschlag: "fortschreiben",
+  }, "ersteller"));
+  expect((await patch(`/fonds/${ID.fonds}`, { bewertungspruefung: { aktiv: true, begruendungMonate: 12, grossMonate: 24, grossProzent: 15 } }, "verwalter")).status).toBe(200);
+  expect((await frei(bewertungen[0].id)).status).toBe(200);
 });

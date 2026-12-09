@@ -1,16 +1,18 @@
 import { portfolioAnApi } from "../portfolio-vertrag";
 import { pruefePortfolio } from "../portfolio-pruefung";
 import { and, asc, desc, eq, lte } from "drizzle-orm";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { z } from "zod";
-import { beteiligung, bewertung, bewertungMethode, bewertungsrunde, organisation, rundenVorschlag, type Db } from "@carraway/db";
+import { beteiligung, bewertung, bewertungMethode, bewertungsrunde, fonds, organisation, rundenVorschlag, type Db } from "@carraway/db";
 import { Fachfehler, fehlerAntwort } from "../fehler";
-import { aendereEntwurf, gibBewertungFrei, legeEntwurfAn, verwirfEntwurf } from "../instrumente/bewertung";
-import { gibRundeFrei, legeRundeAn, pruefeRundeFuerEntwurf, verwirfRunde, type Uebersprungen } from "../instrumente/bewertungsrunde";
+import { aendereEntwurf, benoetigteBewertungsfreigaben, gibBewertungFrei, legeEntwurfAn, ohneBogenKennzahlen, verwirfEntwurf, type BewertungZeile } from "../instrumente/bewertung";
+import { gibRundeFrei, legeRundeAn, pruefeRundeFuerEntwurf, sperreRunde, verwirfRunde, type Uebersprungen } from "../instrumente/bewertungsrunde";
 import { wirksameBewertung } from "../kennzahlen/fonds";
 import { pruefeStichtag } from "../instrumente/stichtag";
 import { idParam, ladeFonds, MINDESTENS_EIN_FELD, mindestensEins, optionalerText, schreibe } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
+import { darfFondsSehen } from "../rechte/sichtbarkeit";
+import { ladeBewertungspruefung, pruefzeitraum } from "../instrumente/bewertungspruefung";
 import { loeseBetrag } from "../waehrung/betrag";
 
 /**
@@ -44,6 +46,12 @@ const aenderungSchema = z
   })
   .refine(mindestensEins, MINDESTENS_EIN_FELD);
 const rundeSchema = z.object({ stichtag: z.iso.date(), vorschlag: z.enum(rundenVorschlag.enumValues) });
+const memoParam = idParam.extend({ beteiligungId: z.uuid() });
+const memoEingabe = z.object({
+  notiz: z.string().trim().max(500),
+  begruendung: z.string().trim().max(3000),
+  nebenkosten: wertEingabe.nullable(),
+});
 const rundenListe = z.object({ stichtag: z.iso.date().optional() });
 
 /** Alle Bewertungen einer Beteiligung samt Historie (auch Entwürfe und ersetzte), neueste Stichtage zuerst. */
@@ -54,6 +62,16 @@ async function ladeBewertungen(tx: Tx, beteiligungId: string, auswahl: z.infer<t
     bewertungId ? eq(bewertung.id, bewertungId) : undefined, stichtag ? lte(bewertung.stichtag, stichtag) : undefined,
     stand ? wirksameBewertung("bewertung", stand) : undefined)).orderBy(desc(bewertung.stichtag), desc(bewertung.erfasstAm), asc(bewertung.id));
   return stand ? zeilen.map((z) => ({ ...z, status: "freigegeben" as const, ersetztAm: null })) : zeilen;
+}
+
+function lesbarerBogen<T extends BewertungZeile>(c: Context, fondsId: string, z: T): T {
+  return darfFondsSehen(c, fondsId, "kennzahlen") ? z : ohneBogenKennzahlen(z);
+}
+
+async function einzelneBewertung(db: Db, c: Context, z: BewertungZeile) {
+  if (!z.bogen) return z;
+  const [b] = await lese(db, (tx) => tx.select({ fondsId: beteiligung.fondsId }).from(beteiligung).where(eq(beteiligung.id, z.beteiligungId)));
+  return b ? lesbarerBogen(c, b.fondsId, z) : ohneBogenKennzahlen(z);
 }
 
 export function beteiligungBewertungRouten(db: Db) {
@@ -70,15 +88,17 @@ export function beteiligungBewertungRouten(db: Db) {
         const { wertLokal, wert: _w, ...rest } = e;
         const betrag = await loeseBetrag(tx, b, { betrag: e.wert, betragLokal: wertLokal, datum: e.stichtag, feld: "wert" });
         const r = await legeEntwurfAn(tx, protokoll, id, { ...rest, wert: betrag.fonds, lokal: betrag.betragLokal === null ? null : { wertLokal: betrag.betragLokal, kurs: betrag.kurs!, kursId: betrag.kursId } });
-        return { bewertung: r.bewertung, ersetzt: r.ersetzt };
+        return { bewertung: r.bewertung, ersetzt: r.ersetzt ? lesbarerBogen(c, b.fondsId, r.ersetzt) : null };
       });
       return c.json(portfolioAnApi(ergebnis), 201);
     })
     .get("/valuations", pruefePortfolio("param", idParam), pruefePortfolio("query", bewertungsAuswahl), async (c) => {
       const { id } = c.req.valid("param");
       const daten = await lese(db, async (tx) => {
-        const [b] = await tx.select({ id: beteiligung.id }).from(beteiligung).where(eq(beteiligung.id, id));
-        return b ? ladeBewertungen(tx, id, c.req.valid("query")) : null;
+        const [b] = await tx.select({ fondsId: beteiligung.fondsId }).from(beteiligung).where(eq(beteiligung.id, id));
+        if (!b) return null;
+        const bewertungsfreigaben = await benoetigteBewertungsfreigaben(tx, b.fondsId);
+        return (await ladeBewertungen(tx, id, c.req.valid("query"))).map((w) => ({ ...lesbarerBogen(c, b.fondsId, w), bewertungsfreigaben }));
       });
       if (!daten) return fehlerAntwort(c, 404, "investment_not_found", "Investment not found.");
       return c.json(portfolioAnApi({ daten }), 200);
@@ -91,7 +111,7 @@ export function bewertungRouten(db: Db) {
       const { id } = c.req.valid("param");
       const zeile = await lese(db, async (tx) => (await tx.select().from(bewertung).where(eq(bewertung.id, id)))[0] ?? null);
       if (!zeile) return fehlerAntwort(c, 404, "valuation_not_found", "Valuation not found.");
-      return c.json(portfolioAnApi(zeile), 200);
+      return c.json(portfolioAnApi(await einzelneBewertung(db, c, zeile)), 200);
     })
     /** Ändert einen offenen Entwurf (Wert, Methode, Begründung); der ändernden Person gehört er danach für die Vier-Augen-Prüfung. */
     .patch("/:id", pruefePortfolio("param", idParam), pruefePortfolio("json", aenderungSchema), async (c) => {
@@ -106,18 +126,18 @@ export function bewertungRouten(db: Db) {
         const betrag = await loeseBetrag(tx, b!, { betrag: e.wert, betragLokal: wertLokal, datum: vorher.stichtag, feld: "wert" });
         return aendereEntwurf(tx, protokoll, id, { ...rest, wert: betrag.fonds, lokal: { wertLokal: betrag.betragLokal!, kurs: betrag.kurs!, kursId: betrag.kursId } });
       });
-      return c.json(portfolioAnApi(nachher), 200);
+      return c.json(portfolioAnApi(await einzelneBewertung(db, c, nachher)), 200);
     })
     /** Gibt einen Entwurf frei. Vier-Augen: eine andere angemeldete Person als der Ersteller. */
     .post("/:id/approve", pruefePortfolio("param", idParam), async (c) => {
       const { id } = c.req.valid("param");
       const nachher = await schreibe(db, c, (tx, protokoll) => gibBewertungFrei(tx, protokoll, id));
-      return c.json(portfolioAnApi(nachher), 200);
+      return c.json(portfolioAnApi(await einzelneBewertung(db, c, nachher)), 200);
     })
     .post("/:id/discard", pruefePortfolio("param", idParam), async (c) => {
       const { id } = c.req.valid("param");
       const nachher = await schreibe(db, c, (tx, protokoll) => verwirfEntwurf(tx, protokoll, id));
-      return c.json(portfolioAnApi(nachher), 200);
+      return c.json(portfolioAnApi(await einzelneBewertung(db, c, nachher)), 200);
     });
 }
 
@@ -154,7 +174,7 @@ export function fondsBewertungRouten(db: Db) {
           .where(and(eq(beteiligung.fondsId, id), stichtag ? eq(bewertung.stichtag, stichtag) : undefined))
           .orderBy(desc(bewertung.stichtag), asc(organisation.name), asc(bewertung.erfasstAm), asc(bewertung.id)),
       );
-      return c.json(portfolioAnApi({ daten: daten.map((z) => ({ ...z.b, organisation: z.organisation })) }), 200);
+      return c.json(portfolioAnApi({ daten: daten.map((z) => ({ ...lesbarerBogen(c, id, z.b), organisation: z.organisation })) }), 200);
     });
 }
 
@@ -172,10 +192,30 @@ export function bewertungsrundeRouten(db: Db) {
           .innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
           .where(eq(bewertung.bewertungsrundeId, id))
           .orderBy(asc(organisation.name), asc(bewertung.id));
-        return { runde, bewertungen: zeilen.map((z) => ({ ...z.b, organisation: z.organisation })), uebersprungen: runde.uebersprungen as Uebersprungen[] };
+        const [f] = await tx.select({ bewertungsfreigaben: fonds.bewertungsfreigaben }).from(fonds).where(eq(fonds.id, runde.fondsId));
+        return { runde, bewertungen: zeilen.map((z) => ({ ...lesbarerBogen(c, runde.fondsId, z.b), organisation: z.organisation, bewertungsfreigaben: f?.bewertungsfreigaben ?? 1 })),
+          uebersprungen: runde.uebersprungen as Uebersprungen[], pruefung: await ladeBewertungspruefung(tx, runde) };
       });
       if (!ergebnis) return fehlerAntwort(c, 404, "valuation_round_not_found", "Valuation round not found.");
       return c.json(portfolioAnApi(ergebnis), 200);
+    })
+    .put("/:id/memos/:investmentId", pruefePortfolio("param", memoParam), pruefePortfolio("json", memoEingabe), async (c) => {
+      const { id, beteiligungId: investmentId } = c.req.valid("param");
+      const e = c.req.valid("json");
+      const neu = await schreibe(db, c, async (tx, protokoll) => {
+        const runde = await sperreRunde(tx, id);
+        if (runde.status !== "entwurf" || !pruefzeitraum(runde.stichtag)) {
+          throw new Fachfehler(409, "valuation_round_memo_closed", "Memos can be edited in an open half-year or year-end round.");
+        }
+        const [b] = await tx.select({ id: beteiligung.id }).from(beteiligung)
+          .where(and(eq(beteiligung.id, investmentId), eq(beteiligung.fondsId, runde.fondsId), lte(beteiligung.erstinvestment, runde.stichtag)));
+        if (!b) throw new Fachfehler(404, "investment_not_found", "Investment not found.");
+        const kurzMemos = { ...runde.kurzMemos, [investmentId]: e };
+        await tx.update(bewertungsrunde).set({ kurzMemos }).where(eq(bewertungsrunde.id, id));
+        await protokoll("aendern", "bewertungsrunde", id, { beteiligungId: investmentId, memo: runde.kurzMemos[investmentId] ?? null }, { beteiligungId: investmentId, memo: e });
+        return e;
+      });
+      return c.json(portfolioAnApi(neu), 200);
     })
     /** Gibt alle offenen Entwürfe der Runde gemeinsam frei (anderer Akteur als der Ersteller der Runde). */
     .post("/:id/approve", pruefePortfolio("param", idParam), async (c) => {

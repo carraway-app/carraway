@@ -9,7 +9,7 @@ import type { Textauszug } from "./text";
  */
 
 export type Aufgabe =
-  | { art: "docx" | "xlsx"; bytes: Uint8Array }
+  | { art: "docx" | "xlsx" | "pdf"; bytes: Uint8Array }
   | { art: "ocr"; bytes: Uint8Array; kind: "pdf" | "bild"; konfiguration: OcrKonfiguration };
 
 export class IsolationsFehler extends Error {
@@ -49,6 +49,10 @@ export function laufeIsoliert<T>(aufgabe: Aufgabe, zeitlimitMs: number): Promise
 
 /** Office-Auszug im eigenen Thread. */
 export const extrahiereOfficeIsoliert = (art: "docx" | "xlsx", bytes: Uint8Array, zeitlimitMs: number): Promise<Textauszug> => laufeIsoliert<Textauszug>({ art, bytes }, zeitlimitMs);
+
+export const extrahierePdfIsoliert = (bytes: Uint8Array): Promise<Textauszug> =>
+  laufeIsoliert<Textauszug>({ art: "pdf", bytes }, 8000)
+    .catch(() => ({ status: "fehler", seitenzahl: null, seiten: [], grund: "nicht_lesbar" }));
 
 /** Texterkennung im eigenen Thread (zusätzlich zum Zeitlimit im Erkenner selbst); Fehler kommen als `OcrFehler` an. */
 export class IsolierterErkenner implements Texterkenner {

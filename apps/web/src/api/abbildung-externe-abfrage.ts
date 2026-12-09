@@ -11,6 +11,10 @@ const CODES: Record<string, ExternerFehler> = {
   metric_value_invalid: "ungueltig",
   invalid_input: "ungueltig",
   metric_not_requested: "ungueltig",
+  metric_request_upload_limit: "dateiLimit",
+  document_too_large: "dateiGroesse",
+  request_too_large: "dateiGroesse",
+  document_type_not_allowed: "dateiTyp",
 };
 
 export async function externeAnfrage(abrufer: Abrufer, token: string, methode: "GET" | "PUT" | "POST", pfad: string, koerper?: unknown): Promise<ExterneAbfrage> {
@@ -34,6 +38,21 @@ export async function externeAnfrage(abrufer: Abrufer, token: string, methode: "
     }
     return ergebnis;
   }
+  throw await externerFehler(antwort);
+}
+
+export async function externeDatei(abrufer: Abrufer, token: string, datei: File): Promise<number> {
+  const formular = new FormData();
+  formular.set("file", datei);
+  const antwort = await abrufer(`/api/v1/external/requests/${encodeURIComponent(token)}/documents`, {
+    method: "POST", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", body: formular,
+  });
+  if (!antwort.ok) throw await externerFehler(antwort);
+  const daten = await antwort.json() as { uploadedDocumentCount: number };
+  return daten.uploadedDocumentCount;
+}
+
+async function externerFehler(antwort: Response) {
   let code = "";
   let fehlend: string[] = [];
   try {
@@ -43,5 +62,5 @@ export async function externeAnfrage(abrufer: Abrufer, token: string, methode: "
   } catch {
     // keine lesbare Fehlerantwort: allgemeiner Fehler
   }
-  throw new ExternerApiFehler(CODES[code] ?? (antwort.status === 429 ? "zuViele" : "allgemein"), fehlend);
+  return new ExternerApiFehler(CODES[code] ?? (antwort.status === 429 ? "zuViele" : "allgemein"), fehlend);
 }

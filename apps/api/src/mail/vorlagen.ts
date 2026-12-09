@@ -14,7 +14,7 @@ export interface VorlagenParameter {
   betreiber_testmail: VorlagenParameter["testmail"];
   betreiber_mitteilung: { betreff: string; text: string };
   testmail: Record<string, never>;
-  kennzahl_abfrage: { unternehmen: string; periodeBeginn: string; periodeEnde: string; faelligAm: string; link: string; hinweis?: string | null };
+  kennzahl_abfrage: { unternehmen: string; periodeBeginn: string; periodeEnde: string; faelligAm: string; link: string | null; hinweis?: string | null; erinnerung?: boolean };
   esg_abfrage: { unternehmen: string; jahr: string; faelligAm: string; link: string; hinweis?: string | null };
   /** Bitte um den Quartalsbericht oder Abschluss eines Zeitraums (Antwort per Mail); `erinnerung` ist 0 bei der ersten Anforderung, sonst die Nummer der Erinnerung. Kein Link, keine Beträge. */
   bericht_anforderung: { unternehmen: string; art: "kpi_bericht" | "abschluss"; periodeBeginn: string; periodeEnde: string; faelligAm: string; erinnerung: number; hinweis?: string | null };
@@ -24,11 +24,12 @@ export interface VorlagenParameter {
   register_ereignis: { unternehmen: string; art: string; link: string };
   /** Link zum Setzen eines neuen Passworts; gilt einmal und nur kurz. Kein Hinweis darauf, ob zu der Adresse ein Konto besteht, außer in der Mail selbst. */
   passwort_zuruecksetzen: { link: string; gueltigMinuten: number };
+  unternehmen_anmeldecode: { code: string; gueltigMinuten: number };
   /** Einladung einer neuen Person: Link zum Festlegen des ersten Passworts; danach folgt die Einrichtung des zweiten Faktors. */
   einladung: { name: string; link: string; gueltigStunden: number };
 }
 export type Vorlage = keyof VorlagenParameter;
-export const VORLAGEN: readonly Vorlage[] = ["administrator_einladung", "betreiber_testmail", "betreiber_mitteilung", "testmail", "kennzahl_abfrage", "esg_abfrage", "bericht_anforderung", "lp_mitteilung", "bericht_freigegeben", "register_ereignis", "passwort_zuruecksetzen", "einladung"];
+export const VORLAGEN: readonly Vorlage[] = ["administrator_einladung", "betreiber_testmail", "betreiber_mitteilung", "testmail", "kennzahl_abfrage", "esg_abfrage", "bericht_anforderung", "lp_mitteilung", "bericht_freigegeben", "register_ereignis", "passwort_zuruecksetzen", "einladung", "unternehmen_anmeldecode"];
 
 export interface Gerendert {
   betreff: string;
@@ -160,24 +161,27 @@ const TEXTE: { [V in Vorlage]: Bauer<V> } = {
     }),
   kennzahl_abfrage: (p, s, r) =>
     baue(r, s, {
-      betreff: s === "de" ? `Kennzahlen-Abfrage: ${einzeilig(p.unternehmen, 80)}` : `Request for key figures: ${einzeilig(p.unternehmen, 80)}`,
+      betreff: p.erinnerung ? (s === "de" ? "Erinnerung – offene Kennzahlen-Abfrage" : "Reminder – outstanding request for key figures")
+        : (s === "de" ? `Kennzahlen-Abfrage: ${einzeilig(p.unternehmen, 80)}` : `Request for key figures: ${einzeilig(p.unternehmen, 80)}`),
       vorschau: s === "de" ? `Bitte bis zum ${datum(p.faelligAm, s)} ausfüllen.` : `Please complete by ${datum(p.faelligAm, s)}.`,
       ueberschrift: s === "de" ? "Bitte um Kennzahlen" : "Request for key figures",
       absaetze:
         s === "de"
           ? [
               "Guten Tag,",
+              ...(p.erinnerung ? ["Ihre Kennzahlen-Abfrage ist überfällig."] : []),
               `für ${p.unternehmen} bitten wir um Kennzahlen für den Zeitraum ${datum(p.periodeBeginn, s)} bis ${datum(p.periodeEnde, s)}, bis zum ${datum(p.faelligAm, s)}.`,
               ...(p.hinweis ? [`Hinweis: ${p.hinweis}`] : []),
-              "Der Link führt zu einem Formular, für das keine Anmeldung nötig ist.",
+              p.link ? "Der Link führt zu einem Formular, für das keine Anmeldung nötig ist." : "Bitte verwenden Sie den Link aus der ursprünglichen E-Mail.",
             ]
           : [
               "Hello,",
+              ...(p.erinnerung ? ["Your request for key figures is overdue."] : []),
               `we kindly ask for key figures for ${p.unternehmen} for the period ${datum(p.periodeBeginn, s)} to ${datum(p.periodeEnde, s)}, due by ${datum(p.faelligAm, s)}.`,
               ...(p.hinweis ? [`Note: ${p.hinweis}`] : []),
-              "The link opens a form that needs no sign-in.",
+              p.link ? "The link opens a form that needs no sign-in." : "Please use the link in the original email.",
             ],
-      link: { adresse: p.link, beschriftung: s === "de" ? "Zum Formular" : "Open the form" },
+      ...(p.link ? { link: { adresse: p.link, beschriftung: s === "de" ? "Zum Formular" : "Open the form" } } : {}),
       gueltigkeit: LINK_GILT_NUR_HIER[s],
       unerwartet: UNERWARTET[s],
     }),
@@ -300,6 +304,15 @@ const TEXTE: { [V in Vorlage]: Bauer<V> } = {
       link: { adresse: p.link, beschriftung: s === "de" ? "Neues Passwort festlegen" : "Choose a new password" },
       gueltigkeit: s === "de" ? `Der Link gilt ${p.gueltigMinuten} Minuten und nur einmal.` : `The link is valid for ${p.gueltigMinuten} minutes and works only once.`,
       unerwartet: s === "de" ? "Falls Sie das nicht angefordert haben, ignorieren Sie diese Nachricht; Ihr Passwort bleibt dann unverändert." : "If you did not request this, ignore this message; your password stays unchanged.",
+    }),
+  unternehmen_anmeldecode: (p, s, r) =>
+    baue(r, s, {
+      betreff: s === "de" ? "Anmeldecode für das Unternehmensportal" : "Company portal sign-in code",
+      vorschau: s === "de" ? "Ihr Einmalcode für die Anmeldung." : "Your one-time sign-in code.",
+      ueberschrift: s === "de" ? "Anmeldung im Unternehmensportal" : "Sign in to the company portal",
+      absaetze: [s === "de" ? `Ihr Anmeldecode lautet ${p.code}.` : `Your sign-in code is ${p.code}.`],
+      gueltigkeit: s === "de" ? `Der Code gilt ${p.gueltigMinuten} Minuten und nur einmal.` : `The code is valid for ${p.gueltigMinuten} minutes and works only once.`,
+      unerwartet: s === "de" ? "Falls Sie keinen Code angefordert haben, ignorieren Sie diese Nachricht." : "If you did not request a code, ignore this message.",
     }),
   einladung: (p, s, r) =>
     baue(r, s, {

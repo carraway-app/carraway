@@ -1,6 +1,11 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DateiSpeicher } from "../berichte/speicher";
+import { erzeugeXlsx } from "./hilfen-dokumente";
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as s from "@carraway/db";
 import { leseZip } from "./hilfen-zip";
 import { json, leeren, oeffneTestdb } from "./hilfen";
@@ -152,7 +157,7 @@ describe("Öffentliche Seite: Inhalt und Geltungsbereich", () => {
     // Keine Kennungen und Fremddaten
     const roh = JSON.stringify(d);
     for (const verboten of [ID.eigen, ID.fonds, "Testfonds", "TF1", a.abfrage.id, "erstelltVon"]) expect(roh).not.toContain(verboten);
-    expect(Object.keys(d).sort()).toEqual(["ablauf", "art", "faelligAm", "hinweis", "kennzahlen", "periodeBeginn", "periodeEnde", "schreibgeschuetzt", "sprache", "status", "unternehmen"]);
+    expect(Object.keys(d).sort()).toEqual(["ablauf", "art", "faelligAm", "hinweis", "kennzahlen", "periodeBeginn", "periodeEnde", "schreibgeschuetzt", "sprache", "status", "unternehmen", "uploadedDocumentCount"]);
   });
 
   it("das Token einer Anfrage öffnet nur diese: andere Unternehmen, Zeiträume und Kennzahlen sind nicht erreichbar", async () => {
@@ -332,6 +337,24 @@ describe("Prüfung durch das Haus", () => {
 });
 
 describe("Anlegen der Anfrage", () => {
+  it("übernimmt dauerhafte Abweichungen für Vollständigkeit und neue Abfragen und erhält alte Positionen", async () => {
+    const auswahl = `/investments/${ID.eigen}/metrics/selection`;
+    const standard = `/fonds/${ID.fonds}/kennzahlen/auswahl`;
+    await put(standard, { schluessel: ["umsatz"] }, verwalter);
+    const overrides = [{ key: "umsatz", included: false }, { key: "ebitda", included: true }];
+    expect((await put(auswahl, { overrides }, bearbeiter)).status).toBe(403);
+    expect((await put(auswahl, { overrides }, verwalter)).status).toBe(200);
+    const anfrage = await post(`/beteiligungen/${ID.eigen}/kennzahlen/abfragen`, { ...Q3, faelligAm: faellig() }, bearbeiter);
+    expect(anfrage.status).toBe(201);
+    const id = (await json(anfrage)).abfrage.id;
+    await put(standard, { schluessel: ["umsatz", "liquiditaet"] }, verwalter);
+    const uebersicht = await json(await get(`/fonds/${ID.fonds}/kennzahlen/uebersicht?periode=2026-Q3`, betrachter));
+    expect(uebersicht.unternehmen.find((u: { beteiligungId: string }) => u.beteiligungId === ID.eigen).fehlend).toEqual(["liquiditaet", "ebitda"]);
+    expect((await json(await get(`/kennzahlen/abfragen/${id}`, betrachter))).kennzahlen.map((k: { schluessel: string }) => k.schluessel)).toEqual(["ebitda"]);
+    await put(auswahl, { overrides: [] }, verwalter);
+    expect(await json(await get(auswahl, betrachter))).toEqual({ standard: ["umsatz", "liquiditaet"], overrides: [] });
+  });
+
   it("Rechte, Standardauswahl des Fonds, Zeitraum, Fälligkeit, doppelte laufende Anfrage, fremder Fonds", async () => {
     const koerper = { ...Q3, faelligAm: faellig() };
     expect((await post(`/beteiligungen/${ID.eigen}/kennzahlen/abfragen`, { ...koerper, schluessel: ["umsatz"] }, betrachter)).status).toBe(403);
@@ -417,4 +440,75 @@ describe("Begrenzung der öffentlichen Wege", () => {
     expect((await mitIp("203.0.113.7")).status).toBe(429);
     expect((await mitIp("203.0.113.8")).status).toBe(200);
   });
+});
+
+
+it("nimmt Dokumente nur über einen gültigen Link und mit geprüftem Inhalt an", async () => {
+  const { abfrage, token } = await neueAbfrage();
+  const verzeichnis = await mkdtemp(join(tmpdir(), "carraway-abfrage-dateien-"));
+  const app = erstelleTestApp(db, { speicher: new DateiSpeicher(verzeichnis) });
+  const lade = (link: string, datei: Uint8Array) => {
+    const body = new FormData();
+    body.set("file", new File([new Uint8Array(datei)], "synthetisch.xlsx"), "synthetisch.xlsx");
+    return app.requestEnglisch(`/external/requests/${link}/documents`, { method: "POST", body, als: null });
+  };
+  try {
+    expect((await lade(token, new TextEncoder().encode("kein Excel"))).status).toBe(415);
+    expect((await lade(token, new TextEncoder().encode("%PDF-1.6\nkein Dokument"))).status).toBe(422);
+    expect((await lade("unbekannt", new Uint8Array())).status).toBe(404);
+    const datei = await erzeugeXlsx();
+    expect((await lade(token, new Uint8Array(5 * 1024 * 1024 + 1))).status).toBe(413);
+    const upload = await lade(token, datei);
+    expect(upload.status, await upload.clone().text()).toBe(201);
+    expect(await json(upload)).toEqual({ uploadedDocumentCount: 1 });
+    expect(await json(await lade(token, datei))).toEqual({ uploadedDocumentCount: 1 });
+    const [verknuepfung] = await db.select().from(s.dokumentVerknuepfung);
+    expect(verknuepfung).toMatchObject({ zielTyp: "beteiligung", zielId: ID.eigen });
+    const link = await db.select().from(s.kennzahlAbfrageDatei);
+    expect(link).toEqual([{ abfrageId: abfrage.id, dokumentId: verknuepfung?.dokumentId }]);
+    expect((await app.requestEnglisch(`/external/requests/${token}/documents`, { als: null })).status).toBe(401);
+  } finally {
+    await rm(verzeichnis, { recursive: true, force: true });
+  }
+});
+
+it("begrenzt parallele Uploads und räumt Dateien nach einer Linkerneuerung auf", async () => {
+  const { abfrage, token } = await neueAbfrage();
+  const verzeichnis = await mkdtemp(join(tmpdir(), "carraway-upload-sperre-"));
+  let freigeben!: () => void;
+  const freigabe = new Promise<void>((resolve) => { freigeben = resolve; });
+  const schluessel: string[] = [];
+  class WartenderSpeicher extends DateiSpeicher {
+    override async schreibe(key: string, bytes: Uint8Array) {
+      await super.schreibe(key, bytes);
+      schluessel.push(key);
+      await freigabe;
+    }
+  }
+  const speicher = new WartenderSpeicher(verzeichnis);
+  const app = erstelleTestApp(db, { speicher });
+  const datei = await erzeugeXlsx();
+  const lade = () => {
+    const body = new FormData();
+    body.set("file", new File([new Uint8Array(datei)], "synthetisch.xlsx"));
+    return app.requestEnglisch(`/external/requests/${token}/documents`, { method: "POST", body, als: null });
+  };
+  const upload1 = lade();
+  const upload2 = lade();
+  try {
+    await vi.waitFor(() => expect(schluessel).toHaveLength(2));
+    expect((await lade()).status).toBe(429);
+    // Solange die Dateiablage wartet, kann der Link über die normale Route erneuert werden.
+    const erneut = await post(`/api/v1/metrics/metric-requests/${abfrage.id}/renew-link`, undefined, bearbeiter);
+    expect(erneut.status).toBe(200);
+    freigeben();
+    expect((await upload1).status).toBe(404);
+    expect((await upload2).status).toBe(404);
+    expect(await db.select().from(s.kennzahlAbfrageDatei)).toHaveLength(0);
+    for (const key of schluessel) await expect(speicher.lese(key)).rejects.toMatchObject({ code: "ENOENT" });
+  } finally {
+    freigeben();
+    await Promise.allSettled([upload1, upload2]);
+    await rm(verzeichnis, { recursive: true, force: true });
+  }
 });

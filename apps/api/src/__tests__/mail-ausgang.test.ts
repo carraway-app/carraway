@@ -1,3 +1,4 @@
+import { verarbeiteKennzahlAbfragen } from "../kpi/abfrage-plan";
 import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -74,6 +75,75 @@ describe("Ausgangskorb und Versand", () => {
       { id: PERSON_B, vorname: "Bruno", nachname: "Beta", email: "bruno@beta.example.com", organisationId: ID.orgB },
     ]);
     for (const p of [bearbeiter, betrachter, verwalter, freigeber]) await legePersonAn(db, p);
+  });
+
+  it("legt einen verspäteten periodischen Auftrag und eine abschaltbare Erinnerung ohne Linkwechsel an", async () => {
+    await db.insert(s.fondsKennzahl).values({ fondsId: ID.fonds, schluessel: "umsatz" });
+    const plan = { period: "quarterly", recipientId: PERSON_A, dueDays: 7, language: "de", active: true };
+    const planPfad = `/investments/${ID.eigen}/metrics/request-schedule`;
+    const gespeichert = await t.requestEnglisch(planPfad, {
+      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(plan), als: verwalter,
+    });
+    expect(gespeichert.status, await gespeichert.clone().text()).toBe(200);
+    const mail = { konfig: MAIL, ring, appBasis: "https://example.test" };
+    expect(await verarbeiteKennzahlAbfragen(db, mail, true, "2026-10-20")).toEqual({ angelegt: 1, erinnert: 0, fehler: 0 });
+    const [abfrage] = await db.select().from(s.kennzahlAbfrage);
+    expect(abfrage).toMatchObject({ ...Q3, faelligAm: "2026-10-23", mailPersonId: PERSON_A });
+    expect(await verarbeiteKennzahlAbfragen(db, mail, false, "2026-10-24")).toMatchObject({ angelegt: 0, erinnert: 0 });
+    expect(await verarbeiteKennzahlAbfragen(db, mail, true, "2026-10-24")).toMatchObject({ angelegt: 0, erinnert: 1 });
+    expect(await verarbeiteKennzahlAbfragen(db, mail, true, "2026-10-25")).toMatchObject({ angelegt: 0, erinnert: 0 });
+    expect(await auftraege()).toHaveLength(2);
+    const [erinnert] = await db.select().from(s.kennzahlAbfrage);
+    expect(erinnert?.tokenHash).toBe(abfrage?.tokenHash);
+    const mailer = new FakeMailer();
+    await verarbeite(mailer);
+    expect(mailer.gesendet.some((m) => m.text.includes("Bitte verwenden Sie den Link aus der ursprünglichen E-Mail."))).toBe(true);
+
+  });
+
+  it("überspringt eine abgeschlossene Periode ohne erwartete Kennzahlen einmalig", async () => {
+    await db.insert(s.kennzahlAbfragePlan).values({ beteiligungId: ID.eigen, personId: PERSON_A, periodizitaet: "quarterly", faelligTage: 7, sprache: "de" });
+    const mail = { konfig: MAIL, ring, appBasis: "https://example.test" };
+    expect(await verarbeiteKennzahlAbfragen(db, mail, true, "2026-10-20")).toEqual({ angelegt: 0, erinnert: 0, fehler: 0 });
+    const [plan] = await db.select().from(s.kennzahlAbfragePlan);
+    expect(plan?.letztePeriodeEnde).toBe("2026-09-30");
+    expect(await verarbeiteKennzahlAbfragen(db, mail, true, "2026-10-21")).toEqual({ angelegt: 0, erinnert: 0, fehler: 0 });
+  });
+
+  it("ersetzt einen abgelaufenen Maillink und überspringt manuell erneuerte Links", async () => {
+    const { daten } = await neueAbfrageMitMail();
+    const id = daten.abfrage.id as string;
+    const tag = new Date().toISOString().slice(0, 10);
+    const gestern = new Date(Date.now() - 86_400_000);
+    const faelligAm = gestern.toISOString().slice(0, 10);
+    await db.update(s.kennzahlAbfrage).set({ faelligAm, tokenAblauf: gestern }).where(eq(s.kennzahlAbfrage.id, id));
+    const [vorher] = await db.select().from(s.kennzahlAbfrage);
+    const mail = { konfig: MAIL, ring, appBasis: "https://example.test" };
+    expect((await verarbeiteKennzahlAbfragen(db, mail, true, tag)).erinnert).toBe(1);
+    const [nachher] = await db.select().from(s.kennzahlAbfrage);
+    expect(nachher?.tokenHash).not.toBe(vorher?.tokenHash);
+    expect((await post(`/api/v1/metrics/metric-requests/${id}/send-email`, { personId: PERSON_A }, bearbeiter)).status).toBe(200);
+    expect((await verarbeiteKennzahlAbfragen(db, mail, true, tag)).erinnert).toBe(0);
+    expect((await post(`/api/v1/metrics/metric-requests/${id}/renew-link`, undefined, bearbeiter)).status).toBe(200);
+    await db.update(s.kennzahlAbfrage).set({ erinnertAm: null }).where(eq(s.kennzahlAbfrage.id, id));
+    const [manuell] = await db.select().from(s.kennzahlAbfrage);
+    expect(manuell?.mailPersonId).toBeNull();
+    expect((await verarbeiteKennzahlAbfragen(db, mail, true, tag)).erinnert).toBe(0);
+  });
+
+  it("zeigt eine unbrauchbare Kontaktperson im Plan und erlaubt das Löschen", async () => {
+    const pfad = `/investments/${ID.eigen}/metrics/request-schedule`;
+    const plan = { period: "quarterly", recipientId: PERSON_A, dueDays: 7, language: "de", active: true };
+    const speichern = (body: object) => t.requestEnglisch(pfad, {
+      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body), als: verwalter,
+    });
+    expect((await speichern(plan)).status).toBe(200);
+    await db.update(s.person).set({ email: null }).where(eq(s.person.id, PERSON_A));
+    const lesePlan = async () => (await json(await t.requestEnglisch(pfad, { als: verwalter }))).schedule;
+    expect(await lesePlan()).toMatchObject({ recipientId: PERSON_A, recipientValid: false, active: true });
+    await db.delete(s.person).where(eq(s.person.id, PERSON_A));
+    expect(await lesePlan()).toMatchObject({ recipientId: null, recipientValid: false });
+    expect((await speichern({ ...plan, recipientId: null, active: false })).status).toBe(200);
   });
 
   it("Kennzahlen-Link per Mail: der Auftrag entsteht mit der Anfrage, der Link steht in der Mail und bleibt in der Antwort kopierbar", async () => {

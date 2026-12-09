@@ -181,7 +181,7 @@ export function BeteiligungSeite() {
       // Art mit Zusammenhang (Storno, storniert) darunter; eine Spalte weniger, damit die Tabelle bei 1280 px passt.
       schluessel: "art",
       kopf: vs.art,
-      umbruch: true,
+      umbruch: "voll",
       zelle: (v) => {
         const zusammenhang = (() => {
           const partner = vorgangNachId.get(v.istStorno ? (v.storniertVorgangId ?? "") : (v.stornoVorgangId ?? ""));
@@ -208,7 +208,7 @@ export function BeteiligungSeite() {
         );
       },
     },
-    { schluessel: "instrument", kopf: vs.instrument, umbruch: true, zelle: (v) => v.instrumentBezeichnung ?? keinWert },
+    { schluessel: "instrument", kopf: vs.instrument, umbruch: "vorschau", zelle: (v) => v.instrumentBezeichnung ?? keinWert },
     { schluessel: "tranche", kopf: vs.tranche, zahl: true, zelle: (v) => (v.trancheId ? (trancheNummer.get(v.trancheId) ?? keinWert) : keinWert) },
     {
       schluessel: "betrag",
@@ -221,7 +221,7 @@ export function BeteiligungSeite() {
         return v.storniert ? <s>{text}</s> : text;
       },
     },
-    { schluessel: "bemerkung", kopf: vs.bemerkung, umbruch: true, zelle: (v) => v.bemerkung ?? keinWert },
+    { schluessel: "bemerkung", kopf: vs.bemerkung, umbruch: "vorschau", zelle: (v) => v.bemerkung ?? keinWert },
   ];
   // Aktionen je Vorgang im Menü „⋯“: eigene Felder, Stornieren, Beleg erzeugen.
   const belegMoeglich = useBelegMoeglich(d.fonds.id);
@@ -347,7 +347,7 @@ export function BeteiligungSeite() {
       ]
     : [];
   const bewertung: BereichSicht[] = [
-    { id: "bewertungen", icon: ScalesIcon, label: t.tabs.bewertungen, inhalt: () => <BewertungenAbschnitt waehrung={d.fonds.waehrung} bewertungId={suche.bewertungId} stand={stand} beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} lesend={lesend} /> },
+    { id: "bewertungen", icon: ScalesIcon, label: t.tabs.bewertungen, inhalt: () => <BewertungenAbschnitt organisationId={d.organisation.id} waehrung={d.fonds.waehrung} bewertungId={suche.bewertungId} stand={stand} beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} lesend={lesend} /> },
     { id: "verlauf", icon: ChartLineUpIcon, label: t.tabs.bewertungsverlauf, inhalt: () => <Bewertungsverlauf reihe={verlauf} /> },
     ...reiterZusatz("bewertung"),
     { id: "waehrung", icon: ArrowsClockwiseIcon, label: t.tabs.waehrung, inhalt: () => <WaehrungsAbschnitt beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} stand={stand} vergleich={suche.vergleich} lesend={lesend} /> },

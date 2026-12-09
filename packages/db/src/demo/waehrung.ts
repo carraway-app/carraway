@@ -1,5 +1,5 @@
 import { and, asc, eq, sql } from "drizzle-orm";
-import type { Db } from "../index";
+import type { Db, DbTransaktion } from "../index";
 import * as s from "../schema";
 import type { DemoSprache } from "./texte";
 
@@ -31,7 +31,7 @@ const FELDER = (de: boolean) =>
     { objekt: "vorgang", schluessel: "projektnummer", name: de ? "Projektnummer" : "Project number", typ: "text", optionen: {} },
   ] as const;
 
-export async function schreibeDemoWaehrung(db: Db, optionen: { sprache?: DemoSprache } = {}): Promise<{ kurse: number; beteiligungen: number }> {
+export async function schreibeDemoWaehrung(db: Db | DbTransaktion, optionen: { sprache?: DemoSprache } = {}): Promise<{ kurse: number; beteiligungen: number }> {
   const de = (optionen.sprache ?? "de") === "de";
   const [erster] = await db.select().from(s.fonds).orderBy(asc(s.fonds.vintage), asc(s.fonds.name)).limit(1);
   if (!erster) return { kurse: 0, beteiligungen: 0 };

@@ -40,7 +40,7 @@ function abrufer(antworten: Partial<Record<"GET" | "PUT" | "POST", () => Respons
   const aufrufe: Aufruf[] = [];
   const f = vi.fn(async (url: RequestInfo | URL, init: RequestInit = {}) => {
     const methode = (init.method ?? "GET") as "GET" | "PUT" | "POST";
-    aufrufe.push({ methode, url: String(url), init, koerper: init.body ? aufDeutsch(JSON.parse(String(init.body))) : undefined });
+    aufrufe.push({ methode, url: String(url), init, koerper: init.body instanceof FormData ? init.body : init.body ? aufDeutsch(JSON.parse(String(init.body))) : undefined });
     const antwort = antworten[methode];
     if (!antwort) throw new Error(`unerwarteter Aufruf ${methode}`);
     return antwort();
@@ -85,6 +85,19 @@ describe("Öffentliche Abfrageseite", () => {
     expect(a.aufrufe[0]!.init).toMatchObject({ credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
     const kopf = a.aufrufe[0]!.init.headers as Record<string, string>;
     expect(Object.keys(kopf).map((k) => k.toLowerCase())).not.toContain("authorization");
+  });
+
+  it("lädt einen Anhang im selben Abfragelink hoch und behält noch ungespeicherte Eingaben", async () => {
+    const nutzer = userEvent.setup();
+    const a = await oeffne(basis, { POST: ok({ uploadedDocumentCount: 1 }) });
+    await nutzer.type(screen.getByLabelText(/Umsatz/), "123,45");
+    const datei = new File(["Beispiel"], "beispiel.pdf", { type: "application/pdf" });
+    await nutzer.upload(await screen.findByLabelText("Datei hinzufügen"), datei);
+    expect(await screen.findByText(/1 von 5 Dateien hochgeladen/)).toBeTruthy();
+    const upload = a.aufrufe.find((r) => r.methode === "POST")!;
+    expect(upload).toMatchObject({ url: `/api/v1/external/requests/${TOKEN}/documents`, init: { credentials: "omit", referrerPolicy: "no-referrer" } });
+    expect((upload.koerper as FormData).get("file")).toBe(datei);
+    expect((screen.getByLabelText(/Umsatz/) as HTMLInputElement).value).toBe("123,45");
   });
 
   it("Deutsch: Titel, Zeitraum, Fälligkeit, Gültigkeit, Pflichtmarken, Hilfe zum Dezimalkomma", async () => {
@@ -197,7 +210,7 @@ describe("Öffentliche Abfrageseite", () => {
     expect(await screen.findByRole("heading", { name: "Vielen Dank, Ihre Angaben sind eingereicht." })).toBeTruthy();
     expect(a.aufrufe.map((x) => `${x.methode} ${x.url.replace(TOKEN, ":token")}`)).toEqual(["GET /api/v1/external/requests/:token", "PUT /api/v1/external/requests/:token", "POST /api/v1/external/requests/:token/submit"]);
     expect(screen.queryByRole("button", { name: "Einreichen" })).toBeNull();
-    const liste = screen.getByText("Umsatz (EUR)").closest("dl")!;
+    const liste = (await screen.findByText("Umsatz (EUR)")).closest("dl")!;
     expect(within(liste).getByText("100,00")).toBeTruthy();
     expect(within(liste).getByText("12")).toBeTruthy();
     expect(within(liste).getAllByText("keine Angabe").length).toBe(2);

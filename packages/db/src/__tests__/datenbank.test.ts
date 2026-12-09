@@ -202,6 +202,7 @@ describe("Demo-Daten schreiben", () => {
       beteiligung: daten.beteiligungen.length,
       vorgang: daten.vorgaenge.length,
       bewertung: daten.bewertungen.length,
+      bewertungsrichtlinie: 1,
       fonds_kennzahl: daten.fondsKennzahlen.length,
       kennzahl_wert: daten.kennzahlWerte.length + daten.esgWerte.length,
       fonds_offenlegung: daten.fondsOffenlegungen.length,
@@ -211,6 +212,7 @@ describe("Demo-Daten schreiben", () => {
 
   it("lässt sich wiederholen (leert zuvor, auch den unveränderlichen Vorgang)", async () => {
     await schreibeDemodaten(db, daten);
+    expect(await anzahl("bewertungsrichtlinie")).toBe(1);
     expect(await anzahl("vorgang")).toBe(daten.vorgaenge.length);
     expect(await anzahl("organisation")).toBe(daten.organisationen.length);
   });

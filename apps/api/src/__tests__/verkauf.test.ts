@@ -216,3 +216,59 @@ describe("POST /beteiligungen/:id/insolvenz", () => {
     expect((await post(`/beteiligungen/00000000-0000-4000-8000-0000000000ff/insolvenz`, { datum: "2026-03-31" })).status).toBe(404);
   });
 });
+
+it.each([false, true])("begrenzt die Zuschreibung nach einem hälftigen Teilverkauf (Altbestand: %s)", async (altbestand) => {
+  const tag = "2026-06-30";
+  if (altbestand) {
+    await db.insert(s.verkauf).values({
+      beteiligungId: b, datum: tag, anteilVerkauft: "0.5", kaufpreis: "200000", kosten: "0",
+      buchwertVorher: "400000", buchwertAbgang: "200000", erloes: "200000", ergebnis: "0", barzufluss: "200000", schritte: [],
+    });
+  } else {
+    expect((await verkaufen({ datum: tag, kaufpreis: "200000", anteilVerkauft: "0.5" })).status).toBe(201);
+    expect(await summe(b, "impairment_disposal")).toBe(50000);
+  }
+  await db.insert(s.bewertung).values({
+    beteiligungId: b, stichtag: "2026-09-30", wert: "400000.00", methode: "sonstige", status: "freigegeben",
+  });
+  const { runde } = await json(await post(`/fonds/${ID.fonds}/bewertungsrunden`, {
+    stichtag: "2026-12-31", vorschlag: "fortschreiben",
+  }, "bearbeiter"));
+  const detail = await json(await get(`/bewertungsrunden/${runde.id}`));
+  expect(detail.pruefung.positionen).toContainEqual(expect.objectContaining({
+    beteiligungId: b,
+    hgb: expect.objectContaining({ buchwert: "200000.00", anschaffungskosten: "250000.00", betrag: "-50000.00" }),
+  }));
+  const buchen = (amount: string) => post(`/investments/${b}/transactions`, { type: "impairment", valueDate: "2026-12-31", amount }, "bearbeiter");
+  const zuViel = await buchen("-50000.01");
+  expect(zuViel.status).toBe(409);
+  expect(await json(zuViel)).toMatchObject({ error: { code: "release_exceeds_adjustment" } });
+  expect((await buchen("-50000.00")).status).toBe(201);
+});
+
+it("berechnet Folgeereignisse aus offenen Ereigniswerten und erhält manuelle Entwürfe beim Storno", async () => {
+  const { patch } = aufrufe(erstelleTestApp(db));
+  expect((await patch(`/fonds/${ID.fonds}`, { bewertungsfreigaben: 2 }, "verwalter")).status).toBe(200);
+  const tag = "2026-06-30";
+  const manuell = await post(`/beteiligungen/${b}/bewertungen`, { stichtag: tag, wert: "999999", methode: "anschaffungskosten" }, "erfassung");
+  expect(manuell.status).toBe(201);
+  const erster = await verkaufen({ datum: tag, kaufpreis: "200000", anteilVerkauft: "0.5" });
+  expect(erster.status, await erster.clone().text()).toBe(201);
+  const { verkauf: a } = await json(erster);
+  const frei = (id: string, person: string) => post(`/bewertungen/${id}/freigeben`, undefined, person);
+  expect(await json(await frei(a.bewertungId, "erste-freigabe"))).toMatchObject({ status: "entwurf", ereignisbewertung: true, wert: "225000.00" });
+  const verwerfen = await post(`/bewertungen/${a.bewertungId}/verwerfen`, undefined, "erste-freigabe");
+  expect(verwerfen.status).toBe(409);
+  expect(await json(verwerfen)).toMatchObject({ error: { code: "valuation_event_reversal_required" } });
+  const zweiter = await verkaufen({ datum: tag, kaufpreis: "100000", anteilVerkauft: "0.5" });
+  expect(zweiter.status, await zweiter.clone().text()).toBe(201);
+  const { verkauf: z } = await json(zweiter);
+  expect(await json(await get(`/bewertungen/${z.bewertungId}`))).toMatchObject({ status: "entwurf", wert: "112500.00", freigaben: [] });
+  expect((await frei(a.bewertungId, "zweite-freigabe")).status).toBe(409);
+  const storno = await post(`/verkaeufe/${z.id}/storno`, { grund: "Rückabwicklung" }, "bearbeiter");
+  expect(storno.status, await storno.clone().text()).toBe(201);
+  expect(await json(await get(`/bewertungen/${a.bewertungId}`))).toMatchObject({ status: "entwurf", wert: "225000.00", freigaben: [] });
+  expect(await json(await get(`/bewertungen/${z.bewertungId}`))).toMatchObject({ status: "verworfen" });
+  const { bewertung: m } = await json(manuell);
+  expect(await json(await get(`/bewertungen/${m.id}`))).toMatchObject({ status: "entwurf", wert: "999999.00", ereignisbewertung: false });
+});
