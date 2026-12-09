@@ -460,7 +460,7 @@ function Protokoll({ lauf, person }: { lauf: MeldeLauf; person: Namen }) {
     { schluessel: "ergebnis", kopf: p.spalten.ergebnis, zelle: (x) => (x.ergebnis === "ok" ? p.ok : p.zurueck) },
     { schluessel: "person", kopf: p.spalten.person, zelle: (x) => person(x.akteur) ?? "" },
     { schluessel: "wann", kopf: p.spalten.wann, zelle: (x) => formatZeitpunkt(x.am, sprache) },
-    { schluessel: "kommentar", kopf: p.spalten.kommentar, umbruch: true, zelle: (x) => x.kommentar ?? "" },
+    { schluessel: "kommentar", kopf: p.spalten.kommentar, umbruch: "vorschau", zelle: (x) => x.kommentar ?? "" },
   ];
   return (
     <section className="app-karte" aria-label={p.titel}>

@@ -88,6 +88,25 @@ describe("POST /beteiligungen/:id/wandlung", () => {
     expect((await json(nochmal)).error.code).toBe("already_converted");
   });
 
+  it("verwendet bei zwei Freigaben den offenen Ereigniswert vor der Wandlung", async () => {
+    const { patch } = aufrufe(erstelleTestApp(db));
+    expect((await patch(`/fonds/${ID.fonds}`, { bewertungsfreigaben: 2 }, "verwalter")).status).toBe(200);
+    await db.insert(s.bewertung).values({
+      beteiligungId: ID.wandel, stichtag: "2026-03-31", wert: "120000.00", methode: "sonstige", status: "freigegeben",
+    });
+    const verkauf = await post(`/beteiligungen/${ID.wandel}/verkauf`, { datum: "2026-06-30", kaufpreis: "50000", anteilVerkauft: "0.5" }, "bearbeiter");
+    expect(verkauf.status, await verkauf.clone().text()).toBe(201);
+    const manuell = await post(`/beteiligungen/${ID.wandel}/bewertungen`, {
+      stichtag: basis.cutoff, wert: "999999.00", methode: "anschaffungskosten",
+    }, "erfassung");
+    expect(manuell.status).toBe(201);
+    const a = await wandlung({ ...basis, zinsenWandeln: false });
+    expect(a.status, await a.clone().text()).toBe(201);
+    const bewertungen = await db.select().from(s.bewertung).where(eq(s.bewertung.beteiligungId, ID.wandel));
+    expect(bewertungen).toContainEqual(expect.objectContaining({ stichtag: basis.cutoff, wert: "60000.00", status: "entwurf", ereignisbewertung: true }));
+    expect(bewertungen).toContainEqual(expect.objectContaining({ stichtag: basis.cutoff, wert: "999999.00", status: "entwurf", ereignisbewertung: false }));
+  });
+
   it("mit Bewertungsobergrenze, Zinsauszahlung und Spitzenbetrag in einer bestehenden Runde", async () => {
     const [runde] = await db
       .insert(s.finanzierungsrunde)

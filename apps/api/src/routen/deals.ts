@@ -1,3 +1,4 @@
+import { internerAufruf, MCP_DATENSATZ_STAND, zustandsHash } from "../anmeldung/erweiterungs-zugang";
 import { sourceActive } from "../rechte/sichtbarkeit";
 import { verlangeZustimmendenBeschluss } from "../crm/resolution";
 import { sourcesFor } from "../integrationen/records";
@@ -271,6 +272,7 @@ export function dealRouten(db: Db) {
       const ergebnis = await lese(db, async (tx) => {
         const [d] = await tx.select().from(deal).where(eq(deal.id, id));
         if (!d) return null;
+        if (internerAufruf.getStore()) c.header(MCP_DATENSATZ_STAND, zustandsHash(d));
         const [org] = await tx.select().from(organisation).where(eq(organisation.id, d.organisationId));
         const [dealFonds] = d.fondsId
           ? await tx.select({ id: fonds.id, name: fonds.name, kurzname: fonds.kurzname }).from(fonds).where(eq(fonds.id, d.fondsId))
@@ -360,6 +362,10 @@ export function dealRouten(db: Db) {
       const akteur = aktuellerAkteur(c);
       const neu = await schreibe(db, c, async (tx, protokoll) => {
         const vorher = await ladeDeal(tx, id);
+        const intern = internerAufruf.getStore();
+        if (typeof intern === "object" && intern.mcpErwarteterStand && intern.mcpErwarteterStand !== zustandsHash(vorher)) {
+          throw new Fachfehler(409, "mcp_state_changed", "The deal changed after the MCP preview.");
+        }
         // Die Zeile ist gesperrt: Zwischen dieser Prüfung und dem Schreiben kann niemand sonst ändern. Ohne Angabe gilt wie bisher der letzte Schreiber.
         if (erwartetAktualisiertAm !== undefined && new Date(erwartetAktualisiertAm).getTime() !== vorher.aktualisiertAm.getTime()) {
           throw new Fachfehler(409, "deal_version_conflict", "The deal has changed since it was read.", { updatedAt: vorher.aktualisiertAm.toISOString() });

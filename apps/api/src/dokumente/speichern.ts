@@ -36,16 +36,24 @@ export interface VorbereitetesDokument {
 }
 
 /** Prüft, schreibt die Datei in die Ablage und zieht den Text. Wirft `Fachfehler` bei unzulässigen Dateien; legt noch nichts in der Datenbank an. */
-export async function bereiteVor(speicher: Speicher, bytes: Uint8Array, roherName: string): Promise<VorbereitetesDokument> {
+export async function bereiteVor(speicher: Speicher, bytes: Uint8Array, roherName: string, pdfAuszug = extrahiereSeiten): Promise<VorbereitetesDokument> {
+  const vorbereitet = await pruefeDokumentinhalt(speicher, bytes, roherName, pdfAuszug);
+  await speicher.schreibe(dokumentSchluessel(vorbereitet.hash), bytes);
+  return vorbereitet;
+}
+
+export async function pruefeDokumentinhalt(
+  speicher: Speicher, bytes: Uint8Array, roherName: string,
+  pdfAuszug: typeof extrahiereSeiten, pruefeTyp = pruefeDokument,
+): Promise<VorbereitetesDokument> {
   if (bytes.length > MAX_DOKUMENT) throw new Fachfehler(413, "document_too_large", `The document is larger than ${MAX_DOKUMENT / 1024 / 1024} MB.`);
-  const erkannt = pruefeDokument(bytes);
+  const erkannt = pruefeTyp(bytes);
   // Office-Dateien liest der Worker aus (`nachverarbeitung.ts`), nie die Anfrage; Bilder bleiben ohne Auszug.
-  const auszug = erkannt.art === "pdf" ? await extrahiereSeiten(bytes) : null;
+  const auszug = erkannt.art === "pdf" ? await pdfAuszug(bytes) : null;
   if (auszug?.status === "fehler" && auszug.grund === "verschluesselt") {
     throw new Fachfehler(422, "pdf_encrypted", "Encrypted or password-protected PDF files are not accepted. Please save without a password and upload again.");
   }
   const hash = sha256(bytes);
-  await speicher.schreibe(dokumentSchluessel(hash), bytes);
   return { speicher, bytes, hash, erkannt, dateiname: bereinigeDateiname(roherName, erkannt.art), auszug };
 }
 
@@ -59,6 +67,8 @@ export interface Anlage {
   vertraulich: boolean;
   ziele: readonly Ziel[];
   vorgaengerId?: string;
+  /** Exklusiver Schlüssel einer vorab geschriebenen Datei, die erst durch den Insert sichtbar wird. */
+  vorabGespeichert?: string;
 }
 
 const textStatus = (v: Pick<VorbereitetesDokument, "auszug" | "erkannt">): Dokument["textStatus"] => {
@@ -74,9 +84,11 @@ export async function legeDokumentAn(tx: Tx, protokoll: Protokollant, von: Hochl
   // Der Aufbewahrungslauf für gelöschte Dokumente (`aufbewahrung.ts`) entfernt eine Datei nur unter der ausschließlichen Sperre dieses Schlüssels und
   // nur, wenn keine Zeile mehr auf sie zeigt. Hier die geteilte Sperre: Hat der Lauf die Datei zwischen `bereiteVor` und jetzt entfernt, legt das
   // idempotente Schreiben sie wieder an; sonst wartet der Lauf, sieht die neue Zeile und lässt die Datei liegen.
-  const schluessel = dokumentSchluessel(v.hash);
-  await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(${sperreSchluessel(schluessel)})`);
-  await v.speicher.schreibe(schluessel, v.bytes);
+  const schluessel = a.vorabGespeichert ?? dokumentSchluessel(v.hash);
+  if (!a.vorabGespeichert) {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(${sperreSchluessel(schluessel)})`);
+    await v.speicher.schreibe(schluessel, v.bytes);
+  }
   const [neu] = await tx
     .insert(dokument)
     .values({
@@ -84,7 +96,7 @@ export async function legeDokumentAn(tx: Tx, protokoll: Protokollant, von: Hochl
       dateiname: v.dateiname,
       mime: v.erkannt.mime,
       groesse: v.bytes.length,
-      gespeichertUnter: dokumentSchluessel(v.hash),
+      gespeichertUnter: schluessel,
       hochgeladenVon: von.id,
       hochgeladenVonName: von.name,
       klassifikation: a.klassifikation,

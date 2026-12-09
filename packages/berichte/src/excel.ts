@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { standardKonfiguration, type Berichtsart } from "./konfiguration";
+import { formatDatum } from "./format";
 import { ausgewaehlt, exitSpalten, mitWaehrungssicht, portfolioSpalten, SICHT_EXIT, SICHT_PORTFOLIO, summeCent, zusatzSpalten, type Spalte } from "./listen";
 import { TEXTE, uebersetzeSchritt } from "./texte";
 import { paiBefundText, paiGruppen, paiMetrikText } from "./pdf";
@@ -28,6 +29,29 @@ function kopfzeile(blatt: ExcelJS.Worksheet) {
   zeile.font = { bold: true };
   zeile.alignment = { vertical: "middle" };
   blatt.views = [{ state: "frozen", ySplit: 1 }];
+}
+
+function berichtstabelle(blatt: ExcelJS.Worksheet, name: string, sprache: Sprache) {
+  const verwendeteKoepfe = new Set<string>();
+  const spalten = blatt.columns.map(({ number }) => {
+    // XML-Attribute und Zelltexte sollen auch bei Zeilenumbrüchen in Zusatzfeldnamen übereinstimmen.
+    const text = blatt.getCell(1, number).text.normalize().replace(/[\p{Cc}\p{Cs}\uFFFE\uFFFF]/gu, " ").trim();
+    const basis = text || `${sprache === "de" ? "Spalte" : "Column"} ${number}`;
+    let suffix = "";
+    let kopf: string;
+    for (let nummer = 2; ; nummer++) {
+      kopf = basis.slice(0, 255 - suffix.length).replace(/\p{Cs}$/u, "").trimEnd() + suffix;
+      if (!verwendeteKoepfe.has(kopf.toLowerCase())) break;
+      suffix = ` (${nummer})`;
+    }
+    verwendeteKoepfe.add(kopf.toLowerCase());
+    return { name: kopf };
+  });
+  // Auch eine leere Tabelle umfasst eine Datenzeile. Metadaten unterhalb des Bereichs bleiben frei.
+  const zeilen = Array.from({ length: Math.max(1, blatt.rowCount - 1) }, (_, i) =>
+    spalten.map((_, j) => blatt.getCell(i + 2, j + 1).value),
+  );
+  blatt.addTable({ name, ref: "A1", columns: spalten, rows: zeilen, style: { theme: "TableStyleLight1" } });
 }
 
 function portfolioBlatt(wb: ExcelJS.Workbook, d: FondsberichtDaten, sprache: Sprache, name: string) {
@@ -130,6 +154,7 @@ export async function erzeugePortfolioliste(d: FondsberichtDaten, sprache: Sprac
 export async function erzeugeFondsberichtExcel(d: FondsberichtDaten, sprache: Sprache, optionen: BerichtsOptionen = {}): Promise<Uint8Array> {
   const t = TEXTE[sprache];
   const wb = arbeitsmappe();
+  wb.title = `${t.fondsbericht.titel} ${d.fonds.name} ${formatDatum(d.stichtag, sprache)}`;
   const k = d.kennzahlen;
 
   const kennzahlen = wb.addWorksheet(t.excel.kennzahlen);
@@ -154,6 +179,7 @@ export async function erzeugeFondsberichtExcel(d: FondsberichtDaten, sprache: Sp
     const zeile = kennzahlen.addRow({ name, wert });
     zeile.getCell("wert").numFmt = format;
   }
+  berichtstabelle(kennzahlen, "Fondsbericht_Kennzahlen", sprache);
   kennzahlen.addRow({});
   kennzahlen.addRow({ name: t.stichtag, wert: datum(d.stichtag) }).getCell("wert").numFmt = FORMAT.datum;
   kennzahlen.addRow({ name: t.wissensstand, wert: new Date(d.wissensstand) }).getCell("wert").numFmt = "dd.mm.yyyy hh:mm";
@@ -162,7 +188,8 @@ export async function erzeugeFondsberichtExcel(d: FondsberichtDaten, sprache: Sp
   else kennzahlen.addRow({ name: t.freigegeben, wert: "" });
   kopfzeile(kennzahlen);
 
-  portfolioBlatt(wb, d, sprache, t.excel.portfolio);
+  const portfolio = portfolioBlatt(wb, d, sprache, t.excel.portfolio);
+  berichtstabelle(portfolio, "Fondsbericht_Portfolio", sprache);
 
   const herkunft = wb.addWorksheet(t.excel.herkunft);
   herkunft.columns = [
@@ -190,6 +217,7 @@ export async function erzeugeFondsberichtExcel(d: FondsberichtDaten, sprache: Sp
   const regel = herkunft.addRow({ kennzahl: t.kennzahlen.nav, schritt: t.navRegel });
   regel.getCell("schritt").alignment = { wrapText: true };
   regel.height = 52;
+  berichtstabelle(herkunft, "Fondsbericht_Herkunft", sprache);
   kopfzeile(herkunft);
 
   return new Uint8Array(await wb.xlsx.writeBuffer());

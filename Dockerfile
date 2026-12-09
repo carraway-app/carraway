@@ -73,6 +73,7 @@ ENV NODE_ENV=production \
     PORT=8787 \
     STORAGE_DIR=/daten/speicher \
     WEB_VERZEICHNIS=/app/web \
+    BERICHTE_SCHRIFTEN=/app/dist/schriften \
     MIGRATIONEN_VERZEICHNIS=/app/drizzle
 
 COPY --from=laufzeitmodule /laufzeit/node_modules ./node_modules

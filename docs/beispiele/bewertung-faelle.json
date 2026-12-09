@@ -1,0 +1,129 @@
+{
+  "stichtag": "2026-09-30",
+  "periodeBeginn": "2026-07-01",
+  "periodeEnde": "2026-09-30",
+  "richtlinie": {
+    "name": "Beispielbewertung",
+    "roundChecks": [
+      "Unabhängige Investoren beteiligen sich.",
+      "Ausgabepreis und Konditionen sind belegt."
+    ],
+    "criteria": [
+      {
+        "key": "liquidity",
+        "question": "Wie hat sich die Liquiditätslage verändert?",
+        "help": "Kontostand und erwartete Auszahlungen prüfen.",
+        "levels": [
+          {
+            "label": "Wesentlicher Rückgang",
+            "discountPercent": 25
+          }
+        ],
+        "observation": "Keine wesentliche Veränderung",
+        "metrics": [
+          "cash_position"
+        ]
+      },
+      {
+        "key": "revenue_trend",
+        "question": "Wie haben sich die Umsatzerlöse entwickelt?",
+        "help": "Umsatz und Kommentar zur Geschäftsentwicklung prüfen.",
+        "levels": [
+          {
+            "label": "Wesentlicher Rückgang",
+            "discountPercent": 10
+          }
+        ],
+        "observation": "Keine wesentliche Veränderung",
+        "metrics": [
+          "revenue",
+          "geschaeftsentwicklung"
+        ]
+      }
+    ]
+  },
+  "kennzahlauswahl": [
+    "liquiditaet",
+    "mittelabfluss_monat",
+    "umsatz",
+    "mrr",
+    "mitarbeitende_vzae",
+    "geschaeftsentwicklung"
+  ],
+  "faelle": [
+    {
+      "unternehmen": "Beispielunternehmen A",
+      "fall": "Neue Finanzierungsrunde",
+      "referenzquelle": "financingRound",
+      "referenzwert": "80000.00",
+      "begruendung": "Ein niedrigerer Ausgabepreis wurde bestätigt. Der Referenzwert beruht auf dem dokumentierten Beteiligungsumfang.",
+      "runden": [
+        {
+          "datum": "2026-03-31",
+          "preisJeAnteil": "12.00"
+        },
+        {
+          "datum": "2026-08-31",
+          "preisJeAnteil": "8.00"
+        }
+      ],
+      "abschlaege": [
+        25,
+        10
+      ],
+      "vorschlag": "60000.00",
+      "kennzahlen": {
+        "liquiditaet": "120000",
+        "mittelabfluss_monat": [
+          "5000",
+          "10000",
+          "15000"
+        ],
+        "umsatz": "65100",
+        "mrr": "22500",
+        "mitarbeitende_vzae": "12",
+        "geschaeftsentwicklung": "Eine Produktlinie wurde eingestellt."
+      }
+    },
+    {
+      "unternehmen": "Beispielunternehmen B",
+      "fall": "Keine wesentliche Änderung",
+      "referenzquelle": "entry",
+      "referenzwert": "100000.00",
+      "begruendung": "Bisheriger Referenzwert aus dem Einstieg.",
+      "abschlaege": [
+        0,
+        0
+      ],
+      "vorschlag": "100000.00",
+      "kennzahlen": {
+        "liquiditaet": "180000",
+        "mittelabfluss_monat": [
+          "12000",
+          "12000",
+          "12000"
+        ],
+        "umsatz": "82000",
+        "mrr": "28000",
+        "mitarbeitende_vzae": "14",
+        "geschaeftsentwicklung": "Der Geschäftsverlauf entspricht den Erwartungen."
+      }
+    },
+    {
+      "unternehmen": "Beispielunternehmen C",
+      "fall": "Unvollständige Datengrundlage",
+      "referenzquelle": "manual",
+      "referenzwert": "50000.00",
+      "begruendung": "Beispielwert mit dokumentierter Datenlücke.",
+      "abschlaege": [
+        null,
+        0
+      ],
+      "vorschlag": "50000.00",
+      "kennzahlen": {
+        "umsatz": "20000",
+        "geschaeftsentwicklung": "Der Kontoauszug liegt noch nicht vor."
+      }
+    }
+  ]
+}

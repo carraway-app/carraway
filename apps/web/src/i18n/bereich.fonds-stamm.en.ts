@@ -11,5 +11,10 @@ export const fondsStammEn: typeof fondsStammDe = {
   vintage: "Vintage year",
   zeichnungskapital: "Subscribed capital",
   waehrung: "Fund currency",
+  bewertungsfreigaben: "Approvals per valuation",
+  bewertungspruefungPflicht: "Require review notes for approvals",
+  begruendungMonate: "Extended justification after months without a round",
+  grossProzent: "Large position threshold (% of NAV)",
+  grossMonate: "Large position after months without a round",
   waehrungHinweis: "The currency is fixed once the fund is created.",
 };

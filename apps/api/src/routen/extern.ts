@@ -1,9 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { kontaktJson, pruefeKontakt } from "../kontakte/http";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { Hono, type MiddlewareHandler } from "hono";
+import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { abfrageZugriff, beteiligung, kennzahlAbfrage, kennzahlAbfragePosition, kennzahlDefinition, kennzahlWert, organisation, type Db, type KennzahlAbfrage } from "@carraway/db";
+import { abfrageZugriff, beteiligung, kennzahlAbfrage, dokument, kennzahlAbfrageDatei, kennzahlAbfragePosition, kennzahlDefinition, kennzahlWert, organisation, type Db, type KennzahlAbfrage } from "@carraway/db";
+import { sha256, type Speicher } from "../berichte/speicher";
+import { extrahierePdfIsoliert } from "../dokumente/isoliert";
+import { legeDokumentAn, pruefeDokumentinhalt } from "../dokumente/speichern";
+import { pruefeDokument } from "../dokumente/typ";
 import { clientIp } from "../anmeldung/schutz";
 import { Fachfehler } from "../fehler";
 import { kanonischerWert } from "../kpi/wert";
@@ -28,8 +33,33 @@ import { tokenHash } from "./kennzahlen";
 
 const TOKEN_FORM = /^[A-Za-z0-9_-]{43}$/;
 const MAX_KOERPER = 64 * 1024;
+const MAX_DATEIGROESSE = 5 * 1024 * 1024;
+const MAX_DATEIEN = 5;
 
-const tokenParam = z.object({ token: z.string().max(200) });
+const MAX_PARALLELE_UPLOADS = 2;
+let laufendeUploads = 0;
+
+const begrenzeUploads: MiddlewareHandler = async (c, next) => {
+  if (laufendeUploads >= MAX_PARALLELE_UPLOADS) {
+    c.header("Retry-After", "5");
+    throw zuViele();
+  }
+  laufendeUploads++;
+  try {
+    await next();
+  } finally {
+    laufendeUploads--;
+  }
+};
+
+async function pruefeExternesPdf(bytes: Uint8Array) {
+  const auszug = await extrahierePdfIsoliert(bytes);
+  if (auszug.status === "fehler" && auszug.grund !== "verschluesselt") {
+    throw new Fachfehler(422, "document_unsafe", "The PDF could not be read within the upload limits.");
+  }
+  return auszug;
+}
+
 const eintrag = z
   .object({
     schluessel: z.string().regex(/^[a-z][a-z0-9_]{1,59}$/),
@@ -43,7 +73,14 @@ const eintrag = z
   .strict();
 const speichernSchema = z.object({ werte: z.array(eintrag).max(100) }).strict();
 
-type Variablen = { Variables: { abfrage: KennzahlAbfrage } };
+interface AbfrageZugang {
+  abfrage: KennzahlAbfrage;
+  akteur: string;
+  pruefe: (tx: Tx, abfrage: KennzahlAbfrage, schreibend: boolean) => void | Promise<void>;
+}
+
+type Variablen = { Variables: { abfrageZugang: AbfrageZugang } };
+const nichtGefunden = () => new Fachfehler(404, "metric_request_not_found", "This request does not exist.");
 
 export async function zaehle(db: Db, schluessel: string, sekunden: number): Promise<number> {
   const { rows } = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM abfrage_zugriff WHERE schluessel = ${schluessel} AND am > now() - ${`${sekunden} seconds`}::interval`);
@@ -56,7 +93,7 @@ export const merke = async (db: Db, schluessel: string) => {
 
 export const zuViele = () => new Fachfehler(429, "too_many_requests", "Too many requests. Please try again in a minute.");
 
-export function externRouten(db: Db, konfig: Pick<Konfiguration, "externLimit" | "proxyVertrauen">) {
+export function externRouten(db: Db, konfig: Pick<Konfiguration, "externLimit" | "proxyVertrauen">, speicher: Speicher) {
   const limit = konfig.externLimit;
 
   /** Begrenzung, Token-Prüfung und Laden der Anfrage; legt die Zeile für die Handler ab. */
@@ -71,28 +108,64 @@ export function externRouten(db: Db, konfig: Pick<Konfiguration, "externLimit" |
     }
     await merke(db, `ip:${ip}`);
     const token = c.req.param("token") ?? "";
-    const nichtGefunden = async () => {
+    const unbekannterLink = async () => {
       await merke(db, `fehl:${ip}`);
       return new Fachfehler(404, "metric_request_not_found", "This link does not exist.");
     };
-    if (!TOKEN_FORM.test(token)) throw await nichtGefunden();
+    if (!TOKEN_FORM.test(token)) throw await unbekannterLink();
     const hash = tokenHash(token);
     const [zeile] = await lese(db, (tx) => tx.select().from(kennzahlAbfrage).where(eq(kennzahlAbfrage.tokenHash, hash)));
-    if (!zeile) throw await nichtGefunden();
+    if (!zeile) throw await unbekannterLink();
     if ((await zaehle(db, `token:${hash.slice(0, 16)}`, 60)) >= limit.tokenProMinute) {
       c.header("Retry-After", "60");
       throw zuViele();
     }
     await merke(db, `token:${hash.slice(0, 16)}`);
-    c.set("abfrage", zeile);
+    c.set("abfrageZugang", {
+      abfrage: zeile,
+      akteur: `extern:${zeile.id}`,
+      pruefe: (_tx, abfrage) => {
+        if (abfrage.tokenHash !== hash) throw nichtGefunden();
+      },
+    });
     await next();
   };
 
-  const pruefeZustand = (a: KennzahlAbfrage, schreibend: boolean) => {
+  return abfrageRouten(db, speicher, "/requests/:token", zugang, "link");
+}
+
+/** Gemeinsame Eingabe-, Upload- und Einreichungswege. Jeder Zugang prüft seine eigene Berechtigung auch in der Schreibtransaktion. */
+export function abfrageRouten<Pfad extends "/requests/:token" | "/requests/:id">(
+  db: Db, speicher: Speicher, pfad: Pfad,
+  zugang: MiddlewareHandler<Variablen>, art: "link" | "portal",
+) {
+  function pruefeZustand(a: KennzahlAbfrage, schreibend: boolean) {
     if (a.status === "widerrufen") throw new Fachfehler(410, "metric_request_revoked", "This request has been withdrawn.");
-    if (a.tokenAblauf.getTime() < Date.now()) throw new Fachfehler(410, "metric_request_expired", "This link has expired.");
+    if (art === "link" && a.tokenAblauf.getTime() < Date.now()) throw new Fachfehler(410, "metric_request_expired", "This link has expired.");
     if (schreibend && a.status !== "offen") throw new Fachfehler(409, "metric_request_submitted", "The data has been submitted and can no longer be changed.");
-  };
+  }
+
+  async function sperreAbfrage(tx: Tx, zugang: AbfrageZugang) {
+    const [a] = await tx.select().from(kennzahlAbfrage).where(eq(kennzahlAbfrage.id, zugang.abfrage.id)).for("update");
+    if (!a) throw nichtGefunden();
+    await zugang.pruefe(tx, a, true);
+    pruefeZustand(a, true);
+    return a;
+  }
+
+  const zugangAus = (c: Context<Variablen>) => c.get("abfrageZugang");
+
+  async function dateiAnzahl(tx: Tx, abfrageId: string) {
+    const [z] = await tx.select({ n: count() }).from(kennzahlAbfrageDatei).where(eq(kennzahlAbfrageDatei.abfrageId, abfrageId));
+    return z?.n ?? 0;
+  }
+
+  const koerperGrenze = (maxSize: number) => bodyLimit({
+    maxSize,
+    onError: () => { throw new Fachfehler(413, "request_too_large", "The request is too large."); },
+  });
+  const formularGrenze = koerperGrenze(MAX_KOERPER);
+  const dateiGrenze = koerperGrenze(MAX_DATEIGROESSE + 32 * 1024);
 
   /** Inhalt der Seite: genau das, was die Person sehen darf. */
   async function inhalt(tx: Tx, a: KennzahlAbfrage) {
@@ -103,7 +176,7 @@ export function externRouten(db: Db, konfig: Pick<Konfiguration, "externLimit" |
       .innerJoin(kennzahlDefinition, eq(kennzahlDefinition.id, kennzahlAbfragePosition.definitionId))
       .where(eq(kennzahlAbfragePosition.abfrageId, a.id))
       .orderBy(asc(kennzahlDefinition.reihenfolge), asc(kennzahlDefinition.schluessel));
-    const werte = await tx.select().from(kennzahlWert).where(and(eq(kennzahlWert.abfrageId, a.id), isNull(kennzahlWert.verworfenAm)));
+    const werte = await tx.select().from(kennzahlWert).where(and(eq(kennzahlWert.abfrageId, a.id), isNull(kennzahlWert.verworfenAm), art === "portal" ? eq(kennzahlWert.quelle, "unternehmen") : undefined));
     return {
       unternehmen: b?.name ?? "",
       periodeBeginn: a.periodeBeginn,
@@ -113,9 +186,10 @@ export function externRouten(db: Db, konfig: Pick<Konfiguration, "externLimit" |
       hinweis: a.hinweis,
       /** `esg` = ESG-Fragebogen (Datenpunkte der Nachhaltigkeitsindikatoren), sonst gewöhnliche Kennzahlen. */
       art: a.art,
-      ablauf: a.tokenAblauf.toISOString(),
+      ...(art === "link" ? { ablauf: a.tokenAblauf.toISOString() } : {}),
       status: a.status === "offen" ? ("offen" as const) : ("eingereicht" as const),
       schreibgeschuetzt: a.status !== "offen",
+      uploadedDocumentCount: a.art === "kennzahlen" ? await dateiAnzahl(tx, a.id) : 0,
       kennzahlen: positionen.map(({ d }) => {
         const w = werte.find((x) => x.definitionId === d.id);
         return {
@@ -140,31 +214,27 @@ export function externRouten(db: Db, konfig: Pick<Konfiguration, "externLimit" |
   }
 
   return new Hono<Variablen>()
-    .use(
-      "*",
-      bodyLimit({
-        maxSize: MAX_KOERPER,
-        onError: () => {
-          throw new Fachfehler(413, "request_too_large", "The request is too large.");
-        },
-      }),
-    )
+    .use(`${pfad}/*`, (c, next) => c.req.method === "POST" && c.req.path.endsWith("/documents") ? next() : formularGrenze(c, next))
     // `/*` gilt in Hono auch für den Pfad ohne Anhang; eine einzige Zuordnung, damit die Begrenzung nicht doppelt zählt.
-    .use("/requests/:token/*", zugang)
-    .get("/requests/:token", pruefeKontakt("param", tokenParam), async (c) => {
-      const a = c.get("abfrage");
-      pruefeZustand(a, false);
-      return kontaktJson(c, await lese(db, (tx) => inhalt(tx, a)), 200);
+    .use(`${pfad}/*`, zugang)
+    .get(pfad, async (c) => {
+      const zugang = zugangAus(c);
+      const antwort = await lese(db, async (tx) => {
+        const [a] = await tx.select().from(kennzahlAbfrage).where(eq(kennzahlAbfrage.id, zugang.abfrage.id));
+        if (!a) throw nichtGefunden();
+        await zugang.pruefe(tx, a, false);
+        pruefeZustand(a, false);
+        return inhalt(tx, a);
+      });
+      return kontaktJson(c, antwort, 200);
     })
     /** Speichert Entwürfe (ersetzt die Werte der genannten Kennzahlen; `null` entfernt einen Entwurf). */
-    .put("/requests/:token", pruefeKontakt("param", tokenParam), pruefeKontakt("json", speichernSchema), async (c) => {
+    .put(pfad, pruefeKontakt("json", speichernSchema), async (c) => {
       const { werte } = c.req.valid("json");
-      const a0 = c.get("abfrage");
-      pruefeZustand(a0, true);
-      const antwort = await schreibe(db, `extern:${a0.id}`, async (tx, protokoll) => {
-        const [a] = await tx.select().from(kennzahlAbfrage).where(eq(kennzahlAbfrage.id, a0.id)).for("update");
-        if (!a) throw new Fachfehler(404, "metric_request_not_found", "This link does not exist.");
-        pruefeZustand(a, true);
+      const zugang = zugangAus(c);
+      pruefeZustand(zugang.abfrage, true);
+      const antwort = await schreibe(db, zugang.akteur, async (tx, protokoll) => {
+        const a = await sperreAbfrage(tx, zugang);
         const positionen = await tx
           .select({ d: kennzahlDefinition })
           .from(kennzahlAbfragePosition)
@@ -206,14 +276,76 @@ export function externRouten(db: Db, konfig: Pick<Konfiguration, "externLimit" |
       });
       return kontaktJson(c, antwort, 200);
     })
+    .post(`${pfad}/documents`, begrenzeUploads, dateiGrenze, async (c) => {
+      const zugang = zugangAus(c);
+      const anfrage = zugang.abfrage;
+      pruefeZustand(anfrage, true);
+      if (anfrage.art !== "kennzahlen") throw new Fachfehler(403, "forbidden", "Uploads are available for metric requests.");
+      if (!/^multipart\/form-data/i.test(c.req.header("content-type") ?? "")) throw new Fachfehler(400, "file_missing", "A multipart file is required.");
+      const formular = await c.req.parseBody({ all: true }).catch(() => null);
+      const datei = formular?.file;
+      if (!(datei instanceof File)) throw new Fachfehler(400, "file_missing", "Exactly one file is required.");
+      if (datei.size > MAX_DATEIGROESSE) throw new Fachfehler(413, "document_too_large", "The file must be at most 5 MB.");
+      const bytes = new Uint8Array(await datei.arrayBuffer());
+      const hash = sha256(bytes);
+      const pruefePlatz = async (tx: Tx) => {
+        const vorhanden = await dateiAnzahl(tx, anfrage.id);
+        const [gleich] = await tx.select({ id: dokument.id }).from(kennzahlAbfrageDatei)
+          .innerJoin(dokument, eq(dokument.id, kennzahlAbfrageDatei.dokumentId))
+          .where(and(eq(kennzahlAbfrageDatei.abfrageId, anfrage.id), eq(dokument.sha256, hash)));
+        if (gleich) return { dublette: true, vorhanden };
+        if (vorhanden >= MAX_DATEIEN) throw new Fachfehler(409, "metric_request_upload_limit", "This request already has five documents.");
+        return { dublette: false, vorhanden };
+      };
+      const vorher = await lese(db, async (tx) => pruefePlatz(tx));
+      if (vorher.dublette) {
+        const platz = await schreibe(db, zugang.akteur, async (tx) => {
+          await sperreAbfrage(tx, zugang);
+          return pruefePlatz(tx);
+        });
+        if (platz.dublette) return c.json({ uploadedDocumentCount: platz.vorhanden }, 201);
+      }
+      const loesche = speicher.loesche?.bind(speicher);
+      if (!loesche) throw new Fachfehler(503, "maintenance_storage", "Document upload storage is unavailable.");
+      const vorbereitung = await pruefeDokumentinhalt(speicher, bytes, datei.name, pruefeExternesPdf, (bytes) => {
+        const erkannt = pruefeDokument(bytes, { maxEntpackt: 20 * 1024 * 1024, maxEintraege: 300 });
+        if (erkannt.art !== "pdf" && erkannt.art !== "xlsx") throw new Fachfehler(415, "document_type_not_allowed", "Upload a PDF or XLSX file.");
+        return erkannt;
+      });
+      // Ein exklusiver Schlüssel erlaubt die Bereinigung ohne Zugriff auf Dateien anderer Uploads.
+      const schluessel = `dokumente/extern/${randomUUID()}`;
+      let uebernommen = false;
+      try {
+        await speicher.schreibe(schluessel, bytes);
+        const ergebnis = await schreibe(db, zugang.akteur, async (tx, protokoll) => {
+          const a = await sperreAbfrage(tx, zugang);
+          const platz = await pruefePlatz(tx);
+          if (platz.dublette) return { anzahl: platz.vorhanden, angelegt: false };
+          const d = await legeDokumentAn(tx, protokoll, { id: protokoll.akteur, name: null }, vorbereitung, {
+            klassifikation: "bericht", vertraulich: false, ziele: [{ typ: "beteiligung", id: a.beteiligungId }],
+            vorabGespeichert: schluessel,
+          });
+          await tx.insert(kennzahlAbfrageDatei).values({ abfrageId: a.id, dokumentId: d.id });
+          if (art === "portal") await protokoll("hochladen", "kennzahl_abfrage", a.id, null, { dokumentId: d.id });
+          return { anzahl: platz.vorhanden + 1, angelegt: true };
+        });
+        uebernommen = ergebnis.angelegt;
+        return c.json({ uploadedDocumentCount: ergebnis.anzahl }, 201);
+      } finally {
+        if (!uebernommen) {
+          // Bei einem unklaren Transaktionsausgang bleibt eine möglicherweise referenzierte Datei erhalten.
+          const verweise = await lese(db, (tx) => tx.select({ id: dokument.id }).from(dokument)
+            .where(eq(dokument.gespeichertUnter, schluessel)).limit(1)).catch(() => null);
+          if (verweise?.length === 0) await loesche(schluessel);
+        }
+      }
+    })
     /** Reicht ein: alle Pflichtkennzahlen müssen einen Wert haben; danach ist der Link nur noch lesbar. */
-    .post("/requests/:token/submit", pruefeKontakt("param", tokenParam), async (c) => {
-      const a0 = c.get("abfrage");
-      pruefeZustand(a0, true);
-      const antwort = await schreibe(db, `extern:${a0.id}`, async (tx, protokoll) => {
-        const [a] = await tx.select().from(kennzahlAbfrage).where(eq(kennzahlAbfrage.id, a0.id)).for("update");
-        if (!a) throw new Fachfehler(404, "metric_request_not_found", "This link does not exist.");
-        pruefeZustand(a, true);
+    .post(`${pfad}/submit`, async (c) => {
+      const zugang = zugangAus(c);
+      pruefeZustand(zugang.abfrage, true);
+      const antwort = await schreibe(db, zugang.akteur, async (tx, protokoll) => {
+        const a = await sperreAbfrage(tx, zugang);
         const positionen = await tx
           .select({ d: kennzahlDefinition })
           .from(kennzahlAbfragePosition)
@@ -222,7 +354,7 @@ export function externRouten(db: Db, konfig: Pick<Konfiguration, "externLimit" |
         const entwuerfe = await tx.select().from(kennzahlWert).where(and(eq(kennzahlWert.abfrageId, a.id), isNull(kennzahlWert.verworfenAm), eq(kennzahlWert.status, "entwurf"))).for("update");
         // Im ESG-Fragebogen ist keine Angabe verpflichtend (Daten dürfen lückenhaft sein, die Abdeckung zeigt es); ein Wert muss aber da sein.
         const fehlend = a.art === "esg" ? [] : positionen.filter(({ d }) => d.pflicht && !entwuerfe.some((w) => w.definitionId === d.id)).map(({ d }) => d.schluessel);
-        if (fehlend.length > 0 || entwuerfe.length === 0) {
+        if (fehlend.length > 0 || (entwuerfe.length === 0 && await dateiAnzahl(tx, a.id) === 0)) {
           throw new Fachfehler(400, "metric_required_missing", fehlend.length > 0 ? "Values for required metrics are missing." : "No value has been entered yet.", { fehlend });
         }
         for (const w of entwuerfe) {

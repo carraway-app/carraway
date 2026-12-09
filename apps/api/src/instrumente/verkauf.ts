@@ -13,12 +13,12 @@ import {
   zinsperiodeGebucht,
   type Db,
 } from "@carraway/db";
-import { Decimal, berichtigungBeiVerkauf, kapitalAnErwerber, verteileBuchwertabgang, verkaufsergebnis } from "@carraway/rechenkern";
+import { Decimal, anteiligerBerichtigungsabgang, berichtigungBeiVerkauf, kapitalAnErwerber, verteileBuchwertabgang, verkaufsergebnis } from "@carraway/rechenkern";
 import type { Rechenschritt } from "@carraway/rechenkern";
 import { Fachfehler } from "../fehler";
 import { heute, ladeOrganisation, type Protokollant } from "../schreiben";
 import type { Tx } from "../zeitlimit";
-import { letzteBewertung, nimmBewertungZurueck, setzeBewertung } from "./bewertung";
+import { letzteEreignisgrundlage, nimmBewertungZurueck, setzeBewertung } from "./bewertung";
 import { hauptinstrumentId, legeHauptinstrumentAn } from "./hauptinstrument";
 import { pruefeNachBuchung } from "./buchen";
 import { instrumenteVon, legeInstrumentAn, loeseInstrument, setzeInstrumentStatus, type InstrumentZeile } from "./instrumente";
@@ -26,7 +26,7 @@ import { korrigiereNullperioden } from "./zinsperioden";
 import { berechneAbgrenzung, ladeZinskontexte } from "./zinsen";
 import { alsJson } from "./wandlung";
 import { pruefeDatumsfenster, pruefeStichtag } from "./stichtag";
-import { ladeBuchwertabgang, ladeBuchwertabgangJeInstrument } from "./verkaeufe";
+import { fehlendeBerichtigungsabgaenge, ladeBuchwertabgang, ladeBuchwertabgangJeInstrument } from "./verkaeufe";
 import { berechneZustand, buchwertVon, istDarlehensartig, offenesKapital, ladeVorgaenge, pruefePeriodensperre, sperreBeteiligung, verlangeAktiv, vorgaengeDesInstruments, alsFachfehler, type BeteiligungZeile, type VorgangDaten } from "./zustand";
 import { ordneRundeZu } from "./vorgang-runde";
 
@@ -96,7 +96,8 @@ export async function planeVerkauf(tx: Tx, b: BeteiligungZeile, e: VerkaufsEinga
     verkauftes = await loeseInstrument(tx, b, e.instrumentId);
     if (verkauftes.status !== "aktiv") throw new Fachfehler(409, "instrument_not_active", "The instrument is not active.", { instrumentId: verkauftes.id, status: verkauftes.status });
   }
-  const darlehen = (verkauftes ? [verkauftes] : await instrumenteVon(tx, b.id)).filter((i) => i.status === "aktiv" && istDarlehensartig(i.art));
+  const aktiveInstrumente = (verkauftes ? [verkauftes] : await instrumenteVon(tx, b.id)).filter((i) => i.status === "aktiv");
+  const darlehen = aktiveInstrumente.filter((i) => istDarlehensartig(i.art));
   const abgaenge = darlehen.map((i) => {
     const eigene = vorgaengeDesInstruments(vorgaenge, i.id);
     const aufgehoben = new Set(eigene.map((v) => v.storniertVorgangId));
@@ -128,6 +129,12 @@ export async function planeVerkauf(tx: Tx, b: BeteiligungZeile, e: VerkaufsEinga
       const betrag = berichtigungBeiVerkauf(a.abgang.wert, anteile.find((i) => i.id === a.id)?.abgang ?? new Decimal(0), staende.get(a.id)?.wertberichtigungen ?? new Decimal(0));
       if (betrag.gt(0)) berichtigungen.push({ instrumentId: a.id, betrag: betrag.toFixed(2) });
     }
+  }
+  const fehlende = await fehlendeBerichtigungsabgaenge(tx, b.id, vorgaenge);
+  for (const i of aktiveInstrumente.filter((i) => !istDarlehensartig(i.art))) {
+    const bisher = berechneZustand(vorgaengeDesInstruments(vorgaenge, i.id)).wertberichtigungen.minus(fehlende.get(i.id) ?? 0);
+    const betrag = anteiligerBerichtigungsabgang(bisher, e.anteilVerkauft);
+    if (betrag.gt(0)) berichtigungen.push({ instrumentId: i.id, betrag: betrag.toFixed(2) });
   }
   const treuhand = new Decimal(e.treuhand?.betrag ?? 0);
   const vkd = new Decimal(e.verkaeuferdarlehen?.betrag ?? 0);
@@ -298,9 +305,11 @@ export async function storniereVerkauf(tx: Tx, protokoll: Protokollant, verkaufI
   // Bewertung: die des Verkaufs zurücknehmen, eine dadurch ersetzte wiederherstellen
   if (v.bewertungId) {
     const [s] = await tx.select().from(bewertung).where(eq(bewertung.id, v.bewertungId));
+    if (s?.status === "entwurf") await nimmBewertungZurueck(tx, protokoll, s.id, b.fondsId);
     if (s && s.status === "freigegeben") {
       await nimmBewertungZurueck(tx, protokoll, s.id, b.fondsId);
-      if (s.ersetztBewertungId) {
+      const vorgaenger = await letzteEreignisgrundlage(tx, b.id, s.stichtag);
+      if (s.ersetztBewertungId && !(vorgaenger?.status === "entwurf" && vorgaenger.stichtag === s.stichtag)) {
         const [alt] = await tx.select().from(bewertung).where(eq(bewertung.id, s.ersetztBewertungId));
         if (alt) {
           await setzeBewertung(tx, protokoll, b, alt.stichtag, alt.wert, alt.methode, `Wiederhergestellt nach Storno des Verkaufs: ${alt.begruendung ?? ""}`.trim());
@@ -316,10 +325,11 @@ export async function storniereVerkauf(tx: Tx, protokoll: Protokollant, verkaufI
       for (const o of vorgaenge.filter((x) => x.art === art)) await storniereVorgang(tx, protokoll, darlehen, o, `Storno des Verkaufs zum ${v.datum}: ${grund}`);
     }
     // Die Bewertung des Verkäuferdarlehens (am Verkaufstag, zu Anschaffungskosten) zurücknehmen, eine dadurch ersetzte wiederherstellen.
-    const bewertungen = await tx.select().from(bewertung).where(and(eq(bewertung.beteiligungId, darlehen.id), eq(bewertung.status, "freigegeben")));
+    const bewertungen = await tx.select().from(bewertung).where(and(eq(bewertung.beteiligungId, darlehen.id), inArray(bewertung.status, ["entwurf", "freigegeben"])));
     for (const w of bewertungen.filter((x) => x.stichtag === v.datum && x.begruendung === VERKAEUFERDARLEHEN_BEGRUENDUNG)) {
       await nimmBewertungZurueck(tx, protokoll, w.id, darlehen.fondsId);
-      if (w.ersetztBewertungId) {
+      const vorgaenger = await letzteEreignisgrundlage(tx, darlehen.id, w.stichtag);
+      if (w.status === "freigegeben" && w.ersetztBewertungId && !(vorgaenger?.status === "entwurf" && vorgaenger.stichtag === w.stichtag)) {
         const [alt] = await tx.select().from(bewertung).where(eq(bewertung.id, w.ersetztBewertungId));
         if (alt) await setzeBewertung(tx, protokoll, darlehen, alt.stichtag, alt.wert, alt.methode, `Wiederhergestellt nach Storno des Verkaufs: ${alt.begruendung ?? ""}`.trim());
       }
@@ -450,7 +460,7 @@ export async function bucheVerkauf(tx: Tx, protokoll: Protokollant, id: string, 
 
   const darlehensbuchungen = [
     ...plan.kapitalabgaenge.map((a) => ({ ...a, art: "principal_disposal" as const, bemerkung: "Abgang des Darlehenskapitals an den Erwerber" })),
-    ...plan.berichtigungen.map((a) => ({ ...a, art: "impairment_disposal" as const, bemerkung: "Abgang der Wertberichtigung beim Darlehensverkauf" })),
+    ...plan.berichtigungen.map((a) => ({ ...a, art: "impairment_disposal" as const, bemerkung: "Abgang der Wertberichtigung beim Verkauf" })),
     ...plan.schlusszinsen.map((a) => ({ ...a, art: "zins" as const, bemerkung: "Offene Zinsen bis zum Verkaufstag" })),
   ];
   for (const a of darlehensbuchungen) {
@@ -469,7 +479,7 @@ export async function bucheVerkauf(tx: Tx, protokoll: Protokollant, id: string, 
   const gleicheBeteiligung = darlehenBewertung?.b.id === id;
 
   // Bewertung der verkauften Beteiligung und (bei einer anderen Beteiligung des Schuldners) des Verkäuferdarlehens
-  const letzte = await letzteBewertung(tx, id, e.datum);
+  const letzte = await letzteEreignisgrundlage(tx, id, e.datum);
   const vorherWert = new Decimal(letzte?.wert ?? 0);
   const rest = voll && !plan.instrument ? new Decimal(0) : plan.instrument ? Decimal.max(vorherWert.minus(plan.buchwertAbgang), 0) : vorherWert.times(new Decimal(1).minus(e.anteilVerkauft)).toDecimalPlaces(2);
   const wert = gleicheBeteiligung ? rest.plus(vkd) : rest;
@@ -477,7 +487,7 @@ export async function bucheVerkauf(tx: Tx, protokoll: Protokollant, id: string, 
   const bewertet = await setzeBewertung(tx, protokoll, b, e.datum, wert.toFixed(2), "sonstige", begruendung);
   await tx.update(verkauf).set({ bewertungId: bewertet.id }).where(eq(verkauf.id, zeile!.id));
   if (darlehenBewertung && !gleicheBeteiligung) {
-    const vorhanden = await letzteBewertung(tx, darlehenBewertung.b.id, e.datum);
+    const vorhanden = await letzteEreignisgrundlage(tx, darlehenBewertung.b.id, e.datum);
     await setzeBewertung(tx, protokoll, darlehenBewertung.b, e.datum, new Decimal(vorhanden?.wert ?? 0).plus(darlehenBewertung.zusatz).toFixed(2), "anschaffungskosten", VERKAEUFERDARLEHEN_BEGRUENDUNG);
   }
   let nachher = b;

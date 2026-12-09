@@ -196,7 +196,7 @@ function Befunde({ lauf }: { lauf: Importlauf }) {
     {
       schluessel: "befund",
       kopf: d.spalten.befund,
-      umbruch: true,
+      umbruch: "voll",
       zelle: (b) => {
         const meldung = befundMeldung(b, sprache, t.fehler);
         return (

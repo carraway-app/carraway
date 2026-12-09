@@ -248,6 +248,7 @@ export const stammBereichEn: typeof stammBereichDe = {
     },
   },
   organisation: {
+    kennzahlenImFonds: (name: string) => `Metrics · ${name}`,
     zusammengefuehrt: "This organisation has been merged.",
     zumBleibenden: "To the remaining organisation",
     personen: "People",

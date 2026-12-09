@@ -27,7 +27,7 @@ interface Konfiguration {
   abschnitte: string[];
   kennzahlen: string[];
   spalten: string[];
-  /** Nur Quartalsbericht: Schlüssel der Unternehmenskennzahlen; leer = Auswahl des Fonds (Pflege über die API). */
+  /** Nur Quartalsbericht: Schlüssel der Unternehmenskennzahlen; leer = Kennzahlensatz der Beteiligung. */
   unternehmenskennzahlen: string[];
   /** IDs eigener Felder, die als weitere Spalten erscheinen (Fondsbericht, LP-Bericht, Portfolioliste, Exitliste). */
   zusatzfelder: string[];
@@ -301,7 +301,7 @@ function ZusatzfelderAuswahl({ gewaehlt, onChange }: { gewaehlt: string[]; onCha
 
 /**
  * Kennzahlen der Unternehmen im gleichnamigen Abschnitt des Quartalsberichts: Angeboten wird die Auswahl des Fonds (Etappe 11);
- * ohne Haken zeigt der Bericht die ganze Auswahl des Fonds.
+ * ohne Haken zeigt der Bericht den wirksamen Satz der Beteiligung.
  */
 function UnternehmenskennzahlenAuswahl({ fondsId, gewaehlt, onChange }: { fondsId: string; gewaehlt: string[]; onChange: (neu: string[]) => void }) {
   const t = useT();

@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { InterneOperation } from "../erweiterung";
 import type { Context } from "hono";
 import type { McpUmfang } from "./umfang";
 
@@ -10,6 +12,7 @@ import type { McpUmfang } from "./umfang";
 export interface ErweiterungsToken {
   benutzerId: string;
   umfang: McpUmfang;
+  mcpFachverwaltung?: boolean;
   /** Kennung der Verbindung, an die das Token gebunden ist (Widerruf, Zuordnung von Vorschauen). */
   verbindungId: string;
 }
@@ -30,4 +33,20 @@ export interface BearerPruefer {
  * Markiert Aufrufe, die der Server selbst an seine HTTP-App stellt (`ErweiterungsKontext.apiAnfrage`, etwa durch die Werkzeuge des MCP-Servers).
  * Ein Token einer Erweiterung gilt nur am Leseprotokoll selbst (`leseTransport`) und in so einem internen Aufruf, nie direkt an anderen Routen.
  */
-export const internerAufruf = new AsyncLocalStorage<true>();
+interface AufrufKontext extends InterneOperation {
+  /** Stammt aus der Authentifizierung der konkreten HTTP-Anfrage. */
+  mcpAkteur?: { verb: string; connectionId?: string; apiKeyId?: string };
+}
+
+export const internerAufruf = new AsyncLocalStorage<true | AufrufKontext>();
+
+export const MCP_DATENSATZ_STAND = "X-Carraway-MCP-Record-State";
+
+/** Fingerabdruck eines Datensatzes für die Prüfung unter Zeilensperre. */
+export function zustandsHash(wert: unknown): string {
+  const kanonisch = JSON.stringify(wert, (_name, eintrag: unknown) =>
+    eintrag !== null && typeof eintrag === "object" && !Array.isArray(eintrag)
+      ? Object.fromEntries(Object.entries(eintrag).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
+      : eintrag);
+  return createHash("sha256").update(kanonisch).digest("hex");
+}

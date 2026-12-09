@@ -45,8 +45,8 @@ export function UebertragungenAbschnitt({ beteiligungId, organisationId, fondsId
   const spalten: TabelleSpalte<Uebertragung>[] = [
     { schluessel: "datum", kopf: u.spalten.datum, zelle: (x) => formatDatum(x.date, sprache) },
     // Namen brechen um, der Preis je Anteil steht unter dem Kaufpreis, Stornieren im Zeilenmenü: passt so bei 1280 px.
-    { schluessel: "verkaeufer", kopf: u.spalten.verkaeufer, umbruch: true, zelle: (x) => inhaberText(t, x.seller) },
-    { schluessel: "kaeufer", kopf: u.spalten.kaeufer, umbruch: true, zelle: (x) => inhaberText(t, x.buyer) },
+    { schluessel: "verkaeufer", kopf: u.spalten.verkaeufer, umbruch: "vorschau", zelle: (x) => inhaberText(t, x.seller) },
+    { schluessel: "kaeufer", kopf: u.spalten.kaeufer, umbruch: "vorschau", zelle: (x) => inhaberText(t, x.buyer) },
     { schluessel: "anteile", kopf: u.spalten.anteile, zahl: true, zelle: (x) => formatAnzahl(x.shares, sprache) },
     {
       schluessel: "kaufpreis",

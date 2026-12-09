@@ -17,32 +17,39 @@ import type { Sprache } from "./vorlagen";
 
 const alsSprache = (s: string | null | undefined): Sprache => (s === "en" ? "en" : "de");
 
+export async function kennzahlEmpfaenger(tx: Tx, beteiligungId: string, personId: string | null) {
+  if (!personId) return null;
+  const [z] = await tx
+    .select({ email: person.email, firma: organisation.name })
+    .from(beteiligung)
+    .innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
+    .innerJoin(person, and(eq(person.organisationId, beteiligung.organisationId), eq(person.id, personId), isNull(person.zusammengefuehrtIn)))
+    .where(eq(beteiligung.id, beteiligungId));
+  const email = z?.email?.trim();
+  return email && email.length <= 254 && ADRESSE.test(email) ? { email, firma: z!.firma } : null;
+}
+
 /** Kennzahlen-Abfrage und ESG-Fragebogen (`art`): der Link geht an eine Kontaktperson des Unternehmens der Beteiligung (mit Mailadresse, nicht zusammengeführt). */
 export async function sendeKennzahlLink(
   tx: Tx,
   protokoll: Protokollant,
   kontext: MailKontext | undefined,
-  e: { art?: "kennzahlen" | "esg"; abfrageId: string; beteiligungId: string; personId: string; sprache: Sprache; linkPfad: string; periodeBeginn: string; periodeEnde: string; faelligAm: string; hinweis: string | null },
+  e: { art?: "kennzahlen" | "esg"; abfrageId: string; beteiligungId: string; personId: string; sprache: Sprache; linkPfad: string | null; periodeBeginn: string; periodeEnde: string; faelligAm: string; hinweis: string | null; erinnerung?: boolean },
 ): Promise<string> {
   verlangeMail(kontext);
-  const [z] = await tx
-    .select({ email: person.email, firma: organisation.name })
-    .from(beteiligung)
-    .innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
-    .innerJoin(person, and(eq(person.organisationId, beteiligung.organisationId), eq(person.id, e.personId), isNull(person.zusammengefuehrtIn)))
-    .where(eq(beteiligung.id, e.beteiligungId));
-  if (!z?.email) throw new Fachfehler(400, "mail_recipient_invalid", "The person does not belong to the company or has no email address.");
-  const link = `${kontext.appBasis}${e.linkPfad}`;
+  const z = await kennzahlEmpfaenger(tx, e.beteiligungId, e.personId);
+  if (!z) throw new Fachfehler(400, "mail_recipient_invalid", "The person does not belong to the company or has no valid email address.");
+  const link = e.linkPfad ? `${kontext.appBasis}${e.linkPfad}` : null;
   const bezug = { art: "kennzahl_abfrage", id: e.abfrageId };
   // ESG-Fragebogen (`kennzahl_abfrage.art = esg`) hat eine eigene Vorlage; das Berichtsjahr ist das Jahr des Zeitraums.
-  if (e.art === "esg") {
+  if (e.art === "esg" && link) {
     return legeMailAn(tx, protokoll, kontext, { an: z.email, sprache: e.sprache, vorlage: "esg_abfrage", parameter: { unternehmen: z.firma, jahr: e.periodeEnde.slice(0, 4), faelligAm: e.faelligAm, link, hinweis: e.hinweis }, bezug });
   }
   return legeMailAn(tx, protokoll, kontext, {
     an: z.email,
     sprache: e.sprache,
     vorlage: "kennzahl_abfrage",
-    parameter: { unternehmen: z.firma, periodeBeginn: e.periodeBeginn, periodeEnde: e.periodeEnde, faelligAm: e.faelligAm, link, hinweis: e.hinweis },
+    parameter: { unternehmen: z.firma, periodeBeginn: e.periodeBeginn, periodeEnde: e.periodeEnde, faelligAm: e.faelligAm, link, hinweis: e.hinweis, erinnerung: e.erinnerung ?? false },
     bezug,
   });
 }

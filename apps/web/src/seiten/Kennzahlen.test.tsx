@@ -75,6 +75,66 @@ const kennzahlenAntworten = {
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("öffnet die Budgetfassung zur Bestätigung, wenn das Nachladen die Uploadmaske ausblendet", async () => {
+  const basis = `/api/v1/investments/${BET_ID}/metrics/budgets`;
+  const fassung = { id: "budget-1", title: "Budget 2027", version: 1, status: "draft", createdAt: "2026-12-01T10:00:00Z", reviewedAt: null };
+  const wert = { key: "umsatz", nameDe: "Umsatz", nameEn: "Revenue", unit: "EUR", period: "2027-Q1", periodStart: "2027-01-01", periodEnd: "2027-03-31", value: "4200" };
+  let angelegt = false;
+  spieleApi({
+    ...kennzahlenAntworten,
+    [basis]: () => ({ koerper: { data: angelegt ? [{ ...fassung, count: 1, documentId: null, fileName: null }] : [] } }),
+    [`POST ${basis}/preview`]: { koerper: { issues: [], values: [wert], digest: "d".repeat(64) } },
+    [`POST ${basis}`]: () => { angelegt = true; return { status: 201, koerper: fassung }; },
+    [`${basis}/${fassung.id}`]: { koerper: { ...fassung, values: [{ ...wert, id: "w1" }] } },
+  });
+  rendereApp(`/investments/${BET_ID}?view=metrics`);
+  const nutzer = userEvent.setup();
+  await nutzer.click(await screen.findByRole("button", { name: /^Budget$/ }));
+  const budget = within(await screen.findByRole("dialog", { name: "Budget" }));
+  await nutzer.upload(await budget.findByLabelText("Budgetdatei"), new File(["Metric key,2027-Q1\numsatz,4200"], "Budget 2027.csv", { type: "text/csv" }));
+  await nutzer.click(dialog().getByRole("button", { name: "Vorschau prüfen" }));
+  await nutzer.click(await dialog().findByRole("button", { name: "Als Entwurf übernehmen" }));
+  expect(await dialog().findByRole("button", { name: "Fassung bestätigen" })).toBeTruthy();
+  expect(budget.getByRole("row", { name: /^Umsatz/ })).toBeTruthy();
+});
+
+it("zeigt Anzahl und Abweichungen des Kennzahlensatzes mit Suche und Filter", async () => {
+  spieleApi({
+    ...kennzahlenAntworten,
+    [`/api/v1/investments/${BET_ID}/metrics/selection`]: { koerper: { standard: ["umsatz"], overrides: [{ key: "ebitda", included: true }] } },
+  });
+  rendereApp(`/investments/${BET_ID}?view=metrics`);
+  const nutzer = userEvent.setup();
+  await nutzer.click(await screen.findByRole("button", { name: "Kennzahlensatz" }));
+  const satz = within(await screen.findByRole("dialog", { name: "Kennzahlensatz" }));
+  expect(await satz.findByRole("heading", { name: "Kennzahlensatz" })).toBeTruthy();
+  expect(await satz.findByText("2 angefordert · 1 Abweichung")).toBeTruthy();
+  await nutzer.click(satz.getByRole("checkbox", { name: "Nur Abweichungen" }));
+  expect(satz.queryByLabelText("Umsatz")).toBeNull();
+  expect(satz.getByLabelText("EBITDA")).toBeTruthy();
+  await nutzer.type(satz.getByRole("searchbox"), "Umsatz");
+  expect(satz.getByText("Keine Kennzahlen für diesen Filter.")).toBeTruthy();
+});
+
+it("zeigt Katalogschwellen mit Bezugsperiode und Kennzahlname im Schwellenpanel", async () => {
+  spieleApi({
+    ...kennzahlenAntworten,
+    [`/api/v1/beteiligungen/${BET_ID}/kennzahlen`]: { koerper: {
+      ...reiheDaten,
+      kennzahlen: reiheDaten.kennzahlen.map((r) => r.schluessel === "umsatz"
+        ? { ...r, thresholds: { referencePeriod: "quarter", direction: "higher", warning: "400", critical: "350" } }
+        : r),
+    } },
+  });
+  rendereApp(`/investments/${BET_ID}?view=metrics`);
+  const nutzer = userEvent.setup();
+  await nutzer.click(await screen.findByRole("button", { name: "Schwellen für Umsatz" }));
+  expect(dialog().getByRole("heading", { name: "Schwellen für Umsatz" })).toBeTruthy();
+  expect(dialog().getByText(/Quartal.*Warnung 400.*Kritische Schwelle 350/)).toBeTruthy();
+  await nutzer.selectOptions(dialog().getByLabelText("Schwellen"), "eigen");
+  expect((dialog().getByLabelText("Bezugsperiode") as HTMLSelectElement).value).toBe("quarter");
+});
+
 describe("Beteiligung: Reiter Kennzahlen", () => {
   it("zeigt Werte je Zeitraum und Szenario, die Abweichung gegen den Plan mit Hervorhebung und die Verdichtung", async () => {
     spieleApi(kennzahlenAntworten);
@@ -230,8 +290,8 @@ const uebersichtDaten = (abfrage: Record<string, unknown> | null, extra: Record<
   periode: { beginn: "2026-07-01", ende: "2026-09-30", art: "quartal" },
   kennzahlen: [UMSATZ, EBITDA],
   unternehmen: [
-    { beteiligungId: BET_ID, organisation: "Alpha Energie", angefordert: 2, eingereicht: 1, bestaetigt: 0, fehlend: ["umsatz", "ebitda"], abfrage, ...extra },
-    { beteiligungId: "b2", organisation: "Beta Medizin", angefordert: 2, eingereicht: 2, bestaetigt: 2, fehlend: [], abfrage: null },
+    { beteiligungId: BET_ID, organisation: "Alpha Energie", angefordert: 2, angeforderteSchluessel: ["umsatz", "ebitda"], eingereicht: 1, bestaetigt: 0, fehlend: ["umsatz", "ebitda"], abfrage, ...extra },
+    { beteiligungId: "b2", organisation: "Beta Medizin", angefordert: 2, angeforderteSchluessel: ["umsatz", "ebitda"], eingereicht: 2, bestaetigt: 2, fehlend: [], abfrage: null },
   ],
   summe: { angefordert: 4, eingereicht: 3, bestaetigt: 2 },
 });
@@ -272,7 +332,7 @@ describe("Fonds: Kennzahlen-Abfragen", () => {
     const api = spieleApi({
       ...kennzahlenAntworten,
       ...alsRoleAntwort(),
-      [uebersichtPfad]: { koerper: uebersichtDaten(null) },
+      [uebersichtPfad]: { koerper: uebersichtDaten(null, { angeforderteSchluessel: ["umsatz"] }) },
       [listePfad]: { koerper: { daten: [] } },
       [`POST /api/v1/beteiligungen/${BET_ID}/kennzahlen/abfragen`]: { status: 201, koerper: { abfrage: { id: "a9" }, link: { token, pfad: `/external/requests/${token}`, ablauf: "2099-11-30T10:00:00.000Z" } } },
     });
@@ -289,7 +349,7 @@ describe("Fonds: Kennzahlen-Abfragen", () => {
     const body = api.anfragen("POST", `/api/v1/beteiligungen/${BET_ID}/kennzahlen/abfragen`)[0]!.koerper as Record<string, unknown>;
     const q = Math.floor(new Date().getMonth() / 3);
     expect(body).toMatchObject({ faelligAm: "2099-10-15", sprache: "en", hinweis: "Bitte bis zum Stichtag.", gueltigTage: 30, periodeBeginn: `${new Date().getFullYear()}-${String(q * 3 + 1).padStart(2, "0")}-01` });
-    // Die Auswahl des Fonds, soweit sie zum Quartal passt: die Jahreskennzahl wird weder angeboten noch mitgeschickt.
+    // Der Satz des Unternehmens: die Jahreskennzahl wird weder angeboten noch mitgeschickt.
     expect(body.schluessel).toEqual(["umsatz"]);
     await nutzer.click(screen.getByRole("button", { name: "Link kopieren" }));
     expect(await screen.findByText("Link kopiert.")).toBeTruthy();

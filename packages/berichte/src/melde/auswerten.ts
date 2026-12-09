@@ -60,7 +60,15 @@ export interface BeteiligungDaten {
   /** Vorgänge bis zum Ende des Berichtszeitraums (nach Wissensstand). */
   vorgaenge: VorgangZeile[];
   /** Letzte wirksame Bewertung bis zum Stichtag. */
-  bewertung: { wert: string; stichtag: string } | null;
+  bewertung: {
+    wert: string;
+    stichtag: string;
+    id?: string;
+    methode?: string;
+    referenzwert?: string | null;
+    abschlag?: string | null;
+    begruendung?: string | null;
+  } | null;
   /** Mit Rückfluss ausgeschieden (Status Exit): zählt mit 0 zum Wertansatz. */
   ausgeschieden: boolean;
   offeneForderungen: string;
@@ -268,7 +276,7 @@ function nichtUeberlappend(punkte: KennzahlPunkt[]): KennzahlPunkt[] {
   return gewaehlt.sort((a, b) => a.periodeBeginn.localeCompare(b.periodeBeginn));
 }
 
-function kennzahlJeBeteiligung(b: BeteiligungDaten, q: Extract<Quelle, { art: "kennzahl" }>, k: Kontext): { wert: string; ids: string[] } | null {
+function kennzahlJeBeteiligung(b: BeteiligungDaten, q: Extract<Quelle, { art: "kennzahl" }>, format: Feldformat, k: Kontext): { wert: string; ids: string[] } | null {
   const { beginn, ende } = k.eingabe.periode;
   const kandidaten = b.kennzahlen.filter((p) => p.schluessel === q.schluessel && p.szenario === q.szenario);
   if (q.zeitraum === "letzter") {
@@ -278,7 +286,10 @@ function kennzahlJeBeteiligung(b: BeteiligungDaten, q: Extract<Quelle, { art: "k
   }
   const imZeitraum = nichtUeberlappend(kandidaten.filter((p) => p.periodeBeginn >= beginn && p.periodeEnde <= ende));
   if (imZeitraum.length === 0) return null;
-  if (imZeitraum.length === 1) return { wert: imZeitraum[0]!.wert, ids: [imZeitraum[0]!.id] };
+  if (imZeitraum.length === 1 || format === "text") {
+    const letzter = imZeitraum[imZeitraum.length - 1]!;
+    return { wert: letzter.wert, ids: [letzter.id] };
+  }
   const ids = imZeitraum.map((p) => p.id);
   if (!imZeitraum.every((p) => ISTZAHL.test(p.wert))) return { wert: imZeitraum[imZeitraum.length - 1]!.wert, ids };
   const verdichtet = kpiVerdichte(k.eingabe.kennzahlVerdichtung[q.schluessel] ?? "summe", imZeitraum);
@@ -291,8 +302,13 @@ function auswerteKennzahl(q: Extract<Quelle, { art: "kennzahl" }>, format: Feldf
   h.schritte.push({ zeichen: "", bezeichnung: S.zeitraumKennzahl, wert: q.zeitraum === "letzter" ? `bis ${k.eingabe.periode.ende}` : `${k.eingabe.periode.beginn} bis ${k.eingabe.periode.ende}` });
   const treffer: { b: BeteiligungDaten; wert: string; ids: string[] }[] = [];
   for (const b of k.beteiligungen) {
-    const t = kennzahlJeBeteiligung(b, q, k);
+    const t = kennzahlJeBeteiligung(b, q, format, k);
     if (t) treffer.push({ b, ...t });
+  }
+  if (format === "text") {
+    const t = treffer.length === 1 ? treffer[0]! : null;
+    h.kennzahlWerte = t?.ids ?? [];
+    return { wert: t?.wert ?? null, herkunft: h };
   }
   // Rechnende Aggregationen brauchen Zahlen; Ja/Nein-Werte zählen nur `anzahl` und `anzahl_ja`.
   const zaehlend = q.aggregation === "anzahl" || q.aggregation === "anzahl_ja";
@@ -620,6 +636,14 @@ const auswerteQuelle: Auswerter = (f, k, operanden) => {
     case "vorgang": return auswerteVorgang(q, f.format, k);
     case "fondsbewegung": return auswerteFondsbewegung(q, f.format, k);
     case "bestand": return auswerteBestand(q, f.format, k);
+    case "bewertungsdetail": {
+      const w = k.beteiligungen.length === 1 ? k.beteiligungen[0]?.bewertung : null;
+      const h = kopf(k);
+      const feld = { bewertungsstichtag: "stichtag", bewertungsmethode: "methode", referenzwert: "referenzwert", abschlag: "abschlag", bewertungsbegruendung: "begruendung" } as const;
+      const wert = w?.[feld[q.feld]] ?? null;
+      if (wert !== null) h.schritte.push({ zeichen: "=", bezeichnung: q.feld, wert, ...(w?.id ? { quellen: [w.id] } : {}) });
+      return { wert, herkunft: h };
+    }
     case "beteiligungsanzahl": return auswerteAnzahl(q, f.format, k);
     case "stammdaten": return auswerteStammdaten(q, k);
     case "schluessel": return auswerteSchluessel(q, k);

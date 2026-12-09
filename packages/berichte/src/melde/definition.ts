@@ -23,7 +23,7 @@ export const VORGANGSARTEN = ["zusage", "auszahlung", "rueckfluss", "zins", "til
 export const FORMATE = ["betrag", "zahl", "ganzzahl", "prozent", "text", "datum", "ja_nein"] as const;
 export const ZAHLENFORMATE: readonly Feldformat[] = ["betrag", "zahl", "ganzzahl", "prozent"];
 export const GRUPPIERUNGEN = ["beteiligung", "programm", "instrument", "mittelart", "sitzland", "branche"] as const;
-export const QUELLENARTEN = ["kennzahl", "vorgang", "fondsbewegung", "bestand", "beteiligungsanzahl", "stammdaten", "schluessel", "manuell", "berechnet"] as const;
+export const QUELLENARTEN = ["kennzahl", "vorgang", "fondsbewegung", "bestand", "bewertungsdetail", "beteiligungsanzahl", "stammdaten", "schluessel", "manuell", "berechnet"] as const;
 export const BESTAENDE = ["zusage", "investiert", "rueckfluesse", "buchwert", "bewertung", "offene_zusage"] as const;
 export const KENNZAHL_AGGREGATIONEN = ["summe", "durchschnitt", "minimum", "maximum", "anzahl", "anzahl_ja"] as const;
 export const SCHLUESSELFELDER = ["projektnummer", "vertragsnummer", "partnernummer", "buchungskreis"] as const;
@@ -72,6 +72,7 @@ export const quelleSchema = z.discriminatedUnion("art", [
   }),
   z.strictObject({ art: z.literal("fondsbewegung"), bewegung: z.enum(["abruf", "ausschuettung"]), zeitraum: zeitraumWahl }),
   z.strictObject({ art: z.literal("bestand"), groesse: z.enum(BESTAENDE) }),
+  z.strictObject({ art: z.literal("bewertungsdetail"), feld: z.enum(["bewertungsstichtag", "bewertungsmethode", "referenzwert", "abschlag", "bewertungsbegruendung"]) }),
   z.strictObject({ art: z.literal("beteiligungsanzahl"), umfang: z.enum(["bestand", "neu"]).default("bestand") }),
   z.strictObject({ art: z.literal("stammdaten"), feld: z.enum(STAMMDATEN_FELDER) }),
   z.strictObject({ art: z.literal("schluessel"), feld: z.enum(SCHLUESSELFELDER) }),
@@ -252,8 +253,15 @@ function pruefeQuelle(f: Feld, ort: { typ: "felder" } | { typ: "tabelle"; je: Gr
       if ((q.operation === "quotient" || q.operation === "anteil_prozent") && q.felder.length !== 2) nicht("zahl_operanden", "Quotient und Anteil brauchen genau zwei Felder.", { operation: q.operation });
       if ((q.operation === "differenz" || q.operation === "produkt") && q.felder.length < 2) nicht("zahl_operanden", "Differenz und Produkt brauchen mindestens zwei Felder.", { operation: q.operation });
       break;
+    case "bewertungsdetail": {
+      if (ort.typ !== "tabelle" || ort.je !== "beteiligung") nicht("quelle_nicht_erlaubt", "Bewertungsdetails gibt es nur in Tabellen je Beteiligung.", { art: q.art });
+      const format = { bewertungsstichtag: "datum", bewertungsmethode: "text", referenzwert: "betrag", abschlag: "prozent", bewertungsbegruendung: "text" } as const;
+      if (f.format !== format[q.feld]) nicht("format_passt_nicht", "Das Format passt nicht zum gewählten Bewertungsdetail.");
+      break;
+    }
     case "kennzahl":
-      if (f.format === "text" || f.format === "datum") nicht("format_passt_nicht", "Eine Kennzahl liefert eine Zahl oder Ja/Nein, kein Datum oder Text.");
+      if (f.format === "text" && (ort.typ !== "tabelle" || ort.je !== "beteiligung")) nicht("quelle_nicht_erlaubt", "Textkennzahlen gibt es nur in Tabellen je Beteiligung.", { art: q.art });
+      if (f.format === "datum") nicht("format_passt_nicht", "Eine Kennzahl liefert kein Datum.");
       break;
     case "vorgang":
     case "bestand":

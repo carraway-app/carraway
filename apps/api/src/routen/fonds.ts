@@ -1,3 +1,4 @@
+import { internerAufruf, zustandsHash } from "../anmeldung/erweiterungs-zugang";
 import { portfolioAnApi } from "../portfolio-vertrag";
 import { pruefePortfolio } from "../portfolio-pruefung";
 import { pruefeFonds } from "../fonds-pruefung";
@@ -14,7 +15,7 @@ import { berechneAbgrenzung, ladeZinskontexte } from "../instrumente/zinsen";
 import { ladeZinsansicht } from "../instrumente/zinsansicht";
 import { berechneFondsUebersicht, uebersichtFuerAnsicht, standardStichtag } from "../kennzahlen/fonds";
 import { ladeNavEinzelwerte } from "../kennzahlen/nav-herkunft";
-import { aktuellerAkteur } from "../anmeldung/akteur";
+import { aktuellerAkteur, handeltPerson } from "../anmeldung/akteur";
 import { holeSnapshot, wirdGespeichert } from "../kennzahlen/snapshot";
 import { geaendertSeitBedingung, geaendertSeitEingabe } from "../geaendert";
 import { liesAbfrage } from "../pruefung";
@@ -47,6 +48,11 @@ const stammFelder = {
   zeichnungskapital: fonds.zeichnungskapital,
   waehrung: fonds.waehrung,
 };
+const stammDetails = {
+  ...stammFelder,
+  bewertungsfreigaben: fonds.bewertungsfreigaben,
+  bewertungspruefung: fonds.bewertungspruefung,
+};
 const fondsAnlage = z.strictObject({
   name: textEingabe(200),
   kurzname: textEingabe(80),
@@ -55,10 +61,18 @@ const fondsAnlage = z.strictObject({
   waehrung: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, "Expected a three-letter currency code"),
 });
 // Bestehende Buchungen und Bewertungen sind in der ursprünglichen Fondswährung erfasst.
-const fondsAenderung = fondsAnlage.omit({ waehrung: true }).partial().refine(mindestensEins, MINDESTENS_EIN_FELD);
+const fondsAenderung = fondsAnlage.omit({ waehrung: true }).extend({
+  bewertungsfreigaben: z.union([z.literal(1), z.literal(2)]),
+  bewertungspruefung: z.strictObject({
+    aktiv: z.boolean().optional(),
+    begruendungMonate: z.int().min(1).max(120),
+    grossMonate: z.int().min(1).max(120),
+    grossProzent: z.number().min(0).max(100),
+  }).nullable(),
+}).partial().refine(mindestensEins, MINDESTENS_EIN_FELD);
 
-const stammAuszug = ({ id, name, kurzname, vintage, zeichnungskapital, waehrung }: typeof fonds.$inferSelect) =>
-  ({ id, name, kurzname, vintage, zeichnungskapital, waehrung });
+const stammAuszug = ({ id, name, kurzname, vintage, zeichnungskapital, waehrung, bewertungsfreigaben, bewertungspruefung }: typeof fonds.$inferSelect) =>
+  ({ id, name, kurzname, vintage, zeichnungskapital, waehrung, bewertungsfreigaben, bewertungspruefung });
 
 const kurznameVergeben = () => new Fachfehler(409, "fund_short_name_taken", "This fund short name is already taken.");
 
@@ -103,16 +117,24 @@ export function fondsRouten(db: Db) {
     .patch("/:id", pruefeFonds("param", idSchema), pruefeFonds("json", fondsAenderung), async (c) => {
       const { id } = c.req.valid("param");
       const eingabe = c.req.valid("json");
+      if ((eingabe.bewertungsfreigaben !== undefined || eingabe.bewertungspruefung !== undefined) && !handeltPerson(aktuellerAkteur(c))) {
+        throw new Fachfehler(403, "technical_user", "This action requires a signed-in person.");
+      }
       try {
         const nachher = await schreibe(db, c, async (tx, protokoll) => {
           const vorher = await sperreFonds(tx, id);
+          const intern = internerAufruf.getStore();
+          if (typeof intern === "object" && intern.mcpErwarteterStand
+            && intern.mcpErwarteterStand !== zustandsHash(fondsAnApi(stammAuszug(vorher)))) {
+            throw new Fachfehler(409, "mcp_state_changed", "The fund changed after the MCP preview.");
+          }
           if (eingabe.zeichnungskapital !== undefined && !new Decimal(eingabe.zeichnungskapital).eq(vorher.zeichnungskapital)) {
             if ((await abgerufen(tx, id)).greaterThan(eingabe.zeichnungskapital)) {
               throw new Fachfehler(409, "subscribed_capital_below_calls", "The subscribed capital is below the amounts already called.");
             }
             await pruefeNeuesZeichnungskapital(tx, protokoll, vorher, eingabe.zeichnungskapital, aktuellerAkteur(c).globalVerwalter);
           }
-          const [zeile] = await tx.update(fonds).set(eingabe).where(eq(fonds.id, id)).returning(stammFelder);
+          const [zeile] = await tx.update(fonds).set(eingabe).where(eq(fonds.id, id)).returning(stammDetails);
           if (!zeile) throw new Error("Fonds konnte nicht aktualisiert werden.");
           await protokoll("aendern", "fonds", id, stammAuszug(vorher), zeile);
           return zeile;

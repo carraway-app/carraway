@@ -76,9 +76,17 @@ Practice data never goes into the production database and vice versa: do not res
 environment. With `NODE_ENV=production` (set in the image) API and worker always require their own `BETTER_AUTH_SECRET` and an
 explicit `DATABASE_URL`.
 
+### Demo data and system reset in the operator portal (full edition)
+
+For the full edition, set `CARRAWAY_ENVIRONMENT=demo` or `test` in the Compose environment and start the API, worker and migration with that setting. The label is read-only in the portal. In the operator portal, open **Overview**. **Load demo data** replaces the tenant data with fictional records, accounts and PDF files in German or English. **Reset system** empties the tenant so you can invite the first administrator again under **Access**.
+
+Both actions require an operator session and typed confirmation (`LOAD` or `RESET`). They remove tenant data, queued jobs and the contents of the dedicated `speicher` volume. The operator session, settings and stored keys, AI tariffs, AI usage history and operator log are kept. New passwords, second factors and recovery codes are shown once. If a request or background job is already running, retry once it finishes. You can retry the same action if it fails after the database has been cleared.
+
 ## Mail and calendar
 
 Set `SMTP_HOST` and `SMTP_FROM` for the operator channel. Tenant administrators configure their own server and send a test under **Administration → Mail**. Both channels require the installation key `SECRET_KEY` (`openssl rand -base64 32`). [Mail channels and upgrades](../docs/operations/README.md#outgoing-mail-channels)
+
+Set `METRIC_REQUEST_REMINDERS=0` in the Compose environment to disable automatic overdue reminders for the installation. Recurring request plans can be paused in the application.
 
 App registrations at Microsoft and
 Google (`MAILBOX_*`, read-only), IMAP, key rotation and the privacy notes are described in `docs/security/mail-and-calendar.md`; all variables

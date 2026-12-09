@@ -308,7 +308,7 @@ function Tranchen({ instrument: i, schreiben, onWahl }: { instrument: Instrument
       // Bedingung mit ihrem Stand darunter, Betrag mit dem Gezahlten darunter, Aktionen im Zeilenmenü: passt so bei 1280 px.
       schluessel: "bedingung",
       kopf: m.spalten.bedingung,
-      umbruch: true,
+      umbruch: "voll",
       zelle: (x) => (
         <>
           {x.bedingung ?? keinWert}

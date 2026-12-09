@@ -97,7 +97,7 @@ export function KontaktImportSeite() {
     {
       schluessel: "status",
       kopf: k.spalten.status,
-      umbruch: true,
+      umbruch: "voll",
       zelle: (z) => (
         <>
           <Status variante={STATUS[z.status] ?? "entwurf"}>{aufzaehlung(k.status, z.status)}</Status>

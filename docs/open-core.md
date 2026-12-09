@@ -16,7 +16,7 @@ The core never imports from `ee/`. Extensions register through **extension point
 | [Import from source systems](import-from-source-systems.md): pipeline, intermediate model, dry run and acceptance log | Adapters for specific source systems |
 | Dealflow, contacts, records and documents | Excel add-in: personal value keys, manifest, values API and reviewed imports (`/excel`, `/values`, `/value-keys`), Excel tab in settings |
 | Capital and journal, subscriptions, closings and investor commitment changes | LP portal: investor access (`/portal`), investor users (`/investors`) and access management for fund investors (`…/investor-access/access`) |
-| Valuations and metrics, link-based metric requests | ESG and SFDR: questionnaires, PAI indicators, Article 6/8/9 classification and PAI statement report type |
+| [Valuation policies, worksheets, portfolio metrics and link-based requests](bewertungsablauf.md) | ESG and SFDR: questionnaires, PAI indicators, Article 6/8/9 classification and PAI statement report type |
 | Reports with approval, PDF and Excel export | Single sign-on with Microsoft Entra ID or Google |
 | HTTP API with webhooks and live updates, import and full export | AI features: document extraction, contact enrichment from signatures and websites, and future AI features |
 | Two-factor authentication, roles and groups, audit log | MCP server with read tools and one optional write use case for AI clients with a write scope (API key or sign-in), a preview and a person's approval in the application at `/api/v1/mcp`; AI clients connect with an address and a sign-in (OAuth) or with an API key |
@@ -30,6 +30,7 @@ The full build groups its extensions into **modules**. Core and hosting base are
 |---|---|---|---|---|
 | Funds, deals, contacts, records, documents, reports, capital and journal, valuations and metrics, API, audit log | yes | | | |
 | Local text recognition (OCR), mailbox and calendar integration, one-time CRM import | yes | | | |
+| Portfolio Runway, recurring metric requests and reminders, reviewed BWA and trial balance extraction | yes | | | |
 | AI document extraction started on a document (suggestions with quotation, confirmed by a person); off only through the installation's AI setting (`KI_ANBIETER`) | | yes | | |
 | Contact suggestions from public company websites, installation setting for them | | yes | | |
 | MCP server with its tools, sign-in for AI clients by address (OAuth, switchable per installation with `MCP_OAUTH`) | | yes | | |

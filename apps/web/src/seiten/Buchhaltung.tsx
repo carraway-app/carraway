@@ -508,7 +508,7 @@ function Buchungsexport({ fondsId }: { fondsId: string }) {
     { schluessel: "gegen", kopf: d.spalten.gegenkonto, zelle: (z) => z.gegenkonto },
     { schluessel: "sh", kopf: d.spalten.seite, zelle: (z) => z.richtung },
     { schluessel: "beleg", kopf: d.spalten.belegfeld, zelle: (z) => z.belegfeld },
-    { schluessel: "text", kopf: d.spalten.text, umbruch: true, zelle: (z) => z.buchungstext },
+    { schluessel: "text", kopf: d.spalten.text, umbruch: "vorschau", zelle: (z) => z.buchungstext },
   ];
 
   return (

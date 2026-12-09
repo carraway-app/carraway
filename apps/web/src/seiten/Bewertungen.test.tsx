@@ -48,6 +48,17 @@ describe("Bewertungen an der Beteiligung", () => {
     expect((within(eigene).getByRole("button", { name: /Verwerfen/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("zeigt die ausstehende Freigabe eines Ereigniswerts mit dem Stand laut Fondseinstellung", async () => {
+    spieleApi({ [`/api/v1/beteiligungen/${BET_ID}/bewertungen`]: { koerper: { daten: [{
+      ...bewertungZeile("ereignis", "2026-12-31", "225000.00", "entwurf"),
+      ereignisbewertung: true, bewertungsfreigaben: 2, freigaben: [{ von: "p2", am: "2026-12-31T12:00:00Z" }],
+    }] } } });
+    rendereApp(`/investments/${BET_ID}?tab=valuation`);
+    expect(await screen.findByText("Ereignisbewertung wartet auf Freigabe")).toBeTruthy();
+    expect(screen.getByText("1 von 2 Freigaben")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Verwerfen/ })).toBeNull();
+  });
+
   it("gibt einen fremden Entwurf frei und lädt die Liste neu", async () => {
     const api = spieleApi({ "POST /api/v1/bewertungen/w4/freigeben": { koerper: bewertungZeile("w4", "2026-12-31", "2500000.00", "freigegeben") } });
     rendereApp(`/investments/${BET_ID}?tab=valuation`);

@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { chmod, mkdir, readFile, rmdir, stat, unlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readdir, readFile, realpath, rm, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import { Readable } from "node:stream";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /**
  * Ablage freigegebener Berichtsdateien. Die Schnittstelle ist austauschbar (z. B. später ein Objektspeicher); die
@@ -77,6 +77,25 @@ export class DateiSpeicher implements Speicher {
     }
     // Ein leeres Verzeichnis (`dokumente/ab/`) räumt sich auf; ein volles oder fremdes bleibt.
     await rmdir(dirname(ziel)).catch(() => undefined);
+  }
+
+  /** Bereitet das Leeren eines dedizierten Ablageverzeichnisses vor. Der Aufrufer sperrt alle Schreiber. */
+  async bereiteLeerenVor(): Promise<() => Promise<void>> {
+    if (dirname(this.wurzel) === this.wurzel) throw new Error("Das Wurzelverzeichnis ist keine Dateiablage.");
+    let eintraege: string[];
+    try {
+      if (!(await lstat(this.wurzel)).isDirectory()) throw new Error("Die Dateiablage muss ein eigenes Verzeichnis sein.");
+      const relativ = relative(await realpath(this.wurzel), await realpath(process.cwd()));
+      if (!isAbsolute(relativ) && relativ !== ".." && !relativ.startsWith(".." + sep))
+        throw new Error("Die Dateiablage darf das Arbeitsverzeichnis nicht enthalten.");
+      eintraege = await readdir(this.wurzel);
+    } catch (fehler) {
+      if ((fehler as NodeJS.ErrnoException).code !== "ENOENT") throw fehler;
+      eintraege = [];
+    }
+    return async () => {
+      for (const name of eintraege) await rm(join(this.wurzel, name), { recursive: true, force: true });
+    };
   }
 
   async strom(schluessel: string): Promise<ReadableStream<Uint8Array>> {

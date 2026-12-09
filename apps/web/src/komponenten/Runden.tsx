@@ -413,7 +413,7 @@ function RundeDetail({
     {
       schluessel: "investor",
       kopf: f.spalten.investor,
-      umbruch: true,
+      umbruch: "voll",
       zelle: (p) => (
         <span className="app-zusammenhang">
           {p.investor.art === "organisation" ? (

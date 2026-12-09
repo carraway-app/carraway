@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, lte, or, sql } from "drizzle-orm";
+import { asc, inArray, sql } from "drizzle-orm";
 import { kennzahlDefinition, kennzahlWert, type KennzahlDefinition } from "@carraway/db";
 import { Decimal, kpiPeriodenart, kpiZeitraumPasst, type KpiPeriodenart, type KpiTyp } from "@carraway/rechenkern";
 import { Fachfehler } from "../fehler";
@@ -33,19 +33,29 @@ export function kanonischerWert(typ: KpiTyp, roh: string): string {
   return zahl.isZero() ? "0" : zahl.toFixed();
 }
 
-/** Die Katalogversion, die an `datum` gilt (höchste `katalog_version` mit passendem Gültigkeitsraum); wirft 404 `metric_not_found`. */
+export async function ladeKatalogVersionen(tx: Tx, schluessel?: string[]) {
+  const definitionen = new Map<string, KennzahlDefinition[]>();
+  if (schluessel?.length === 0) return definitionen;
+  const zeilen = await tx.select().from(kennzahlDefinition).where(schluessel ? inArray(kennzahlDefinition.schluessel, schluessel) : undefined)
+    .orderBy(asc(kennzahlDefinition.katalogVersion));
+  for (const z of zeilen) {
+    const versionen = definitionen.get(z.schluessel) ?? [];
+    versionen.push(z);
+    definitionen.set(z.schluessel, versionen);
+  }
+  return definitionen;
+}
+
+/** Gültige Definition zum Stichtag; vor dem ersten Gültigkeitstag gilt die erste Version rückwärts. */
+export function katalogVersionAm(versionen: KennzahlDefinition[] | undefined, datum: string) {
+  const erste = versionen?.[0];
+  return erste && erste.gueltigAb > datum ? erste
+    : versionen?.findLast((d) => d.gueltigAb <= datum && (d.gueltigBis === null || d.gueltigBis >= datum));
+}
+
 export async function geltendeDefinition(tx: Tx, schluessel: string, datum: string): Promise<KennzahlDefinition> {
-  const [d] = await tx
-    .select()
-    .from(kennzahlDefinition)
-    .where(and(eq(kennzahlDefinition.schluessel, schluessel), lte(kennzahlDefinition.gueltigAb, datum), or(isNull(kennzahlDefinition.gueltigBis), sql`${kennzahlDefinition.gueltigBis} >= ${datum}`)))
-    .orderBy(desc(kennzahlDefinition.katalogVersion))
-    .limit(1);
-  if (d) return d;
-  // Liegt der Zeitraum vor dem Beginn der ersten Version (der Standardkatalog gilt ab 2026-01-01, ältere Zeiträume wollen auch erfasst werden),
-  // gilt die erste Version rückwärts. Eine außer Kraft gesetzte Kennzahl bleibt für spätere Zeiträume unbekannt.
-  const [erste] = await tx.select().from(kennzahlDefinition).where(eq(kennzahlDefinition.schluessel, schluessel)).orderBy(asc(kennzahlDefinition.katalogVersion)).limit(1);
-  if (erste && erste.gueltigAb > datum) return erste;
+  const definition = katalogVersionAm((await ladeKatalogVersionen(tx, [schluessel])).get(schluessel), datum);
+  if (definition) return definition;
   throw new Fachfehler(404, "metric_not_found", `The metric "${schluessel}" does not exist in the catalog for this period.`, { schluessel });
 }
 
@@ -93,10 +103,31 @@ export async function legeKennzahlEntwurfAn(tx: Tx, protokoll: Protokollant, bet
     WHERE w.beteiligung_id = ${beteiligungId} AND k.schluessel = ${e.schluessel} AND w.periode_beginn = ${e.periodeBeginn}::date AND w.periode_ende = ${e.periodeEnde}::date
       AND w.szenario = ${e.szenario} AND w.quelle IN ('intern', 'import') AND w.status <> 'bestaetigt' AND w.verworfen_am IS NULL`);
   if (offen[0]) throw new Fachfehler(409, "metric_value_pending_exists", "There is already a pending value for this period; please change the existing one.", { wertId: offen[0].id });
-  const [zeile] = await tx
-    .insert(kennzahlWert)
-    .values({ beteiligungId, definitionId: d.id, periodeBeginn: e.periodeBeginn, periodeEnde: e.periodeEnde, szenario: e.szenario, wert, quelle, erfasstVon: protokoll.akteur, status: "entwurf", kommentar: e.kommentar ?? null, geschaetzt: e.geschaetzt ?? false, quellenangabe: e.quellenangabe ?? null })
-    .returning();
-  await protokoll("anlegen", "kennzahl_wert", zeile!.id, null, zeile);
+  const [zeile] = await speichereGepruefteKennzahlEntwuerfe(tx, protokoll, [{
+    beteiligungId, definitionId: d.id, periodeBeginn: e.periodeBeginn, periodeEnde: e.periodeEnde, szenario: e.szenario, wert,
+    quelle, erfasstVon: protokoll.akteur, kommentar: e.kommentar ?? null, geschaetzt: e.geschaetzt ?? false, quellenangabe: e.quellenangabe ?? null,
+  }]);
   return { zeile: zeile!, definition: d };
+}
+
+/** Schreibt bereits geprüfte Eingaben im selben Vorgang wie ihre Protokolleinträge. */
+export async function speichereGepruefteKennzahlEntwuerfe(tx: Tx, protokoll: Protokollant, daten: (typeof kennzahlWert.$inferInsert)[]) {
+  const zeilen = await tx.insert(kennzahlWert).values(daten.map((z) => ({ ...z, status: "entwurf" as const }))).returning();
+  await protokoll.mehrere(zeilen.map((z) => ({ aktion: "anlegen", tabelle: "kennzahl_wert", datensatzId: z.id, nachher: z })));
+  return zeilen;
+}
+
+/** Bestätigt gesperrte Werte mit demselben Bestätigungszeitpunkt. */
+export async function bestaetigeKennzahlWerte(tx: Tx, protokoll: Protokollant, werte: (typeof kennzahlWert.$inferSelect)[], jetzt = new Date()) {
+  if (werte.length === 0) return [];
+  for (const w of werte) {
+    if (w.status === "bestaetigt") throw new Fachfehler(409, "metric_value_confirmed", "The value has already been confirmed.");
+    if (w.verworfenAm !== null) throw new Fachfehler(409, "metric_value_rejected", "The value has been rejected.");
+    if (w.quelle === "unternehmen" && w.status !== "eingereicht") throw new Fachfehler(409, "metric_value_not_submitted", "A value from the metric request can only be confirmed once the company has submitted it.");
+  }
+  const vorher = new Map(werte.map((w) => [w.id, w]));
+  const zeilen = await tx.update(kennzahlWert).set({ status: "bestaetigt", bestaetigtVon: protokoll.akteur, bestaetigtAm: jetzt })
+    .where(inArray(kennzahlWert.id, werte.map((w) => w.id))).returning();
+  await protokoll.mehrere(zeilen.map((w) => ({ aktion: "bestaetigen", tabelle: "kennzahl_wert", datensatzId: w.id, vorher: vorher.get(w.id), nachher: w })));
+  return zeilen;
 }

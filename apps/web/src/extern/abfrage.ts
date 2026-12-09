@@ -25,6 +25,9 @@ export interface ExterneKennzahl {
   quellenangabe?: string | null;
 }
 
+export const bezeichnung = (k: ExterneKennzahl, sprache: ExterneSprache) => (sprache === "de" ? k.bezeichnungDe : k.bezeichnungEn);
+export const einheitAnzeige = (k: ExterneKennzahl) => (k.typ === "ja_nein" || k.typ === "text" ? "" : k.einheit);
+
 export interface ExterneAbfrage {
   unternehmen: string;
   periodeBeginn: string;
@@ -34,13 +37,14 @@ export interface ExterneAbfrage {
   hinweis: string | null;
   /** `esg` = ESG-Fragebogen; ohne Angabe gewöhnliche Kennzahlen. */
   art?: "kennzahlen" | "esg";
-  ablauf: string;
+  ablauf?: string;
   status: "offen" | "eingereicht";
   schreibgeschuetzt: boolean;
   kennzahlen: ExterneKennzahl[];
+  uploadedDocumentCount?: number;
 }
 
-export type ExternerFehler = "link" | "widerrufen" | "abgelaufen" | "zuViele" | "eingereicht" | "pflicht" | "ungueltig" | "allgemein";
+export type ExternerFehler = "link" | "widerrufen" | "abgelaufen" | "zuViele" | "eingereicht" | "pflicht" | "ungueltig" | "allgemein" | "dateiLimit" | "dateiGroesse" | "dateiTyp";
 
 export class ExternerApiFehler extends Error {
   constructor(
@@ -104,16 +108,6 @@ export function parseWert(typ: KennzahlTyp, roh: string, sprache: ExterneSprache
 
 /** Kanonischer Wert der API für das Eingabefeld (Deutsch mit Dezimalkomma). */
 export const wertFuerFeld = (typ: KennzahlTyp, wert: string | null, sprache: ExterneSprache): string => (wert === null ? "" : typ === "betrag" || typ === "zahl" || typ === "prozent" ? (sprache === "de" ? wert.replace(".", ",") : wert) : wert);
-
-const LOCALE: Record<ExterneSprache, string> = { de: "de-DE", en: "en-GB" };
-
-/** Anzeige eines gespeicherten Wertes (nur lesen). */
-export function anzeigeWert(typ: KennzahlTyp, wert: string, sprache: ExterneSprache, ja: string, nein: string): string {
-  if (typ === "ja_nein") return wert === "ja" ? ja : nein;
-  if (typ === "text") return wert;
-  const zahl = new Intl.NumberFormat(LOCALE[sprache], { minimumFractionDigits: typ === "betrag" ? 2 : 0, maximumFractionDigits: typ === "betrag" ? 2 : 4 }).format(wert as unknown as number);
-  return typ === "prozent" ? (sprache === "de" ? `${zahl} %` : `${zahl}%`) : zahl;
-}
 
 export function formatDatum(iso: string, sprache: ExterneSprache): string {
   const [j, m, t] = iso.slice(0, 10).split("-");

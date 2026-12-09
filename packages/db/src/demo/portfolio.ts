@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { Db } from "../index";
+import type { Db, DbTransaktion } from "../index";
 
 /**
  * Das Demo-Portfolio (alles erfunden) entsteht seit dem Portfolio-Modell vollständig im Generator (`modell.ts`, Teil von `erzeugeDemodaten`):
@@ -10,7 +10,7 @@ import type { Db } from "../index";
 
 export type DemoPortfolioErgebnis = { instrumente: number; tranchen: number; zinszahlungen: number };
 
-export async function schreibeDemoPortfolio(db: Db): Promise<DemoPortfolioErgebnis> {
+export async function schreibeDemoPortfolio(db: Db | DbTransaktion): Promise<DemoPortfolioErgebnis> {
   const zahl = async (abfrage: ReturnType<typeof sql>) => Number((await db.execute<{ n: number }>(abfrage)).rows[0]?.n ?? 0);
   return {
     instrumente: await zahl(sql`SELECT count(*)::int AS n FROM instrument`),

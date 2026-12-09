@@ -32,7 +32,7 @@ export function Bewertungsverlauf({ reihe }: { reihe: Bewertung[] }) {
     { schluessel: "stichtag", kopf: v.spalten.stichtag, zelle: (w) => formatDatum(w.stichtag, sprache) },
     { schluessel: "wert", kopf: v.spalten.wert, zahl: true, zelle: (w) => formatBetrag(w.wert, sprache) },
     { schluessel: "methode", kopf: v.spalten.methode, zelle: (w) => aufzaehlung(t.bewertungMethode, w.methode) },
-    { schluessel: "begruendung", kopf: v.spalten.begruendung, umbruch: true, zelle: (w) => (w.begruendung ? <Markdown text={w.begruendung} /> : t.gemeinsam.keinWert) },
+    { schluessel: "begruendung", kopf: v.spalten.begruendung, umbruch: "vorschau", zelle: (w) => (w.begruendung ? <Markdown text={w.begruendung} /> : t.gemeinsam.keinWert) },
   ];
 
   return (

@@ -14,6 +14,11 @@ function zusatzText(t: Texte, sprache: Sprache, api: ApiFehler | null): string |
   };
   const z = api.zusatz;
   switch (api.code) {
+    case "valuation_round_memo_required":
+    case "valuation_round_justification_required": {
+      const name = text(z.investmentName);
+      return name ? t.bewertungen.pruefung.betroffenePosition(name) : null;
+    }
     case "commitment_exceeds_resolution": {
       const b = betrag(z.beschlussBetrag);
       return b ? t.fehlerZusatz.beschlussBetrag(b) : null;

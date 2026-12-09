@@ -57,7 +57,7 @@ export function TransaktionenKarte({
     {
       schluessel: "instrument",
       kopf: f.spalten.instrument,
-      umbruch: true,
+      umbruch: "voll",
       zelle: (z) =>
         durchgestrichen(
           z,

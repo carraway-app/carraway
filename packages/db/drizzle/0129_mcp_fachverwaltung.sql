@@ -1,0 +1,2 @@
+ALTER TABLE "mcp_oauth_code" ADD COLUMN "fachverwaltung" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "mcp_oauth_verbindung" ADD COLUMN "fachverwaltung" boolean DEFAULT false NOT NULL;

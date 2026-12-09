@@ -1,14 +1,14 @@
 import { Bereichskopf } from "../komponenten/Bereichskopf";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { Formulargruppe, Kontrollfeld, Auswahl, BellIcon, Button, ChartLineUpIcon, Feld, formatDatum, Hinweis, ListChecksIcon, Status, Tabelle, Tabs, Textbereich, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
 import { useTabs } from "../lib/tabs";
+import { api, auspacken } from "../api/client";
 import { heuteIso } from "../api/datum";
 import {
   kennzahlAbfrage,
   kennzahlAbfragen,
-  kennzahlAuswahl,
   kennzahlKatalog,
   kennzahlUebersicht,
   useAbfrageAnlegen,
@@ -53,7 +53,7 @@ export function KennzahlenabfragenSeite() {
   const z = zeitraum(art, gueltig ? jahrZahl : q.jahr, Number(nummer));
   const { data: uebersicht, error, isPending } = useQuery({ ...kennzahlUebersicht(fondsId, z.kurz), enabled: gueltig });
   const { data: abfragen } = useQuery(kennzahlAbfragen(fondsId));
-  const { data: auswahl } = useQuery(kennzahlAuswahl(fondsId));
+  const [planen, setPlanen] = useState<Zeile | null>(null);
   const [anlegen, setAnlegen] = useState<Zeile | null>(null);
   const [link, setLink] = useState<{ link: AbfrageLink; name: string } | null>(null);
   const [pruefen, setPruefen] = useState<Zeile | null>(null);
@@ -62,6 +62,7 @@ export function KennzahlenabfragenSeite() {
   const neuerLink = useNeuerLink();
   const widerrufen = useAbfrageWiderrufen();
   const schreiben = darf("bearbeiter", fondsId, "kennzahlen");
+  const verwalten = darf("verwalter", fondsId, "kennzahlen");
 
   const erinnerungen = (abfragen ?? []).filter((a) => a.erinnerung !== null);
   const spalten: TabelleSpalte<Zeile>[] = [
@@ -108,6 +109,9 @@ export function KennzahlenabfragenSeite() {
               const a = u.abfrage;
               return (
                 <span className="app-zusammenhang">
+                  {verwalten ? <Button variante="ruhig" onClick={() => setPlanen(u)}>
+                    {sprache === "de" ? "Abfrage planen" : "Schedule request"}
+                  </Button> : null}
                   {!a || a.status === "widerrufen" ? (
                     <Button variante="sekundaer" aria-label={f.anlegenFuer(u.organisation)} onClick={() => setAnlegen(u)} disabled={uebersicht?.kennzahlen.length === 0}>
                       {f.anlegen}
@@ -212,7 +216,8 @@ export function KennzahlenabfragenSeite() {
         ]}
       />
 
-      {anlegen ? <AbfrageDialog zeile={anlegen} zeitraumKurz={z} art={art} voreinstellung={(auswahl ?? []).map((x) => x.schluessel)} onFertig={(l) => { setLink({ link: l, name: anlegen.organisation }); setAnlegen(null); }} onSchliessen={() => setAnlegen(null)} /> : null}
+      {planen ? <AbfragePlanDialog zeile={planen} schliessen={() => setPlanen(null)} /> : null}
+      {anlegen ? <AbfrageDialog zeile={anlegen} zeitraumKurz={z} art={art} voreinstellung={anlegen.angeforderteSchluessel} onFertig={(l) => { setLink({ link: l, name: anlegen.organisation }); setAnlegen(null); }} onSchliessen={() => setAnlegen(null)} /> : null}
       {perMail ? (
         <PerMailDialog
           name={perMail.zeile.organisation}
@@ -231,6 +236,62 @@ export function KennzahlenabfragenSeite() {
   );
 }
 
+const planEndpunkt = api.api.v1.investments[":id"].metrics["request-schedule"];
+const ladeAbfragePlan = (id: string) => auspacken(planEndpunkt.$get({ param: { id } }));
+type Plan = NonNullable<Awaited<ReturnType<typeof ladeAbfragePlan>>["schedule"]>;
+
+function AbfragePlanDialog({ zeile, schliessen }: { zeile: Zeile; schliessen: () => void }) {
+  const de = useSprache() === "de";
+  const param = { id: zeile.beteiligungId };
+  const queryKey = ["metric-request-schedule", param.id];
+  const plan = useQuery({ queryKey, queryFn: () => ladeAbfragePlan(param.id) });
+  const titel = de ? "Wiederkehrende Kennzahlen-Abfrage" : "Recurring metric request";
+  return (
+    <Seitenpanel titel={titel} onSchliessen={schliessen}>
+      <p>{zeile.organisation}</p>
+      <FehlerHinweis fehler={plan.error} />
+      {plan.isSuccess ? <AbfragePlanFormular zeile={zeile} plan={plan.data.schedule} queryKey={queryKey} schliessen={schliessen} /> : null}
+    </Seitenpanel>
+  );
+}
+
+function AbfragePlanFormular({ zeile, plan, queryKey, schliessen }: { zeile: Zeile; plan: Plan | null; queryKey: string[]; schliessen: () => void }) {
+  const sprache = useSprache();
+  const de = sprache === "de";
+  const client = useQueryClient();
+  const [period, setPeriod] = useState<Plan["period"]>(plan?.period ?? "quarterly");
+  const [recipientId, setRecipientId] = useState(plan?.recipientValid ? plan.recipientId ?? "" : "");
+  const [dueDays, setDueDays] = useState(String(plan?.dueDays ?? 14));
+  const [language, setLanguage] = useState<Plan["language"]>(plan?.language ?? sprache);
+  const [active, setActive] = useState(plan?.active ?? true);
+  const speichern = useMutation({
+    mutationFn: () => auspacken(planEndpunkt.$put({
+      param: { id: zeile.beteiligungId }, json: { period, recipientId: recipientId || null, dueDays: Number(dueDays), language, active },
+    })),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey });
+      schliessen();
+    },
+  });
+  return (
+    <form className="app-formular" onSubmit={(e) => { e.preventDefault(); speichern.mutate(); }}>
+      <FehlerHinweis fehler={speichern.error} />
+      {plan?.active && !plan.recipientValid ? <Hinweis>{de ? "Der Plan braucht eine neue Kontaktperson mit gültiger E-Mail-Adresse." : "Select a new contact with a valid email address for this schedule."}</Hinweis> : null}
+      <Kontrollfeld label={de ? "Wiederkehrende Abfrage aktiv" : "Recurring request active"} checked={active} onChange={(e) => setActive(e.target.checked)} />
+      <Auswahl label={de ? "Intervall" : "Interval"} value={period} onChange={(e) => setPeriod(e.target.value === "monthly" ? "monthly" : "quarterly")}>
+        <option value="monthly">{de ? "Monatlich" : "Monthly"}</option>
+        <option value="quarterly">{de ? "Quartalsweise" : "Quarterly"}</option>
+      </Auswahl>
+      <Feld label={de ? "Fällig in Tagen nach Periodenende" : "Due days after period end"} type="number" min={1} max={28} required value={dueDays} onChange={(e) => setDueDays(e.target.value)} />
+      <Auswahl label={de ? "Sprache" : "Language"} value={language} onChange={(e) => setLanguage(e.target.value === "en" ? "en" : "de")}>
+        <option value="de">Deutsch</option><option value="en">English</option>
+      </Auswahl>
+      {active ? <EmpfaengerAuswahl organisationId={zeile.organisationId} wert={recipientId} onChange={setRecipientId} pflicht /> : null}
+      <Button type="submit" disabled={(active && !recipientId) || speichern.isPending}>{de ? "Speichern" : "Save"}</Button>
+    </form>
+  );
+}
+
 function AbfrageDialog({ zeile, zeitraumKurz, art, voreinstellung, onFertig, onSchliessen }: { zeile: Zeile; zeitraumKurz: { beginn: string; ende: string }; art: Periodenart; voreinstellung: string[]; onFertig: (link: AbfrageLink) => void; onSchliessen: () => void }) {
   const t = useT();
   const sprache = useSprache();
@@ -244,14 +305,13 @@ function AbfrageDialog({ zeile, zeitraumKurz, art, voreinstellung, onFertig, onS
   const [hinweis, setHinweis] = useState("");
   const [tage, setTage] = useState("30");
   const [empfaenger, setEmpfaenger] = useState("");
-  const { data: katalog } = useQuery(kennzahlKatalog());
-  // Nur Kennzahlen, die zum Zeitraum passen (eine Jahreskennzahl wird nicht für ein Quartal erfragt); vorbelegt ist die Auswahl des Fonds.
+  const { data: katalog } = useQuery(kennzahlKatalog(false, zeitraumKurz.ende));
+  // Nur Kennzahlen, die zum Zeitraum passen (eine Jahreskennzahl wird nicht für ein Quartal erfragt); vorbelegt ist der Satz des Unternehmens.
   const passend = (katalog ?? []).filter((k) => passtZeitraum(art, k.periodizitaet));
-  const [abgewaehlt, setAbgewaehlt] = useState<string[]>([]);
-  const gewaehlt = (voreinstellung.length ? passend.filter((k) => voreinstellung.includes(k.schluessel)) : []).map((k) => k.schluessel).filter((s) => !abgewaehlt.includes(s));
-  const [zusaetzlich, setZusaetzlich] = useState<string[]>([]);
-  const alleGewaehlt = [...gewaehlt, ...zusaetzlich.filter((s) => !gewaehlt.includes(s))];
-  const umschalten = (s: string) => (alleGewaehlt.includes(s) ? (zusaetzlich.includes(s) ? setZusaetzlich((a) => a.filter((x) => x !== s)) : setAbgewaehlt((a) => [...a, s])) : (setAbgewaehlt((a) => a.filter((x) => x !== s)), setZusaetzlich((a) => [...a, s])));
+  const [aenderungen, setAenderungen] = useState<Record<string, boolean>>({});
+  const alleGewaehlt = passend.filter((k) => aenderungen[k.schluessel] ?? voreinstellung.includes(k.schluessel)).map((k) => k.schluessel);
+  const umschalten = (s: string) => setAenderungen((alt) => ({ ...alt, [s]: !alleGewaehlt.includes(s) }));
+
   return (
     <Seitenpanel titel={d.titel} onSchliessen={onSchliessen}>
       <h2 className="cw-t-untertitel">{t.kennzahlen.fonds.anlegenFuer(zeile.organisation)}</h2>
@@ -285,7 +345,7 @@ function AbfrageDialog({ zeile, zeitraumKurz, art, voreinstellung, onFertig, onS
         <p className="app-leer-text">{d.kennzahlenHilfe}</p>
         <EmpfaengerAuswahl organisationId={zeile.organisationId} wert={empfaenger} onChange={setEmpfaenger} />
         {anlegen.error ? <FehlerHinweis fehler={anlegen.error} /> : null}
-        <Button type="submit" disabled={anlegen.isPending}>
+        <Button type="submit" disabled={anlegen.isPending || alleGewaehlt.length === 0}>
           {d.anlegen}
         </Button>
       </form>
@@ -339,10 +399,10 @@ export function PruefDialog({ name, abfrageId, schreiben, onSchliessen }: { name
     ...(data?.abfrage.art === "esg"
       ? [
           { schluessel: "geschaetzt", kopf: p.geschaetzt, zelle: (x: NonNullable<typeof data>["kennzahlen"][number]) => (x.wert && x.wert.verworfenAm === null && x.wert.geschaetzt ? p.geschaetztWert : t.gemeinsam.keinWert) } satisfies TabelleSpalte<NonNullable<typeof data>["kennzahlen"][number]>,
-          { schluessel: "quelle", kopf: p.quelle, umbruch: true, zelle: (x: NonNullable<typeof data>["kennzahlen"][number]) => (x.wert && x.wert.verworfenAm === null ? (x.wert.quellenangabe ?? t.gemeinsam.keinWert) : t.gemeinsam.keinWert) } satisfies TabelleSpalte<NonNullable<typeof data>["kennzahlen"][number]>,
+          { schluessel: "quelle", kopf: p.quelle, umbruch: "vorschau", zelle: (x: NonNullable<typeof data>["kennzahlen"][number]) => (x.wert && x.wert.verworfenAm === null ? (x.wert.quellenangabe ?? t.gemeinsam.keinWert) : t.gemeinsam.keinWert) } satisfies TabelleSpalte<NonNullable<typeof data>["kennzahlen"][number]>,
         ]
       : []),
-    { schluessel: "anmerkung", kopf: p.anmerkung, umbruch: true, zelle: (x) => x.wert?.kommentar ?? t.gemeinsam.keinWert },
+    { schluessel: "anmerkung", kopf: p.anmerkung, umbruch: "vorschau", zelle: (x) => x.wert?.kommentar ?? t.gemeinsam.keinWert },
     { schluessel: "stand", kopf: p.stand, zelle: (x) => (x.wert && x.wert.verworfenAm === null ? aufzaehlung(k.status, x.wert.status) : t.gemeinsam.keinWert) },
     ...(schreiben
       ? [

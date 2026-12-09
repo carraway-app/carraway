@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
-import { beteiligung, bewertung, bewertungsrunde, finanzierungsrunde, organisation, rundenposition } from "@carraway/db";
+import { beteiligung, bewertung, bewertungsrunde, finanzierungsrunde, fonds, organisation, rundenposition } from "@carraway/db";
 import { Decimal } from "@carraway/rechenkern";
 import { Fachfehler } from "../fehler";
 import type { Protokollant } from "../schreiben";
@@ -32,7 +32,8 @@ export async function legeRundeAn(tx: Tx, protokoll: Protokollant, fondsId: stri
     .where(and(eq(bewertungsrunde.fondsId, fondsId), eq(bewertungsrunde.stichtag, stichtag), eq(bewertungsrunde.status, "entwurf")));
   if (offen) throw new Fachfehler(409, "valuation_round_open", "There is already an open valuation round for this as-of date.", { bewertungsrundeId: offen.id });
 
-  const [runde] = await tx.insert(bewertungsrunde).values({ fondsId, stichtag, vorschlag, erstelltVon: protokoll.akteur }).returning();
+  const [f] = await tx.select({ pruefung: fonds.bewertungspruefung }).from(fonds).where(eq(fonds.id, fondsId));
+  const [runde] = await tx.insert(bewertungsrunde).values({ fondsId, stichtag, vorschlag, pruefpflicht: f?.pruefung?.aktiv === true, erstelltVon: protokoll.akteur }).returning();
   if (!runde) throw new Error("Bewertungsrunde nicht angelegt");
   await protokoll("anlegen", "bewertungsrunde", runde.id, null, runde);
 
@@ -159,14 +160,20 @@ export async function gibRundeFrei(tx: Tx, protokoll: Protokollant, id: string) 
     .from(bewertung)
     .where(and(eq(bewertung.bewertungsrundeId, id), eq(bewertung.status, "entwurf")))
     .orderBy(asc(bewertung.beteiligungId));
-  for (const o of offene) await gibBewertungFrei(tx, protokoll, o.id);
+  let freigegeben = 0;
+  for (const o of offene) {
+    const stand = await gibBewertungFrei(tx, protokoll, o.id, true);
+    if (stand.status === "freigegeben") freigegeben++;
+  }
+  const ausstehend = offene.length - freigegeben;
+  if (ausstehend) return { runde: vorher, freigegeben, ausstehend };
   const [nachher] = await tx
     .update(bewertungsrunde)
     .set({ status: "freigegeben", freigegebenVon: protokoll.akteur, freigegebenAm: new Date() })
     .where(eq(bewertungsrunde.id, id))
     .returning();
   await protokoll("freigeben", "bewertungsrunde", id, vorher, nachher);
-  return { runde: nachher!, freigegeben: offene.length };
+  return { runde: nachher!, freigegeben, ausstehend };
 }
 
 export async function verwirfRunde(tx: Tx, protokoll: Protokollant, id: string) {

@@ -61,7 +61,7 @@ export function WiedervorlagenSeite() {
         </>
       ),
     },
-    { schluessel: "titel", kopf: w.spalten.titel, umbruch: true, zelle: (z) => z.titel },
+    { schluessel: "titel", kopf: w.spalten.titel, umbruch: "vorschau", zelle: (z) => z.titel },
     { schluessel: "bezug", kopf: w.spalten.bezug, zelle: (z) => <Bezug z={z} /> },
     { schluessel: "zustaendig", kopf: w.spalten.zustaendig, zelle: (z) => name(z.zustaendigId) ?? t.gemeinsam.keinWert },
     {

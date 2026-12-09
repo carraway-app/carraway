@@ -5,8 +5,9 @@ import { aufCent, Decimal, wandlung as rechneWandlung, type Wandlungsergebnis } 
 import { Fachfehler } from "../fehler";
 import type { Protokollant } from "../schreiben";
 import type { Tx } from "../zeitlimit";
-import { letzteBewertung, setzeBewertung } from "./bewertung";
+import { letzteEreignisgrundlage, setzeBewertung } from "./bewertung";
 import { instrumenteVon, legeInstrumentAn, setzeInstrumentStatus, WANDELBARE_ARTEN, type InstrumentZeile } from "./instrumente";
+import { ladeBuchwertabgangJeInstrument } from "./verkaeufe";
 import { pruefeStichtag } from "./stichtag";
 import { ordneRundeZu } from "./vorgang-runde";
 import { gebuchtePerioden, ladeZinskontexte, tagVor, versionAm, zinsverzichteZum } from "./zinsen";
@@ -332,8 +333,10 @@ export async function fuehreWandlungAus(tx: Tx, protokoll: Protokollant, b: Bete
 
   // Quelle: das Wandeldarlehen (gesperrt); Ziel: ein neues Eigenkapital-Instrument derselben Beteiligung
   const quelle = p.quelle;
-  const quellVorgaenge = vorgaengeDesInstruments(await ladeVorgaenge(tx, b.id), quelle.id);
-  const darlehenBuchwert = buchwertVon(berechneZustand(quellVorgaenge)).wert;
+  const vorgaenge = await ladeVorgaenge(tx, b.id);
+  const quellVorgaenge = vorgaengeDesInstruments(vorgaenge, quelle.id).filter((g) => g.valuta <= eingabe.cutoff);
+  const abgaenge = await ladeBuchwertabgangJeInstrument(tx, b.id, { stichtag: eingabe.cutoff }, vorgaenge);
+  const darlehenBuchwert = buchwertVon(berechneZustand(quellVorgaenge, abgaenge.get(quelle.id))).wert;
   const ziel = await legeInstrumentAn(tx, protokoll, b.id, { art: "offene_beteiligung", bezeichnung: `${rundenname}-Anteile`.trim(), rundeId, anteilsklasseId: p.anteilsklasseId });
   const quellInstrumentId = quelle.id;
   const zielInstrumentId = ziel.id;
@@ -369,7 +372,7 @@ export async function fuehreWandlungAus(tx: Tx, protokoll: Protokollant, b: Bete
 
   // Bewertung (je Beteiligung, eine am Cut-off): Der Wert des erloschenen Darlehens (Buchwert vor der Wandlung) fällt weg, der umgewandelte Betrag
   // kommt zu Anschaffungskosten dazu; was die Beteiligung sonst schon bewertet hatte (andere Instrumente), bleibt erhalten.
-  const vorherBewertung = await letzteBewertung(tx, b.id, eingabe.cutoff);
+  const vorherBewertung = await letzteEreignisgrundlage(tx, b.id, eingabe.cutoff);
   const bleibt = Decimal.max(new Decimal(vorherBewertung?.wert ?? 0).minus(darlehenBuchwert), 0);
   await setzeBewertung(tx, protokoll, b, eingabe.cutoff, bleibt.plus(gebucht.umgewandelt).toFixed(2), "anschaffungskosten", "Darlehen durch Wandlung erloschen, Zugang aus Wandlung zu Anschaffungskosten");
 

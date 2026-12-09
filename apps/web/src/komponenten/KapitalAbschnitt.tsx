@@ -78,7 +78,7 @@ export function KapitalAbschnitt({ beteiligungId, organisationId, fondsId, stich
     {
       schluessel: "inhaber",
       kopf: k.spalten.inhaber,
-      umbruch: true,
+      umbruch: "voll",
       zelle: (z) => (
         <span className="app-zusammenhang">
           {z.halter.art === "organisation" && z.halter.id ? (
@@ -99,7 +99,7 @@ export function KapitalAbschnitt({ beteiligungId, organisationId, fondsId, stich
     {
       schluessel: "klasse",
       kopf: k.spalten.klasse,
-      umbruch: true,
+      umbruch: "voll",
       zelle: (z) =>
         !z.ausgegeben ? (
           gruppeOhneKlasse(z.halter.art)

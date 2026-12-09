@@ -1,0 +1,183 @@
+{
+  "schema": 1,
+  "hinweis": {
+    "de": "Erfundene Beispielmeldung zur technischen Prüfung.",
+    "en": "Synthetic example for technical verification."
+  },
+  "abschnitte": [
+    {
+      "id": "portfolio",
+      "typ": "tabelle",
+      "titel": {
+        "de": "Portfoliobewertung",
+        "en": "Portfolio valuations"
+      },
+      "je": "beteiligung",
+      "spalten": [
+        {
+          "id": "unternehmen",
+          "bezeichnung": {
+            "de": "Unternehmen",
+            "en": "Company"
+          },
+          "format": "text",
+          "quelle": {
+            "art": "stammdaten",
+            "feld": "organisation.name"
+          }
+        },
+        {
+          "id": "wert",
+          "bezeichnung": {
+            "de": "Bewertungswert",
+            "en": "Valuation"
+          },
+          "format": "betrag",
+          "quelle": {
+            "art": "bestand",
+            "groesse": "bewertung"
+          }
+        },
+        {
+          "id": "stichtag",
+          "bezeichnung": {
+            "de": "Stichtag",
+            "en": "Valuation date"
+          },
+          "format": "datum",
+          "quelle": {
+            "art": "bewertungsdetail",
+            "feld": "bewertungsstichtag"
+          }
+        },
+        {
+          "id": "methode",
+          "bezeichnung": {
+            "de": "Methode",
+            "en": "Method"
+          },
+          "format": "text",
+          "quelle": {
+            "art": "bewertungsdetail",
+            "feld": "bewertungsmethode"
+          }
+        },
+        {
+          "id": "referenzwert",
+          "bezeichnung": {
+            "de": "Referenzwert",
+            "en": "Reference value"
+          },
+          "format": "betrag",
+          "quelle": {
+            "art": "bewertungsdetail",
+            "feld": "referenzwert"
+          }
+        },
+        {
+          "id": "abschlag",
+          "bezeichnung": {
+            "de": "Abschlag",
+            "en": "Discount"
+          },
+          "format": "prozent",
+          "quelle": {
+            "art": "bewertungsdetail",
+            "feld": "abschlag"
+          }
+        },
+        {
+          "id": "begruendung",
+          "bezeichnung": {
+            "de": "Begründung",
+            "en": "Justification"
+          },
+          "format": "text",
+          "quelle": {
+            "art": "bewertungsdetail",
+            "feld": "bewertungsbegruendung"
+          }
+        },
+        {
+          "id": "liquiditaet",
+          "bezeichnung": {
+            "de": "Kontostand",
+            "en": "Cash balance"
+          },
+          "format": "betrag",
+          "quelle": {
+            "art": "kennzahl",
+            "schluessel": "liquiditaet",
+            "zeitraum": "periode"
+          }
+        },
+        {
+          "id": "mittelabfluss_monat",
+          "bezeichnung": {
+            "de": "Netto-Mittelabfluss",
+            "en": "Net cash burn"
+          },
+          "format": "betrag",
+          "quelle": {
+            "art": "kennzahl",
+            "schluessel": "mittelabfluss_monat",
+            "zeitraum": "periode"
+          }
+        },
+        {
+          "id": "umsatz",
+          "bezeichnung": {
+            "de": "Umsatz",
+            "en": "Revenue"
+          },
+          "format": "betrag",
+          "quelle": {
+            "art": "kennzahl",
+            "schluessel": "umsatz",
+            "zeitraum": "periode"
+          }
+        },
+        {
+          "id": "mrr",
+          "bezeichnung": {
+            "de": "Monatlich wiederkehrender Umsatz",
+            "en": "Monthly recurring revenue"
+          },
+          "format": "betrag",
+          "quelle": {
+            "art": "kennzahl",
+            "schluessel": "mrr",
+            "zeitraum": "periode"
+          }
+        },
+        {
+          "id": "mitarbeitende_vzae",
+          "bezeichnung": {
+            "de": "Mitarbeitende (VZÄ)",
+            "en": "Employees (FTE)"
+          },
+          "format": "zahl",
+          "quelle": {
+            "art": "kennzahl",
+            "schluessel": "mitarbeitende_vzae",
+            "zeitraum": "periode"
+          }
+        },
+        {
+          "id": "geschaeftsentwicklung",
+          "bezeichnung": {
+            "de": "Geschäftsentwicklung",
+            "en": "Business update"
+          },
+          "format": "text",
+          "quelle": {
+            "art": "kennzahl",
+            "schluessel": "geschaeftsentwicklung",
+            "zeitraum": "periode"
+          }
+        }
+      ]
+    }
+  ],
+  "regeln": []
+}

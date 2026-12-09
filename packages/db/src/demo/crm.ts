@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
-import type { Db, schema } from "../index";
+import type { Db, DbTransaktion, schema } from "../index";
 import * as s from "../schema";
 import type { Demodaten } from "./erzeuge";
 import { slug } from "./namen";
@@ -242,7 +242,7 @@ export function demoAnsichten(sprache: DemoSprache = "de") {
  * Teil des CRM, der Benutzer braucht und deshalb erst nach den Demo-Zugängen entsteht: gemeinsame Ansichten (Besitzer ist die verwaltende Person),
  * die Betreuung der Unternehmen und die Zuständigkeit der Aufgaben, reihum auf die genannten Personen verteilt.
  */
-export async function schreibeDemoCrmNachZugaengen(db: Db, optionen: { besitzerId: string; betreuerIds: string[]; sprache?: DemoSprache }): Promise<{ ansichten: number }> {
+export async function schreibeDemoCrmNachZugaengen(db: Db | DbTransaktion, optionen: { besitzerId: string; betreuerIds: string[]; sprache?: DemoSprache }): Promise<{ ansichten: number }> {
   const { besitzerId, betreuerIds, sprache = "de" } = optionen;
   const ansichten = demoAnsichten(sprache);
   await db.transaction(async (tx) => {

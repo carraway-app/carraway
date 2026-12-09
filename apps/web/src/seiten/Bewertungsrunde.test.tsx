@@ -25,6 +25,20 @@ describe("Bewertungsrunde", () => {
     expect(within(screen.getByRole("region", { name: "Frühere Runden" })).getByText("Freigegeben")).toBeTruthy();
   });
 
+  it("zeigt fehlenden NAV und nennt bei einem fehlenden Kurz-Memo die betroffene Beteiligung", async () => {
+    spieleApi({
+      [`/api/v1/bewertungsrunden/${RUNDE_ID}`]: { koerper: { ...rundeDetailDaten, pruefung: {
+        jahresende: true, pruefpflicht: true, navFehlt: true, navNichtPositiv: false,
+        waehrung: "EUR", positionen: [], pruefschwellen: { begruendungMonate: 12, grossMonate: 24, grossProzent: 15 },
+      } } },
+      [`POST /api/v1/bewertungsrunden/${RUNDE_ID}/freigeben`]: fehler(400, "valuation_round_memo_required", { investmentName: "Beteiligung Eins" }),
+    });
+    rendereApp(URL_RUNDE);
+    expect(await screen.findByText(/Nicht prüfbar, NAV fehlt/)).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Alle Entwürfe freigeben" }));
+    expect(await screen.findByText(/Betroffene Beteiligung ist Beteiligung Eins/)).toBeTruthy();
+  });
+
   it("legt eine Runde mit dem gewählten Vorschlag an und zeigt die übersprungenen Beteiligungen mit Grund", async () => {
     const neueRunde = { ...rundenListeDaten.daten[0]!, id: "ru9" };
     let angelegt = false;

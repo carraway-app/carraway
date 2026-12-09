@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, or } from "drizzle-orm";
 import { anteilsuebertragung, forderung, kaufpreisanpassung, optionsscheinAusuebung, verkauf, vorgang, wandlung } from "@carraway/db";
-import { Decimal, verteileBuchwertabgang } from "@carraway/rechenkern";
+import { anteiligerBerichtigungsabgang, Decimal, verteileBuchwertabgang } from "@carraway/rechenkern";
 import type { Tx } from "../zeitlimit";
 import { berechneZustand, buchwertVon, ladeVorgaenge, vorgaengeDesInstruments, type VorgangDaten } from "./zustand";
 
@@ -71,6 +71,25 @@ export async function ladeBuchwertabgangJeInstrument(
     else for (const [id, betrag] of await anteileVon(v)) plus(aus, id, betrag);
   }
   return aus;
+}
+
+/** Historische Verkäufe ohne gebuchten Abgang der Wertberichtigung. Der Buchwertabgang der Verkäufe ist bereits netto. */
+export async function fehlendeBerichtigungsabgaenge(tx: Tx, beteiligungId: string, vorgaenge: readonly VorgangDaten[], stichtag?: string) {
+  const verkaeufe = await tx.select().from(verkauf).where(and(eq(verkauf.beteiligungId, beteiligungId), isNull(verkauf.storniertAm),
+    stichtag ? lte(verkauf.datum, stichtag) : undefined)).orderBy(asc(verkauf.erfasstAm), asc(verkauf.datum), asc(verkauf.id));
+  const abgaenge = new Map<string, Decimal>();
+  for (const v of verkaeufe) {
+    const bis = vorgaenge.filter((g) => g.valuta <= v.datum && g.erfasstAm <= v.erfasstAm && g.instrumentId);
+    const ids = v.instrumentId ? [v.instrumentId] : [...new Set(bis.map((g) => g.instrumentId!))];
+    for (const id of ids) {
+      // Beim Darlehen hängt der Berichtigungsabgang vom tatsächlichen Nominalabgang ab.
+      if (vorgaenge.some((g) => g.instrumentId === id && g.darlehensverkaufId === v.id && (g.art === "impairment_disposal" || g.art === "principal_disposal"))) continue;
+      const bisher = abgaenge.get(id) ?? new Decimal(0);
+      const stand = berechneZustand(vorgaengeDesInstruments(bis, id));
+      abgaenge.set(id, bisher.plus(anteiligerBerichtigungsabgang(stand.wertberichtigungen.minus(bisher), v.anteilVerkauft)));
+    }
+  }
+  return abgaenge;
 }
 
 /** Verkäufe (mit Anpassungen), Forderungen und Wandlung einer Beteiligung für die Lesesicht. */

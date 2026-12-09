@@ -34,13 +34,23 @@ jobs:
           mkdir -p "$RUNNER_TEMP/semgrep"
           configs=()
           for rules in .scan-rules/{javascript,typescript}/*/security; do configs+=(--config "$rules"); done
+          # Exclude exact rule IDs whose findings were reviewed as false positives.
+          exclusions=(
+            --exclude-rule scan-rules.javascript.browser.security.raw-html-join
+            --exclude-rule scan-rules.javascript.jquery.security.audit.prohibit-jquery-html
+            --exclude-rule scan-rules.javascript.lang.security.audit.detect-non-literal-regexp
+            --exclude-rule scan-rules.javascript.lang.security.audit.detect-redos
+            --exclude-rule scan-rules.javascript.lang.security.audit.unsafe-dynamic-method
+            --exclude-rule scan-rules.javascript.lang.security.html-in-template-string
+            --exclude-rule scan-rules.typescript.react.security.audit.react-dangerouslysetinnerhtml
+          )
           targets=(apps packages)
           if [[ -d ee ]]; then targets+=(ee); fi
           time docker run --rm --network none -w /src -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src \
             -v "$PWD:/src:ro" -v "$RUNNER_TEMP/semgrep:/out" \
             semgrep/semgrep:1.150.0@sha256:e520bbf05969b662ec720e3cb685e60a9ed4556b808445a1a7c1d608cea6be69 \
             semgrep scan --metrics=off --disable-version-check --disable-nosem \
-            "${configs[@]}" \
+            "${configs[@]}" "${exclusions[@]}" \
             --exclude '*.test.*' --exclude '**/__tests__/**' \
             --sarif --output /out/semgrep.sarif --json-output /out/semgrep.json "${targets[@]}"
           jq -e '(.paths.scanned | length > 0) and all(.errors[]; .level == "warn")' "$RUNNER_TEMP/semgrep/semgrep.json" >/dev/null

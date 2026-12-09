@@ -284,17 +284,49 @@ describe("Excel", () => {
 
   it("Fondsbericht als Arbeitsmappe: Kennzahlen, Portfolio, Herkunft", async () => {
     const wb = await lade(await erzeugeFondsberichtExcel(fonds, "de"));
+    expect(wb.title).toBe("Fondsbericht Beispielfonds Test 31.12.2025");
     expect(wb.worksheets.map((w) => w.name)).toEqual(["Kennzahlen", "Portfolio", "Herkunft"]);
+    for (const [blatt, name, tableRef] of [
+      [wb.worksheets[0]!, "Fondsbericht_Kennzahlen", "A1:B9"],
+      [wb.worksheets[1]!, "Fondsbericht_Portfolio", "A1:M4"],
+      [wb.worksheets[2]!, "Fondsbericht_Herkunft", "A1:D9"],
+    ] as const) {
+      expect(blatt.model).toMatchObject({ tables: [{ name, tableRef, headerRow: true }], merges: [] });
+    }
     expect(wb.getWorksheet("Portfolio")!.rowCount).toBe(4);
     const kennzahlen = wb.getWorksheet("Kennzahlen")!;
     expect(kennzahlen.getCell("A2").value).toBe("NAV");
     expect(kennzahlen.getCell("B2").value).toBe(5200000);
     expect(kennzahlen.getCell("B6").numFmt).toBe("0.0%");
+    expect(kennzahlen.getCell("B11").value).toBeInstanceOf(Date);
     expect(wb.getWorksheet("Herkunft")!.rowCount).toBeGreaterThan(2);
   });
 
-  it("englische Arbeitsmappe hat englische Blattnamen", async () => {
+  it("englische Arbeitsmappe hat englische Blattnamen und einen englischen Titel", async () => {
     const wb = await lade(await erzeugeFondsberichtExcel(fonds, "en"));
     expect(wb.worksheets.map((w) => w.name)).toEqual(["Key figures", "Portfolio", "Origin"]);
+    expect(wb.title).toBe("Fund report Beispielfonds Test 31/12/2025");
+  });
+
+  it("leere Portfoliotabelle hat eine leere Datenzeile und eindeutige Textköpfe", async () => {
+    const wb = await lade(await erzeugeFondsberichtExcel({
+      ...fonds,
+      beteiligungen: [],
+      zusatzspalten: [" status ", "Status (2)", "2026", "", "Eigene\nNotiz", "Eigene Notiz"].map((name, i) => ({
+        id: String(i), name, typ: "text", objekt: "beteiligung",
+      })),
+    }, "de"));
+    const blatt = wb.getWorksheet("Portfolio")!;
+    const koepfe = (blatt.getRow(1).values as string[]).slice(1);
+    expect(koepfe.slice(13)).toEqual(["status (2)", "Status (2) (2)", "2026", "Spalte 17", "Eigene Notiz", "Eigene Notiz (2)"]);
+    expect(new Set(koepfe.map((kopf) => kopf.toLowerCase())).size).toBe(koepfe.length);
+    expect(blatt.getCell("P1").type).toBe(ExcelJS.ValueType.String);
+    expect(blatt.getRow(2).hasValues).toBe(false);
+    expect(blatt.model).toMatchObject({
+      tables: [{
+        name: "Fondsbericht_Portfolio", tableRef: "A1:S2",
+        columns: koepfe.map((name) => ({ name })),
+      }],
+    });
   });
 });

@@ -406,7 +406,7 @@ const abfrageAntworten = (abfrage: Record<string, unknown> | null) => ({
       fondsId: FONDS_ID,
       periode: { beginn: "2026-07-01", ende: "2026-09-30", art: "quartal" },
       kennzahlen: [UMSATZ],
-      unternehmen: [{ beteiligungId: BET_ID, organisation: "Alpha Energie", organisationId: ORG_A, angefordert: 1, eingereicht: 0, bestaetigt: 0, fehlend: ["umsatz"], abfrage }],
+      unternehmen: [{ beteiligungId: BET_ID, organisation: "Alpha Energie", organisationId: ORG_A, angefordert: 1, angeforderteSchluessel: ["umsatz"], eingereicht: 0, bestaetigt: 0, fehlend: ["umsatz"], abfrage }],
       summe: { angefordert: 1, eingereicht: 0, bestaetigt: 0 },
     },
   },

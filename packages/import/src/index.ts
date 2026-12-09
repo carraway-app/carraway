@@ -32,3 +32,6 @@ export { leseSusa, parseSusaBetrag, type SusaFormat, type SusaGelesen, type Susa
 export * from "./datev-extf";
 export { leereTypisiert, parseDatum, parseZahl, typisiere, type Typisiert, type Zeile } from "./typisieren";
 export { SCHLUESSELSPALTE, VERWEISE, definierteSchluessel, pruefeInhalt, sammleExterneVerweise, type Extern, type Verweisziel } from "./regeln";
+
+export { lesePortfolioBericht, type PortfolioBerichtArt, type PortfolioKennzahl } from "./portfolio-berichte";
+export { leseBudgetdatei, budgetVorlage, MAX_BUDGET_BYTES } from "./budget";

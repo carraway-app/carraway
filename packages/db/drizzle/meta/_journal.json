@@ -834,6 +834,83 @@
       "when": 1796033274200,
       "tag": "0118_kurs_import",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1796226249112,
+      "tag": "0119_bewertungsrichtlinie",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796227227841,
+      "tag": "0120_kennzahl_abfrage_dateien_plaene",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1796227592836,
+      "tag": "0121_portfolio_bericht_kennzahlen",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1796229279923,
+      "tag": "0122_abfrageplan_kontakt_optional",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1796746237394,
+      "tag": "0123_unternehmensportal",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1796747933767,
+      "tag": "0124_unternehmensportal_sitzungswiderruf",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1796751444693,
+      "tag": "0125_beteiligung_kennzahl_auswahl",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1796751445819,
+      "tag": "0126_kennzahl_schwellen",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1796751446915,
+      "tag": "0127_budget_fassungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1796753582558,
+      "tag": "0128_bewertungsregeln",
+      "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1796757756857,
+      "tag": "0129_mcp_fachverwaltung",
+      "breakpoints": true
     }
   ]
 }

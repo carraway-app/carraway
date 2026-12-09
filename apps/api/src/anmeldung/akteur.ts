@@ -61,6 +61,7 @@ export interface Akteur {
   schluesselId?: string;
   /** Verbindung, an die ein Token einer Erweiterung gebunden ist (`quelle: "erweiterungstoken"`, `anmeldung/erweiterungs-zugang.ts`). */
   verbindungId?: string;
+  mcpFachverwaltung?: boolean;
   /** Umfang für KI-Clients (MCP) bei Zugängen, die einen tragen (API-Schlüssel); sonst nicht gesetzt (`anmeldung/umfang.ts`). */
   mcpUmfang?: McpUmfang;
 }
@@ -280,10 +281,11 @@ const begrenzeStufe = (rolle: FondsRolle, umfang: McpUmfang): FondsRolle => {
 
 /**
  * Token einer Erweiterung (zum Beispiel die OAuth-Anmeldung eines KI-Clients): handelt als die Person mit ihren heutigen Rechten, die bei jedem
- * Aufruf gelesen werden, nie mit mehr. Der Umfang deckelt die Stufen (`lesen` Betrachter, `schreiben` höchstens Bearbeiter). Deaktivierte, technische
+ * Aufruf gelesen werden. Der Umfang deckelt die Stufen im Regelfall. Nur intern geprüfte fachliche Verwaltungsänderungen prüfen die tatsächliche
+ * Rolle der Person. Deaktivierte, technische
  * und Investor-Benutzer haben keinen Zugang; verlangt die Installation einen zweiten Faktor oder ein neues Passwort, gilt das wie bei der Sitzung.
  */
-export async function akteurAusErweiterungsToken(db: Db, konfig: Konfiguration, token: ErweiterungsToken): Promise<Akteur> {
+export async function akteurAusErweiterungsToken(db: Db, konfig: Konfiguration, token: ErweiterungsToken, fachverwaltung = false): Promise<Akteur> {
   const treffer = await lese(db, async (tx) => {
     const [b] = await tx.select().from(benutzer).where(eq(benutzer.id, token.benutzerId));
     if (!b) return undefined;
@@ -293,12 +295,12 @@ export async function akteurAusErweiterungsToken(db: Db, konfig: Konfiguration, 
       ? await tx.select({ id: konto.id }).from(konto).where(and(eq(konto.userId, b.id), eq(konto.providerId, "credential"))).limit(1)
       : [];
     // Globale Verwalter sehen alle Fonds. Sie bekommen dafür je Fonds eine Rolle (unten gedeckelt), nicht das Merkmal `globalVerwalter`, das jede Grenze umginge.
-    const alleFonds = b.globalVerwalter ? (await tx.select({ id: fonds.id }).from(fonds)).map((f) => f.id) : [];
+    const alleFonds = b.globalVerwalter && !fachverwaltung ? (await tx.select({ id: fonds.id }).from(fonds)).map((f) => f.id) : [];
     return { b, rechte, investor: markiert !== undefined, hatPasswort: passwort.length > 0, alleFonds };
   });
   if (!treffer || !treffer.b.aktiv || treffer.b.technisch || treffer.investor) throw ungueltig();
   const { b, rechte } = treffer;
-  const deckel = <T extends FondsRolle>(r: T) => begrenzeStufe(r, token.umfang);
+  const deckel = (r: FondsRolle) => fachverwaltung ? r : begrenzeStufe(r, token.umfang);
   const global = b.globalVerwalter;
   const rollen = global
     ? new Map(treffer.alleFonds.map((fondsId) => [fondsId, deckel("verwalter")] as const))
@@ -308,8 +310,8 @@ export async function akteurAusErweiterungsToken(db: Db, konfig: Konfiguration, 
     name: b.name,
     email: b.email,
     technisch: false,
-    // Nie `globalVerwalter`: Das Merkmal macht überall zum Verwalter und umginge den Umfang. Globale Verwalter sehen alle Fonds über je eine gedeckelte Rolle.
-    globalVerwalter: false,
+    // Nur bereits geprüfte fachliche Verwaltungsoperationen dürfen die tatsächliche Verwaltungsrolle verwenden.
+    globalVerwalter: fachverwaltung && global,
     zweiFaktorAktiv: b.twoFactorEnabled === true,
     zweiFaktorFehlt: istZweiFaktorOffen(konfig, { zweiFaktorAktiv: b.twoFactorEnabled === true, hatPasswort: treffer.hatPasswort }),
     passwortAendern: b.passwortAendern,
@@ -322,6 +324,7 @@ export async function akteurAusErweiterungsToken(db: Db, konfig: Konfiguration, 
     investorOrganisationen: [],
     quelle: "erweiterungstoken",
     verbindungId: token.verbindungId,
+    mcpFachverwaltung: token.mcpFachverwaltung === true,
     mcpUmfang: token.umfang,
   };
 }
@@ -376,7 +379,7 @@ export function istZweiFaktorOffen(konfig: Pick<Konfiguration, "zweiFaktorPflich
 }
 
 /** Ermittelt den Akteur der Anfrage: `Authorization: Bearer cwk_…` oder `cww_…` (Werteschlüssel; die alten Präfixe `fdk_` und `fdw_` gelten weiter) oder die Sitzung per Cookie; sonst 401. */
-export async function ermittleAkteur(db: Db, auth: Auth, konfig: Konfiguration, c: Context, werteSchreiben = false, pruefer: readonly BearerPruefer[] = []): Promise<Akteur> {
+export async function ermittleAkteur(db: Db, auth: Auth, konfig: Konfiguration, c: Context, werteSchreiben = false, pruefer: readonly BearerPruefer[] = [], fachverwaltung = false): Promise<Akteur> {
   const kopf = c.req.header("Authorization");
   if (kopf !== undefined) {
     // Token einer Erweiterung (eigenes Präfix, etwa die OAuth-Anmeldung von KI-Clients); sonst gelten nur die Schlüssel des Kerns.
@@ -385,7 +388,7 @@ export async function ermittleAkteur(db: Db, auth: Auth, konfig: Konfiguration, 
     if (eigener && bearer) {
       const token = await eigener.pruefe(bearer, c);
       if (!token) throw ungueltig();
-      return akteurAusErweiterungsToken(db, konfig, token);
+      return akteurAusErweiterungsToken(db, konfig, token, fachverwaltung && token.mcpFachverwaltung === true && token.umfang === "schreiben");
     }
     // Beide Präfixe je Schlüsselart: neu `cwk_`/`cww_`, alt `fdk_`/`fdw_` (siehe `ALTES_SCHLUESSEL_PRAEFIX`).
     const treffer = /^Bearer ((cwk|fdk|cww|fdw)_[A-Za-z0-9_-]{20,})$/.exec(kopf.trim());

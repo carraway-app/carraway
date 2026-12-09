@@ -165,6 +165,8 @@ export const fonds = pgTable("fonds", {
   zeichnungskapital: betrag("zeichnungskapital").notNull(),
   /** Neu eingerichtete LP-Verteilungen rechnen mit den Zusagen als exakten Gewichten. */
   lpVerteilungNachZusage: boolean("lp_verteilung_nach_zusage").notNull().default(false),
+  bewertungspruefung: jsonb("bewertungspruefung").$type<{ aktiv?: boolean; begruendungMonate: number; grossMonate: number; grossProzent: number }>(),
+  bewertungsfreigaben: integer("bewertungsfreigaben").$type<1 | 2>().notNull().default(1),
   waehrung: text("waehrung").notNull().default("EUR"),
   /** Werte eigener Felder (Etappe 21): Schlüssel ist die ID der Felddefinition, der Wert wird von der API gegen die Definition geprüft. */
   felder: jsonb("felder").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
@@ -427,6 +429,32 @@ export const beteiligung = pgTable(
   ],
 );
 
+/** Person und freigegebene Adresse für genau eine Beteiligung im Unternehmensportal. */
+export const unternehmenZugang = pgTable("unternehmen_zugang", {
+  id: id(),
+  beteiligungId: uuid("beteiligung_id").notNull().references(() => beteiligung.id, { onDelete: "cascade" }),
+  organisationId: uuid("organisation_id").notNull().references(() => organisation.id, { onDelete: "cascade" }),
+  personId: uuid("person_id").notNull().references(() => person.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  erstelltAm: erstelltAm(),
+}, (t) => [
+  uniqueIndex("unternehmen_zugang_beteiligung_person_uq").on(t.beteiligungId, t.personId),
+  index("unternehmen_zugang_email_idx").on(t.email),
+  index("unternehmen_zugang_person_idx").on(t.personId),
+  index("unternehmen_zugang_organisation_idx").on(t.organisationId),
+]);
+
+/** Eine Anmeldung kann mehrere Freigaben abdecken. Der Entzug einer Freigabe löscht deren Sitzungszeilen. */
+export const unternehmenSitzung = pgTable("unternehmen_sitzung", {
+  tokenHash: text("token_hash").notNull(),
+  zugangId: uuid("zugang_id").notNull().references(() => unternehmenZugang.id, { onDelete: "cascade" }),
+  ablauf: timestamp("ablauf", { withTimezone: true }).notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.tokenHash, t.zugangId] }),
+  index("unternehmen_sitzung_zugang_idx").on(t.zugangId),
+  index("unternehmen_sitzung_ablauf_idx").on(t.ablauf),
+]);
+
 /** Gremien eines Beteiligungsunternehmens, in denen der Fonds ein Mandat hält (Issue #156). */
 export const gremiumArt = pgEnum("gremium_art", ["beirat", "aufsichtsrat", "board", "sonstiges"]);
 export const mandatRolle = pgEnum("mandat_rolle", ["mitglied", "vorsitz", "stellvertretender_vorsitz", "beobachter"]);
@@ -599,10 +627,64 @@ export const bewertungsrunde = pgTable(
     freigegebenVon: text("freigegeben_von"),
     freigegebenAm: timestamp("freigegeben_am", { withTimezone: true }),
     /** Beteiligungen, für die beim Anlegen kein Entwurf entstand (mit Grund); bleibt mit der Runde erhalten. */
+    pruefpflicht: boolean("pruefpflicht").notNull().default(false),
+    kurzMemos: jsonb("kurz_memos").$type<Record<string, { notiz: string; begruendung: string; nebenkosten: string | null }>>().notNull().default(sql`'{}'::jsonb`),
     uebersprungen: jsonb("uebersprungen").notNull().default(sql`'[]'::jsonb`),
   },
   (t) => [index("bewertungsrunde_fonds_idx").on(t.fondsId, t.stichtag)],
 );
+
+export interface Bewertungskriterium {
+  key: string;
+  question: string;
+  help: string;
+  levels: { label: string; discountPercent: number }[];
+  observation: string;
+  metrics: string[];
+}
+
+export const bewertungsrichtlinie = pgTable("bewertungsrichtlinie", {
+  id: id(),
+  version: integer("version").notNull().unique().generatedAlwaysAsIdentity(),
+  name: text("name").notNull(),
+  kriterien: jsonb("kriterien").$type<Bewertungskriterium[]>().notNull(),
+  niedrigereRundenreferenz: boolean("niedrigere_rundenreferenz").notNull().default(false),
+  rundenpruefpunkte: jsonb("rundenpruefpunkte").$type<string[]>().notNull(),
+  erstelltVon: text("erstellt_von").notNull(),
+  erstelltAm: erstelltAm(),
+});
+
+export const bewertungsreferenz = pgTable("bewertungsreferenz", {
+  id: id(),
+  beteiligungId: uuid("beteiligung_id").notNull().references(() => beteiligung.id),
+  stichtag: date("stichtag").notNull(),
+  wert: betrag("wert"),
+  herkunft: text("herkunft", { enum: ["entry", "financingRound", "manual"] }).notNull(),
+  begruendung: text("begruendung").notNull(),
+  rundenpruefung: jsonb("rundenpruefung").$type<{
+    roundId: string;
+    policyVersion: number;
+    qualified: boolean;
+    lowerPrice: boolean | null;
+    lowerThanReference?: boolean | null;
+    eligible?: boolean;
+    calculation?: { shares: string | null; sharePrice: string | null; proposedValue: string | null; currency: string; localCurrency: string; rate: string | null };
+    checks: { question: string; passed: boolean }[];
+  }>(),
+  erstelltVon: text("erstellt_von").notNull(),
+  erstelltAm: erstelltAm(),
+}, (t) => [index("bewertungsreferenz_beteiligung_idx").on(t.beteiligungId, t.stichtag)]);
+
+export interface Bewertungsbogen {
+  policyVersion: number;
+  referenceId: string;
+  referenceValue: string;
+  discountPercent: number;
+  proposedValue: string;
+  answers: { key: string; answer: string; level: number | null; evidence: string; notes: string }[];
+  metrics: { key: string; id: string | null; value: string | null; periodStart: string | null; periodEnd: string | null }[];
+  missing: string[];
+}
 
 export const bewertung = pgTable(
   "bewertung",
@@ -615,9 +697,13 @@ export const bewertung = pgTable(
     begruendung: text("begruendung"),
     /** Freitext zur Grundlage (Quelle, Vergleichsrunde, Multiplikator o. Ä.). */
     grundlage: text("grundlage"),
+    bogen: jsonb("bogen").$type<Bewertungsbogen>(),
     /** Ohne Angabe `entwurf`: eine Bewertung zählt nur, wenn ein Weg im Code sie freigibt. */
     status: bewertungStatus("status").notNull().default("entwurf"),
     erstelltVon: text("erstellt_von").notNull().default("system"),
+    ereignisbewertung: boolean("ereignisbewertung").notNull().default(false),
+    entwurfUrheber: jsonb("entwurf_urheber").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    freigaben: jsonb("freigaben").$type<{ von: string; am: string }[]>().notNull().default(sql`'[]'::jsonb`),
     freigegebenVon: text("freigegeben_von"),
     freigegebenAm: timestamp("freigegeben_am", { withTimezone: true }),
     /** Gesetzt, wenn die Bewertung nicht mehr gilt (Status `ersetzt`); ab hier zählt sie im Wissensstand nicht mehr. */
@@ -634,7 +720,7 @@ export const bewertung = pgTable(
   (t) => [
     check("bewertung_lokal", sql`(${t.wertLokal} IS NULL) = (${t.kurs} IS NULL)`),
     uniqueIndex("bewertung_freigegeben_uq").on(t.beteiligungId, t.stichtag).where(sql`${t.status} = 'freigegeben'`),
-    uniqueIndex("bewertung_entwurf_uq").on(t.beteiligungId, t.stichtag).where(sql`${t.status} = 'entwurf'`),
+    uniqueIndex("bewertung_entwurf_uq").on(t.beteiligungId, t.stichtag).where(sql`${t.status} = 'entwurf' AND NOT ${t.ereignisbewertung}`),
     index("bewertung_beteiligung_stichtag_idx").on(t.beteiligungId, t.stichtag),
     index("bewertung_beteiligung_erfasst_idx").on(t.beteiligungId, t.erfasstAm),
     index("bewertung_runde_idx").on(t.bewertungsrundeId),
@@ -1651,6 +1737,7 @@ export const mcpOauthVerbindung = pgTable(
     clientId: uuid("client_id").notNull().references(() => mcpOauthClient.id, { onDelete: "cascade" }),
     benutzerId: uuid("benutzer_id").notNull().references(() => benutzer.id, { onDelete: "cascade" }),
     umfang: text("umfang").$type<"lesen" | "schreiben">().notNull(),
+    fachverwaltung: boolean("fachverwaltung").notNull().default(false),
     resource: text("resource").notNull(),
     erstelltAm: erstelltAm(),
     zuletztGenutzt: timestamp("zuletzt_genutzt", { withTimezone: true }),
@@ -1677,6 +1764,7 @@ export const mcpOauthCode = pgTable(
     erstelltAm: erstelltAm(),
     codeChallenge: text("code_challenge").notNull(),
     umfang: text("umfang").$type<"lesen" | "schreiben">().notNull(),
+    fachverwaltung: boolean("fachverwaltung").notNull().default(false),
     resource: text("resource").notNull(),
     ablauf: timestamp("ablauf", { withTimezone: true }).notNull(),
     verbrauchtAm: timestamp("verbraucht_am", { withTimezone: true }),
@@ -2190,6 +2278,8 @@ export const kennzahlAbfrageStatus = pgEnum("kennzahl_abfrage_status", ["offen",
 /** Art der Anfrage: gewöhnliche Kennzahlen oder der ESG-Fragebogen (Etappe 16, Datenpunkte der Nachhaltigkeitsindikatoren je Unternehmen und Jahr). */
 export const kennzahlAbfrageArt = pgEnum("kennzahl_abfrage_art", ["kennzahlen", "esg"]);
 
+type KennzahlSchwellen = { referencePeriod?: "month" | "quarter" | "year" | undefined; direction: "higher" | "lower"; warning: string | null; critical: string | null };
+
 /**
  * Kennzahlenkatalog als versionierte Konfiguration (kein Code): eine Zeile je Kennzahl und Version (`katalog_version`, ab 1). Eine Änderung
  * legt eine neue Version an und begrenzt die alte mit `gueltig_bis`; Zeilen werden nie überschrieben, damit gespeicherte Werte ihre Definition behalten.
@@ -2211,6 +2301,7 @@ export const kennzahlDefinition = pgTable(
     periodizitaet: kennzahlPeriodizitaet("periodizitaet").notNull(),
     /** Wie Werte feiner Zeiträume zu einem gröberen zusammengefasst werden: Summe, Stand am Ende oder Durchschnitt. */
     aggregation: kennzahlAggregation("aggregation").notNull(),
+    thresholds: jsonb("schwellen").$type<KennzahlSchwellen>(),
     pflicht: boolean("pflicht").notNull().default(false),
     reihenfolge: integer("reihenfolge").notNull().default(0),
     /** Fundstelle in einer Rechtsvorschrift (nur Nummer und Anhang, kein Wortlaut), z. B. bei den ESG-Datenpunkten. */
@@ -2243,6 +2334,19 @@ export const fondsKennzahl = pgTable(
   (t) => [primaryKey({ columns: [t.fondsId, t.schluessel] })],
 );
 
+/** Dauerhafte Abweichung vom Standardsatz im jeweiligen Fondskontext. */
+export const beteiligungKennzahlAuswahl = pgTable("beteiligung_kennzahl_auswahl", {
+  beteiligungId: uuid("beteiligung_id").notNull().references(() => beteiligung.id, { onDelete: "cascade" }),
+  schluessel: text("schluessel").notNull(),
+  angefordert: boolean("angefordert").notNull(),
+}, (t) => [primaryKey({ columns: [t.beteiligungId, t.schluessel] })]);
+
+export const beteiligungKennzahlSchwellen = pgTable("beteiligung_kennzahl_schwellen", {
+  beteiligungId: uuid("beteiligung_id").notNull().references(() => beteiligung.id, { onDelete: "cascade" }),
+  schluessel: text("schluessel").notNull(),
+  thresholds: jsonb("schwellen").$type<KennzahlSchwellen>(),
+}, (t) => [primaryKey({ columns: [t.beteiligungId, t.schluessel] })]);
+
 /**
  * Anfrage an ein Unternehmen: ein Zeitraum, die gewünschten Kennzahlen und ein Link ohne Konto. Vom Link-Token steht nur der SHA-256 in der
  * Datenbank (`token_hash`); der Klartext wird nur beim Anlegen oder beim neuen Link ausgegeben. Je Anfrage gilt genau ein Token.
@@ -2269,15 +2373,40 @@ export const kennzahlAbfrage = pgTable(
     bestaetigtAm: timestamp("bestaetigt_am", { withTimezone: true }),
     widerrufenAm: timestamp("widerrufen_am", { withTimezone: true }),
     widerrufenVon: text("widerrufen_von"),
+    mailPersonId: uuid("mail_person_id").references(() => person.id, { onDelete: "set null" }),
+    erinnertAm: date("erinnert_am"),
   },
   (t) => [
     uniqueIndex("kennzahl_abfrage_token_uq").on(t.tokenHash),
     uniqueIndex("kennzahl_abfrage_aktiv_uq").on(t.beteiligungId, t.art, t.periodeBeginn, t.periodeEnde).where(sql`${t.status} IN ('offen', 'eingereicht')`),
     index("kennzahl_abfrage_beteiligung_idx").on(t.beteiligungId, t.periodeEnde),
+    index("kennzahl_abfrage_erinnerung_idx").on(t.faelligAm).where(sql`${t.status} = 'offen' AND ${t.mailPersonId} IS NOT NULL AND ${t.erinnertAm} IS NULL`),
     check("kennzahl_abfrage_periode", sql`${t.periodeEnde} >= ${t.periodeBeginn}`),
     check("kennzahl_abfrage_sprache", sql`${t.sprache} IN ('de', 'en')`),
   ],
 );
+
+export const kennzahlAbfrageDatei = pgTable("kennzahl_abfrage_datei", {
+  abfrageId: uuid("abfrage_id").notNull().references(() => kennzahlAbfrage.id),
+  dokumentId: uuid("dokument_id").notNull().references((): AnyPgColumn => dokument.id, { onDelete: "cascade" }),
+}, (t) => [
+  primaryKey({ columns: [t.abfrageId, t.dokumentId] }),
+  index("kennzahl_abfrage_datei_dokument_idx").on(t.dokumentId),
+]);
+
+export const kennzahlAbfragePlan = pgTable("kennzahl_abfrage_plan", {
+  beteiligungId: uuid("beteiligung_id").primaryKey().references(() => beteiligung.id, { onDelete: "cascade" }),
+  personId: uuid("person_id").references(() => person.id, { onDelete: "set null" }),
+  periodizitaet: text("periodizitaet", { enum: ["monthly", "quarterly"] }).notNull(),
+  faelligTage: integer("faellig_tage").notNull(),
+  sprache: text("sprache", { enum: ["de", "en"] }).notNull(),
+  aktiv: boolean("aktiv").notNull().default(true),
+  letztePeriodeEnde: date("letzte_periode_ende"),
+}, (t) => [
+  check("kennzahl_abfrage_plan_faellig", sql`${t.faelligTage} between 1 and 28`),
+  check("kennzahl_abfrage_plan_periodizitaet", sql`${t.periodizitaet} in ('monthly', 'quarterly')`),
+  check("kennzahl_abfrage_plan_sprache", sql`${t.sprache} in ('de', 'en')`),
+]);
 
 export const kennzahlAbfragePosition = pgTable(
   "kennzahl_abfrage_position",
@@ -2287,6 +2416,24 @@ export const kennzahlAbfragePosition = pgTable(
   },
   (t) => [primaryKey({ columns: [t.abfrageId, t.definitionId] })],
 );
+
+export const budgetFassung = pgTable("budget_fassung", {
+  id: id(),
+  beteiligungId: uuid("beteiligung_id").notNull().references(() => beteiligung.id),
+  dokumentId: uuid("dokument_id").notNull().references((): AnyPgColumn => dokument.id),
+  nummer: integer("nummer").notNull(),
+  titel: text("titel").notNull(),
+  status: text("status", { enum: ["draft", "confirmed", "discarded"] }).notNull().default("draft"),
+  erstelltVon: text("erstellt_von").notNull(),
+  erstelltAm: erstelltAm(),
+  geprueftAm: timestamp("geprueft_am", { withTimezone: true }),
+  geprueftVon: text("geprueft_von"),
+}, (t) => [
+  uniqueIndex("budget_fassung_nummer_uq").on(t.beteiligungId, t.nummer),
+  uniqueIndex("budget_fassung_entwurf_uq").on(t.beteiligungId).where(sql`${t.status} = 'draft'`),
+  check("budget_fassung_status", sql`${t.status} IN ('draft', 'confirmed', 'discarded')`),
+  check("budget_fassung_geprueft", sql`(${t.status} = 'draft') = (${t.geprueftAm} IS NULL)`),
+]);
 
 /**
  * Ein Kennzahlenwert einer Beteiligung für einen Zeitraum und ein Szenario. Bestätigte Zeilen sind unveränderlich; eine Korrektur ist eine neue Zeile
@@ -2314,6 +2461,7 @@ export const kennzahlWert = pgTable(
     geschaetzt: boolean("geschaetzt").notNull().default(false),
     /** Quelle des Wertes (z. B. Nachhaltigkeitsbericht, Schätzverfahren), Freitext. */
     quellenangabe: text("quellenangabe"),
+    budgetFassungId: uuid("budget_fassung_id").references(() => budgetFassung.id),
     abfrageId: uuid("abfrage_id").references(() => kennzahlAbfrage.id),
     bestaetigtVon: text("bestaetigt_von"),
     bestaetigtAm: timestamp("bestaetigt_am", { withTimezone: true }),
@@ -2323,6 +2471,8 @@ export const kennzahlWert = pgTable(
   },
   (t) => [
     index("kennzahl_wert_reihe_idx").on(t.beteiligungId, t.definitionId, t.periodeBeginn, t.periodeEnde, t.szenario),
+    index("kennzahl_wert_budget_idx").on(t.budgetFassungId).where(sql`${t.budgetFassungId} IS NOT NULL`),
+    check("kennzahl_wert_budget", sql`${t.budgetFassungId} IS NULL OR (${t.szenario} = 'plan' AND ${t.quelle} = 'import' AND ${t.abfrageId} IS NULL)`),
     index("kennzahl_wert_abfrage_idx").on(t.abfrageId),
     uniqueIndex("kennzahl_wert_abfrage_offen_uq").on(t.abfrageId, t.definitionId).where(sql`${t.abfrageId} IS NOT NULL AND ${t.status} IN ('entwurf', 'eingereicht') AND ${t.verworfenAm} IS NULL`),
     check("kennzahl_wert_periode", sql`${t.periodeEnde} >= ${t.periodeBeginn}`),

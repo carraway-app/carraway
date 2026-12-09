@@ -123,7 +123,7 @@ function BelegInhalt({ id }: { id: string }) {
     { schluessel: "ergebnis", kopf: d.protokollSpalten.ergebnis, zelle: (p) => aufzaehlung(d.ergebnis, p.ergebnis) },
     { schluessel: "person", kopf: d.protokollSpalten.person, zelle: (p) => person(p.akteur) ?? "" },
     { schluessel: "zeit", kopf: d.protokollSpalten.zeitpunkt, zelle: (p) => formatZeitpunkt(p.am, sprache) },
-    { schluessel: "kommentar", kopf: d.protokollSpalten.kommentar, umbruch: true, zelle: (p) => (p.kommentar ? <Markdown text={p.kommentar} /> : "") },
+    { schluessel: "kommentar", kopf: d.protokollSpalten.kommentar, umbruch: "vorschau", zelle: (p) => (p.kommentar ? <Markdown text={p.kommentar} /> : "") },
   ];
 
   return (

@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { axePruefen, meldeAn, uebersetzungsFunde } from "./browser-hilfen.mjs";
+import { pruefeBewertungstabelle } from "./bewertungstabelle.mjs";
 
 export async function pruefeBrowser(basis, ausgabe, pruefeErweiterungen) {
   const variante = pruefeErweiterungen ? "voll" : "kern";
@@ -93,6 +94,8 @@ export async function pruefeBrowser(basis, ausgabe, pruefeErweiterungen) {
     await beteiligung.click();
     await page.waitForURL(/\/investments\/[^/]+/);
     const beteiligungPfad = new URL(page.url()).pathname;
+    schritt = "bewertungstabelle";
+    await pruefeBewertungstabelle(page, new URL(beteiligungPfad, basis), pruefe);
     await oeffne(page, `${beteiligungPfad}?tab=financing&subtab=cap-table`, "captable");
     await region("Captable nach Inhaber und Klasse").getByRole("cell").first().waitFor();
     await pruefe(page, "captable");

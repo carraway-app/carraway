@@ -15,10 +15,12 @@ import { FehlerHinweis } from "./FehlerHinweis";
 import { betragFuerFeld, betragOderNichts, textOderNichts, useFormular } from "./formular";
 import { BetragFeld } from "./BetragFeld";
 import { betragRegel, datumRegel } from "../lib/feldpruefung";
+import { RichtlinienBewertung } from "./Bewertungsrichtlinie";
 import { Skelettzeilen } from "./Skelett";
 import { beteiligungWaehrungssicht } from "../api/waehrung";
 
-// Der Dialog der Wertberichtigung lädt erst beim Öffnen.
+// Der gespeicherte Bewertungsbogen und der Dialog der Wertberichtigung laden erst beim Öffnen.
+const BewertungsbogenPanel = lazy(() => import("./Bewertungsbogen").then((m) => ({ default: m.BewertungsbogenPanel })));
 const WertberichtigungDialog = lazy(() => import("./WertberichtigungDialog").then((m) => ({ default: m.WertberichtigungDialog })));
 
 const STATUS: Record<string, StatusVariante> = { entwurf: "entwurf", freigegeben: "freigegeben", ersetzt: "pruefung", verworfen: "fehlt" };
@@ -32,22 +34,28 @@ const EREIGNIS = "system:ereignis";
  * Bewertungen einer Beteiligung mit Status, Verlauf der Ersetzungen und den Aktionen Erfassen, Korrigieren, Freigeben und Verwerfen.
  * Freigeben und Verwerfen bleiben sichtbar und erklären sich, wenn die Rolle oder das Vier-Augen-Prinzip sie sperrt (Entscheidung 95).
  */
-export function BewertungenAbschnitt({ beteiligungId, fondsId, stichtag, lesend, bewertungId, stand, waehrung }: { waehrung?: string; bewertungId?: string; stand?: string; beteiligungId: string; fondsId: string; stichtag: string; lesend: boolean }) {
+export function BewertungenAbschnitt({ beteiligungId, organisationId, fondsId, stichtag, lesend, bewertungId, stand, waehrung = "EUR" }: { organisationId: string; waehrung?: string; bewertungId?: string; stand?: string; beteiligungId: string; fondsId: string; stichtag: string; lesend: boolean }) {
   const t = useT();
   const sprache = useSprache();
   const b = t.bewertungen;
   const { ich, darf } = useRechte();
   const { data, error, isPending } = useQuery(beteiligungBewertungen(beteiligungId, bewertungId ? { bewertungId, stichtag, stand } : undefined));
   const aktion = useBewertungAktion();
+  const [bogenStichtag, setBogenStichtag] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ vorlage?: BewertungZeile } | null>(null);
   const [wertberichtigung, setWertberichtigung] = useState(false);
+  const [bogenId, setBogenId] = useState<string | null>(null);
   const zeilen = data ?? [];
-  const person = useNamen(zeilen.flatMap((z) => [z.erstelltVon, z.freigegebenVon]));
+  const mitBogen = zeilen.find((z) => z.id === bogenId);
+  const person = useNamen(zeilen.flatMap((z) => [z.erstelltVon, z.freigegebenVon, ...(z.freigaben ?? []).map((f) => f.von)]));
   const wer = (id: string | null) => (id === EREIGNIS ? t.rechte.ereignis : (person(id) ?? ""));
   const nachId = new Map(zeilen.map((z) => [z.id, z]));
-  const offeneStichtage = new Set(zeilen.filter((z) => z.status === "entwurf").map((z) => z.stichtag));
+  const offeneStichtage = new Set(zeilen.filter((z) => z.status === "entwurf" && !z.ereignisbewertung).map((z) => z.stichtag));
+  const neueresEreignis = (z: BewertungZeile) => z.ereignisbewertung && zeilen.find((e) =>
+    e.stichtag === z.stichtag && e.ereignisbewertung && (e.status === "entwurf" || e.status === "freigegeben"))?.id !== z.id;
   const darfErfassen = darf("bearbeiter", fondsId, "portfolio") && !lesend;
   const darfFreigeben = darf("freigeber", fondsId, "portfolio");
+  const fondsBetrag = (wert: string) => formatBetrag(wert, sprache, { waehrung });
 
   function loese(z: BewertungZeile, a: BewertungAktion) {
     aktion.mutate({ id: z.id, aktion: a });
@@ -55,14 +63,28 @@ export function BewertungenAbschnitt({ beteiligungId, fondsId, stichtag, lesend,
 
   const spalten: TabelleSpalte<BewertungZeile>[] = [
     { schluessel: "stichtag", kopf: b.spalten.stichtag, zelle: (z) => <span className="app-zahl">{formatDatum(z.stichtag, sprache)}</span> },
-    { schluessel: "wert", kopf: b.spalten.wert, zahl: true, zelle: (z) => bewertungId ? formatBetragCent(z.wert, sprache, waehrung) : formatBetrag(z.wert, sprache) },
-    { schluessel: "methode", kopf: b.spalten.methode, zelle: (z) => aufzaehlung(t.bewertungMethode, z.methode) },
-    { schluessel: "begruendung", kopf: b.spalten.begruendung, umbruch: true, zelle: (z) => (z.begruendung ? <Markdown text={z.begruendung} /> : t.gemeinsam.keinWert) },
+    { schluessel: "wert", kopf: b.spalten.wert, zahl: true, zelle: (z) => bewertungId ? formatBetragCent(z.wert, sprache, waehrung) : fondsBetrag(z.wert) },
     {
-      // Status und Verlauf in einer Spalte: der Verlauf steht klein unter dem Status, damit die Tabelle bei 1280 px ohne Scrollen passt.
+      schluessel: "methode",
+      kopf: b.spalten.methode,
+      zelle: (z) => (
+        <>
+          {aufzaehlung(t.bewertungMethode, z.methode)}
+          {z.bogen ? (
+            <span className="app-zelle-zusatz">
+              <Button variante="sekundaer" groesse="s" aria-haspopup="dialog" aria-label={b.aktionFuer(b.bogen.titel(z.bogen.policyVersion), formatDatum(z.stichtag, sprache))} onClick={() => setBogenId(z.id)}>
+                {b.bogen.titel(z.bogen.policyVersion)}
+              </Button>
+            </span>
+          ) : null}
+        </>
+      ),
+    },
+    { schluessel: "begruendung", kopf: b.spalten.begruendung, umbruch: "voll", zelle: (z) => <Markdown text={z.begruendung ?? t.gemeinsam.keinWert} /> },
+    {
       schluessel: "status",
       kopf: b.spalten.status,
-      umbruch: true,
+      umbruch: "voll",
       zelle: (z) => {
         const vorgaenger = z.ersetztBewertungId ? nachId.get(z.ersetztBewertungId) : undefined;
         return (
@@ -70,10 +92,14 @@ export function BewertungenAbschnitt({ beteiligungId, fondsId, stichtag, lesend,
             <Status variante={STATUS[z.status] ?? "entwurf"}>{aufzaehlung(b.status, z.status)}</Status>
             <ul className="app-liste-klein app-verlauf-liste" aria-label={b.spalten.verlauf}>
               <li>{b.erfasstVon(wer(z.erstelltVon))}</li>
-              {z.freigegebenVon && z.freigegebenAm ? <li>{b.freigegebenVon(wer(z.freigegebenVon), formatZeitpunkt(z.freigegebenAm, sprache))}</li> : null}
+              {z.status === "entwurf" && z.ereignisbewertung ? <li>{neueresEreignis(z) ? b.ereignisAbgeloest : b.ereignisEntwurf}</li> : null}
+              {z.freigaben?.length || (z.status === "entwurf" && z.bewertungsfreigaben === 2) ?
+                <li>{b.freigabestand(z.freigaben?.length ?? 0, z.status === "entwurf" ? z.bewertungsfreigaben : z.freigaben.length)}</li> : null}
+              {(z.freigaben ?? []).map((f) => <li key={f.von}>{b.freigegebenVon(wer(f.von), formatZeitpunkt(f.am, sprache))}</li>)}
+              {!z.freigaben?.length && z.freigegebenVon && z.freigegebenAm ? <li>{b.freigegebenVon(wer(z.freigegebenVon), formatZeitpunkt(z.freigegebenAm, sprache))}</li> : null}
               {z.ersetztAm ? <li>{b.ersetztAm(formatZeitpunkt(z.ersetztAm, sprache))}</li> : null}
-              {vorgaenger && z.status === "entwurf" ? <li>{b.ersetztBeiFreigabe(formatBetrag(vorgaenger.wert, sprache))}</li> : null}
-              {vorgaenger && z.status === "freigegeben" ? <li>{b.ersetztVorgaenger(formatBetrag(vorgaenger.wert, sprache), vorgaenger.freigegebenAm ? formatZeitpunkt(vorgaenger.freigegebenAm, sprache) : null)}</li> : null}
+              {vorgaenger && z.status === "entwurf" ? <li>{b.ersetztBeiFreigabe(fondsBetrag(vorgaenger.wert))}</li> : null}
+              {vorgaenger && z.status === "freigegeben" ? <li>{b.ersetztVorgaenger(fondsBetrag(vorgaenger.wert), vorgaenger.freigegebenAm ? formatZeitpunkt(vorgaenger.freigegebenAm, sprache) : null)}</li> : null}
             </ul>
           </div>
         );
@@ -85,11 +111,15 @@ export function BewertungenAbschnitt({ beteiligungId, fondsId, stichtag, lesend,
           {
             schluessel: "aktion",
             kopf: b.spalten.aktion,
+            className: "app-bewertungen-tabelle__aktion",
+            umbruch: "voll" as const,
             zelle: (z: BewertungZeile) => {
               const datum = formatDatum(z.stichtag, sprache);
               if (z.status === "entwurf") {
                 const selbst = ich !== undefined && z.erstelltVon === ich.id;
-                const grund = !darfFreigeben ? t.rechte.braucht(aufzaehlung(t.rolle, "freigeber")) : selbst ? t.rechte.vierAugenBewertung : null;
+                const schonFreigegeben = ich !== undefined && z.freigaben?.some((f) => f.von === ich.id);
+                const grund = !darfFreigeben ? t.rechte.braucht(aufzaehlung(t.rolle, "freigeber")) : selbst ? t.rechte.vierAugenBewertung :
+                  neueresEreignis(z) ? b.ereignisAbgeloest : schonFreigegeben && z.bewertungsfreigaben === 2 ? b.weiterePerson : null;
                 const grundId = `bewertung-grund-${z.id}`;
                 return (
                   <div className="app-aktion-spalte">
@@ -97,9 +127,9 @@ export function BewertungenAbschnitt({ beteiligungId, fondsId, stichtag, lesend,
                       <Button variante="sekundaer" disabled={aktion.isPending || grund !== null} aria-describedby={grund ? grundId : undefined} aria-label={b.aktionFuer(b.freigeben, datum)} onClick={() => loese(z, "freigeben")}>
                         {b.freigeben}
                       </Button>
-                      <Button variante="ruhig" disabled={aktion.isPending || !darfFreigeben} aria-label={b.aktionFuer(b.verwerfen, datum)} onClick={() => loese(z, "verwerfen")}>
+                      {!z.ereignisbewertung ? <Button variante="ruhig" disabled={aktion.isPending || !darfFreigeben} aria-label={b.aktionFuer(b.verwerfen, datum)} onClick={() => loese(z, "verwerfen")}>
                         {b.verwerfen}
-                      </Button>
+                      </Button> : null}
                     </div>
                     {grund ? (
                       <span id={grundId} className="app-leer-text">
@@ -141,23 +171,29 @@ export function BewertungenAbschnitt({ beteiligungId, fondsId, stichtag, lesend,
       </div>
       <p className="app-leer-text">{b.beschreibung}</p>
       {lesend ? <Hinweis>{b.stand}</Hinweis> : null}
+      {darfErfassen ? <RichtlinienBewertung id={beteiligungId} organisationId={organisationId} stichtag={stichtag} bogenStichtag={bogenStichtag} onBogenSchliessen={() => setBogenStichtag(null)} /> : null}
       <FehlerHinweis fehler={aktion.error} />
       {isPending ? <Skelettzeilen anzahl={3} /> : null}
       {error ? <FehlerHinweis fehler={error} /> : null}
       {data && zeilen.length === 0 ? <p className="app-leer-text">{b.keine}</p> : null}
-      {zeilen.length > 0 ? <Tabelle beschriftung={b.tabelle} className="app-bewertungen-tabelle" spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.id} /> : null}
+      {zeilen.length > 0 ? <Tabelle beschriftung={b.tabelle} className="app-bewertungen-tabelle" dicht spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.id} /> : null}
+      {mitBogen?.bogen ? (
+        <Suspense fallback={null}>
+          <BewertungsbogenPanel zeile={mitBogen} bogen={mitBogen.bogen} waehrung={waehrung} onSchliessen={() => setBogenId(null)} />
+        </Suspense>
+      ) : null}
       {wertberichtigung ? (
         <Suspense fallback={null}>
           <WertberichtigungDialog beteiligungId={beteiligungId} onSchliessen={() => setWertberichtigung(false)} />
         </Suspense>
       ) : null}
-      {dialog ? <BewertungDialog beteiligungId={beteiligungId} stichtag={stichtag} {...(dialog.vorlage ? { vorlage: dialog.vorlage } : {})} onSchliessen={() => setDialog(null)} /> : null}
+      {dialog ? <BewertungDialog beteiligungId={beteiligungId} stichtag={stichtag} {...(dialog.vorlage ? { vorlage: dialog.vorlage } : {})} onSchliessen={() => setDialog(null)} onBogen={(datum) => { setDialog(null); setBogenStichtag(datum); }} /> : null}
     </section>
   );
 }
 
 /** Neuer Entwurf oder Korrektur (neuer Entwurf zum selben Stichtag, der die geltende Bewertung bei der Freigabe ersetzt). */
-function BewertungDialog({ beteiligungId, stichtag, vorlage, onSchliessen }: { beteiligungId: string; stichtag: string; vorlage?: BewertungZeile; onSchliessen: () => void }) {
+function BewertungDialog({ beteiligungId, stichtag, vorlage, onSchliessen, onBogen }: { beteiligungId: string; stichtag: string; vorlage?: BewertungZeile; onSchliessen: () => void; onBogen: (datum: string) => void }) {
   const t = useT();
   const f = t.bewertungen.form;
   const anlegen = useBewertungAnlegen(beteiligungId);
@@ -186,6 +222,9 @@ function BewertungDialog({ beteiligungId, stichtag, vorlage, onSchliessen }: { b
     <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <p className="app-leer-text">{vorlage ? f.beschreibungKorrektur : f.beschreibungNeu}</p>
+      {vorlage ? null : <Button variante="sekundaer" onClick={() => onBogen(werte.stichtag || stichtag)}>
+        {t.bewertungen.zumBogen}
+      </Button>}
       <form
         className="app-formular"
         noValidate

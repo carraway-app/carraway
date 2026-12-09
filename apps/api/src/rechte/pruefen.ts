@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Context, MiddlewareHandler } from "hono";
+import { matchedRoutes } from "hono/route";
 import { aktivitaet, bericht, beleg, buchungsexport, kontenregel, saldenlauf, beschlussvorlage, beteiligung, bewertung, bewertungsrunde, deal, finanzierungsrunde, fondsBewegung, forderung, instrument, kennzahlAbfrage, kennzahlWert, tranche, meldeLauf, organisation, organisationsbeziehung, rundenposition, szenario, verkauf, vorgang, zinslauf, type Db } from "@carraway/db";
 import { internerAufruf, type BearerPruefer } from "../anmeldung/erweiterungs-zugang";
 import { ermittleAkteur, fuerBereich, handeltPerson, hatIrgendwoRolle, hatRolle, hatRolleOhneFonds, type Akteur } from "../anmeldung/akteur";
@@ -209,11 +210,23 @@ export function relativerPfad(c: Context): string {
 export function rechtePruefung(db: Db, auth: Auth, konfig: Konfiguration, regelwerk: Regelwerk = erstelleRegelwerk(), bearerPruefer: readonly BearerPruefer[] = []): MiddlewareHandler {
   return async (c, next) => {
     const regel = regelwerk.finde(c.req.method, relativerPfad(c));
+    const intern = internerAufruf.getStore();
+    const operation = typeof intern === "object" ? intern : undefined;
+    const istEntwurfsroute = operation && !operation.lesend && regel?.mcpEntwurf === true;
+    const fachverwaltung = operation?.lesend === false && (regel?.zugriff === "globalverwalter" || regel?.rolle === "verwalter");
+    if (operation) {
+      // Das konkrete Ziel muss sowohl in der Rechtetabelle als auch im Router der geprüften Operation entsprechen.
+      const route = matchedRoutes(c).find((r) => r.method === c.req.method);
+      if (regel?.muster !== operation.muster || route?.path !== API_PRAEFIX + operation.muster
+        || (regel.nurMensch && !istEntwurfsroute) || regel.leseTransport || (regel.zugriff !== "rolle" && !fachverwaltung)) {
+        throw keineBerechtigung();
+      }
+    }
     if (regel?.zugriff === "oeffentlich") return next();
 
     let akteur: Akteur;
     try {
-      akteur = await ermittleAkteur(db, auth, konfig, c, regel?.werteSchreiben === true && regel.muster.startsWith("/values/"), bearerPruefer);
+      akteur = await ermittleAkteur(db, auth, konfig, c, regel?.werteSchreiben === true && regel.muster.startsWith("/values/"), bearerPruefer, fachverwaltung);
     } catch (fehler) {
       // Ein Server mit Anmeldung für Clients (OAuth) nennt bei jedem 401 an seinem Endpunkt, wo die Anmeldung beginnt (RFC 9728, `WWW-Authenticate`).
       if (fehler instanceof Fachfehler && fehler.status === 401) {
@@ -225,6 +238,8 @@ export function rechtePruefung(db: Db, auth: Auth, konfig: Konfiguration, regelw
       }
       throw fehler;
     }
+    const mcpEntwurf = istEntwurfsroute && (akteur.quelle === "sitzung" || akteur.quelle === "erweiterungstoken");
+    if (fachverwaltung && akteur.quelle !== "sitzung" && !akteur.mcpFachverwaltung) throw keineBerechtigung();
     c.set("akteur", akteur);
     // Werteschlüssel sind auf die Werte-Schnittstelle beschränkt. Schreibrollen gelten nur für ausdrücklich markierte Routen.
     if (akteur.quelle === "werteschluessel" && !regel?.muster.startsWith("/values/")) throw keineBerechtigung();
@@ -232,14 +247,17 @@ export function rechtePruefung(db: Db, auth: Auth, konfig: Konfiguration, regelw
     // Token einer Erweiterung: nur am Leseprotokoll selbst und in internen Aufrufen des Servers, dort nie an Routen für Verwalter, Freigaben von Menschen
     // oder Portale und Schreibwege nur mit dem Umfang `schreiben`. Direkt an jeder anderen Route (auch `/batch`) ist so ein Token wertlos.
     if (akteur.quelle === "erweiterungstoken" && !regel.leseTransport) {
-      const intern = internerAufruf.getStore() === true;
-      const schreibend = regel.methode !== "GET";
-      if (!intern || regel.nurMensch || regel.zugriff === "globalverwalter" || regel.zugriff === "investor" || (schreibend && akteur.mcpUmfang !== "schreiben")) {
+      const schreibend = operation ? !operation.lesend : regel.methode !== "GET";
+      if (!intern || (regel.nurMensch && !mcpEntwurf) || (regel.zugriff === "globalverwalter" && !fachverwaltung) || regel.zugriff === "investor" || (schreibend && akteur.mcpUmfang !== "schreiben")) {
         throw keineBerechtigung();
       }
     }
+    if (operation && !operation.lesend && akteur.quelle !== "sitzung" && akteur.mcpUmfang !== "schreiben") throw keineBerechtigung();
+    if (operation?.mcpFreigabe) {
+      operation.mcpAkteur = { verb: c.req.method, connectionId: akteur.verbindungId, apiKeyId: akteur.schluesselId };
+    }
     if (regel.zugriff === "angemeldet") {
-      if (regel.nurMensch && !handeltPerson(akteur)) throw new Fachfehler(403, "technical_user", "This action requires a signed-in person.");
+      if (regel.nurMensch && !mcpEntwurf && !handeltPerson(akteur)) throw new Fachfehler(403, "technical_user", "This action requires a signed-in person.");
       return next();
     }
 
@@ -249,7 +267,7 @@ export function rechtePruefung(db: Db, auth: Auth, konfig: Konfiguration, regelw
     if (akteur.zweiFaktorFehlt) {
       throw new Fachfehler(403, "two_factor_required", "A second factor must be set up before access.");
     }
-    if (regel.nurMensch && !handeltPerson(akteur)) {
+    if (regel.nurMensch && !mcpEntwurf && !handeltPerson(akteur)) {
       throw new Fachfehler(403, "technical_user", "Approvals require a signed-in person; an API key may not approve.");
     }
     if (regel.zugriff === "investor") {

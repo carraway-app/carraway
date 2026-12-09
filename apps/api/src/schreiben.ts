@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { z } from "zod";
 import { aenderung, deal, fonds, organisation, person, type Db } from "@carraway/db";
+import { internerAufruf } from "./anmeldung/erweiterungs-zugang";
 import { Fachfehler, bereitsZusammengefuehrtFehler } from "./fehler";
 import { stapelSpeicher, type Tx } from "./zeitlimit";
 
@@ -58,7 +59,7 @@ export const SCHREIB_LOCK_TIMEOUT_MS = 2000;
  * Zeitgrenzen und das Änderungsprotokoll bekommt. Der Worker (kein HTTP-Kontext) übergibt statt des
  * Kontexts den Akteur, z. B. `system`.
  */
-export function schreibe<T>(db: Db, quelle: Context | string, fn: (tx: Tx, protokoll: Protokollant) => Promise<T>): Promise<T> {
+export function schreibe<T>(db: Pick<Db, "transaction">, quelle: Context | string, fn: (tx: Tx, protokoll: Protokollant) => Promise<T>): Promise<T> {
   const akteur = typeof quelle === "string" ? quelle : akteurAus(quelle);
   const akteurName = typeof quelle === "string" ? null : akteurNameAus(quelle);
   const stapel = stapelSpeicher.getStore();
@@ -67,7 +68,13 @@ export function schreibe<T>(db: Db, quelle: Context | string, fn: (tx: Tx, proto
   return transaktion(async (tx) => {
     await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${SCHREIB_STATEMENT_TIMEOUT_MS}`));
     await tx.execute(sql.raw(`SET LOCAL lock_timeout = ${SCHREIB_LOCK_TIMEOUT_MS}`));
-    return fn(tx, protokollant(tx, akteur, akteurName));
+    const protokoll = protokollant(tx, akteur, akteurName);
+    const ergebnis = await fn(tx, protokoll);
+    const intern = internerAufruf.getStore();
+    if (typeof intern === "object" && intern.mcpFreigabe && intern.mcpAkteur) {
+      await protokoll("mcp_ausgefuehrt", "mcp_operation", intern.mcpFreigabe, null, { route: intern.muster, ...intern.mcpAkteur });
+    }
+    return ergebnis;
   });
 }
 

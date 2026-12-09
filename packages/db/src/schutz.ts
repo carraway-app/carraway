@@ -72,3 +72,8 @@ export function setupZiele(argv: readonly string[], env: Umgebung = process.env)
     test: testDatenbankUrl(env, "db:setup"),
   };
 }
+
+/** Destruktive Portalaktionen brauchen eine ausdrückliche Kennzeichnung aus der Prozessumgebung. */
+export function istDemoOderTest(umgebung = process.env.CARRAWAY_UMGEBUNG): boolean {
+  return umgebung === "demo" || umgebung === "test";
+}

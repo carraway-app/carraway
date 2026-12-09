@@ -25,5 +25,5 @@ export const useFondsAnlegen = () =>
 export const useFondsAendern = () =>
   useApiMutation({
     aufruf: ({ id, json }: { id: string; json: FondsAenderung }) => ausFonds(fondsIdApi.$patch, { param: { id }, json }),
-    invalidiert: () => [schluessel.fonds],
+    invalidiert: () => [schluessel.fonds, schluessel.bewertungen, schluessel.runden],
   });

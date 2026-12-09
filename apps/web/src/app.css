@@ -230,6 +230,20 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 .app-mehr { display: flex; justify-content: center; margin-top: var(--s-2); }
 .app-liste { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s-1); }
 .app-mehrzeilig { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Gespeicherter Bewertungsbogen: Abstand zum Fokusring, je Kriterium ein Block, Freitext in voller Breite. */
+.app-bogen { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-1); overflow-wrap: anywhere; }
+.app-bogen__kriterium { display: flex; flex-direction: column; gap: var(--s-1); }
+.app-bogen :is(h3, h4) { margin: 0; }
+.cw-fakten.app-bogen__angaben { grid-template-columns: minmax(0, 1fr); }
+.app-bewertungspruefung { margin-block: var(--s-2); }
+.app-bewertungspruefung > details { border-top: 1px solid var(--cw-line-strong); }
+.app-bewertungspruefung > details:last-child { border-bottom: 1px solid var(--cw-line-strong); }
+.app-bewertungspruefung summary { padding-block: var(--s-1); cursor: pointer; }
+.app-bewertungspruefung__details { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-1) var(--s-2) var(--s-2); }
+.app-bewertungspruefung__details h4, .app-bewertungspruefung__memo { margin: 0; }
+.app-bewertungspruefung__memo { display: flex; flex-direction: column; gap: var(--s-1); }
+.app-bewertungspruefung__memo dt { color: var(--cw-text-muted); }
+.app-bewertungspruefung__memo dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 75ch; }
 .app-zwei-spalten { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s-2); align-items: start; }
 .app-auswertung { display: flex; flex-direction: column; gap: var(--s-4); }
 
@@ -372,12 +386,10 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .cw-tabelle .app-wert-stapel { flex-direction: row; align-items: baseline; gap: var(--s-1); white-space: nowrap; }
 .app-wert-stapel { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .app-wert-stapel .app-leer-text { font-size: var(--fs-beschriftung); }
-.app-aktion-spalte { display: flex; flex-direction: column; gap: var(--s-1); max-width: 280px; }
 .app-verlauf-liste { padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-klein); color: var(--cw-text-muted); }
 /* Tabellen bleiben einzeilig: Stapel, Aktionsgruppen und Listen in Zellen laufen nebeneinander statt untereinander. */
 .cw-tabelle .app-wert-stapel, .cw-tabelle .app-stufe { flex-direction: row; align-items: baseline; gap: var(--s-1); white-space: nowrap; }
 .cw-tabelle .app-kz-zelle { flex-direction: column; align-items: flex-end; gap: 0; white-space: nowrap; }
-.cw-tabelle .app-aktion-spalte { flex-direction: row; align-items: center; max-width: none; white-space: nowrap; }
 .cw-tabelle .app-aktionen { margin-bottom: 0; }
 .cw-tabelle .app-verlauf-liste, .cw-tabelle .app-liste-klein { display: flex; flex-direction: row; flex-wrap: nowrap; gap: var(--s-2); padding-left: 0; list-style: none; white-space: nowrap; }
 .app-stufe { display: inline-flex; flex-direction: column; gap: 2px; }
@@ -439,8 +451,7 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-kz-kein { color: var(--cw-text-subtle); }
 .app-kz-hinweis { margin-top: var(--s-2); font-size: var(--fs-klein); }
 .app-kz-abw { font-size: var(--fs-beschriftung); color: var(--cw-text-muted); }
-.app-kz-abw--stark.app-kz-abw--neg { padding: 0 var(--s-1); border-radius: var(--r-s); background: var(--cw-danger-tint); color: var(--cw-danger); }
-.app-kz-abw--stark.app-kz-abw--pos { padding: 0 var(--s-1); border-radius: var(--r-s); background: var(--cw-success-tint); color: var(--cw-text); }
+.app-kz-abw--stark { font-weight: 600; color: var(--cw-text); }
 .app-kz-multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-2); }
 .app-kz-diagramm { margin: 0; padding: var(--s-2); border-radius: var(--r-l); background: var(--cw-surface-2); min-width: 0; }
 .app-kz-diagramm__titel { margin-bottom: var(--s-1); font-weight: 600; overflow-wrap: anywhere; }
@@ -735,8 +746,9 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
   .app #inhalt .cw-tabs--fest > .cw-tabs__leiste, .app #inhalt .cw-sprungmarken--fest { position: static; }
 }
 
-/* Lange Angaben in Tabellen (Verlauf, Begründung) brechen in ihrer Spalte um, statt die Tabelle breiter zu machen. */
-.cw-tabelle td.cw-tabelle__umbruch :is(.app-verlauf-liste, .app-liste-klein) { flex-direction: column; flex-wrap: wrap; gap: 2px; white-space: normal; }
+/* Gestapelte Inhalte in Umbruchspalten dürfen auch innerhalb ihrer Zeilen umbrechen. */
+.cw-tabelle .cw-tabelle__inhalt .app-zusammenhang { flex-wrap: wrap; white-space: normal; }
+.cw-tabelle .cw-tabelle__inhalt :is(.app-verlauf-liste, .app-liste-klein, ul.app-liste) { flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal; }
 
 /* Reiter einer Seite: knapper Abstand zum Inhalt */
 .app #inhalt .cw-tabs--fest { gap: var(--s-1); }
@@ -746,13 +758,17 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app #inhalt .app-seite:has(> .cw-seitenkopf) .cw-tabs--fest .cw-sprungmarken--fest { top: calc(var(--fest-oben) + var(--kontextkopf-h) + var(--reiter-h)); }
 .app #inhalt { --sprung-abstand: calc(var(--fest-oben) + var(--kontextkopf-h) + var(--reiter-h) + var(--h-l)); }
 .app-dealflow__mit-detail, .app-crm__mit-detail { --detail-oben: calc(var(--fest-oben, 0px) + var(--kontextkopf-h, 0px) + var(--reiter-h, 40px) + var(--s-1)); }
-/* Bewertungen: Status mit Verlauf darunter, schmal umbrechend, damit die Tabelle bei 1280 px ohne Scrollen passt. */
-.cw-tabelle td.cw-tabelle__umbruch:has(> .app-status-verlauf) { max-width: 24ch; }
 .app-tx-zusammenhang { margin-top: var(--s-0); font-size: var(--fs-klein); color: var(--cw-text-muted); }
 /* Zusammenhang (Storno, storniert) bricht in der schmalen Art-Spalte um, statt abgeschnitten zu werden. */
 .cw-tabelle .app-tx-zusammenhang .app-zusammenhang { flex-wrap: wrap; white-space: normal; row-gap: 2px; }
 .app-status-verlauf { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-0); }
-.app-bewertungen-tabelle td.cw-tabelle__umbruch { max-width: 24ch; }
+.app-bewertungen-tabelle { width: 100%; }
+.app-bewertungen-tabelle :is(th, td).cw-tabelle__umbruch { max-width: 24ch; }
+.app-bewertungen-tabelle th.app-bewertungen-tabelle__aktion { width: 16ch; }
+.app-bewertungen-tabelle td { vertical-align: top; padding-block: var(--s-1); }
+.app-bewertungen-tabelle .app-verlauf-liste { margin-block: 0; }
+.app-aktion-spalte { display: flex; }
+.app-bewertungen-tabelle :is(.app-aktion-spalte, .app-aktionen__knoepfe) { flex-direction: column; align-items: flex-start; gap: var(--s-0); white-space: normal; }
 /* Zweite Zeile einer Zelle (Rolle, Anteil nach Runde, gezahlt): klein und ruhig, damit zusammengefasste Spalten lesbar bleiben. */
 .app-zelle-zusatz { display: block; font-size: var(--fs-klein); color: var(--cw-text-muted); font-weight: 400; }
 /* Auswahl in einer Tabellenzelle (Klasse im Captable): schmal, lange Namen werden im Feld gekürzt. */
@@ -792,3 +808,15 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 
 /* Suchfeld mit Vorschlägen (Verknüpfungen und Wertfelder): Liste unter dem Feld. */
 .app-suchfeld { display: grid; gap: var(--s-0); }
+
+.app-kz-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2); margin-block: var(--s-2); }
+.app-kz-filter .app-kz-schalter { align-self: flex-end; }
+.app-kz-zeilenkopf { width: clamp(7rem, 34vw, 14rem); min-width: clamp(7rem, 34vw, 12rem); max-width: clamp(7rem, 34vw, 16rem); }
+@media (max-width: 560px) {
+  .app-kz-trend svg { max-width: 2rem; }
+}
+.app-kz-zeilentitel { display: grid; gap: var(--s-1); overflow-wrap: anywhere; }
+.app-kz-trend { display: inline-flex; align-items: center; gap: var(--s-1); white-space: nowrap; color: var(--cw-text-muted); font-size: var(--fs-beschriftung); }
+.app-kz-trend svg { width: 4.125rem; height: 1.25rem; stroke: var(--cw-chart-1); }
+.app-kz-kritisch { padding-inline: var(--s-1); border-radius: var(--r-s); background: var(--cw-danger-tint); color: var(--cw-danger); }
+.app-kz-befunde { max-block-size: 15rem; overflow: auto; }

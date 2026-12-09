@@ -57,7 +57,7 @@ function MeldungenKarte() {
       ),
     },
     { schluessel: "art", kopf: m.spalten.art, zelle: (x) => aufzaehlung(m.arten, x.art) },
-    { schluessel: "text", kopf: m.spalten.text, umbruch: true, zelle: (x) => x.text },
+    { schluessel: "text", kopf: m.spalten.text, umbruch: "vorschau", zelle: (x) => x.text },
     {
       schluessel: "aktion",
       kopf: m.spalten.aktion,
@@ -173,7 +173,7 @@ function DateiKarte() {
                 spalten={[
                   { schluessel: "zeile", kopf: d.fehlerSpalten.zeile, zahl: true, zelle: (f: ImportFehler) => String(f.zeile) },
                   { schluessel: "feld", kopf: d.fehlerSpalten.feld, zelle: (f) => f.feld },
-                  { schluessel: "meldung", kopf: d.fehlerSpalten.meldung, umbruch: true, zelle: (f) => f.meldung },
+                  { schluessel: "meldung", kopf: d.fehlerSpalten.meldung, umbruch: "vorschau", zelle: (f) => f.meldung },
                 ]}
                 zeilen={fehlerZeilen}
                 zeilenSchluessel={(f) => `${f.zeile}-${f.feld}-${f.meldung}`}
