@@ -43,7 +43,12 @@ describe("Vergütung und Kosten des Fonds", () => {
     const konten = within(await screen.findByRole("region", { name: "Kapitalkonten" }));
     expect((await konten.findAllByRole("row"))).toHaveLength(3);
     await nutzer.click(konten.getByRole("button", { name: "Rechenweg: Kapitalkonto Investor Am Park" }));
-    expect(within(await screen.findByRole("dialog")).getByText("NAV-Anteil")).toBeTruthy();
+    const panel = within(await screen.findByRole("dialog"));
+    expect(panel.getByText("NAV-Anteil")).toBeTruthy();
+    // Kontoauszug (Issue #613): einzeln im Panel, gesammelt als PDF und Excel an der Karte
+    expect(panel.getByRole("link", { name: "Kontoauszug (PDF)" }).getAttribute("href")).toBe(`/api/v1/funds/${FONDS_ID}/capital-accounts/statements?asOf=2026-06-30&language=de&format=pdf&organizationId=investor-1`);
+    expect(konten.getByRole("link", { name: "Kontoauszüge (PDF)" }).getAttribute("href")).toContain("format=pdf");
+    expect(konten.getByRole("link", { name: "Excel" }).getAttribute("href")).toContain("format=xlsx");
   });
 
   it("prüft zuerst die Aufteilung und bucht dann mit derselben Eingabe", async () => {

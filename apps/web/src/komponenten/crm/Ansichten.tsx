@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Kontrollfeld, Auswahl, Button, Dialog, Feld as Eingabe, SortierbareListe } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Dialog, Feld as Eingabe, PlusIcon, SortierbareListe } from "@carraway/ui";
 import type { Ansicht, Feld, Konfig } from "../../api/crm";
 import { useT } from "../../i18n";
 import { feldName } from "./typen";
@@ -119,8 +119,9 @@ export function Ansichtenleiste({ ansichten, aktuell, geaendert, istVerwalter, o
           {t.crm.ansichtAktualisieren}
         </Button>
       ) : null}
-      <Button variante="sekundaer" groesse="s" onClick={() => setDialog("neu")}>
-        {t.crm.ansichtSpeichern}
+      <Button variante="sekundaer" groesse="s" className="cw-crm-werkzeuge__kompakt"
+        icon={<PlusIcon />} aria-label={t.crm.ansichtSpeichern} title={t.crm.ansichtSpeichern} onClick={() => setDialog("neu")}>
+        <span>{t.crm.ansichtSpeichern}</span>
       </Button>
       {aktuell?.bearbeitbar ? (
         <>

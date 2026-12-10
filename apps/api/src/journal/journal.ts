@@ -340,6 +340,14 @@ async function reichere(tx: Tx, f: JournalFilter, zeilen: readonly Roh[]): Promi
       ORDER BY a.datensatz_id, a.am`);
     for (const r of rows) erfasser.set(r.datensatz_id, { id: r.akteur, name: r.name });
   }
+  // Fondsbewegungen aus einem freigegebenen Entwurf (Issue #611): erfasst hat, wer den Entwurf angelegt hat, nicht wer zuletzt freigab.
+  if (bewegungIds.length) {
+    const { rows } = await tx.execute<{ ergebnis_id: string; akteur: string; name: string | null }>(sql`
+      SELECT e.ergebnis_id, e.erstellt_von AS akteur, bn.name
+      FROM kapitalbuchung_entwurf e LEFT JOIN benutzer bn ON bn.id::text = e.erstellt_von
+      WHERE e.status = 'freigegeben' AND e.ergebnis_id = ANY(${liste(bewegungIds, "uuid")})`);
+    for (const r of rows) erfasser.set(r.ergebnis_id, { id: r.akteur, name: r.name });
+  }
 
   // Belegnummer und Exportstand (Buchhaltung, Etappe 14).
   const nummern = await belegnummern(tx, f.fondsId, vorgangIds, bewegungIds);

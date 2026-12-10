@@ -6,7 +6,7 @@ import { beteiligung, foerderprogramm, fonds, kennzahlDefinition, kennzahlWert, 
 import { erstelleStandardSpeicher, sha256, type Speicher } from "../berichte/speicher";
 import { Fachfehler, fehlerAntwort } from "../fehler";
 import { verlangeAnderenAkteur } from "../instrumente/bewertung";
-import { aktiveFreigaben, befundeAus, bisherigeBearbeiter, dateiSchluessel, erzeugeDatei, ladeProtokoll, ladeWerte, schnappschussVon, sperreLauf } from "../melde/lauf";
+import { aktiveFreigaben, bisherigeBearbeiter, interneDateiOhneEntwurf, laufBefunde, dateiSchluessel, erzeugeDatei, ladeProtokoll, ladeWerte, schnappschussVon, sperreLauf } from "../melde/lauf";
 import { sendeBerichtFreigegeben } from "../mail/benachrichtigung";
 import { geaendertSeitBedingung, geaendertSeitEingabe } from "../geaendert";
 import { fondsSichtbar } from "../rechte/sichtbarkeit";
@@ -37,6 +37,7 @@ const neuerLauf = z.object({
   sprache: z.enum(["de", "en"]).default("de"),
   /** Wissensstand der Rechnung; ohne Angabe jetzt. */
   stand: z.iso.datetime({ offset: true }).optional(),
+  reuseUnchanged: z.boolean().optional(),
 });
 const listenAbfrage = z.object({ fondsId: z.uuid().optional(), definition: z.string().optional(), status: z.enum(["entwurf", "geprueft", "freigegeben"]).optional(), geaendertSeit: geaendertSeitEingabe });
 const eingabeKoerper = z.object({ schluessel: z.string().min(1).max(200), wert: z.string().max(10_000).nullable() });
@@ -61,7 +62,7 @@ async function ladeDetail(tx: Tx, l: MeldeLauf) {
   const dateien = await tx.select().from(meldeDatei).where(eq(meldeDatei.laufId, l.id)).orderBy(asc(meldeDatei.art));
   const [programm] = l.foerderprogrammId ? await tx.select().from(foerderprogramm).where(eq(foerderprogramm.id, l.foerderprogrammId)) : [];
   const stufen = l.freigabestufen as string[];
-  const { definition: _d, befundKommentare, ...lauf } = l;
+  const { definition: _d, befundKommentare: _k, ...lauf } = l;
   return {
     ...lauf,
     meta: s.meta,
@@ -69,7 +70,8 @@ async function ladeDetail(tx: Tx, l: MeldeLauf) {
     foerderprogramm: programm ? { schluessel: programm.schluessel, bezeichnung: programm.bezeichnung } : null,
     anzeige: anzeigeAus(s.inhalt, werte),
     werte: werte.filter((w) => w.art !== "zeile").map((w) => ({ schluessel: w.schluessel, art: w.art, wert: w.wert, manuell: w.manuell, geaendertVon: w.geaendertVon, geaendertAm: w.geaendertAm })),
-    befunde: befundeAus(s.inhalt, werte, befundKommentare),
+    befunde: laufBefunde(l, werte),
+    interneDateiFertig: interneDateiOhneEntwurf(l, werte),
     protokoll,
     dateien: dateien.map((d) => ({ id: d.id, art: d.art, format: d.format, name: d.name, sha256: d.sha256, groesse: d.groesse, erzeugtAm: d.erzeugtAm })),
     naechsteStufeName: l.status === "freigegeben" ? null : (stufen[l.naechsteStufe] ?? null),
@@ -124,7 +126,7 @@ export function meldelaufRouten(db: Db, speicher: Speicher = erstelleStandardSpe
       const daten = await lese(db, async (tx) => {
         const [l] = await tx.select().from(meldeLauf).where(eq(meldeLauf.id, id));
         if (!l) return null;
-        return befundeAus(schnappschussVon(l).inhalt, await ladeWerte(tx, id), l.befundKommentare);
+        return laufBefunde(l, await ladeWerte(tx, id));
       });
       if (!daten) return fehlerAntwort(c, 404, "reporting_run_not_found", "Reporting run not found.");
       return c.json(anApi({ daten }), 200);
@@ -202,7 +204,7 @@ export function meldelaufRouten(db: Db, speicher: Speicher = erstelleStandardSpe
       const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
         const l = await sperreLauf(tx, id);
         if (l.status === "freigegeben") throw new Fachfehler(409, "reporting_run_status_invalid", "The run is already approved.", { status: l.status });
-        const befund = befundeAus(schnappschussVon(l).inhalt, await ladeWerte(tx, id), l.befundKommentare).find((b) => b.regelId === regelId && b.schwere === "warnung");
+        const befund = laufBefunde(l, await ladeWerte(tx, id)).find((b) => b.regelId === regelId && b.schwere === "warnung");
         if (!befund) throw new Fachfehler(404, "reporting_finding_not_found", "There is no open warning for this rule.", { regelId });
         const kommentar = { text, von: protokoll.akteur, am: new Date().toISOString() };
         const neu = { ...(l.befundKommentare as Record<string, unknown>), [regelId]: kommentar };
@@ -229,7 +231,8 @@ export function meldelaufRouten(db: Db, speicher: Speicher = erstelleStandardSpe
           if (sha256(bytes) !== d.sha256) throw new Fachfehler(500, "file_corrupt", "The stored file no longer matches its hash.");
           return { bytes, typ: erzeugteTypen[d.format]!, name: d.name, hash: d.sha256, fondsId: l.fondsId };
         }
-        const d = await erzeugeDatei(tx, l, art, true);
+        const entwurf = (l.freigabestufen as string[]).length !== 0 || !interneDateiOhneEntwurf(l, await ladeWerte(tx, id));
+        const d = await erzeugeDatei(tx, l, art, entwurf);
         return { bytes: d.bytes, typ: d.typ, name: d.name, hash: null, fondsId: l.fondsId };
       });
       if (!ergebnis) return fehlerAntwort(c, 404, "reporting_run_not_found", "Reporting run not found.");
@@ -279,7 +282,7 @@ export function meldelaufRouten(db: Db, speicher: Speicher = erstelleStandardSpe
         }
 
         // Letzte Stufe: keine offenen Fehler, jede Warnung kommentiert; Dateien aus den gespeicherten Werten, unveränderlich speichern
-        const befunde = befundeAus(schnappschussVon(vorher).inhalt, await ladeWerte(tx, id), vorher.befundKommentare);
+        const befunde = laufBefunde(vorher, await ladeWerte(tx, id));
         const fehler = befunde.filter((b) => b.schwere === "fehler");
         if (fehler.length) throw new Fachfehler(409, "reporting_run_errors_open", "The run has open errors and cannot be approved.", { befunde: fehler.map((b) => ({ regelId: b.regelId, code: b.code, refs: b.refs, params: b.params })) });
         const ohneKommentar = befunde.filter((b) => b.schwere === "warnung" && !b.kommentar);

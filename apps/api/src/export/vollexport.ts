@@ -57,6 +57,7 @@ export const EXPORT_TABELLEN: readonly Tabelle[] = [
   { name: "lp_zahlung", ordnung: ["id"] },
   { name: "fonds_kosten", ordnung: ["id"] },
   { name: "fonds_kosten_anteil", ordnung: ["kosten_id", "organisation_id"] },
+  { name: "kapitalbuchung_entwurf", ordnung: ["id"] },
   { name: "fonds_offenlegung", ordnung: ["id"] },
   { name: "periodensperre", ordnung: ["fonds_id"] },
   { name: "deal", ordnung: ["id"] },

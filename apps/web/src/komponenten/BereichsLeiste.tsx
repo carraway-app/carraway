@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, type ReactElement, type ReactNode } from "react";
 import type { NavigateOptions } from "@tanstack/react-router";
-import { TabLaedt } from "@carraway/ui";
+import { TabLaedt, type NavStatus } from "@carraway/ui";
 import { useObjektKontext } from "./kontextLeiste";
 import type { Brotkrume, Kontext } from "./navigation";
 
@@ -9,6 +9,8 @@ export interface BereichsEintrag {
   label: string;
   icon: ReactElement;
   zaehler?: number | undefined;
+  /** Stand des Abschnitts als Punkt in der Seitenleiste. */
+  status?: NavStatus | undefined;
   /** Adresse des Eintrags (dieselbe Seite mit `?tab=…`). */
   ziel: NavigateOptions;
   /** Reiter des Eintrags mit ihren Adressen (für die Suche). */
@@ -65,7 +67,7 @@ export function BereichsLeiste({ "aria-label": ariaLabel, gruppen, aktiv, zuruec
     gruppen: sichtbar.map((g) => ({
       id: g.id,
       label: g.label ?? "",
-      items: g.eintraege.map((e) => ({ id: e.id, label: e.label, icon: e.icon, zaehler: e.zaehler, ziel: e.ziel, reiter: e.reiter, aktiv: () => false })),
+      items: g.eintraege.map((e) => ({ id: e.id, label: e.label, icon: e.icon, zaehler: e.zaehler, status: e.status, ziel: e.ziel, reiter: e.reiter, aktiv: () => false })),
     })),
   });
   const erstes = useRef(true);

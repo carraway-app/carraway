@@ -77,6 +77,29 @@ describe("Fondsstammdaten", () => {
   });
 });
 
+describe("Fondsstammdaten: Briefkopf und Bankverbindung (Issue #612)", () => {
+  it("zeigt den fehlenden Eintrag und speichert Anschrift und Bankverbindung", async () => {
+    const api = spieleApi({
+      "/api/v1/me": alsRolle("verwalter"),
+      [detailPfad]: { koerper: bestand },
+      [`PATCH ${detailPfad}`]: { koerper: bestand },
+    });
+    await rendereStammdaten(FONDS_ID);
+    expect(await screen.findByText("Nicht hinterlegt. Mitteilungen zu Abrufen brauchen sie.")).toBeTruthy();
+    expect(screen.getByText("Nicht erlaubt")).toBeTruthy();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Fonds bearbeiten" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Fonds bearbeiten" }));
+    await user.type(dialog.getByLabelText("Anschrift im Briefkopf"), "Musterweg 2");
+    await user.type(dialog.getByLabelText("Kontoinhaber"), "Beispielfonds GmbH & Co. KG");
+    await user.type(dialog.getByLabelText("IBAN"), "DE89 3704 0044 0532 0130 00");
+    await user.click(dialog.getByRole("checkbox", { name: "Wiederabruf von Ausschüttungen erlauben" }));
+    await user.click(dialog.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(api.anfragen("PATCH", detailPfad)).toHaveLength(1));
+    expect(api.anfragen("PATCH", detailPfad)[0]?.koerper).toEqual({ wiederabrufErlaubt: true, anschrift: "Musterweg 2", bankKontoinhaber: "Beispielfonds GmbH & Co. KG", bankIban: "DE89 3704 0044 0532 0130 00" });
+  });
+});
+
 describe("Fondsstammdaten: Prüfung am Feld", () => {
   it("bietet die Währung als Auswahl und prüft das Zeichnungskapital beim Verlassen", async () => {
     spieleApi({

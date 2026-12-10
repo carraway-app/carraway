@@ -4,6 +4,7 @@ export const waehrungBereichDe = {
   waehrung: {
     sicht: "Währungssicht",
     dashboard: {
+      ausstehendeBewertungen: "Bewertungen zur Freigabe",
       etikett: "Übersicht",
       titel: "Portfolio-Dashboard",
       beschreibung: (waehrung: string) => `Alle Fonds, die Sie sehen dürfen, in der Hauswährung ${waehrung}. Anteile eines Fonds an einem anderen sichtbaren Fonds zählen nur einmal.`,

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { parseSearch, stringifySearch } from "./lib/url-suche";
 import { tabSuche, type TabSuche } from "./lib/tabs";
 import { waehrungSuche, type WaehrungSuche } from "./lib/waehrung";
@@ -17,17 +18,15 @@ const apiMeldewesen = () => import("./api/meldewesen");
 // Nur die Abfragen der Hülle stehen im Anfangsumfang; die der übrigen Seiten laden in deren Loader (dynamischer Import, parallel zur Seite).
 import { fondsListe, fondsUebersicht, STALE_ZEIT } from "./api/abfragen-kern";
 const abfragen = () => import("./api/abfragen");
-import { AUTH_SEITEN, ichAbfrage, sicheresZiel, umgebungAbfrage } from "./api/anmeldung";
+import { AUTH_SEITEN, ichAbfrage, ladeIch, sicheresZiel, umgebungAbfrage } from "./api/anmeldung";
 import { ApiFehler } from "./api/client";
 import { meldeSitzungsFehler, setzeSitzungsHandler } from "./api/sitzung";
-import { Fehleransicht } from "./komponenten/Fehleransicht";
 import { Huelle, ladeAnwendungsHuelle } from "./komponenten/Huelle";
-import { Seitenskelett } from "./komponenten/Skelett";
+import { FondsSeitenskelett, Seitenskelett } from "./komponenten/Skelett";
 import { wirksamerFonds } from "./lib/fonds";
 import { standAusUrl } from "./lib/zeit";
-import { ladeSeitentexte, useT } from "./i18n";
+import { ladeSeitentexte } from "./i18n";
 import { letzterFonds } from "./zustand";
-import { Leer } from "@carraway/ui";
 import { alle, erweiterungen } from "./erweiterung";
 
 const rechte = () => import("./lib/rechte");
@@ -50,16 +49,17 @@ export function erstelleQueryClient(optionen: { wiederholen?: boolean } = {}) {
 
 interface RouterKontext {
   queryClient: QueryClient;
+  mitHuelle?: boolean;
 }
 
-function NichtGefunden() {
-  const t = useT();
-  return (
-    <div className="app-seite">
-      <Leer titel={t.fehler.seiteFehlt} beschreibung="" />
-    </div>
-  );
+const ListenSkelett = () => <Seitenskelett zeilen={5} />;
+const DetailSkelett = () => <Seitenskelett zeilen={4} />;
+const LangesSkelett = () => <Seitenskelett zeilen={8} />;
+const Fehlerdetail = lazyRouteComponent(() => import("./komponenten/Fehleransicht"), "Fehleransicht");
+function Fehleransicht(props: React.ComponentProps<typeof Fehlerdetail>) {
+  return <Suspense fallback={<Seitenskelett />}><Fehlerdetail {...props} /></Suspense>;
 }
+const NichtGefunden = lazyRouteComponent(() => import("./seiten/NichtGefunden"), "NichtGefunden");
 
 /** Rücksprungziel aus der URL: nur Pfade der eigenen Oberfläche (siehe `sicheresZiel`). */
 const rueckkehr = (suche: Record<string, unknown>): { weiter?: string } => {
@@ -78,7 +78,15 @@ const wurzel = createRootRouteWithContext<RouterKontext>()({
     const ruecksprung = Object.hasOwn(location.search, "token") ? pfad : location.href;
     // Auch ohne Erweiterung führen gültige Portaladressen nach der Anmeldung zum Portalhinweis.
     const portalAdresse = /^\/portal(?:\/documents|\/funds\/[^/]+)?\/?$/.test(pfad);
-    if (matches.some((match) => match.routeId === "/$") && !portalAdresse) return;
+    if (matches.some((match) => match.routeId === "/$") && !portalAdresse) {
+      const ich = await ladeIch().catch(() => null);
+      if (ich && !ich.investor && !ich.passwortAendern && !ich.zweiFaktorErforderlich) {
+        qc.setQueryData(ichAbfrage().queryKey, ich);
+        await ladeAnwendungsHuelle();
+        return { mitHuelle: true };
+      }
+      return;
+    }
     // Der Link aus der Mail (Passwort festlegen) gilt für jede Person, auch wenn gerade jemand angemeldet ist; die Seite braucht keine Sitzung.
     if (pfad === "/set-password") {
       await ladeSeitentexte(pfad);
@@ -167,7 +175,7 @@ const fondsVerwaltung = createRoute({
     const liste = await context.queryClient.ensureQueryData(fondsListe());
     if (deps.fondsId && !liste.some((f) => f.id === deps.fondsId)) throw new ApiFehler("fund_not_found", 404);
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
+  pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Fondsverwaltung"), "FondsverwaltungSeite"),
 });
 
@@ -191,7 +199,8 @@ const fondsRahmen = createRoute({
     },
     staleReloadMode: "blocking",
   },
-  pendingComponent: () => <Seitenskelett kacheln={5} zeilen={8} />,
+  pendingComponent: FondsSeitenskelett,
+  errorComponent: (props) => <Fehleransicht {...props} mitFondsTitel />,
   component: lazyRouteComponent(() => import("./seiten/Fondsrahmen"), "Fondsrahmen"),
 });
 
@@ -212,11 +221,6 @@ const portfolio = createRoute({
       throw redirect({ to: "/funds", search: { fondsId: params.fundId, tab: search.tab, ...stichtagUndStand(search) }, replace: true });
     }
   },
-  loaderDeps: ({ search }) => stichtagUndStand(search),
-  loader: async ({ context, params, deps }) => {
-    await Promise.all([context.queryClient.ensureQueryData(fondsListe()), context.queryClient.ensureQueryData(fondsUebersicht(params.fundId, deps.stichtag, deps.stand))]);
-  },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={8} />,
   component: lazyRouteComponent(() => import("./seiten/Portfolio"), "PortfolioSeite"),
 });
 
@@ -227,7 +231,7 @@ const kennzahlenabfragen = createRoute({
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(fondsListe());
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
+  pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Kennzahlenabfragen"), "KennzahlenabfragenSeite"),
 });
 
@@ -238,7 +242,7 @@ const meldungen = createRoute({
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(fondsListe());
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
+  pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Meldungen"), "MeldungenSeite"),
 });
 
@@ -250,7 +254,7 @@ const meldelauf = createRoute({
     const [detail] = await Promise.all([context.queryClient.ensureQueryData(meldeLauf(params.id)), context.queryClient.ensureQueryData(fondsListe())]);
     return { fondsId: detail.fondsId };
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={6} />,
+  pendingComponent: Seitenskelett,
   validateSearch: (suche: Record<string, unknown>): TabSuche => tabSuche(suche),
   component: lazyRouteComponent(() => import("./seiten/Meldelauf"), "MeldelaufSeite"),
 });
@@ -262,7 +266,7 @@ const szenarien = createRoute({
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(fondsListe());
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
+  pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Szenarien"), "SzenarienSeite"),
 });
 
@@ -272,7 +276,7 @@ const reserven = createRoute({
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(fondsListe());
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
+  pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Reserven"), "ReservenSeite"),
 });
 
@@ -286,23 +290,22 @@ const fondsZinsenRoute = createRoute({
     void context.queryClient.prefetchQuery(fondsZinsen(params.fundId, deps.stichtag, deps.stand));
     await context.queryClient.ensureQueryData(fondsListe());
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
+  pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Zinsen"), "FondsZinsenSeite"),
 });
 
 const bewertungsrunde = createRoute({
   getParentRoute: () => fondsRahmen,
   path: "valuation-round",
-  validateSearch: (suche: Record<string, unknown>): { stichtag?: string } => ({
+  validateSearch: (suche: Record<string, unknown>): { stichtag?: string; freigabe?: boolean } => ({
     ...(istKalendertag(suche.stichtag) ? { stichtag: suche.stichtag } : {}),
+    ...(suche.freigabe === true ? { freigabe: true } : {}),
   }),
-  loader: async ({ context, params }) => {
-    const { rundenListe } = await abfragen();
-    void context.queryClient.prefetchQuery(rundenListe(params.fundId));
+  loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(fondsListe());
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
-  component: lazyRouteComponent(() => import("./seiten/Bewertungsrunde"), "BewertungsrundeSeite"),
+  pendingComponent: ListenSkelett,
+  component: lazyRouteComponent(() => import("./seiten/Bewertungsarbeitsraum"), "BewertungsarbeitsraumSeite"),
 });
 
 const zielfondsRoute = createRoute({
@@ -311,7 +314,7 @@ const zielfondsRoute = createRoute({
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(fondsListe());
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
+  pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Zielfonds"), "ZielfondsSeite"),
 });
 
@@ -320,7 +323,7 @@ const portfolioDashboardRoute = createRoute({
   getParentRoute: () => wurzel,
   path: "/portfolio",
   validateSearch: stichtagUndStand,
-  pendingComponent: () => <Seitenskelett kacheln={6} zeilen={6} />,
+  pendingComponent: () => <Seitenskelett kacheln={6} />,
   component: lazyRouteComponent(() => import("./seiten/PortfolioDashboard"), "PortfolioDashboardSeite"),
 });
 
@@ -339,7 +342,7 @@ const journalRoute = createRoute({
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(fondsListe());
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={8} />,
+  pendingComponent: LangesSkelett,
   component: lazyRouteComponent(() => import("./seiten/Journal"), "JournalSeite"),
 });
 
@@ -382,7 +385,7 @@ const dealflow = createRoute({
     ...ansichtSuche(suche.ansicht),
     ...textSuche(suche.suche),
   }),
-  pendingComponent: () => <Seitenskelett zeilen={8} />,
+  pendingComponent: LangesSkelett,
   component: lazyRouteComponent(() => import("./seiten/Dealflow"), "DealflowSeite"),
 });
 
@@ -393,7 +396,7 @@ const organisation = createRoute({
     const { organisationDetail, organisationAktivitaeten } = await abfragen();
     await Promise.all([context.queryClient.ensureQueryData(organisationDetail(params.id)), context.queryClient.ensureQueryData(organisationAktivitaeten(params.id))]);
   },
-  pendingComponent: () => <Seitenskelett zeilen={4} />,
+  pendingComponent: DetailSkelett,
   validateSearch: (suche: Record<string, unknown>): TabSuche => tabSuche(suche),
   component: lazyRouteComponent(() => import("./seiten/Organisation"), "OrganisationSeite"),
 });
@@ -405,7 +408,7 @@ const deal = createRoute({
     const { dealDetail } = await abfragen();
     await Promise.all([context.queryClient.ensureQueryData(dealDetail(params.id)), context.queryClient.ensureQueryData(fondsListe())]);
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={6} />,
+  pendingComponent: Seitenskelett,
   validateSearch: (suche: Record<string, unknown>): TabSuche => tabSuche(suche),
   component: lazyRouteComponent(() => import("./seiten/Deal"), "DealSeite"),
 });
@@ -431,7 +434,7 @@ const auswertung = createRoute({
 const registerUebersicht = createRoute({
   getParentRoute: () => wurzel,
   path: "/register",
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
+  pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/RegisterUebersicht"), "RegisterUebersichtSeite"),
 });
 
@@ -463,7 +466,7 @@ const person = createRoute({
     void context.queryClient.prefetchQuery(personAktivitaeten(params.id));
     await context.queryClient.ensureQueryData(personDetail(params.id));
   },
-  pendingComponent: () => <Seitenskelett zeilen={4} />,
+  pendingComponent: DetailSkelett,
   component: lazyRouteComponent(() => import("./seiten/Person"), "PersonSeite"),
 });
 
@@ -509,7 +512,7 @@ const beschlussvorlagen = createRoute({
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(fondsListe());
   },
-  pendingComponent: () => <Seitenskelett zeilen={4} />,
+  pendingComponent: DetailSkelett,
   component: lazyRouteComponent(() => import("./seiten/Beschlussvorlagen"), "BeschlussvorlagenSeite"),
 });
 
@@ -536,7 +539,7 @@ const beteiligung = createRoute({
     const detail = await context.queryClient.ensureQueryData(beteiligungDetail(params.id, deps.stichtag, deps.stand));
     return { fondsId: detail.fonds.id };
   },
-  pendingComponent: () => <Seitenskelett kacheln={5} zeilen={6} />,
+  pendingComponent: () => <Seitenskelett kacheln={5} />,
   component: lazyRouteComponent(() => import("./seiten/Beteiligung"), "BeteiligungSeite"),
 });
 
@@ -554,7 +557,7 @@ const dokumentRoute = createRoute({
     const n = Number(suche.seite);
     return { ...stichtagUndStand(suche), ...(Number.isInteger(n) && n >= 1 && n <= 100000 ? { seite: n } : {}) };
   },
-  pendingComponent: () => <Seitenskelett zeilen={4} />,
+  pendingComponent: DetailSkelett,
   component: lazyRouteComponent(() => import("./seiten/Dokument"), "DokumentSeite"),
 });
 
@@ -568,7 +571,7 @@ const berichte = createRoute({
     ...(suche.sprache === "de" || suche.sprache === "en" ? { sprache: suche.sprache } : {}),
   }),
   loader: async ({ context }) => { await context.queryClient.ensureQueryData(fondsListe()); },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={4} />,
+  pendingComponent: DetailSkelett,
   component: lazyRouteComponent(() => import("./seiten/Berichte"), "BerichteSeite"),
 });
 
@@ -581,7 +584,7 @@ const vorlagen = createRoute({
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(fondsListe());
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
+  pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Vorlagen"), "VorlagenSeite"),
 });
 
@@ -595,7 +598,7 @@ const bericht = createRoute({
     const [detail] = await Promise.all([context.queryClient.ensureQueryData(berichtDetail(params.id)), context.queryClient.ensureQueryData(fondsListe())]);
     return { fondsId: detail.fondsId };
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={6} />,
+  pendingComponent: Seitenskelett,
   validateSearch: (suche: Record<string, unknown>): TabSuche => tabSuche(suche),
   component: lazyRouteComponent(() => import("./seiten/Bericht"), "BerichtSeite"),
 });
@@ -612,7 +615,7 @@ const zinslaeufe = createRoute({
     const fonds = wirksamerFonds(liste, deps.fondsId);
     if (fonds) await context.queryClient.ensureQueryData((await abfragen()).zinslaufListe(fonds.id));
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
+  pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Zinslaeufe"), "ZinslaeufeSeite"),
 });
 
@@ -626,7 +629,7 @@ const zinslauf = createRoute({
     const [detail] = await Promise.all([context.queryClient.ensureQueryData(zinslaufDetail(params.id)), context.queryClient.ensureQueryData(fondsListe())]);
     return { fondsId: detail.fondsId };
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={6} />,
+  pendingComponent: Seitenskelett,
   component: lazyRouteComponent(() => import("./seiten/Zinslauf"), "ZinslaufSeite"),
 });
 
@@ -642,7 +645,7 @@ const belege = createRoute({
     const fonds = wirksamerFonds(liste, deps.fondsId);
     if (fonds) await context.queryClient.ensureQueryData((await apiBuchhaltung()).belegListe(fonds.id));
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
+  pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Belege"), "BelegeSeite"),
 });
 
@@ -654,7 +657,7 @@ const beleg = createRoute({
     const [detail] = await Promise.all([context.queryClient.ensureQueryData(belegDetail(params.id)), context.queryClient.ensureQueryData(fondsListe())]);
     return { fondsId: detail.fondsId };
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={6} />,
+  pendingComponent: Seitenskelett,
   component: lazyRouteComponent(() => import("./seiten/Beleg"), "BelegSeite"),
 });
 
@@ -673,7 +676,7 @@ const buchhaltung = createRoute({
     const fonds = wirksamerFonds(liste, deps.fondsId);
     if (fonds) void apiBuchhaltung().then(({ saldenlaeufe }) => context.queryClient.prefetchQuery(saldenlaeufe(fonds.id)));
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
+  pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Buchhaltung"), "BuchhaltungSeite"),
 });
 
@@ -688,7 +691,7 @@ const datenuebernahme = createRoute({
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData((await apiImport()).importLaeufe());
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={5} />,
+  pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Import"), "ImportSeite"),
 });
 
@@ -703,7 +706,7 @@ const datenuebernahmeLauf = createRoute({
   loader: async ({ context, params }) => {
     await context.queryClient.ensureQueryData((await apiImport()).importLauf(params.id));
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={6} />,
+  pendingComponent: Seitenskelett,
   component: lazyRouteComponent(() => import("./seiten/ImportLauf"), "ImportLaufSeite"),
 });
 
@@ -805,7 +808,7 @@ const verwaltung = createRoute({
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(fondsListe());
   },
-  pendingComponent: () => <Seitenskelett kacheln={0} zeilen={6} />,
+  pendingComponent: Seitenskelett,
   component: lazyRouteComponent(() => import("./seiten/Verwaltung"), "VerwaltungSeite"),
 });
 
@@ -838,6 +841,7 @@ export function erstelleRouter(queryClient: QueryClient, history?: RouterHistory
     // Die Daten liegen im Query-Cache; der Router lädt nur vor und fragt bei „intent“ den Cache.
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
+    defaultErrorComponent: Fehleransicht,
     defaultPendingMs: 150,
     defaultPendingMinMs: 0,
     scrollRestoration: true,

@@ -427,8 +427,8 @@ describe("Bereich Zinsen", () => {
   it("fehlt im Verzeichnis, wenn kein Instrument Zinsen trägt", async () => {
     spieleApi({ [`/api/v1/beteiligungen/${BET_ID}`]: { koerper: { ...beteiligungDaten, instrumente: [seed] } } });
     rendereApp(url);
-    await userEvent.setup().click(await within(await screen.findByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).findByRole("link", { name: /^Finanzierung/ }));
-    const reiter = await screen.findByRole("tablist", { name: "Finanzierung" });
+    await userEvent.setup().click(await within(await screen.findByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).findByRole("link", { name: /^Zahlungen/ }));
+    const reiter = await screen.findByRole("tablist", { name: "Zahlungen" });
     expect(within(reiter).queryByRole("tab", { name: "Zinsen" })).toBeNull();
     expect(within(reiter).getByRole("tab", { name: "Instrumente" })).toBeTruthy();
   });

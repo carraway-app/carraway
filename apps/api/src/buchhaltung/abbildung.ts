@@ -207,6 +207,7 @@ const felder = {
   wert: "value",
   wertberichtigungen: "impairments",
   werte: "values",
+  wiederabrufbar: "recallableAmount",
   wiederholung: "repeat",
   wirtschaftsjahrBeginn: "fiscalYearStart",
   zeichen: "symbol",

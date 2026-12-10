@@ -7,7 +7,7 @@ import type { DefinitionInhalt } from "./definition";
  * Fehlen eines Pflichtwerts melden die Pflichtregeln. Pflichtfelder (`pflicht: true`) erzeugen die Regel `pflicht_<feld>` mit Schwere Fehler.
  */
 
-export const BEFUND_CODES = ["PFLICHT_FEHLT", "WERT_UNTER_MINIMUM", "WERT_UEBER_MAXIMUM", "VERGLEICH_VERLETZT", "SUMME_ABWEICHUNG"] as const;
+export const BEFUND_CODES = ["PFLICHT_FEHLT", "WERT_UNTER_MINIMUM", "WERT_UEBER_MAXIMUM", "VERGLEICH_VERLETZT", "SUMME_ABWEICHUNG", "BEWERTUNG_FEHLT", "BEWERTUNG_ENTWURF"] as const;
 export type BefundCode = (typeof BEFUND_CODES)[number];
 
 export interface Befund {

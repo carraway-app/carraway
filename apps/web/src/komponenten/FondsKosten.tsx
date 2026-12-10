@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Kennzahl, KennzahlenReihe, Menue, DotsThreeIcon, Segment, Seitenpanel, Status, Tabelle, formatDatum, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
+import { Auswahl, Button, Feld, Hinweis, Kennzahl, KennzahlenReihe, Menue, DotsThreeIcon, Segment, Seitenpanel, Status, Tabelle, formatDatum, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
 import { heuteIso } from "../api/datum";
-import { fondsKapitalkonten, fondsKosten, ladeKostenVorschau, useKostenBuchen, useKostenStorno, type Kapitalkonten, type KostenEingabe, type Kostenbuchung, type KostenVorschau } from "../api/fondskosten";
+import { fondsKapitalkonten, fondsKosten, kontoauszugUrl, ladeKostenVorschau, useKostenBuchen, useKostenStorno, type Kapitalkonten, type KostenEingabe, type Kostenbuchung, type KostenVorschau } from "../api/fondskosten";
 import { useSprache, useT } from "../i18n";
 import { feldText } from "../i18n/fehler";
 import { kostenTexte } from "../i18n/fondskosten";
@@ -10,6 +10,8 @@ import { DATENSPRACHE } from "../lib/datensprache";
 import { useRechte } from "../lib/rechte";
 import { formatBetragCent, formatSatz } from "../lib/zahl";
 import { FehlerHinweis } from "./FehlerHinweis";
+import { kapitalTexte } from "../i18n/kapitalbewegung";
+import { KapitalEntwuerfe } from "./KapitalEntwuerfe";
 import { Rechenweg } from "./Rechenweg";
 import { Skelettzeilen } from "./Skelett";
 import { BetragFeld } from "./BetragFeld";
@@ -103,6 +105,7 @@ export function FondsKosten({ fondsId, waehrung, stand, stichtag }: { fondsId: s
         <p className="app-leer-text">{k.beschreibung}</p>
         {liste.isPending ? <Skelettzeilen anzahl={2} /> : null}
         <FehlerHinweis fehler={liste.error} />
+        <KapitalEntwuerfe fondsId={fondsId} waehrung={waehrung} stand={stand} arten={["fonds_kosten", "fonds_kosten_storno"]} />
         {liste.data ? (
           <>
             <KennzahlenReihe aria-label={k.summen}>
@@ -116,6 +119,12 @@ export function FondsKosten({ fondsId, waehrung, stand, stichtag }: { fondsId: s
       <section className="app-karte" aria-labelledby="kapitalkonten-titel">
         <div className="app-karte__kopf">
           <h2 id="kapitalkonten-titel" className="cw-t-untertitel app-karte__titel">{k.konten.titel}</h2>
+          {konten.data && konten.data.konten.length > 0 ? (
+            <div className="app-aktionen__knoepfe">
+              <a download href={kontoauszugUrl(fondsId, { stichtag: konten.data.stichtag, stand, sprache, format: "pdf" })} title={k.konten.auszugHinweis}>{k.konten.auszuegePdf}</a>
+              <a download href={kontoauszugUrl(fondsId, { stichtag: konten.data.stichtag, stand, sprache, format: "xlsx" })} title={k.konten.auszugHinweis}>{k.konten.auszuegeExcel}</a>
+            </div>
+          ) : null}
         </div>
         <p className="app-leer-text">{k.konten.beschreibung}</p>
         {konten.data ? <p className="app-leer-text">{k.konten.stichtag(formatDatum(konten.data.stichtag, sprache))}</p> : null}
@@ -137,6 +146,7 @@ export function FondsKosten({ fondsId, waehrung, stand, stichtag }: { fondsId: s
         <Seitenpanel titel={k.konten.kontoVon(dialog.konto.investor)} onSchliessen={schliessen}>
           <h2 className="cw-t-untertitel">{k.konten.kontoVon(dialog.konto.investor)}</h2>
           <Rechenweg titel={k.konten.rechenweg} stichtag={konten.data.stichtag} schritte={dialog.konto.schritte} />
+          <p><a download href={kontoauszugUrl(fondsId, { stichtag: konten.data.stichtag, stand, organisationId: dialog.konto.organisationId, sprache, format: "pdf" })}>{k.konten.auszugPdf}</a></p>
         </Seitenpanel>
       ) : null}
     </>
@@ -254,6 +264,7 @@ function KostenAnlegen({ fondsId, waehrung, onSchliessen }: { fondsId: string; w
         ) : null}
         {vorschau.isPending ? <p role="status">{t.gemeinsam.laedt}</p> : null}
         <div>
+          {geprueft ? <Hinweis>{kapitalTexte[sprache].entwuerfe.alsEntwurf}</Hinweis> : null}
           <Button type="submit" disabled={vorschau.isPending || buchen.isPending || !passt}>{geprueft ? f.buchen : f.vorschau}</Button>
         </div>
       </form>
@@ -282,6 +293,7 @@ function KostenStorno({ fondsId, buchung, waehrung, onSchliessen }: { fondsId: s
         <FehlerHinweis fehler={storno.error} />
         <Feld label={k.grund} required maxLength={500} value={grund} onChange={(e) => setGrund(e.target.value)} />
         <div>
+          <Hinweis>{kapitalTexte[sprache].entwuerfe.alsEntwurf}</Hinweis>
           <Button type="submit" variante="gefahr" disabled={storno.isPending || !grund.trim()}>{k.stornoBuchen}</Button>
         </div>
       </form>

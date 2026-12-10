@@ -486,7 +486,7 @@ function auswerteBestand(q: Extract<Quelle, { art: "bestand" }>, format: Feldfor
       }
       const bw = summe(bewertet.map((b) => b.bewertung!.wert));
       wert = bw.plus(ford);
-      h.schritte.push({ zeichen: "", bezeichnung: S.bewertungMit, wert: String(bewertet.length), quellen: bewertet.map((b) => b.id) });
+      h.schritte.push({ zeichen: "", bezeichnung: S.bewertungMit, wert: String(bewertet.length), quellen: bewertet.flatMap(({ bewertung }) => bewertung?.id ? [bewertung.id] : []) });
       schritt("+", S.offeneForderungen, ford);
       schritt("=", S.wertansatz, wert);
       break;
@@ -639,7 +639,7 @@ const auswerteQuelle: Auswerter = (f, k, operanden) => {
     case "bewertungsdetail": {
       const w = k.beteiligungen.length === 1 ? k.beteiligungen[0]?.bewertung : null;
       const h = kopf(k);
-      const feld = { bewertungsstichtag: "stichtag", bewertungsmethode: "methode", referenzwert: "referenzwert", abschlag: "abschlag", bewertungsbegruendung: "begruendung" } as const;
+      const feld = { bewertungswert: "wert", bewertungsstichtag: "stichtag", bewertungsmethode: "methode", referenzwert: "referenzwert", abschlag: "abschlag", bewertungsbegruendung: "begruendung" } as const;
       const wert = w?.[feld[q.feld]] ?? null;
       if (wert !== null) h.schritte.push({ zeichen: "=", bezeichnung: q.feld, wert, ...(w?.id ? { quellen: [w.id] } : {}) });
       return { wert, herkunft: h };

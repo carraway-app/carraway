@@ -8,6 +8,9 @@ import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { offeneForderungen } from "../lib/forderungen";
 import { Waehrungsleiste } from "../komponenten/Waehrungsleiste";
+import { NaechsterSchritt } from "../komponenten/Quartalsband";
+import { useQuartalsschritte, Zeilenstand } from "../komponenten/Quartalsschritte";
+import { letztesQuartalsende, quartalsendeBis } from "../lib/kennzahlen";
 import { fondsWaehrungssicht } from "../api/waehrung";
 import { betragDerSicht, type WaehrungSuche } from "../lib/waehrung";
 
@@ -52,6 +55,10 @@ export function PortfolioSeite() {
   const { data: u } = useSuspenseQuery(fondsUebersicht(fondsId, stichtag, stand));
   const fonds = fondsDaten.find((f) => f.id === fondsId);
   const fondsWaehrung = fonds?.waehrung;
+  // Nächster Schritt im Quartal je Beteiligung (derselbe Ablauf wie im Bewertungsarbeitsraum); nicht beim Wissensstand eines früheren Zeitpunkts.
+  const quartalsende = stichtag ? quartalsendeBis(stichtag) : letztesQuartalsende();
+  const ablauf = useQuartalsschritte(fondsId, quartalsende, { aktiv: !stand });
+  const ablaufZeilen = new Map(ablauf.data?.zeilen.map((z) => [z.beteiligungId, z]));
 
   const [sortierung, setSortierung] = useState<{ schluessel: string; richtung: Sortierrichtung } | undefined>();
 
@@ -155,11 +162,26 @@ export function PortfolioSeite() {
       sortierbar: true,
       zelle: (z) => (z.multiple.wert === null ? keinWert : formatMultiple(z.multiple.wert, sprache)),
     },
+    naechsterSchritt: {
+      schluessel: "naechsterSchritt",
+      kopf: t.runde.arbeitsraum.naechsterSchritt,
+      zelle: (z) => {
+        const a = ablaufZeilen.get(z.id);
+        if (!a) return null;
+        const naechster = ablauf.naechster(a);
+        if (!naechster) return <Zeilenstand z={a} />;
+        // Freigeben ohne Blick auf den Entwurf gibt es hier nicht: der Schritt führt in den Arbeitsraum, Ansicht „Zur Freigabe bei mir“.
+        if (naechster.schritt === "freigeben") {
+          return <Link className="cw-button cw-button--sekundaer cw-button--s" to="/funds/$fundId/valuation-round" params={{ fundId: fondsId }} search={{ stichtag: quartalsende, freigabe: true }}>{naechster.eintrag.label}</Link>;
+        }
+        return <NaechsterSchritt eintrag={naechster.eintrag} />;
+      },
+    },
   } satisfies Record<string, TabelleSpalte<Zeile>>;
 
-  const tabellenSpalten = schmaleTabelle
-    ? [spalten.beteiligung, spalten.bewertung, spalten.multiple, spalten.sektor, spalten.instrument, spalten.investiert, spalten.status]
-    : Object.values(spalten);
+  const tabellenSpalten = (schmaleTabelle
+    ? [spalten.beteiligung, spalten.naechsterSchritt, spalten.bewertung, spalten.multiple, spalten.sektor, spalten.instrument, spalten.investiert, spalten.status]
+    : Object.values(spalten)).filter((sp) => sp.schluessel !== "naechsterSchritt" || ablaufZeilen.size > 0);
 
   return (
       <section className="app-portfolio__bestand" aria-labelledby="portfolio-bestand">
@@ -193,6 +215,7 @@ export function PortfolioSeite() {
         ) : (
           <Tabelle dicht className="app-portfolio__tabelle" beschriftung={t.portfolio.beteiligungen} spalten={tabellenSpalten} zeilen={zeilen} zeilenSchluessel={(z) => z.id} ausgewaehlt={(z) => z.id === hervorgehoben} sortierung={aktiveSortierung} onSortieren={sortieren} />
         )}
+        {ablauf.dialogElement}
       </section>
   );
 }

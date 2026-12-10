@@ -10,13 +10,15 @@ import { berechneFondsUebersicht } from "../kennzahlen/fonds";
 import { erstelleTestApp, legePersonAn, person } from "./hilfen-auth";
 import { leeren, oeffneTestdb } from "./hilfen";
 import { buchhaltungAufsetzen, uebernehmeSalden } from "./hilfen-buchhaltung";
-import { aufrufe, ID, json } from "./hilfen-instrumente";
+import { aufrufe, BANKVERBINDUNG, ID, json } from "./hilfen-instrumente";
 
 const { db, pool } = oeffneTestdb();
 const dateien = new Map<string, Uint8Array>();
-const { post, get } = aufrufe(erstelleTestApp(db, { speicher: {
+const app = erstelleTestApp(db, { speicher: {
   schreibe: async (key, bytes) => { dateien.set(key, bytes); }, lese: async (key) => dateien.get(key)!,
-} }));
+} });
+const { post, get } = aufrufe(app, { kapitalSofortFreigeben: true });
+const ohneFreigabe = aufrufe(app).post;
 const buchungen = `/funds/${ID.fonds}/postings`;
 const aufruf = { kind: "fund_posting", type: "capital_call", amount: "200000", valueDate: "2025-01-01", dueDate: "2025-02-01" };
 const zahlung = (id: string, organisationId: string, betrag: string, valuta = aufruf.dueDate) =>
@@ -27,7 +29,7 @@ const abruf = async () => (await json(await post(buchungen, aufruf))).movement.i
 beforeEach(async () => {
   await leeren(db);
   dateien.clear();
-  await db.insert(s.fonds).values({ id: ID.fonds, name: "Beispielfonds", kurzname: "BF", vintage: 2024, zeichnungskapital: "1000000" });
+  await db.insert(s.fonds).values({ ...BANKVERBINDUNG, id: ID.fonds, name: "Beispielfonds", kurzname: "BF", vintage: 2024, zeichnungskapital: "1000000" });
   await db.insert(s.organisation).values([{ id: ID.orgA, name: "Investor A", art: "investor" }, { id: ID.orgB, name: "Investor B", art: "investor" }]);
   await db.insert(s.fondsZeichnung).values([ID.orgA, ID.orgB].map((organisationId) => ({ fondsId: ID.fonds, organisationId, zusage: "500000", anteil: "0.5" })));
 });
@@ -151,7 +153,11 @@ describe("Abrufe und Zahlungseingänge je LP", () => {
     const pfad = `/fondsbewegungen/${id}/zahlungen`;
     expect((await get(pfad, betrachter)).status).toBe(200);
     expect((await post(pfad, { organisationId: ID.orgA, betrag: "5", valuta: aufruf.dueDate }, betrachter)).status).toBe(403);
-    const parallel = await Promise.all([zahlung(id, ID.orgA, "70000"), zahlung(id, ID.orgA, "70000")]);
+    // Zwei Entwürfe passen einzeln; die gleichzeitigen letzten Freigaben serialisiert die Sperre des Fonds, die zweite scheitert.
+    const entwuerfe = await Promise.all([1, 2].map(async () => (await json(await ohneFreigabe(pfad, { organisationId: ID.orgA, betrag: "70000", valuta: aufruf.dueDate }))).entwurf.id as string));
+    const freigabe = (entwurfId: string, als: string) => ohneFreigabe(`/funds/${ID.fonds}/capital-drafts/${entwurfId}/approve`, undefined, als);
+    for (const e of entwuerfe) expect((await freigabe(e, "person-freigabe-a")).status).toBe(201);
+    const parallel = await Promise.all(entwuerfe.map((e) => freigabe(e, "person-freigabe-b")));
     expect(parallel.map((r) => r.status).sort()).toEqual([201, 409]);
     await db.insert(s.periodensperre).values({ fondsId: ID.fonds, gesperrtBis: aufruf.dueDate, gesetztVon: "system" });
     expect((await json(await zahlung(id, ID.orgB, "1000"))).error.code).toBe("period_locked");

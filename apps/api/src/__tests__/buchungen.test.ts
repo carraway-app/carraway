@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import * as s from "@carraway/db";
 import { erstelleTestApp, legePersonAn, person } from "./hilfen-auth";
 import { leeren, oeffneTestdb } from "./hilfen";
-import { anzahl, aufrufe, auftraege, grundbestand, ID, json, leereAuftraege, protokollZeilen } from "./hilfen-instrumente";
+import { anzahl, aufrufe, auftraege, bucheKapital, gibKapitalentwurfFrei, grundbestand, ID, json, leereAuftraege, protokollZeilen } from "./hilfen-instrumente";
 
 const { db, pool } = oeffneTestdb();
 const { get, post, put } = aufrufe(erstelleTestApp(db));
@@ -94,31 +94,52 @@ describe("POST /fonds/:id/buchungen: Vorgänge", () => {
 });
 
 describe("POST /fonds/:id/buchungen: Fondsbewegungen", () => {
-  it("bucht Abruf und Ausschüttung mit Protokoll und Snapshot-Auftrag", async () => {
+  it("legt Abruf und Ausschüttung als Entwurf an; erst die Freigaben buchen mit Protokoll und Snapshot-Auftrag", async () => {
     await leereAuftraege(db);
     const abruf = await buche(F1, { kind: "fund_posting", type: "capital_call", valueDate: "2025-03-01", amount: "2500000", remark: "Erster Abruf" }, bearbeiterF1);
     expect(abruf.status).toBe(201);
     const a = await json(abruf);
-    expect(a).toMatchObject({ kind: "fund_posting", movement: { type: "capital_call", amount: "2500000.00", valueDate: "2025-03-01", fundId: F1, reversedMovementId: null } });
+    expect(a).toMatchObject({ kind: "fund_posting", draft: { type: "fund_movement", status: "draft", amount: "2500000.00", valueDate: "2025-03-01", fundId: F1, approvalsRequired: 2, approvals: [], resultId: null } });
+    expect(a.draft.input).toMatchObject({ type: "capital_call", amount: "2500000", remark: "Erster Abruf" });
+    expect(await anzahl(db, "fonds_bewegung")).toBe(0);
+    expect(await auftraege(db)).toBe(0);
+    expect(await protokollZeilen(db, "kapitalbuchung_entwurf", "anlegen")).toHaveLength(1);
+    const gebucht = await gibKapitalentwurfFrei(post, new Response(JSON.stringify(a), { status: 201 }));
+    expect(gebucht).toMatchObject({ status: "approved", approvedBy: expect.any(String) });
     expect(await auftraege(db)).toBe(1);
     const zeilen = await protokollZeilen(db, "fonds_bewegung", "anlegen");
     expect(zeilen).toHaveLength(1);
-    expect(zeilen[0]).toMatchObject({ akteur_name: bearbeiterF1.name, datensatz_id: a.movement.id });
-    expect((await buche(F1, { kind: "fund_posting", type: "distribution", valueDate: "2025-09-01", amount: "100000" }, bearbeiterF1)).status).toBe(201);
+    expect(zeilen[0]).toMatchObject({ akteur_name: "Testperson person-freigabe-b", datensatz_id: gebucht.resultId });
+    await bucheKapital(post, `/funds/${F1}/postings`, { kind: "fund_posting", type: "distribution", valueDate: "2025-09-01", amount: "100000" }, bearbeiterF1);
     expect(await anzahl(db, "fonds_bewegung")).toBe(2);
-    // Das Änderungsprotokoll ordnet die Zeilen dem Fonds zu
+    // Das Änderungsprotokoll ordnet die Zeilen dem Fonds zu, auch die der Entwürfe
     const fondsZeilen = await db.execute(sql`SELECT count(*)::int AS n FROM aenderung WHERE tabelle = 'fonds_bewegung' AND fonds_id = ${F1}`);
     expect(Number(fondsZeilen.rows[0]?.n)).toBe(2);
+    const entwurfZeilen = await db.execute(sql`SELECT count(*)::int AS n FROM aenderung WHERE tabelle = 'kapitalbuchung_entwurf' AND fonds_id = ${F1}`);
+    expect(Number(entwurfZeilen.rows[0]?.n)).toBe(6);
   });
 
   it("Abrufe dürfen das Zeichnungskapital in Summe nicht übersteigen, Ausschüttungen schon", async () => {
-    expect((await buche(F1, { kind: "fund_posting", type: "capital_call", valueDate: "2025-03-01", amount: "9000000" })).status).toBe(201);
+    await bucheKapital(post, `/funds/${F1}/postings`, { kind: "fund_posting", type: "capital_call", valueDate: "2025-03-01", amount: "9000000" });
     const zuViel = await buche(F1, { kind: "fund_posting", type: "capital_call", valueDate: "2025-04-01", amount: "1000000.01" });
     expect(zuViel.status).toBe(409);
     expect((await json(zuViel)).error).toMatchObject({ code: "call_exceeds_subscribed_capital", subscribedCapital: "10000000.00", called: "9000000.00", amount: "1000000.01" });
-    expect((await buche(F1, { kind: "fund_posting", type: "capital_call", valueDate: "2025-04-01", amount: "1000000" })).status).toBe(201);
-    expect((await buche(F1, { kind: "fund_posting", type: "distribution", valueDate: "2025-05-01", amount: "12000000" })).status).toBe(201);
+    await bucheKapital(post, `/funds/${F1}/postings`, { kind: "fund_posting", type: "capital_call", valueDate: "2025-04-01", amount: "1000000" });
+    await bucheKapital(post, `/funds/${F1}/postings`, { kind: "fund_posting", type: "distribution", valueDate: "2025-05-01", amount: "12000000" });
     expect(await anzahl(db, "fonds_bewegung")).toBe(3);
+  });
+
+  it("prüft das Zeichnungskapital bei der Freigabe erneut: zwei Entwürfe passen einzeln, zusammen nicht", async () => {
+    const erster = await json(await buche(F1, { kind: "fund_posting", type: "capital_call", valueDate: "2025-03-01", amount: "6000000" }));
+    const zweiter = await json(await buche(F1, { kind: "fund_posting", type: "capital_call", valueDate: "2025-03-02", amount: "6000000" }));
+    await gibKapitalentwurfFrei(post, new Response(JSON.stringify(erster), { status: 201 }));
+    expect((await post(`/funds/${F1}/capital-drafts/${zweiter.draft.id}/approve`, undefined, "person-freigabe-a")).status).toBe(201);
+    const letzte = await post(`/funds/${F1}/capital-drafts/${zweiter.draft.id}/approve`, undefined, "person-freigabe-b");
+    expect(letzte.status).toBe(409);
+    expect((await json(letzte)).error.code).toBe("call_exceeds_subscribed_capital");
+    const offen = await json(await get(`/funds/${F1}/capital-drafts`));
+    expect(offen.drafts).toHaveLength(1);
+    expect(offen.drafts[0]).toMatchObject({ id: zweiter.draft.id, status: "draft", approvals: [expect.objectContaining({ name: "Testperson person-freigabe-a" })] });
   });
 
   it("respektiert die Periodensperre (API und Trigger) und das Fondsrecht", async () => {
@@ -136,26 +157,26 @@ describe("POST /fonds/:id/buchungen: Fondsbewegungen", () => {
 });
 
 describe("POST /fondsbewegungen/:id/storno", () => {
-  const abrufBuchen = async (valuta = "2025-03-01", betrag = "1000000") => {
-    const antwort = await buche(F1, { kind: "fund_posting", type: "capital_call", valueDate: valuta, amount: betrag });
-    return (await json(antwort)).movement.id as string;
-  };
+  const abrufBuchen = async (valuta = "2025-03-01", betrag = "1000000") =>
+    (await bucheKapital(post, `/funds/${F1}/postings`, { kind: "fund_posting", type: "capital_call", valueDate: valuta, amount: betrag })).resultId!;
   const storno = (id: string, koerper: unknown = { grund: "Falscher Betrag" }, als?: Parameters<typeof post>[2]) => post(`/fondsbewegungen/${id}/storno`, koerper, als);
 
   it("bucht die Gegenbuchung mit negiertem Betrag; die Summe ergibt null, Zeilen bleiben unveränderlich", async () => {
     const id = await abrufBuchen();
     const antwort = await storno(id, { grund: "Falscher Betrag", valuta: "2025-03-05" }, bearbeiterF1);
     expect(antwort.status).toBe(201);
-    const d = await json(antwort);
-    expect(d.storno).toMatchObject({ art: "abruf", betrag: "-1000000.00", valuta: "2025-03-05", storniertBewegungId: id, bemerkung: "Storno: Falscher Betrag" });
-    expect(d.original.id).toBe(id);
+    // Das Storno ist zunächst ein Entwurf und zählt nicht
+    expect(await anzahl(db, "fonds_bewegung")).toBe(1);
+    const freigegeben = await gibKapitalentwurfFrei(post, antwort);
+    const [d] = await db.select().from(s.fondsBewegung).where(eq(s.fondsBewegung.id, freigegeben.resultId!));
+    expect(d).toMatchObject({ art: "abruf", betrag: "-1000000.00", valuta: "2025-03-05", storniertBewegungId: id, bemerkung: "Storno: Falscher Betrag" });
     const summe = await db.execute(sql`SELECT sum(betrag)::text AS s FROM fonds_bewegung WHERE fonds_id = ${F1}`);
     expect(Number(summe.rows[0]?.s)).toBe(0);
     expect(await protokollZeilen(db, "fonds_bewegung", "storno")).toHaveLength(1);
     await expect(db.execute(sql`UPDATE fonds_bewegung SET bemerkung = 'x' WHERE id = ${id}`)).rejects.toThrow();
     await expect(db.execute(sql`DELETE FROM fonds_bewegung WHERE id = ${id}`)).rejects.toThrow();
     // Das Zeichnungskapital steht danach wieder zur Verfügung
-    expect((await buche(F1, { kind: "fund_posting", type: "capital_call", valueDate: "2025-04-01", amount: "10000000" })).status).toBe(201);
+    await bucheKapital(post, `/funds/${F1}/postings`, { kind: "fund_posting", type: "capital_call", valueDate: "2025-04-01", amount: "10000000" });
   });
 
   it("lehnt ein zweites Storno, ein Storno des Storno, eine frühere Valuta, die Periodensperre und fehlende Rechte ab", async () => {
@@ -168,10 +189,14 @@ describe("POST /fondsbewegungen/:id/storno", () => {
     expect((await storno(id, { grund: "" })).status).toBe(400);
     const erstes = await storno(id, { grund: "Fehler", valuta: "2025-03-20" });
     expect(erstes.status).toBe(201);
+    // Solange ein Storno auf Freigabe wartet, gibt es kein zweites
+    const wartend = await storno(id);
+    expect(wartend.status).toBe(409);
+    expect((await json(wartend)).error.code).toBe("reversal_draft_exists");
+    const stornoId = (await gibKapitalentwurfFrei(post, erstes)).resultId!;
     const zweites = await storno(id);
     expect(zweites.status).toBe(409);
     expect((await json(zweites)).error.code).toBe("already_reversed");
-    const stornoId = (await json(erstes)).storno.id as string;
     const vomStorno = await storno(stornoId);
     expect(vomStorno.status).toBe(409);
     expect((await json(vomStorno)).error.code).toBe("reversal_not_allowed");
@@ -188,7 +213,7 @@ describe("POST /fondsbewegungen/:id/storno", () => {
     await buche(F1, { kind: "commitment", investmentId: ID.darlehen, valueDate: "2025-01-10", amount: "100000" });
     const behalten = await abrufBuchen("2025-02-01", "500000");
     const falsch = await abrufBuchen("2025-03-01", "700000");
-    await storno(falsch, { grund: "Falscher Betrag", valuta: "2025-03-15" });
+    await gibKapitalentwurfFrei(post, await storno(falsch, { grund: "Falscher Betrag", valuta: "2025-03-15" }));
     const ansicht = await get(`/fonds/${F1}/uebersicht?stichtag=2025-12-31&stand=${encodeURIComponent(new Date(Date.now() + 60_000).toISOString())}`);
     const u = await json(ansicht);
     expect(Number(u.kennzahlen.abgerufen.wert)).toBe(500000);

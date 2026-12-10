@@ -24,18 +24,20 @@ export function AbrufZahlungen({ fondsId, id, investoren, waehrung, buchbar, sti
   const [betrag, setBetrag] = useState("");
   const [referenz, setReferenz] = useState("");
   const [grund, setGrund] = useState("");
+  const [erfasst, setErfasst] = useState(false);
   const cache = useQueryClient();
   const { data, error } = useQuery(zahlungsstand(fondsId, id, stichtag, stand));
   const buchen = useMutation({
     mutationFn: (eingabe: Zahlungsbuchung) => bucheZahlung(id, eingabe),
     onSuccess: async () => {
       setWahl(null);
-      setStichtag(valuta);
+      setErfasst(true);
       await Promise.all([schluessel.bewegungen, schluessel.fonds].map((queryKey) => cache.invalidateQueries({ queryKey })));
     },
   });
   const oeffnen = (auswahl: Auswahl) => {
     buchen.reset();
+    setErfasst(false);
     setGrund("");
     setReferenz("");
     setBetrag("");
@@ -49,6 +51,7 @@ export function AbrufZahlungen({ fondsId, id, investoren, waehrung, buchbar, sti
     <h3>{k.zahlungen}</h3>
     <Feld type="date" label={k.stichtag} value={stichtag} onChange={(e) => { if (e.target.value) { setStichtag(e.target.value); setWahl(null); } }} />
     <FehlerHinweis fehler={error ?? buchen.error} />
+    {erfasst ? <p role="status">{k.entwuerfe.erfasst}</p> : null}
     {data && <>
       <p>{k.faellig} {formatDatum(data.faelligAm, sprache)}</p>
       {data.positionen.some((p) => Number(p.ungeklaert) > 0) ? <Hinweis>{k.ungeklaert}</Hinweis> : null}
@@ -80,6 +83,7 @@ export function AbrufZahlungen({ fondsId, id, investoren, waehrung, buchbar, sti
           : <BetragFeld required label={k.betrag(waehrung)} value={betrag} onChange={(e) => setBetrag(e.target.value)} />}
         {!wahl.zahlungId && <Feld label={k.belegreferenz} maxLength={250} value={referenz} onChange={(e) => setReferenz(e.target.value)} />}
       </div>
+      <Hinweis>{k.entwuerfe.alsEntwurf}</Hinweis>
       <Button type="submit" disabled={buchen.isPending || (!wahl.zahlungId && !betragOderNichts(betrag, sprache))}>{wahl.zahlungId ? k.stornoBuchen : k.zahlungBuchen}</Button>
     </form>}
   </section>;

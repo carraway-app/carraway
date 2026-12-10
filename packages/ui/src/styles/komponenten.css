@@ -352,7 +352,7 @@ a.cw-tabelle__name:focus-visible { outline: 2px solid var(--cw-focus); outline-o
 /* Seitenkopf (Kontextkopf): eine Zeile. Links Titel, Status und kurze Angaben, rechts Stichtag-Menü, Hauptaktion und „⋯“. */
 .cw-seitenkopf { display: flex; align-items: center; gap: var(--s-1) var(--s-2); min-height: var(--h-l); min-width: 0; }
 .cw-seitenkopf__text { display: flex; flex: 1 1 auto; align-items: center; gap: var(--s-1); min-width: 0; }
-.cw-seitenkopf__titel { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; font-family: var(--font-display); font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; white-space: nowrap; text-overflow: ellipsis; }
+.cw-seitenkopf__titel { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 700; line-height: var(--lh-display); letter-spacing: -0.02em; white-space: nowrap; text-overflow: ellipsis; }
 .cw-seitenkopf__status { display: inline-flex; flex: none; align-items: center; gap: var(--s-1); }
 .cw-seitenkopf__meta { display: flex; flex: 0 10 auto; align-items: center; gap: var(--s-1); min-width: 0; overflow: hidden; font-size: var(--fs-klein); color: var(--cw-text-muted); white-space: nowrap; text-overflow: ellipsis; }
 .cw-seitenkopf__meta > * { flex: none; }
@@ -370,7 +370,7 @@ a.cw-tabelle__name:focus-visible { outline: 2px solid var(--cw-focus); outline-o
 @media (max-width: 807px) {
   .cw-seitenkopf { flex-wrap: wrap; }
   .cw-seitenkopf__text { flex-basis: 100%; flex-wrap: wrap; }
-  .cw-seitenkopf__titel { white-space: normal; overflow-wrap: break-word; hyphens: auto; }
+  .cw-seitenkopf__titel { font-size: var(--fs-display-mobil); line-height: var(--lh-display-mobil); white-space: normal; overflow-wrap: break-word; hyphens: auto; }
   .cw-seitenkopf__meta { flex-wrap: wrap; white-space: normal; }
   .cw-seitenkopf__aktionen { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-start; }
 }
@@ -542,11 +542,15 @@ html:has(body > .cw-ueberlagerung) { overflow: hidden; overscroll-behavior: none
 .cw-dialog__inhalt > * { flex-shrink: 0; }
 .cw-dialog__inhalt > h2:first-child { margin: 0; font-size: var(--fs-titel); line-height: var(--lh-titel); }
 .cw-dialog__titel { margin: 0; font-family: var(--font-display); font-size: var(--fs-titel); font-weight: 700; line-height: var(--lh-titel); }
+.cw-dialog--fester-titel > .cw-dialog__titel { flex: none; padding: var(--s-3) var(--s-3) 0; overflow-wrap: anywhere; }
 .cw-dialog__fuss { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-1); }
 .cw-dialog--inhalt > .cw-dialog__fuss { padding: 0 var(--s-3) var(--s-2); }
 
+.cw-dialog--fester-titel > .cw-dialog__fuss { border-top: 1px solid var(--cw-line); padding-top: var(--s-2); }
+
 @media (max-width: 480px) {
   .cw-ueberlagerung { padding: var(--s-1); }
+  .cw-dialog--fester-titel > .cw-dialog__titel { padding-inline: var(--s-2); }
   .cw-dialog__inhalt { padding: var(--s-2); }
   .cw-dialog--inhalt > .cw-dialog__fuss { padding-inline: var(--s-2); }
 }
@@ -638,6 +642,10 @@ html:has(body > .cw-ueberlagerung) { overflow: hidden; overscroll-behavior: none
 .cw-sprungabschnitt__aktionen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
 
 /* Seitenleiste im Kontext: Zähler hinter dem Eintrag */
+.cw-nav__status { flex: none; width: 8px; height: 8px; margin-left: auto; border-radius: var(--r-voll); background: var(--cw-text-subtle); }
+.cw-nav__status--warnung { background: var(--cw-warning); }
+.cw-nav__status--kritisch { background: var(--cw-danger); }
+.cw-nav__status + .cw-nav__zaehler { margin-left: var(--s-1); }
 .cw-nav__zaehler { margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-beschriftung); font-variant-numeric: tabular-nums; color: var(--cw-text-subtle); }
 
 /* Detailbereich rechts neben Listen (nicht modal), steht beim Scrollen unter den festen Ebenen */

@@ -53,7 +53,8 @@ const ladeAbgrenzung = (fondsId: string, stichtag: string) => ausFonds(api.api.v
 type BewertungsAuswahl = { bewertungId?: string; stichtag?: string; stand?: string };
 const ladeBewertungen = async (beteiligungId: string, query: BewertungsAuswahl = {}) => (await auspackenPortfolio(api.api.v1.investments[":id"].valuations.$get, { param: { id: beteiligungId }, query })).daten;
 const ladeBewegungen = async (fondsId: string) => (await ausFonds(api.api.v1.funds[":id"].movements.$get, { param: { id: fondsId } })).daten;
-const ladeRundenListe = async (fondsId: string) => (await auspackenPortfolio(api.api.v1.funds[":id"]["valuation-rounds"].$get, { param: { id: fondsId } })).daten;
+const ladeBewertungsarbeitsraum = (fondsId: string, datum: string) => auspackenPortfolio(api.api.v1.funds[":id"]["valuation-workspace"].$get, { param: { id: fondsId }, query: { asOfDate: datum } });
+const ladeRundenListe = (fondsId: string) => auspackenPortfolio(api.api.v1.funds[":id"]["valuation-rounds"].$get, { param: { id: fondsId } });
 const ladeRunde = (id: string) => auspackenPortfolio(api.api.v1["valuation-rounds"][":id"].$get, { param: { id } });
 const ladeBerichte = async (fondsId: string) => (await ausBerichten(api.api.v1.reports.$get, { query: { fondsId } })).daten;
 const ladeBericht = (id: string) => ausBerichten(api.api.v1.reports[":id"].$get, { param: { id } });
@@ -150,7 +151,7 @@ export type Zinslauf = Awaited<ReturnType<typeof ladeZinslauf>>;
 export type Kontrollbericht = Awaited<ReturnType<typeof ladeKontrolle>>;
 export type Abgrenzung = Awaited<ReturnType<typeof ladeAbgrenzung>>;
 export type BewertungZeile = Awaited<ReturnType<typeof ladeBewertungen>>[number];
-export type RundeZeile = Awaited<ReturnType<typeof ladeRundenListe>>[number];
+export type RundeZeile = Awaited<ReturnType<typeof ladeRundenListe>>["daten"][number];
 export type RundeDetail = Awaited<ReturnType<typeof ladeRunde>>;
 export type BerichtZeile = Awaited<ReturnType<typeof ladeBerichte>>[number];
 export type BerichtDetail = Awaited<ReturnType<typeof ladeBericht>>;
@@ -245,6 +246,8 @@ export const fondsAbgrenzung = (fondsId: string, stichtag: string) =>
 
 /** Alle Bewertungen einer Beteiligung mit Status und Historie (auch Entwürfe und ersetzte). */
 export const beteiligungBewertungen = (beteiligungId: string, auswahl?: BewertungsAuswahl) => queryOptions({ queryKey: [...schluessel.bewertungen, "beteiligung", beteiligungId, ...(auswahl ? [auswahl] : [])], queryFn: () => ladeBewertungen(beteiligungId, auswahl) });
+export type Arbeitsraum = Awaited<ReturnType<typeof ladeBewertungsarbeitsraum>>;
+export const bewertungsarbeitsraum = (fondsId: string, datum: string) => queryOptions({ queryKey: [...schluessel.runden, "arbeitsraum", fondsId, datum], queryFn: () => ladeBewertungsarbeitsraum(fondsId, datum) });
 export const rundenListe = (fondsId: string) => queryOptions({ queryKey: [...schluessel.runden, "liste", fondsId], queryFn: () => ladeRundenListe(fondsId) });
 export const rundeDetail = (id: string) => queryOptions({ queryKey: [...schluessel.runden, "detail", id], queryFn: () => ladeRunde(id) });
 export const berichtListe = (fondsId: string) => queryOptions({ queryKey: [...schluessel.berichte, "liste", fondsId], queryFn: () => ladeBerichte(fondsId) });

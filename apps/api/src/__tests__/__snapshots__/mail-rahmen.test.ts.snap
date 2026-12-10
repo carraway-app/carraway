@@ -412,6 +412,80 @@ Legal notice: https://fonds.example.org/impressum
 Privacy policy: https://fonds.example.org/datenschutz"
 `;
 
+exports[`Momentaufnahmen je Vorlage und Sprache > bewertung_wartet (de) > betreff 1`] = `"Bewertung wartet auf Freigabe"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bewertung_wartet (de) > html 1`] = `
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Bewertung wartet auf Freigabe</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Bewertung wartet auf Freigabe&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Bewertung wartet auf Freigabe</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Im Bewertungsarbeitsraum wartet ein Entwurf auf Ihre Freigabe.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://example.test/valuation" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Zur Bewertung</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Funktioniert die Schaltfläche nicht? Kopieren Sie diesen Link in die Adresszeile Ihres Browsers:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://example.test/valuation</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Impressum</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Datenschutz</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bewertung_wartet (de) > text 1`] = `
+"Bewertung wartet auf Freigabe
+
+Im Bewertungsarbeitsraum wartet ein Entwurf auf Ihre Freigabe.
+
+Zur Bewertung: https://example.test/valuation
+
+--
+
+Diese Nachricht wurde automatisch von Beispiel Verwaltung über Carraway versendet. Bitte nicht antworten.
+Beispiel Verwaltung GmbH, Beispielstadt
+Impressum: https://fonds.example.org/impressum
+Datenschutz: https://fonds.example.org/datenschutz"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bewertung_wartet (en) > betreff 1`] = `"Valuation awaiting approval"`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bewertung_wartet (en) > html 1`] = `
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Valuation awaiting approval</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+<body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;color:#18211d;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Valuation awaiting approval&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
+<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
+<tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:10px;padding:28px 28px 14px 28px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Valuation awaiting approval</h1>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">A draft is awaiting your approval in the valuation workspace.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:6px;"><a href="https://example.test/valuation" style="display:inline-block;padding:12px 22px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Review the valuation</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Button not working? Copy this link into your browser&#39;s address bar:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://example.test/valuation</p>
+</td></tr>
+<tr><td style="padding:14px 4px 0 4px;font-family:'Instrument Sans', Arial, Helvetica, sans-serif;">
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.</p>
+<p class="m-still" style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#505e56;">Beispiel Verwaltung GmbH, Beispielstadt</p>
+<p class="m-still" style="margin:0;font-size:12px;line-height:1.5;color:#505e56;"><a class="m-akzent" href="https://fonds.example.org/impressum" style="color:#096d69;text-decoration:underline;">Legal notice</a> &middot; <a class="m-akzent" href="https://fonds.example.org/datenschutz" style="color:#096d69;text-decoration:underline;">Privacy policy</a></p>
+</td></tr></table></td></tr></table>
+</body></html>"
+`;
+
+exports[`Momentaufnahmen je Vorlage und Sprache > bewertung_wartet (en) > text 1`] = `
+"Valuation awaiting approval
+
+A draft is awaiting your approval in the valuation workspace.
+
+Review the valuation: https://example.test/valuation
+
+--
+
+This message was sent automatically by Beispiel Verwaltung via Carraway. Please do not reply.
+Beispiel Verwaltung GmbH, Beispielstadt
+Legal notice: https://fonds.example.org/impressum
+Privacy policy: https://fonds.example.org/datenschutz"
+`;
+
 exports[`Momentaufnahmen je Vorlage und Sprache > einladung (de) > betreff 1`] = `"Einladung zu Carraway"`;
 
 exports[`Momentaufnahmen je Vorlage und Sprache > einladung (de) > html 1`] = `

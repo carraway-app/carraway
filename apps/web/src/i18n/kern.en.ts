@@ -41,7 +41,7 @@ export const kernEn: Kern = {
     alleBereiche: "All areas",
     reiter: { pipeline: "Pipeline", meineDeals: "My deals", ohneZuordnung: "Unassigned", unternehmen: "Companies", personen: "Contacts", deals: "Deals", heute: "Today", kapital: "Capital transactions", zugaenge: "Investors", saldenlisten: "Trial balances", buchungsexport: "Booking export", auswertungen: "Analyses", einstellungen: "Settings" },
     gruppen: { uebersicht: "Overview", dealflow: "Deal flow & CRM", finanzen: "Finance", daten: "Data", portfolio: "Portfolio", kapital: "Capital", fonds: "Fund" },
-    detail: { beteiligung: "Holding", organisation: "Organisation", deal: "Deal", person: "Person", bericht: "Report", beleg: "Voucher", zinslauf: "Interest run", meldelauf: "Reporting run", uebernahme: "Import", dokument: "Document", auswertung: "Analysis", vorlagen: "Templates", wiedervorlagen: "Follow-ups", beschlussvorlagen: "Resolution proposals", kennzahlen: "KPI requests", szenarien: "Scenarios", reserven: "Reserves", zinsen: "Interest", bewertungsrunde: "Valuation round", kontaktImport: "Contact import", zielfonds: "Target funds" },
+    detail: { beteiligung: "Holding", organisation: "Organisation", deal: "Deal", person: "Person", bericht: "Report", beleg: "Voucher", zinslauf: "Interest run", meldelauf: "Reporting run", uebernahme: "Import", dokument: "Document", auswertung: "Analysis", vorlagen: "Templates", wiedervorlagen: "Follow-ups", beschlussvorlagen: "Resolution proposals", kennzahlen: "KPI requests", szenarien: "Scenarios", reserven: "Reserves", zinsen: "Interest", bewertungsrunde: "Valuation workspace", kontaktImport: "Contact import", zielfonds: "Target funds" },
     pfad: "Path",
   },
   kopf: {
@@ -54,6 +54,7 @@ export const kernEn: Kern = {
     sprachen: { de: "DE", en: "EN" },
   },
   gemeinsam: {
+    abbrechen: "Cancel",
     keinWert: "–",
     schliessen: "Close",
     erneutVersuchen: "Try again",
@@ -101,6 +102,8 @@ export const kernEn: Kern = {
     TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "Too many attempts. Please sign in again.",
     ACCOUNT_TEMPORARILY_LOCKED: "Too many failed attempts. The account is temporarily locked.",
     seiteFehlt: "This page does not exist.",
+    seiteFehltBeschreibung: "Check the address or return to the start page.",
+    zurStartseite: "Go to start page",
   },
   platzhalter: {
     keinFondsTitel: "No fund yet",
@@ -115,7 +118,7 @@ export const kernEn: Kern = {
     aktuell: "Current position",
     ansichtMit: (zeit) => `Showing the knowledge as at ${zeit}.`,
   },
-  fondsTabs: { beschriftung: "Portfolio sections", gruppeBestand: "Holdings", gruppePlanung: "Planning", gruppeBewertung: "Valuation", uebersicht: "Overview", journal: "Journal", berichte: "Reports", meldungen: "Reporting", szenarien: "Scenarios", reserven: "Reserves", zinsen: "Interest", kennzahlen: "KPIs", bewertungsrunde: "Valuation round", buchhaltung: "Accounting", zielfonds: "Target funds" },
+  fondsTabs: { beschriftung: "Portfolio sections", gruppeBestand: "Holdings", gruppePlanung: "Planning", gruppeBewertung: "Valuation", uebersicht: "Overview", journal: "Journal", berichte: "Reports", meldungen: "Reporting", szenarien: "Scenarios", reserven: "Reserves", zinsen: "Interest", kennzahlen: "KPIs", bewertungsrunde: "Valuation workspace", buchhaltung: "Accounting", zielfonds: "Target funds" },
   dialog: {
     schliessen: "Close",
   },

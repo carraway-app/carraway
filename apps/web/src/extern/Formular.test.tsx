@@ -3,7 +3,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ExternesFormular } from "./Formular";
-import { parseWert, wertFuerFeld, type ExterneAbfrage } from "./abfrage";
+import { parseWert } from "./wert-eingabe";
+import { wertFuerFeld, type ExterneAbfrage } from "./abfrage";
 import { EXTERN_TEXTE } from "./texte";
 
 /** Öffentliche Abfrageseite mit nachgebautem `fetch`: kein Server, keine Sitzung. Alle Daten sind erfunden. */

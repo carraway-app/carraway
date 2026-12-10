@@ -95,7 +95,7 @@ function BerichteFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName:
           <p className="app-leer-text">{stand ? b.wissensstandMit(formatWissensstand(stand, uiSprache)) : b.wissensstandAktuell}</p>
         </section>
 
-        <KartenRaster>
+        <KartenRaster className="app-berichtsraster">
           <Bericht titel={b.fondsbericht.titel} beschreibung={b.fondsbericht.beschreibung}>
             {knopf(fondsberichtUrl(fondsId, "pdf", mitSicht), "PDF", b.fondsbericht.titel)}
             {knopf(fondsberichtUrl(fondsId, "xlsx", mitSicht), "Excel", b.fondsbericht.titel)}
@@ -103,15 +103,12 @@ function BerichteFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName:
           <Bericht titel={b.portfolioliste.titel} beschreibung={b.portfolioliste.beschreibung}>
             {knopf(portfoliolisteUrl(fondsId, mitSicht), "Excel", b.portfolioliste.titel)}
           </Bericht>
-          <Bericht titel={b.quartalsbericht.titel} beschreibung={b.quartalsbericht.beschreibung}>
-            {u && u.beteiligungen.length > 0 ? (
-              <>
-                <BeteiligungsWahl label={b.quartalsbericht.beteiligung} fondsId={fondsId} beteiligungen={u.beteiligungen} wert={beteiligung?.id ?? ""} onWahl={setBeteiligungId} />
-                {beteiligung ? knopf(quartalsberichtUrl(beteiligung.id, parameter), "PDF", `${b.quartalsbericht.titel}, ${beteiligung.organisation.name}`) : null}
-              </>
-            ) : (
-              <p className="app-leer-text">{b.keineBeteiligungen}</p>
-            )}
+          <Bericht titel={b.quartalsbericht.titel} beschreibung={b.quartalsbericht.beschreibung} auswahl={
+            u.beteiligungen.length > 0
+              ? <BeteiligungsWahl label={b.quartalsbericht.beteiligung} fondsId={fondsId} beteiligungen={u.beteiligungen} wert={beteiligung?.id ?? ""} onWahl={setBeteiligungId} />
+              : <p className="app-leer-text">{b.keineBeteiligungen}</p>
+          }>
+            {beteiligung ? knopf(quartalsberichtUrl(beteiligung.id, parameter), "PDF", `${b.quartalsbericht.titel}, ${beteiligung.organisation.name}`) : null}
           </Bericht>
           <Bericht titel={b.gremienvorlage.titel} beschreibung={b.gremienvorlage.beschreibung}>
             {knopf(gremienvorlageUrl(parameter), "PDF", b.gremienvorlage.titel)}
@@ -158,7 +155,7 @@ function BerichteFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName:
   );
 }
 
-function Bericht({ titel, beschreibung, children }: { titel: string; beschreibung: string; children: ReactNode }) {
+function Bericht({ titel, beschreibung, auswahl, children }: { titel: string; beschreibung: string; auswahl?: ReactNode; children: ReactNode }) {
   return (
     <section className="app-karte app-bericht" aria-label={titel}>
       <div className="app-karte__kopf">
@@ -166,6 +163,7 @@ function Bericht({ titel, beschreibung, children }: { titel: string; beschreibun
         <Status variante="entwurf" />
       </div>
       <p className="app-leer-text">{beschreibung}</p>
+      {auswahl ? <div className="app-bericht__auswahl">{auswahl}</div> : null}
       <div className="app-bericht__aktionen">{children}</div>
     </section>
   );

@@ -72,7 +72,7 @@ export const quelleSchema = z.discriminatedUnion("art", [
   }),
   z.strictObject({ art: z.literal("fondsbewegung"), bewegung: z.enum(["abruf", "ausschuettung"]), zeitraum: zeitraumWahl }),
   z.strictObject({ art: z.literal("bestand"), groesse: z.enum(BESTAENDE) }),
-  z.strictObject({ art: z.literal("bewertungsdetail"), feld: z.enum(["bewertungsstichtag", "bewertungsmethode", "referenzwert", "abschlag", "bewertungsbegruendung"]) }),
+  z.strictObject({ art: z.literal("bewertungsdetail"), feld: z.enum(["bewertungswert", "bewertungsstichtag", "bewertungsmethode", "referenzwert", "abschlag", "bewertungsbegruendung"]) }),
   z.strictObject({ art: z.literal("beteiligungsanzahl"), umfang: z.enum(["bestand", "neu"]).default("bestand") }),
   z.strictObject({ art: z.literal("stammdaten"), feld: z.enum(STAMMDATEN_FELDER) }),
   z.strictObject({ art: z.literal("schluessel"), feld: z.enum(SCHLUESSELFELDER) }),
@@ -124,6 +124,7 @@ export const definitionSchema = z.strictObject({
   schema: z.literal(SCHEMA_VERSION),
   /** Hinweis zur Fachlichkeit der Definition, steht in jeder Datei (z. B. „Vorlage, fachlich zu prüfen“). */
   hinweis: text.optional(),
+  interneBewertungstabelle: z.boolean().optional(),
   filter: filterSchema.optional(),
   abschnitte: z.array(abschnittSchema).min(1).max(40),
   regeln: z.array(regelSchema).max(200).default([]),
@@ -255,7 +256,7 @@ function pruefeQuelle(f: Feld, ort: { typ: "felder" } | { typ: "tabelle"; je: Gr
       break;
     case "bewertungsdetail": {
       if (ort.typ !== "tabelle" || ort.je !== "beteiligung") nicht("quelle_nicht_erlaubt", "Bewertungsdetails gibt es nur in Tabellen je Beteiligung.", { art: q.art });
-      const format = { bewertungsstichtag: "datum", bewertungsmethode: "text", referenzwert: "betrag", abschlag: "prozent", bewertungsbegruendung: "text" } as const;
+      const format = { bewertungswert: "betrag", bewertungsstichtag: "datum", bewertungsmethode: "text", referenzwert: "betrag", abschlag: "prozent", bewertungsbegruendung: "text" } as const;
       if (f.format !== format[q.feld]) nicht("format_passt_nicht", "Das Format passt nicht zum gewählten Bewertungsdetail.");
       break;
     }

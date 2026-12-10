@@ -1,3 +1,4 @@
+import { pruefeRundeFuerEntwurf, schliesseRundeOhneEntwuerfe, stelleRundeSicher } from "./bewertungsstichtag";
 import { and, desc, eq, lte, or, sql } from "drizzle-orm";
 import { aenderung, bewertung, fonds, snapshotAuftrag, type Bewertungsbogen } from "@carraway/db";
 import { Fachfehler } from "../fehler";
@@ -107,8 +108,9 @@ export async function setzeBewertung(
       const [nachher] = await tx.update(bewertung).set({ freigaben: [] }).where(eq(bewertung.id, vorher.id)).returning();
       await protokoll("aendern", "bewertung", vorher.id, vorher, nachher);
     }
+    const runde = await stelleRundeSicher(tx, protokoll, b.fondsId, stichtag);
     const [entwurf] = await tx.insert(bewertung).values({
-      beteiligungId: b.id, stichtag, wert, methode, begruendung, ereignisbewertung: true,
+      beteiligungId: b.id, stichtag, wert, methode, begruendung, ereignisbewertung: true, bewertungsrundeId: runde.id,
       erstelltVon: protokoll.akteur, erfasstAm: sql`clock_timestamp()`,
     }).returning();
     await protokoll("anlegen", "bewertung", entwurf!.id, null, entwurf);
@@ -180,6 +182,7 @@ export function pruefeBegruendung(methode: Methode, begruendung: string | null |
 export async function legeEntwurfAn(tx: Tx, protokoll: Protokollant, beteiligungId: string, e: NeueBewertungEingabe) {
   const b = await sperreBeteiligung(tx, beteiligungId);
   await pruefePeriodensperre(tx, b.fondsId, e.stichtag);
+  if (e.bewertungsrundeId) await pruefeRundeFuerEntwurf(tx, e.bewertungsrundeId, b.fondsId, e.stichtag);
   pruefeBegruendung(e.methode, e.begruendung);
   const [offen] = await tx
     .select({ id: bewertung.id })
@@ -187,6 +190,7 @@ export async function legeEntwurfAn(tx: Tx, protokoll: Protokollant, beteiligung
     .where(and(eq(bewertung.beteiligungId, beteiligungId), eq(bewertung.stichtag, e.stichtag), eq(bewertung.status, "entwurf"), eq(bewertung.ereignisbewertung, false)));
   if (offen) throw new Fachfehler(409, "valuation_draft_exists", "A draft already exists for this as-of date.", { bewertungId: offen.id });
   const geltend = await aktuelleFreigegeben(tx, beteiligungId, e.stichtag);
+  const rundeId = e.bewertungsrundeId ?? (await stelleRundeSicher(tx, protokoll, b.fondsId, e.stichtag)).id;
   const [neu] = await tx
     .insert(bewertung)
     .values({
@@ -204,7 +208,7 @@ export async function legeEntwurfAn(tx: Tx, protokoll: Protokollant, beteiligung
       status: "entwurf",
       erstelltVon: protokoll.akteur,
       ersetztBewertungId: geltend?.id ?? null,
-      bewertungsrundeId: e.bewertungsrundeId ?? null,
+      bewertungsrundeId: rundeId,
     })
     .returning();
   if (!neu) throw new Error("Bewertung nicht angelegt");
@@ -233,6 +237,9 @@ export async function gibBewertungFrei(tx: Tx, protokoll: Protokollant, bewertun
     if (aktuell?.id !== vorher.id) throw new Fachfehler(409, "valuation_event_superseded", "A later event valuation exists for this date.");
   }
   verlangeAnderenAkteur(vorher.erstelltVon, protokoll.akteur);
+  // Auch ältere Entwürfe können Urheber haben, die nur im Protokoll stehen.
+  const urheber = new Set([...vorher.entwurfUrheber, ...await fruehereUrheber(tx, vorher)]);
+  for (const person of urheber) verlangeAnderenAkteur(person, protokoll.akteur);
   // Freigabe und Ersetzung buchen einen Wert zum Stichtag: in gesperrter Periode nicht erlaubt (zusätzlich der Trigger).
   await pruefePeriodensperre(tx, b.fondsId, vorher.stichtag);
   await pruefeRundenbegruendung(tx, b, vorher);
@@ -240,9 +247,6 @@ export async function gibBewertungFrei(tx: Tx, protokoll: Protokollant, bewertun
   const freigabe = { von: protokoll.akteur, am: new Date().toISOString() };
   const protokollierte = anzahl === 2 ? [...vorher.freigaben, freigabe] : [];
   if (anzahl === 2) {
-    // Bestehende Entwürfe können schon vor Einführung der Urheberliste geändert worden sein.
-    const urheber = new Set([...vorher.entwurfUrheber, ...await fruehereUrheber(tx, vorher)]);
-    for (const person of urheber) verlangeAnderenAkteur(person, protokoll.akteur);
     if (vorher.freigaben.some(({ von }) => von === protokoll.akteur)) {
       if (wiederholungErlaubt) return vorher;
       throw new Fachfehler(409, "four_eyes_violated", "The second approval must come from a different approver.");
@@ -264,6 +268,7 @@ export async function gibBewertungFrei(tx: Tx, protokoll: Protokollant, bewertun
   if (!nachher) throw new Error("Bewertung nicht freigegeben");
   await protokoll("freigeben", "bewertung", bewertungId, ohneBogenKennzahlen(vorher), ohneBogenKennzahlen(nachher));
   await fordereNeuberechnungAn(tx, b.fondsId);
+  if (!wiederholungErlaubt) await schliesseRundeOhneEntwuerfe(tx, protokoll, vorher.bewertungsrundeId);
   return nachher;
 }
 
@@ -275,24 +280,31 @@ export interface EntwurfAenderung {
   begruendung?: string | null | undefined;
   /** Die Begründung stammt aus Dokumenten (KI-Entwurf): Das Änderungsprotokoll hält dann nur ihre Länge fest, nie den Text. */
   begruendungNurMetadaten?: boolean | undefined;
+  bogen?: { beteiligungId: string; stichtag: string; inhalt: Bewertungsbogen };
 }
 
 /**
  * Ändert einen offenen Entwurf (Wert, Methode, Begründung). Die Beteiligung ist gesperrt, die Periodensperre gilt wie beim Anlegen,
  * die Begründungsregel wird auf dem Stand nach der Änderung geprüft. Wer ändert, ist danach der Urheber des Entwurfs
- * (`erstellt_von`): Die Freigabe verlangt eine andere Person, damit niemand einen selbst geänderten Wert allein freigeben kann.
- * Der frühere Urheber bleibt im Änderungsprotokoll.
+ * (`erstellt_von`). Frühere Urheber bleiben in der Urheberliste und im Änderungsprotokoll.
+ * Die Freigabe verlangt eine von allen Urhebern unabhängige Person.
  */
 export async function aendereEntwurf(tx: Tx, protokoll: Protokollant, bewertungId: string, e: EntwurfAenderung) {
   const [vorab] = await tx.select().from(bewertung).where(eq(bewertung.id, bewertungId));
   if (!vorab) throw new Fachfehler(404, "valuation_not_found", "Valuation not found.");
+  if (e.bogen && (!vorab.bogen || vorab.beteiligungId !== e.bogen.beteiligungId || vorab.stichtag !== e.bogen.stichtag)) {
+    throw new Fachfehler(409, "valuation_sheet_mismatch", "The draft must be a valuation sheet for this investment and date.");
+  }
   const b = await sperreBeteiligung(tx, vorab.beteiligungId);
   const [vorher] = await tx.select().from(bewertung).where(eq(bewertung.id, bewertungId)).for("update");
   if (!vorher || vorher.status !== "entwurf") {
     throw new Fachfehler(409, "valuation_status_invalid", `The valuation has the status "${vorher?.status ?? "?"}".`, { status: vorher?.status ?? null });
   }
   await pruefePeriodensperre(tx, b.fondsId, vorher.stichtag);
-  if (vorher.bogen) throw new Fachfehler(409, "valuation_sheet_immutable", "Discard this draft and create a new valuation sheet to make changes.");
+  if (!e.bogen && vorher.bogen) throw new Fachfehler(409, "valuation_sheet_immutable", "Edit this draft using the valuation sheet.");
+  if (e.bogen && vorher.erstelltVon !== protokoll.akteur) {
+    throw new Fachfehler(403, "forbidden", "Only the author may edit this valuation sheet.");
+  }
   const methode = e.methode ?? vorher.methode;
   const begruendung = e.begruendung === undefined ? vorher.begruendung : (e.begruendung?.trim() || null);
   pruefeBegruendung(methode, begruendung);
@@ -300,6 +312,7 @@ export async function aendereEntwurf(tx: Tx, protokoll: Protokollant, bewertungI
     .update(bewertung)
     .set({
       wert: e.wert ?? vorher.wert,
+      ...(e.bogen ? { bogen: e.bogen.inhalt } : {}),
       ...(e.lokal ? { wertLokal: e.lokal.wertLokal, kurs: e.lokal.kurs, kursId: e.lokal.kursId } : e.wert !== undefined ? { wertLokal: null, kurs: null, kursId: null } : {}),
       methode,
       begruendung,
@@ -311,17 +324,20 @@ export async function aendereEntwurf(tx: Tx, protokoll: Protokollant, bewertungI
     .returning();
   if (!nachher) throw new Error("Bewertung nicht geändert");
   const ohneText = <T extends { begruendung: string | null }>(z: T) => (e.begruendungNurMetadaten ? { ...z, begruendung: z.begruendung ? { zeichen: z.begruendung.length } : null } : z);
-  await protokoll("aendern", "bewertung", bewertungId, ohneText(vorher), ohneText(nachher));
+  await protokoll("aendern", "bewertung", bewertungId, ohneText(ohneBogenKennzahlen(vorher)), ohneText(ohneBogenKennzahlen(nachher)));
   return nachher;
 }
 
-export async function verwirfEntwurf(tx: Tx, protokoll: Protokollant, bewertungId: string, ereignisStorno = false) {
+export async function verwirfEntwurf(tx: Tx, protokoll: Protokollant, bewertungId: string, ereignisStorno = false, nurEigenerBogen = false) {
   const [vorab] = await tx.select().from(bewertung).where(eq(bewertung.id, bewertungId));
   if (!vorab) throw new Fachfehler(404, "valuation_not_found", "Valuation not found.");
   await sperreBeteiligung(tx, vorab.beteiligungId);
   const [vorher] = await tx.select().from(bewertung).where(eq(bewertung.id, bewertungId)).for("update");
   if (!vorher || vorher.status !== "entwurf") {
     throw new Fachfehler(409, "valuation_status_invalid", `The valuation has the status "${vorher?.status ?? "?"}".`, { status: vorher?.status ?? null });
+  }
+  if (nurEigenerBogen && (!vorher.bogen || vorher.erstelltVon !== protokoll.akteur)) {
+    throw new Fachfehler(403, "forbidden", "Only the author or an approver may discard this valuation sheet.");
   }
   if (vorher.ereignisbewertung && !ereignisStorno) {
     throw new Fachfehler(409, "valuation_event_reversal_required", "Reverse the underlying event to remove its valuation.");

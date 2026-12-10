@@ -24,7 +24,7 @@ const ZUSATZ_ABFRAGEN: Record<string, ZodType> = {
 };
 
 const FONDSDETAIL_ANTWORT =
-  "Fund details with valuationApprovalsRequired (1 or 2, default 1) and valuationReview (null when using the default review rules).";
+  "Fund details with valuationApprovalsRequired (1 or 2, default 1), capitalApprovalsRequired (1 or 2, default 2), valuationReview (null when using the default review rules) and the letterhead and bank details for investor notices (address, bankAccountHolder, bankName, bankIban, bankBic; only people change them, the IBAN is checked).";
 const ERFOLGSBESCHREIBUNGEN: Record<string, string> = {
   "GET /funds/:id": FONDSDETAIL_ANTWORT,
   "PATCH /funds/:id": FONDSDETAIL_ANTWORT,

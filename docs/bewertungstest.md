@@ -30,7 +30,7 @@ pnpm --filter @carraway/api test src/__tests__/bewertungsablauf.test.ts
 
 ## Offene Fachfragen
 
-- Welche Bedingungen qualifizieren eine Finanzierungsrunde, und welche Vergleichsrunde zählt bei mehreren Abschlüssen am selben Tag?
+- Welche Bedingungen qualifizieren eine Finanzierungsrunde?
 - Sind drei Monate als Zeitraum für den Netto-Mittelabfluss und die Behandlung von Sondereffekten geeignet?
 - Welche Kapitalklassen, Wandeldarlehen oder weiteren Instrumente fließen in den Referenzwert ein?
 - Welche Angaben müssen vor einer Freigabe vollständig sein, und welche Belege sind ausreichend?

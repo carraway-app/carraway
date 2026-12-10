@@ -59,7 +59,7 @@ const ZUORDNUNG: Zuordnung[] = [
   [null, /^\/funds\/:id\/(postings|fund-movements|accounting|posting-exports|posting-rules|layout|accounts|account-rules|funding-sources|periods|balance-runs|reconciliation|voucher-templates|voucher-types|evaluation)(\/|$)/, "finanzen"],
   [null, /^\/investments\/:id\/accounting-keys$/, "finanzen"],
   [null, /^\/investments\/:id\/transactions$/, "portfolio"],
-  [null, /^\/funds\/:id\/(journal|movements|fees-and-expenses|capital-accounts|accruals|interest)(\/|$)/, "finanzen"],
+  [null, /^\/funds\/:id\/(journal|movements|fees-and-expenses|capital-accounts|capital-drafts|accruals|interest)(\/|$)/, "finanzen"],
   [null, /^\/funds\/:id\/(reports|report-templates)(\/|$)/, "berichte"],
   [null, /^\/funds\/:id\/metrics(\/|$)/, "kennzahlen"],
   [null, /^\/funds\/:id\/(reporting-definitions|reporting-assignments)(\/|$)/, "meldewesen"],

@@ -103,23 +103,28 @@ describe("Dealflow: Neuer Deal", () => {
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Neuer Deal" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Neuer Deal" }));
+    const feld = dialog.getByRole("combobox", { name: "Organisation suchen" });
+    expect(feld.getAttribute("aria-expanded")).toBe("false");
+    expect(dialog.queryByRole("listbox")).toBeNull();
+
+    await nutzer.click(feld);
     const liste = within(await dialog.findByRole("listbox", { name: "Treffer für Organisation suchen" }));
     expect(dialog.getByText("Treffer (8)")).toBeTruthy();
     expect(liste.getAllByRole("option")).toHaveLength(8);
     const erster = liste.getByRole("option", { name: /^Alpha Energie/ });
     const zweiter = liste.getByRole("option", { name: /^Beta Medizin/ });
-    const feld = dialog.getByRole("combobox", { name: "Organisation suchen" });
-    await nutzer.click(feld);
-    await nutzer.keyboard("{ArrowDown}");
     expect(feld.getAttribute("aria-activedescendant")).toBe(erster.id);
-    await nutzer.keyboard("{ArrowDown}{Enter}");
+    await nutzer.keyboard("{ArrowDown}");
     expect(feld.getAttribute("aria-activedescendant")).toBe(zweiter.id);
-    expect(zweiter.getAttribute("aria-selected")).toBe("true");
+    await nutzer.keyboard("{Enter}");
+
+    expect(feld.getAttribute("aria-expanded")).toBe("false");
+    expect(feld.hasAttribute("aria-activedescendant")).toBe(false);
     expect(document.activeElement).toBe(feld);
     expect(dialog.getByText("Ausgewählt: Beta Medizin")).toBeTruthy();
     await nutzer.tab();
     expect(document.activeElement).toBe(dialog.getByLabelText("Ticket in Euro"));
-    expect(zweiter.getAttribute("aria-selected")).toBe("true");
+    expect(dialog.getByText("Ausgewählt: Beta Medizin")).toBeTruthy();
   });
 
   it("ersetzt bisherige Treffer beim Tippen durch den Lade- und anschließend den Leerzustand", async () => {
@@ -134,8 +139,9 @@ describe("Dealflow: Neuer Deal", () => {
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Neuer Deal" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Neuer Deal" }));
-    await dialog.findByRole("listbox");
     const feld = dialog.getByRole("combobox", { name: "Organisation suchen" });
+    await nutzer.click(feld);
+    await dialog.findByRole("listbox");
     await nutzer.type(feld, "xyz");
     expect(dialog.queryByRole("listbox")).toBeNull();
     expect(dialog.getByRole("status").textContent).toBe("Wird geladen");

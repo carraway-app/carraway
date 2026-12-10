@@ -27,7 +27,7 @@ class TestSpeicher implements Speicher {
 }
 const speicher = new TestSpeicher();
 const t = erstelleTestApp(db, { speicher });
-const { post } = aufrufe(t);
+const { post } = aufrufe(t, { kapitalSofortFreigeben: true });
 const F1 = ID.fonds;
 const F2 = ID.anderer;
 
@@ -43,7 +43,7 @@ const anfrage = (methode: string, pfad: string, als: Testperson, body?: unknown)
 const dekodiere = (bytes: Uint8Array) => new TextDecoder("windows-1252").decode(bytes);
 const datei = async (exportId: string) => dekodiere(new Uint8Array(await (await anfrage("GET", `/posting-exports/${exportId}/file`, bearbeiter)).arrayBuffer()));
 const exportieren = (body: object, als: Testperson = bearbeiter) => anfrage("POST", `/funds/${F1}/posting-exports`, als, body);
-const buche = (body: object) => anfrage("POST", `/funds/${F1}/postings`, bearbeiter, body);
+const buche = (body: object) => post(`/funds/${F1}/postings`, body, bearbeiter);
 
 const regeln = (quellen: string[] = ["auszahlung", "abruf", "ausschuettung"]) =>
   db.insert(s.buchungsregel).values(
@@ -122,7 +122,7 @@ describe("Fondsbewegungen im Buchungsexport", () => {
     // doppelt
     expect((await exportieren({ fundMovementIds: [abrufId] })).status).toBe(409);
     // Storno einer exportierten Bewegung: eigener Datensatz, Umkehrbuchung
-    const storno = await json(await anfrage("POST", `/fondsbewegungen/${abrufId}/storno`, bearbeiter, { grund: "Falscher Betrag", valuta: "2025-03-05" }));
+    const storno = await json(await post(`/fondsbewegungen/${abrufId}/storno`, { grund: "Falscher Betrag", valuta: "2025-03-05" }, bearbeiter));
     const stornoId = (storno.storno?.id ?? storno.bewegung?.id) as string;
     expect(stornoId).toBeTruthy();
     const nachStorno = await exportieren({ fundMovementIds: [stornoId] });

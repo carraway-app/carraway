@@ -482,6 +482,7 @@ describe("Persönliche Pipeline und Dealtyp-Gruppen", () => {
     const dialog = screen.getByRole("dialog", { name: "Neuer Deal" });
     expect(within(dialog).getByRole<HTMLSelectElement>("combobox", { name: "Dealtyp" }).value).toBe("anschlussinvestment");
     await nutzer.type(within(dialog).getByLabelText("Titel des Deals"), "Neue Folgerunde");
+    await nutzer.click(within(dialog).getByRole("combobox", { name: "Organisation suchen" }));
     await nutzer.click(await within(dialog).findByRole("option", { name: /^Alpha Energie/ }));
     await nutzer.click(within(dialog).getByRole("button", { name: "Deal anlegen" }));
     await waitFor(() => expect(api.anfragen("POST", "/api/v1/deals").at(-1)?.koerper).toMatchObject({

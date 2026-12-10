@@ -56,7 +56,7 @@ export const kennzahlUebersicht = (fondsId: string, periode: string) => queryOpt
 export const kennzahlAbfragen = (fondsId: string) => queryOptions({ queryKey: [...wurzel, "abfragen", fondsId], queryFn: () => ladeAbfragen(fondsId) });
 export const kennzahlAbfrage = (id: string) => queryOptions({ queryKey: [...wurzel, "abfrage", id], queryFn: () => ladeAbfrage(id) });
 
-const alles = () => [wurzel] as const;
+const alles = () => [wurzel, ["runden"]] as const;
 
 export const useDefinitionAnlegen = () =>
   useApiMutation({ aufruf: (json: NeueDefinition) => auspackenPortfolio(api.api.v1.metrics.catalog.$post, { json }), invalidiert: alles });
@@ -85,7 +85,7 @@ export const useWertAnlegen = (beteiligungId: string) =>
 
 export const useWertAendern = () =>
   useApiMutation({
-    aufruf: ({ id, json }: { id: string; json: { wert?: string; kommentar?: string | null } }) => auspackenPortfolio(api.api.v1.metrics.values[":id"].$patch, { param: { id }, json }),
+    aufruf: ({ id, json }: { id: string; json: { wert?: string; kommentar?: string | null; confirm?: boolean } }) => auspackenPortfolio(api.api.v1.metrics.values[":id"].$patch, { param: { id }, json }),
     invalidiert: alles,
   });
 

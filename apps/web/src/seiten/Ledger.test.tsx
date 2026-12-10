@@ -126,7 +126,7 @@ describe("Finanzierungsrunden an der Beteiligung", () => {
     const erste = rendereApp(`/investments/${BET_ID}?tab=financing`);
     const a1 = within(await screen.findByRole("region", { name: de.finanzierungsrunden.titel }));
     await a1.findByRole("tab", { name: /Serie A/ });
-    expect(a1.queryByRole("button", { name: "Neue Runde" })).toBeNull();
+    expect(a1.queryByRole("button", { name: "Neue Finanzierungsrunde" })).toBeNull();
     expect(a1.queryByRole("button", { name: "Runde abschließen" })).toBeNull();
     expect(a1.queryByRole("button", { name: "Wieder öffnen" })).toBeNull();
     erste.unmount();
@@ -134,7 +134,7 @@ describe("Finanzierungsrunden an der Beteiligung", () => {
     rendereApp(`/investments/${BET_ID}?tab=financing`);
     const a2 = within(await screen.findByRole("region", { name: de.finanzierungsrunden.titel }));
     await a2.findByRole("tab", { name: /Serie A/ });
-    expect(a2.getByRole("button", { name: "Neue Runde" })).toBeTruthy();
+    expect(a2.getByRole("button", { name: "Neue Finanzierungsrunde" })).toBeTruthy();
     expect(a2.queryByRole("button", { name: "Wieder öffnen" })).toBeNull();
     await userEvent.setup().click(a2.getByRole("tab", { name: /Serie B/ }));
     expect(await a2.findByRole("button", { name: "Runde abschließen" })).toBeTruthy();
@@ -150,7 +150,7 @@ describe("Finanzierungsrunden an der Beteiligung", () => {
     });
     rendereApp(`/investments/${BET_ID}?tab=financing`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Neue Runde" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Neue Finanzierungsrunde" }));
     const d = dialog();
     await nutzer.type(d.getByLabelText("Bezeichnung"), "Serie C");
     await nutzer.type(d.getByLabelText("Pre-Money"), "8000000");
@@ -189,7 +189,7 @@ describe("Finanzierungsrunden an der Beteiligung", () => {
     });
     rendereApp(`/investments/${BET_ID}?tab=financing`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Neue Runde" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Neue Finanzierungsrunde" }));
     const d = dialog();
     await nutzer.type(d.getByLabelText("Bezeichnung"), "Serie C");
     await nutzer.type(d.getByLabelText("Pre-Money"), "8000000");
@@ -221,7 +221,7 @@ describe("Finanzierungsrunden an der Beteiligung", () => {
     });
     rendereApp(`/investments/${BET_ID}?tab=financing`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Neue Runde" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Neue Finanzierungsrunde" }));
     const d = dialog();
     await nutzer.click(d.getByRole("button", { name: "Neuer Investor" }));
     await nutzer.type(d.getByLabelText("Name des neuen Investors"), "Beta Medizin GmbH");
@@ -250,7 +250,7 @@ describe("Finanzierungsrunden an der Beteiligung", () => {
     });
     rendereApp(`/investments/${BET_ID}?tab=financing`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Neue Runde" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Neue Finanzierungsrunde" }));
     const d = dialog();
     await nutzer.type(d.getByLabelText("Bezeichnung"), "Serie C");
     await nutzer.type(d.getByLabelText("Pre-Money"), "8000000");
@@ -452,7 +452,7 @@ describe("Rundenentwürfe bearbeiten und Runden an der Organisation", () => {
     expect(await screen.findByLabelText(de.finanzierungsrunden.fondswahl)).toBeTruthy();
     expect(await abschnitt.findByText(de.finanzierungsrunden.keine)).toBeTruthy();
     expect(abschnitt.queryByRole("alert")).toBeNull();
-    expect(abschnitt.getByRole("button", { name: "Neue Runde" })).toBeTruthy();
+    expect(abschnitt.getByRole("button", { name: "Neue Finanzierungsrunde" })).toBeTruthy();
   });
 });
 

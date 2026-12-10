@@ -91,7 +91,7 @@ The “Source” column uses **S** for software (implemented in Carraway), **K**
 
 | Measure | Implementation | Source |
 |---|---|---|
-| Backup | `deploy/sicherung.sh` backs up the database (`pg_dump`, custom format) and file storage with checksums and configurable retention (default 14 days). Schedule and storage: [interval, retention and location separate from production]. | S, K, H |
+| Backup | `deploy/sicherung.sh` backs up the database (`pg_dump`, custom format) and file storage with checksums and configurable retention (default 30 days). Schedule and storage: [interval, retention and location separate from production]. | S, K, H |
 | Restore rehearsal | `deploy/wiederherstellung.sh` and the automated `pnpm ops:sicherung-test` test (dump, restore to a fresh database, compare row count and checksum per table) run in CI for each revision of `main`. Installation restore: [date and result of last rehearsal]. | S, O |
 | Recovery objectives | [Contractual RPO and RTO, e.g. 24 hours and 8 hours] | O |
 | Monitoring | `GET /api/v1/health` (database, worker heartbeat and queue lag), `GET /metriken` in Prometheus format with a dedicated token, and container health checks. Alerts: [service, recipients and response time]. | S, K, H |

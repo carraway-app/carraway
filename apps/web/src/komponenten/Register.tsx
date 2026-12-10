@@ -196,7 +196,7 @@ export function RegisterAbschnitt({ organisationId }: { organisationId: string }
               <li key={`${h.ereignisId}-${h.beteiligungId}`}>
                 {r.hinweise.zeile(h.fondsName, aufzaehlung(r.hinweise.art, h.art), formatDatum(h.datum, sprache))} ·{" "}
                 {h.aktion === "runde" ? (
-                  <Link to="/organizations/$id" params={{ id: organisationId }} hash="runden-titel">
+                  <Link to="/organizations/$id" params={{ id: organisationId }} search={{ tab: "runden" }}>
                     {aufzaehlung(r.hinweise.aktion, h.aktion)}
                   </Link>
                 ) : (
@@ -410,7 +410,7 @@ export function RegisterHinweise({ beteiligungId, organisationId }: { beteiligun
           {h.aktion === "insolvenz" ? (
             <a href="#abschnitt-instrument">{aufzaehlung(r.aktion, h.aktion)}</a>
           ) : h.aktion === "runde" ? (
-            <Link to="/organizations/$id" params={{ id: organisationId }} hash="runden-titel">
+            <Link to="/organizations/$id" params={{ id: organisationId }} search={{ tab: "runden" }}>
               {aufzaehlung(r.aktion, h.aktion)}
             </Link>
           ) : null}{" "}

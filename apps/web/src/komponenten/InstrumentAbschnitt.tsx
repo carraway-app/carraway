@@ -197,7 +197,7 @@ function Inhalt({ daten, schreibgeschuetzt, onWahl, onHerkunft, children }: { da
                   {t.inst.wandlung.ziel}
                 </Link>
               ) : daten.wandlung.zielInstrumentId ? (
-                <Link to="/investments/$id" params={{ id: daten.beteiligung.id }} search={{ tab: "finanzierung", unter: "instrumente" }} hash={`instrument-${daten.wandlung.zielInstrumentId}`}>
+                <Link to="/investments/$id" params={{ id: daten.beteiligung.id }} search={{ tab: "zahlungen", unter: "instrumente" }} hash={`instrument-${daten.wandlung.zielInstrumentId}`}>
                   {t.inst.wandlung.zumInstrument}
                 </Link>
               ) : null}

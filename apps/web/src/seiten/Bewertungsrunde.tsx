@@ -1,16 +1,15 @@
-import { Bereichskopf } from "../komponenten/Bereichskopf";
+import { begruendungAnzeigen } from "../lib/bewertungstexte";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getRouteApi, Link } from "@tanstack/react-router";
-import { Auswahl, Button, Feld, Hinweis, Markdown, Segment, Status, Tabelle, Textbereich, formatBetrag, formatDatum, type StatusVariante, type TabelleSpalte, Leer } from "@carraway/ui";
-import { rundeDetail, rundenListe, type RundeDetail, type RundeZeile } from "../api/abfragen";
-import { heuteIso } from "../api/datum";
-import { useBewertungAendern, useRundeAktion, useRundeAnlegen } from "../api/mutationen";
+import { Link } from "@tanstack/react-router";
+import { Auswahl, Button, Markdown, Status, Tabelle, Textbereich, formatBetrag, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { rundeDetail, type RundeDetail, type RundeZeile } from "../api/abfragen";
+import { useBewertungAendern, useRundeAktion } from "../api/mutationen";
 import { Seitenpanel } from "@carraway/ui";
 import { betragFuerFeld, betragOderNichts, textOderNull, useFormular } from "../komponenten/formular";
 import { Bewertungspruefung } from "../komponenten/Bewertungspruefung";
 import { BetragFeld } from "../komponenten/BetragFeld";
-import { betragRegel, datumRegel, pflichtRegel } from "../lib/feldpruefung";
+import { betragRegel, pflichtRegel } from "../lib/feldpruefung";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { Skelettzeilen } from "../komponenten/Skelett";
 import { feldText } from "../i18n/fehler";
@@ -19,128 +18,10 @@ import { useNamen } from "../lib/namen";
 import { useRechte } from "../lib/rechte";
 import { formatZeitpunkt } from "../lib/zeit";
 
-const route = getRouteApi("/funds/$fundId/valuation-round");
-
-type Vorschlag = "fortschreiben" | "letzte_runde";
 type Entwurf = RundeDetail["bewertungen"][number];
 const METHODEN = ["anschaffungskosten", "letzte_runde", "multiplikator", "dcf", "sonstige"] as const;
 
-const STATUS: Record<string, StatusVariante> = { entwurf: "pruefung", freigegeben: "freigegeben", verworfen: "fehlt" };
-
-/**
- * Bewertungsrunde eines Fonds: Runde zu einem Stichtag anlegen, die Entwürfe ansehen, alle gemeinsam freigeben (Vier-Augen) oder
- * verwerfen. Die Werte offener Entwürfe lassen sich ändern; die Liste der übersprungenen Beteiligungen speichert die API mit der Runde.
- */
-export function BewertungsrundeSeite() {
-  const t = useT();
-  const sprache = useSprache();
-  const r = t.runde;
-  const { fundId: fondsId } = route.useParams();
-  const { stichtag } = route.useSearch();
-  const { data: runden, error, isPending } = useQuery(rundenListe(fondsId));
-  const { darf } = useRechte();
-  const anlegen = useRundeAnlegen(fondsId);
-  const [vorschlag, setVorschlag] = useState<Vorschlag>("fortschreiben");
-  const { werte: rundenwerte, feld: rundenfeld, pruefeAlle: rundePruefen } = useFormular({ datum: stichtag ?? heuteIso() }, { datum: datumRegel({ pflicht: true }) });
-  const datum = rundenwerte.datum;
-  const [historie, setHistorie] = useState<RundeZeile | null>(null);
-  const [meldung, setMeldung] = useState<string | null>(null);
-
-  const offene = (runden ?? []).filter((x) => x.status === "entwurf");
-  const fruehere = (runden ?? []).filter((x) => x.status !== "entwurf");
-  const person = useNamen((runden ?? []).map((x) => x.erstelltVon));
-
-  function starten() {
-    setMeldung(null);
-    anlegen.mutate(
-      { stichtag: datum, vorschlag },
-      {
-        onSuccess: (antwort) => {
-          setMeldung(r.angelegt(antwort.bewertungen.length, antwort.uebersprungen.length));
-        },
-      },
-    );
-  }
-
-  const fruehereSpalten: TabelleSpalte<RundeZeile>[] = [
-    { schluessel: "stichtag", kopf: r.fruehereSpalten.stichtag, zelle: (x) => formatDatum(x.stichtag, sprache) },
-    { schluessel: "vorschlag", kopf: r.fruehereSpalten.vorschlag, zelle: (x) => aufzaehlung(r.vorschlaege, x.vorschlag) },
-    { schluessel: "status", kopf: r.fruehereSpalten.status, zelle: (x) => <Status variante={STATUS[x.status] ?? "entwurf"}>{aufzaehlung(r.status, x.status)}</Status> },
-    { schluessel: "erstelltVon", kopf: r.fruehereSpalten.erstelltVon, zelle: (x) => r.erstelltVon(person(x.erstelltVon) ?? "", formatZeitpunkt(x.erstelltAm, sprache)) },
-    { schluessel: "pruefung", kopf: r.pruefungen, zelle: (x) =>
-      /-(06-30|12-31)$/.test(x.stichtag) ? <Button variante="sekundaer" onClick={() => setHistorie(x)}>{r.pruefungOeffnen}</Button> : null },
-  ];
-
-  return (
-    <div className="app-seite">
-      <Bereichskopf info={r.beschreibung} titel={r.titel} />
-      {meldung ? <Hinweis>{meldung}</Hinweis> : null}
-
-      {darf("bearbeiter", fondsId, "portfolio") ? (
-        <section className="app-karte" aria-labelledby="runde-neu-titel">
-          <h2 id="runde-neu-titel" className="cw-t-untertitel app-karte__titel">
-            {r.neu}
-          </h2>
-          <form
-            className="app-formular"
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!rundePruefen()) return;
-              starten();
-            }}
-          >
-            <FehlerHinweis fehler={anlegen.error} bekannt={["stichtag", "vorschlag"]} />
-            <Feld label={r.stichtag} type="date" {...rundenfeld("datum", feldText(t, anlegen.error, "stichtag"))} />
-              <div className="app-gruppe">
-                <span className="cw-feld__label" id="runde-vorschlag">
-                  {r.vorschlag}
-                </span>
-                <Segment<Vorschlag>
-                  aria-labelledby="runde-vorschlag"
-                  value={vorschlag}
-                  onChange={setVorschlag}
-                  options={(["fortschreiben", "letzte_runde"] as const).map((w) => ({ wert: w, label: aufzaehlung(r.vorschlaege, w) }))}
-                />
-                <span className="cw-feld__hilfe">{aufzaehlung(r.vorschlagHilfe, vorschlag)}</span>
-              </div>
-            <div>
-              <Button type="submit" disabled={anlegen.isPending}>
-                {r.anlegen}
-              </Button>
-            </div>
-          </form>
-        </section>
-      ) : null}
-
-      {isPending ? <Skelettzeilen anzahl={3} /> : null}
-      {error ? <FehlerHinweis fehler={error} /> : null}
-      {runden && offene.length === 0 ? (
-        <section className="app-karte" aria-labelledby="runde-offen-titel">
-          <h2 id="runde-offen-titel" className="cw-t-untertitel app-karte__titel">
-            {r.offenTitel}
-          </h2>
-          <Leer kompakt titel={r.keineOffene} beschreibung={r.keineOffeneHilfe} />
-        </section>
-      ) : null}
-      {offene.map((runde) => (
-        <OffeneRunde key={runde.id} runde={runde} fondsId={fondsId} onMeldung={setMeldung} />
-      ))}
-
-      {fruehere.length > 0 ? (
-        <section className="app-karte" aria-labelledby="runde-fruehere-titel">
-          <h2 id="runde-fruehere-titel" className="cw-t-untertitel app-karte__titel">
-            {r.fruehere}
-          </h2>
-          <Tabelle dicht beschriftung={r.fruehereTabelle} spalten={fruehereSpalten} zeilen={fruehere} zeilenSchluessel={(x) => x.id} />
-        </section>
-      ) : null}
-      {historie ? <RundenpruefungHistorie runde={historie} onSchliessen={() => setHistorie(null)} /> : null}
-    </div>
-  );
-}
-
-function RundenpruefungHistorie({ runde, onSchliessen }: { runde: RundeZeile; onSchliessen: () => void }) {
+export function RundenpruefungHistorie({ runde, onSchliessen }: { runde: RundeZeile; onSchliessen: () => void }) {
   const t = useT();
   const sprache = useSprache();
   const { data, error, isPending } = useQuery(rundeDetail(runde.id));
@@ -151,7 +32,7 @@ function RundenpruefungHistorie({ runde, onSchliessen }: { runde: RundeZeile; on
   </Seitenpanel>;
 }
 
-function OffeneRunde({ runde, fondsId, onMeldung }: { runde: RundeZeile; fondsId: string; onMeldung: (text: string | null) => void }) {
+export function OffeneRunde({ runde, fondsId, onSchliessen }: { runde: RundeZeile; fondsId: string; onSchliessen: () => void }) {
   const t = useT();
   const sprache = useSprache();
   const r = t.runde;
@@ -163,9 +44,9 @@ function OffeneRunde({ runde, fondsId, onMeldung }: { runde: RundeZeile; fondsId
   const darfFreigeben = darf("freigeber", fondsId, "portfolio");
   const darfAendern = darf("bearbeiter", fondsId, "portfolio");
   const selbst = ich !== undefined && runde.erstelltVon === ich.id;
-  // Die API verlangt für jeden Entwurf eine andere Person als seinen Urheber (wer ändert, wird Urheber).
-  const eigenerEntwurf = ich !== undefined && (data?.bewertungen ?? []).some((x) => x.status === "entwurf" && x.erstelltVon === ich.id);
-  const grund = !darfFreigeben ? t.rechte.braucht(aufzaehlung(t.rolle, "freigeber")) : selbst ? t.rechte.vierAugenRunde : eigenerEntwurf ? r.vierAugenEntwurf : null;
+  const grund = !darfFreigeben ? t.rechte.braucht(aufzaehlung(t.rolle, "freigeber")) : selbst ? t.rechte.vierAugenRunde : null;
+  const [meldung, setMeldung] = useState<string | null>(null);
+  const [blockiert, setBlockiert] = useState<{ beteiligungId: string; organisation: string; code: string }[]>([]);
   const uebersprungen = data?.uebersprungen ?? [];
 
   const spalten: TabelleSpalte<Entwurf>[] = [
@@ -180,7 +61,7 @@ function OffeneRunde({ runde, fondsId, onMeldung }: { runde: RundeZeile; fondsId
     },
     { schluessel: "wert", kopf: r.spalten.wert, zahl: true, zelle: (x) => formatBetrag(x.wert, sprache) },
     { schluessel: "methode", kopf: r.spalten.methode, zelle: (x) => aufzaehlung(t.bewertungMethode, x.methode) },
-    { schluessel: "begruendung", kopf: r.spalten.begruendung, umbruch: "vorschau", zelle: (x) => (x.begruendung ? <Markdown text={x.begruendung} /> : t.gemeinsam.keinWert) },
+    { schluessel: "begruendung", kopf: r.spalten.begruendung, umbruch: "vorschau", zelle: (x) => <Markdown text={begruendungAnzeigen(x.begruendung, x.bogen?.policyVersion, t, sprache)} /> },
     { schluessel: "status", kopf: t.bewertungen.spalten.status, zelle: (x) => <>
       <Status variante={x.status === "freigegeben" ? "freigegeben" : x.status === "verworfen" ? "fehlt" : "pruefung"}>{aufzaehlung(t.bewertungen.status, x.status)}</Status>
       {x.freigaben?.length || (x.status === "entwurf" && x.bewertungsfreigaben === 2) ? <div>
@@ -194,7 +75,7 @@ function OffeneRunde({ runde, fondsId, onMeldung }: { runde: RundeZeile; fondsId
             schluessel: "aktion",
             kopf: r.spalten.aktion,
             zelle: (x: Entwurf) =>
-              x.status === "entwurf" ? (
+              x.status === "entwurf" && !x.bogen ? (
                 <Button variante="sekundaer" aria-label={r.aendernFuer(x.organisation)} onClick={() => setAendern(x)}>
                   {r.aendern}
                 </Button>
@@ -207,21 +88,34 @@ function OffeneRunde({ runde, fondsId, onMeldung }: { runde: RundeZeile; fondsId
   ];
 
   function ausfuehren(a: "freigeben" | "verwerfen") {
-    onMeldung(null);
+    setMeldung(null);
+    setBlockiert([]);
     aktion.mutate(
       { id: runde.id, aktion: a },
       {
         onSuccess: (antwort) => {
           if (a === "freigeben" && "freigegeben" in antwort) {
-            onMeldung(antwort.ausstehend ? r.weitereFreigaben(antwort.ausstehend) : r.freigegeben(antwort.freigegeben));
-          } else onMeldung(r.verworfenMeldung);
+            setBlockiert(antwort.blockiert ?? []);
+            setMeldung(antwort.runde.status === "freigegeben" ? r.freigegeben(antwort.freigegeben) : r.teilweiseFreigegeben(antwort.freigegeben, antwort.ausstehend));
+          } else setMeldung(r.verworfenMeldung);
         },
       },
     );
   }
 
   return (
-    <section className="app-karte" aria-labelledby={`runde-${runde.id}`}>
+    <Seitenpanel titel={r.offeneRunde(formatDatum(runde.stichtag, sprache))} breit onSchliessen={onSchliessen} aktionen={
+    <>
+        <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+        <Button disabled={aktion.isPending || grund !== null || !data?.bewertungen.some((x) => x.status === "entwurf")} aria-describedby={grund ? `runde-grund-${runde.id}` : undefined} onClick={() => ausfuehren("freigeben")}>
+          {r.freigeben}
+        </Button>
+        <Button variante="gefahr" disabled={aktion.isPending || !darfFreigeben || !data?.bewertungen.some((x) => x.status === "entwurf")} onClick={() => ausfuehren("verwerfen")}>
+          {r.verwerfen}
+        </Button>
+    </>
+    }>
+    <section aria-labelledby={`runde-${runde.id}`}>
       <div className="app-karte__kopf">
         <h2 id={`runde-${runde.id}`} className="cw-t-untertitel app-karte__titel">
           {r.offeneRunde(formatDatum(runde.stichtag, sprache))}
@@ -256,14 +150,10 @@ function OffeneRunde({ runde, fondsId, onMeldung }: { runde: RundeZeile; fondsId
 
       {data?.pruefung ? <Bewertungspruefung pruefung={data.pruefung} rundeId={runde.id} stichtag={runde.stichtag} darfBearbeiten={darfAendern} /> : null}
       <FehlerHinweis fehler={aktion.error} />
-      <div className="app-aktionen__knoepfe">
-        <Button disabled={aktion.isPending || grund !== null} aria-describedby={grund ? `runde-grund-${runde.id}` : undefined} onClick={() => ausfuehren("freigeben")}>
-          {r.freigeben}
-        </Button>
-        <Button variante="gefahr" disabled={aktion.isPending || !darfFreigeben} onClick={() => ausfuehren("verwerfen")}>
-          {r.verwerfen}
-        </Button>
-      </div>
+      {meldung ? <p role="status">{meldung}</p> : null}
+      {blockiert.length ? <ul className="app-liste-klein">{blockiert.map((x) => (
+        <li key={x.beteiligungId}>{x.organisation} · {aufzaehlung(t.fehler, x.code)}</li>
+      ))}</ul> : null}
       {grund ? (
         <p id={`runde-grund-${runde.id}`} className="app-leer-text">
           {grund}
@@ -271,11 +161,12 @@ function OffeneRunde({ runde, fondsId, onMeldung }: { runde: RundeZeile; fondsId
       ) : null}
       {aendern ? <EntwurfAendernDialog entwurf={aendern} onSchliessen={() => setAendern(null)} /> : null}
     </section>
+    </Seitenpanel>
   );
 }
 
 /** Wert, Methode und Begründung eines offenen Entwurfs ändern (PATCH); die Begründung bleibt außer bei Anschaffungskosten Pflicht. */
-function EntwurfAendernDialog({ entwurf, onSchliessen }: { entwurf: Entwurf; onSchliessen: () => void }) {
+export function EntwurfAendernDialog({ entwurf, onSchliessen }: { entwurf: Entwurf; onSchliessen: () => void }) {
   const t = useT();
   const sprache = useSprache();
   const f = t.bewertungen.form;

@@ -4,7 +4,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { alle } from "../erweiterung";
 import { useRechte } from "../lib/rechte";
 import { Hinweis, Seitenkopf, formatDatum } from "@carraway/ui";
-import { dokumentDateiUrl, dokumentDetail } from "../api/dokumente";
+import { dokumentDateiUrl, dokumentDetail, type DokumentDetail } from "../api/dokumente";
 import { Skelettzeilen } from "../komponenten/Skelett";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { Quellenstand } from "../komponenten/Quellenstand";
@@ -52,7 +52,17 @@ export function DokumentSeite() {
           </div>
           <div>
             <dt>{d.spalten.verknuepfungen}</dt>
-            <dd>{data.verknuepfungen.map((v) => `${aufzaehlung(d.zielTyp, v.typ)}: ${v.name ?? t.gemeinsam.keinWert}`).join(", ")}</dd>
+            <dd>
+              {data.verknuepfungen.length > 0 ? (
+                <ul className="app-liste-klein">
+                  {data.verknuepfungen.map((v) => (
+                    <li key={`${v.typ}:${v.id}`}>
+                      {aufzaehlung(d.zielTyp, v.typ)}: <DokumentZiel ziel={v} stichtag={stichtag} stand={stand} />
+                    </li>
+                  ))}
+                </ul>
+              ) : t.gemeinsam.keinWert}
+            </dd>
           </div>
         </dl>
         <p className="app-leer-text">{d.ansicht.hochgeladenVon(data.hochgeladenVonName ?? data.hochgeladenVon, formatDatum(data.hochgeladenAm.slice(0, 10), sprache))}</p>
@@ -116,4 +126,24 @@ export function DokumentSeite() {
       ) : null}
     </div>
   );
+}
+
+
+function DokumentZiel({ ziel, stichtag, stand }: {
+  ziel: DokumentDetail["verknuepfungen"][number];
+  stichtag?: string;
+  stand?: string;
+}) {
+  const t = useT();
+  const name = ziel.name ?? t.gemeinsam.keinWert;
+  const text = `${name} · ${t.tabs.dokumente}`;
+  if (!ziel.name) return name;
+  const search = { tab: "dokumente" };
+  switch (ziel.typ) {
+    case "beteiligung": return <Link to="/investments/$id" params={{ id: ziel.id }} search={{ ...search, stichtag, stand }}>{text}</Link>;
+    case "fonds": return <Link to="/funds" search={{ ...search, fondsId: ziel.id, stichtag, stand }}>{text}</Link>;
+    case "deal": return <Link to="/deals/$id" params={{ id: ziel.id }} search={search}>{text}</Link>;
+    case "organisation": return <Link to="/organizations/$id" params={{ id: ziel.id }} search={search}>{text}</Link>;
+    default: return name;
+  }
 }

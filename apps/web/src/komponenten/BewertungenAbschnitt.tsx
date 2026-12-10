@@ -1,3 +1,4 @@
+import { begruendungAnzeigen } from "../lib/bewertungstexte";
 import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Auswahl, Button, Feld, Hinweis, Markdown, Status, Tabelle, Textbereich, formatBetrag, formatDatum, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
@@ -6,6 +7,7 @@ import { heuteIso } from "../api/datum";
 import { useBewertungAktion, useBewertungAnlegen, type BewertungAktion } from "../api/mutationen";
 import { feldText } from "../i18n/fehler";
 import { aufzaehlung, useSprache, useT } from "../i18n";
+import { letztesQuartal, zeitraum } from "../lib/kennzahlen";
 import { useNamen } from "../lib/namen";
 import { useRechte } from "../lib/rechte";
 import { formatBetragCent } from "../lib/zahl";
@@ -20,6 +22,7 @@ import { Skelettzeilen } from "./Skelett";
 import { beteiligungWaehrungssicht } from "../api/waehrung";
 
 // Der gespeicherte Bewertungsbogen und der Dialog der Wertberichtigung laden erst beim Öffnen.
+const RichtlinienBogen = lazy(() => import("./Bewertungsrichtlinie").then((m) => ({ default: m.RichtlinienBogen })));
 const BewertungsbogenPanel = lazy(() => import("./Bewertungsbogen").then((m) => ({ default: m.BewertungsbogenPanel })));
 const WertberichtigungDialog = lazy(() => import("./WertberichtigungDialog").then((m) => ({ default: m.WertberichtigungDialog })));
 
@@ -34,7 +37,7 @@ const EREIGNIS = "system:ereignis";
  * Bewertungen einer Beteiligung mit Status, Verlauf der Ersetzungen und den Aktionen Erfassen, Korrigieren, Freigeben und Verwerfen.
  * Freigeben und Verwerfen bleiben sichtbar und erklären sich, wenn die Rolle oder das Vier-Augen-Prinzip sie sperrt (Entscheidung 95).
  */
-export function BewertungenAbschnitt({ beteiligungId, organisationId, fondsId, stichtag, lesend, bewertungId, stand, waehrung = "EUR" }: { organisationId: string; waehrung?: string; bewertungId?: string; stand?: string; beteiligungId: string; fondsId: string; stichtag: string; lesend: boolean }) {
+export function BewertungenAbschnitt({ beteiligungId, organisationId, organisation, fondsId, stichtag, lesend, bewertungId, stand, waehrung = "EUR" }: { organisationId: string; organisation: string; waehrung?: string; bewertungId?: string; stand?: string; beteiligungId: string; fondsId: string; stichtag: string; lesend: boolean }) {
   const t = useT();
   const sprache = useSprache();
   const b = t.bewertungen;
@@ -42,8 +45,10 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, fondsId, s
   const { data, error, isPending } = useQuery(beteiligungBewertungen(beteiligungId, bewertungId ? { bewertungId, stichtag, stand } : undefined));
   const aktion = useBewertungAktion();
   const [bogenStichtag, setBogenStichtag] = useState<string | null>(null);
+  const [auswahl, setAuswahl] = useState(false);
   const [dialog, setDialog] = useState<{ vorlage?: BewertungZeile } | null>(null);
   const [wertberichtigung, setWertberichtigung] = useState(false);
+  const [bogenAendern, setBogenAendern] = useState<BewertungZeile | null>(null);
   const [bogenId, setBogenId] = useState<string | null>(null);
   const zeilen = data ?? [];
   const mitBogen = zeilen.find((z) => z.id === bogenId);
@@ -80,7 +85,7 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, fondsId, s
         </>
       ),
     },
-    { schluessel: "begruendung", kopf: b.spalten.begruendung, umbruch: "voll", zelle: (z) => <Markdown text={z.begruendung ?? t.gemeinsam.keinWert} /> },
+    { schluessel: "begruendung", kopf: b.spalten.begruendung, umbruch: "voll", zelle: (z) => <Markdown text={begruendungAnzeigen(z.begruendung, z.bogen?.policyVersion, t, sprache)} /> },
     {
       schluessel: "status",
       kopf: b.spalten.status,
@@ -116,7 +121,7 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, fondsId, s
             zelle: (z: BewertungZeile) => {
               const datum = formatDatum(z.stichtag, sprache);
               if (z.status === "entwurf") {
-                const selbst = ich !== undefined && z.erstelltVon === ich.id;
+                const selbst = ich !== undefined && (z.erstelltVon === ich.id || z.entwurfUrheber?.includes(ich.id));
                 const schonFreigegeben = ich !== undefined && z.freigaben?.some((f) => f.von === ich.id);
                 const grund = !darfFreigeben ? t.rechte.braucht(aufzaehlung(t.rolle, "freigeber")) : selbst ? t.rechte.vierAugenBewertung :
                   neueresEreignis(z) ? b.ereignisAbgeloest : schonFreigegeben && z.bewertungsfreigaben === 2 ? b.weiterePerson : null;
@@ -143,7 +148,7 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, fondsId, s
                 return offeneStichtage.has(z.stichtag) ? (
                   <span className="app-leer-text">{b.entwurfOffen}</span>
                 ) : (
-                  <Button variante="sekundaer" aria-label={b.aktionFuer(b.korrigieren, datum)} onClick={() => setDialog({ vorlage: z })}>
+                  <Button variante="sekundaer" aria-label={b.aktionFuer(b.korrigieren, datum)} onClick={() => z.bogen ? setBogenAendern(z) : setDialog({ vorlage: z })}>
                     {b.korrigieren}
                   </Button>
                 );
@@ -165,21 +170,26 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, fondsId, s
             <Button variante="sekundaer" onClick={() => setWertberichtigung(true)}>
               {b.wertberichtigung.knopf}
             </Button>
-            <Button onClick={() => setDialog({})}>{b.erfassen}</Button>
+            <Button onClick={() => setAuswahl(true)}>{b.erfassen}</Button>
           </div>
         ) : null}
       </div>
-      <p className="app-leer-text">{b.beschreibung}</p>
+      <p className="app-leer-text">{b.beschreibung} {darfErfassen ? b.richtlinie.normalfall : null}</p>
       {lesend ? <Hinweis>{b.stand}</Hinweis> : null}
-      {darfErfassen ? <RichtlinienBewertung id={beteiligungId} organisationId={organisationId} stichtag={stichtag} bogenStichtag={bogenStichtag} onBogenSchliessen={() => setBogenStichtag(null)} /> : null}
+      {darfErfassen ? <RichtlinienBewertung id={beteiligungId} organisationId={organisationId} organisation={organisation} fondsId={fondsId} stichtag={stichtag} waehrung={waehrung} bogenStichtag={bogenStichtag} onBogenSchliessen={() => setBogenStichtag(null)} /> : null}
       <FehlerHinweis fehler={aktion.error} />
       {isPending ? <Skelettzeilen anzahl={3} /> : null}
       {error ? <FehlerHinweis fehler={error} /> : null}
       {data && zeilen.length === 0 ? <p className="app-leer-text">{b.keine}</p> : null}
       {zeilen.length > 0 ? <Tabelle beschriftung={b.tabelle} className="app-bewertungen-tabelle" dicht spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.id} /> : null}
+      {bogenAendern ? <Suspense fallback={null}>
+        <RichtlinienBogen id={beteiligungId} organisationId={organisationId} organisation={organisation} fondsId={fondsId} stichtag={bogenAendern.stichtag}
+          waehrung={waehrung} vorlageZeile={bogenAendern} schliessen={() => setBogenAendern(null)} />
+      </Suspense> : null}
       {mitBogen?.bogen ? (
         <Suspense fallback={null}>
-          <BewertungsbogenPanel zeile={mitBogen} bogen={mitBogen.bogen} waehrung={waehrung} onSchliessen={() => setBogenId(null)} />
+          <BewertungsbogenPanel organisation={organisation} zeile={mitBogen} bogen={mitBogen.bogen} waehrung={waehrung} {...(!lesend ? { fondsId } : {})} neueresEreignis={Boolean(neueresEreignis(mitBogen))}
+            onAendern={() => { setBogenId(null); setBogenAendern(mitBogen); }} onSchliessen={() => setBogenId(null)} />
         </Suspense>
       ) : null}
       {wertberichtigung ? (
@@ -187,13 +197,23 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, fondsId, s
           <WertberichtigungDialog beteiligungId={beteiligungId} onSchliessen={() => setWertberichtigung(false)} />
         </Suspense>
       ) : null}
-      {dialog ? <BewertungDialog beteiligungId={beteiligungId} stichtag={stichtag} {...(dialog.vorlage ? { vorlage: dialog.vorlage } : {})} onSchliessen={() => setDialog(null)} onBogen={(datum) => { setDialog(null); setBogenStichtag(datum); }} /> : null}
+      {auswahl ? <Seitenpanel titel={b.erfassen} onSchliessen={() => setAuswahl(false)}>
+        <div className="app-knoepfe">
+          <Button onClick={() => {
+            const quartal = letztesQuartal();
+            setBogenStichtag(zeitraum("quartal", quartal.jahr, quartal.nummer).ende);
+            setAuswahl(false);
+          }}>{b.richtlinie.mitRichtlinie}</Button>
+          <Button variante="sekundaer" onClick={() => { setAuswahl(false); setDialog({}); }}>{b.richtlinie.freierWert}</Button>
+        </div>
+      </Seitenpanel> : null}
+      {dialog ? <BewertungDialog beteiligungId={beteiligungId} stichtag={stichtag} {...(dialog.vorlage ? { vorlage: dialog.vorlage } : {})} onSchliessen={() => setDialog(null)} /> : null}
     </section>
   );
 }
 
 /** Neuer Entwurf oder Korrektur (neuer Entwurf zum selben Stichtag, der die geltende Bewertung bei der Freigabe ersetzt). */
-function BewertungDialog({ beteiligungId, stichtag, vorlage, onSchliessen, onBogen }: { beteiligungId: string; stichtag: string; vorlage?: BewertungZeile; onSchliessen: () => void; onBogen: (datum: string) => void }) {
+export function BewertungDialog({ beteiligungId, stichtag, vorlage, onSchliessen }: { beteiligungId: string; stichtag: string; vorlage?: BewertungZeile; onSchliessen: () => void }) {
   const t = useT();
   const f = t.bewertungen.form;
   const anlegen = useBewertungAnlegen(beteiligungId);
@@ -222,9 +242,6 @@ function BewertungDialog({ beteiligungId, stichtag, vorlage, onSchliessen, onBog
     <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <p className="app-leer-text">{vorlage ? f.beschreibungKorrektur : f.beschreibungNeu}</p>
-      {vorlage ? null : <Button variante="sekundaer" onClick={() => onBogen(werte.stichtag || stichtag)}>
-        {t.bewertungen.zumBogen}
-      </Button>}
       <form
         className="app-formular"
         noValidate

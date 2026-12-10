@@ -117,4 +117,10 @@ describe("prognose, Fall B (konstant, Zeichnungs-Basis, ohne Carry, Basistag am 
     expect(j[0]!.offeneZusage.toFixed(2)).toBe("4000000.00");
     expect(j.length).toBe(4);
   });
+  it("wieder abrufbare Ausschüttungen erhöhen die offene Zusage, nicht die Gebühren (Issue #614)", () => {
+    const ohne = prognose(fallB).wert.jahre;
+    const mit = prognose({ ...fallB, wiederabrufbar: "250000" }).wert.jahre;
+    expect(mit[0]!.offeneZusage.toFixed(2)).toBe("4250000.00");
+    expect(mit.map((j) => j.abgerufenKum.toFixed(2))).toEqual(ohne.map((j) => j.abgerufenKum.toFixed(2)));
+  });
 });

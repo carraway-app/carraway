@@ -50,6 +50,8 @@ export interface PrognoseEingabe {
   basisStichtag: Datum;
   endJahr: number;
   zeichnungskapital: Decimal.Value;
+  /** Wieder abrufbare Teile der Ausschüttungen bis zum Basistag; erhöhen die offene Zusage (nicht die Gebührenbasis). */
+  wiederabrufbar?: Decimal.Value;
   /** Ist-Stand zum Basistag. */
   abgerufen: Decimal.Value;
   /** Belegte Einzahlungen am Basistag. Ältere Szenarioeingaben setzen volle Zahlung voraus. */
@@ -129,6 +131,7 @@ function wertAmEnde(b: PrognoseBeteiligung, jahr: number, basisJahr: number, pfa
 export function prognose(e: PrognoseEingabe): MitHerkunft<PrognoseErgebnis> {
   const basisJahr = jahrVon(e.basisStichtag);
   const zeichnung = D(e.zeichnungskapital);
+  const rahmen = zeichnung.plus(e.wiederabrufbar ?? 0);
   const satzCarry = D(e.carrySatz);
   const jahre: PrognoseJahr[] = [];
 
@@ -174,7 +177,7 @@ export function prognose(e: PrognoseEingabe): MitHerkunft<PrognoseErgebnis> {
       navNetto: navN,
       abgerufenKum,
       ausschuettungenKum: ausKum,
-      offeneZusage: zeichnung.minus(abgerufenKum),
+      offeneZusage: rahmen.minus(abgerufenKum),
       ...kennzahlen(e.basisStichtag, nav, navN),
     });
   }
@@ -232,7 +235,7 @@ export function prognose(e: PrognoseEingabe): MitHerkunft<PrognoseErgebnis> {
       navNetto: navN,
       abgerufenKum,
       ausschuettungenKum: ausKum,
-      offeneZusage: zeichnung.minus(abgerufenKum),
+      offeneZusage: rahmen.minus(abgerufenKum),
       ...kennzahlen(ende(jahr), nav, navN),
     });
   }

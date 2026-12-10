@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { verteileNachRest } from "@carraway/berichte";
 import { Decimal } from "@carraway/rechenkern";
 import { bisStand, ohneStornoPaare } from "../kennzahlen/zeitstand";
 import type { Tx } from "../zeitlimit";
@@ -10,7 +11,26 @@ type Anteil = { organisationId: string; betrag: string };
 type Bewegung = {
   id: string; art: "abruf" | "ausschuettung"; valuta: string; betrag: string; faelligAm: string | null;
   festeTeile: Anteil[] | null;
+  positionen: { art: string; betrag: string }[] | null;
+  wiederabrufbar: string | null;
 };
+
+const betragAbs = (w: string) => new Decimal(w).abs().toFixed(2);
+
+/**
+ * Teile einer Ausschüttung je Investor (Issue #614). Die Aufschlüsselung nach Art wird innerhalb des Investoranteils auf den Cent verteilt
+ * (die Arten eines Investors ergeben seinen Anteil, wie in der Mitteilung). Der wieder abrufbare Teil wird über die Investoren nach ihren
+ * Anteilen verteilt, damit die Summe genau dem Betrag des Fonds entspricht.
+ */
+function teileDerAusschuettung(b: Pick<Bewegung, "betrag" | "positionen" | "wiederabrufbar">, teile: string[]) {
+  const vorzeichen = new Decimal(b.betrag).isNegative() ? -1 : 1;
+  const w = b.wiederabrufbar === null ? null : betragAbs(b.wiederabrufbar);
+  const wieder = w === null ? teile.map(() => "0.00") : verteileNachRest(w, teile.map(betragAbs)).map((x) => new Decimal(x).times(vorzeichen).toFixed(2));
+  return teile.map((teil, i) => ({
+    arten: b.positionen?.length ? verteileNachRest(teil, b.positionen.map((p) => betragAbs(p.betrag))).map((betrag, j) => ({ art: b.positionen![j]!.art, betrag })) : [],
+    wiederabrufbar: wieder[i]!,
+  }));
+}
 export type Eingang = {
   id: string; bewegungId: string; organisationId: string; valuta: string; betrag: string;
   storniertZahlungId: string | null; grund: string | null; belegreferenz: string | null;
@@ -40,7 +60,7 @@ export async function ladeKapitalstand(tx: Abfrage, fondsId: string, stichtag: s
   const grundlagen = await ladeVerteilungsgrundlagen(tx, fondsId, stand);
   const { zeichnungen, gewichte } = grundlagen.zum(stichtag);
   const { rows } = await tx.execute<Bewegung>(sql`
-    SELECT fb.id, fb.art, fb.valuta::text, fb.betrag::text, fb.faellig_am::text AS "faelligAm",
+    SELECT fb.id, fb.art, fb.valuta::text, fb.betrag::text, fb.faellig_am::text AS "faelligAm", fb.positionen, fb.wiederabrufbar::text AS "wiederabrufbar",
       coalesce(
         (SELECT jsonb_agg(jsonb_build_object('organisationId', m.organisation_id, 'betrag', m.betrag::text))
          FROM fonds_mitteilung m WHERE m.bewegung_id = fb.id${bisStand(sql.raw("m.freigegeben_am"), stand)}),
@@ -83,7 +103,8 @@ export async function ladeKapitalstand(tx: Abfrage, fondsId: string, stichtag: s
           ueberfaellig: faelligAm < stichtag ? offen : "0.00", ungeklaert: b.faelligAm === null ? offen : "0.00" });
       }
     }
-    return { ...b, teile: zeichnungen.map((z) => je.get(z.organisationId) ?? "0.00") };
+    const teile = zeichnungen.map((z) => je.get(z.organisationId) ?? "0.00");
+    return { ...b, teile, ausschuettungsteile: b.art === "ausschuettung" ? teileDerAusschuettung(b, teile) : null };
   });
   const nachInvestor = new Map<string, Abrufposition[]>();
   for (const p of positionen) {

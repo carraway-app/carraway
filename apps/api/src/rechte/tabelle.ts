@@ -63,6 +63,8 @@ export interface Regel {
   zugriff: "oeffentlich" | "angemeldet" | "rolle" | "globalverwalter" | "investor";
   rolle?: FondsRolle;
   ziele?: Ziel[];
+  /** Nur bei `zugriff: "angemeldet"`: Die Einstellung `apiDokuOeffentlich` macht die Route ohne Anmeldung erreichbar (Standard aus). */
+  oeffentlichPerEinstellung?: boolean;
   /** Freigaben brauchen Menschen: technische Benutzer (API-Schlüssel) bekommen 403 `technical_user`. */
   nurMensch?: boolean;
   /** Eine intern geprüfte MCP-Änderung darf nach menschlicher Bestätigung einen Entwurf anlegen. */
@@ -108,8 +110,9 @@ const ROH: Regel[] = [
   offen("POST", "/auth/*"),
   offen("POST", "/setup"), // nur solange es noch keine Person gibt
   offen("POST", "/password/forgot"), // Passwort zurücksetzen per Mail: gleiche Antwort für jede Adresse, begrenzt je IP und Adresse
-  offen("GET", "/openapi.json"),
-  offen("GET", "/docs"),
+  // API-Beschreibung und Dokumentationsseite: standardmäßig nur mit Anmeldung; `API_DOKU_OEFFENTLICH=1` macht beide öffentlich (`rechtePruefung`).
+  { methode: "GET", muster: "/openapi.json", zugriff: "angemeldet", oeffentlichPerEinstellung: true },
+  { methode: "GET", muster: "/docs", zugriff: "angemeldet", oeffentlichPerEinstellung: true },
   // Link ohne Konto: das Token in der Adresse ist der Zugang, genau zu einer Anfrage. Begrenzung, Prüfung und Protokoll in `routen/extern.ts`.
   offen("GET", "/external/requests/:token"),
   offen("PUT", "/external/requests/:token"),
@@ -221,6 +224,7 @@ const ROH: Regel[] = [
   regel("GET", "/funds/:id/reports/portfolio-list", "betrachter", [pfad("fonds")]),
   // Bewertungsrunden: anlegen = bearbeiter, lesen = betrachter (freigeben und verwerfen unter `/bewertungsrunden/:id`).
   regel("POST", "/funds/:id/valuation-rounds", "bearbeiter", [pfad("fonds")]),
+  regel("GET", "/funds/:id/valuation-workspace", "betrachter", [pfad("fonds")]),
   regel("GET", "/funds/:id/valuation-rounds", "betrachter", [pfad("fonds")]),
   regel("GET", "/funds/:id/valuations", "betrachter", [pfad("fonds")]),
   // Vorlagen und Freigabestufen je Fonds: lesen = betrachter, ändern = verwalter des Fonds.
@@ -239,6 +243,7 @@ const ROH: Regel[] = [
   regel("GET", "/funds/:id/movements/notices/:noticeId/file", "betrachter", [pfad("fonds")]),
   regel("GET", "/funds/:id/movements/capital-position", "betrachter", [pfad("fonds")]),
   regel("GET", "/funds/:id/movements", "betrachter", [pfad("fonds")]),
+  regel("POST", "/funds/:id/movements/:movementId/notices/preview", "betrachter", [pfad("fonds")]),
   regel("POST", "/funds/:id/movements/:movementId/notices/approve", "freigeber", [pfad("fonds")], { nurMensch: true }),
   // Verwaltungsvergütung und Fondskosten (Issue #157): lesen = betrachter, buchen, Vorschau und Storno = bearbeiter. Kapitalkonten wie im LP-Bericht.
   regel("GET", "/funds/:id/fees-and-expenses", "betrachter", [pfad("fonds")]),
@@ -246,6 +251,13 @@ const ROH: Regel[] = [
   regel("POST", "/funds/:id/fees-and-expenses", "bearbeiter", [pfad("fonds")]),
   regel("POST", "/funds/:id/fees-and-expenses/:costEntryId/reverse", "bearbeiter", [pfad("fonds")]),
   regel("GET", "/funds/:id/capital-accounts", "betrachter", [pfad("fonds")]),
+  regel("GET", "/funds/:id/capital-accounts/statements", "betrachter", [pfad("fonds")]),
+  // Entwürfe von Kapitalbuchungen (Issue #611): Abruf, Ausschüttung, Zahlung, Kosten und Storno entstehen als Entwurf (Rolle wie beim Buchen).
+  // Lesen = betrachter, ändern und verwerfen = bearbeiter, freigeben = freigeber (nur Menschen; der Handler verlangt andere Personen als die Urheber).
+  regel("GET", "/funds/:id/capital-drafts", "betrachter", [pfad("fonds")]),
+  regel("PATCH", "/funds/:id/capital-drafts/:draftId", "bearbeiter", [pfad("fonds")]),
+  regel("POST", "/funds/:id/capital-drafts/:draftId/discard", "bearbeiter", [pfad("fonds")]),
+  regel("POST", "/funds/:id/capital-drafts/:draftId/approve", "freigeber", [pfad("fonds")], { nurMensch: true }),
 
   // Beteiligungen -------------------------------------------------------------------------------------------------------
   regel("GET", "/funds/:id/investment-companies", "bearbeiter", [pfad("fonds")]),
@@ -301,7 +313,7 @@ const ROH: Regel[] = [
   regel("GET", "/valuations/:id", "betrachter", [pfad("bewertung")]),
   regel("PATCH", "/valuations/:id", "bearbeiter", [pfad("bewertung")]),
   regel("POST", "/valuations/:id/approve", "freigeber", [pfad("bewertung")], { nurMensch: true }),
-  regel("POST", "/valuations/:id/discard", "freigeber", [pfad("bewertung")], { nurMensch: true }),
+  regel("POST", "/valuations/:id/discard", "bearbeiter", [pfad("bewertung")], { nurMensch: true }),
   regel("GET", "/valuation-rounds/:id", "betrachter", [pfad("bewertungsrunde")]),
   regel("PUT", "/valuation-rounds/:id/memos/:investmentId", "bearbeiter", [pfad("bewertungsrunde")], { nurMensch: true }),
   regel("POST", "/valuation-rounds/:id/approve", "freigeber", [pfad("bewertungsrunde")], { nurMensch: true }),

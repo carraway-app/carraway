@@ -25,7 +25,7 @@ function inhaberText(t: Texte, h: Inhaber): string {
   return h.vehicle && h.vehicle.name !== h.name ? vehikelLabel(h.vehicle.name, h.name) : h.name;
 }
 
-/** Zeilen der Captable, aus denen eine Übertragung Anteile abgeben kann: Stammanteile, Rundenpositionen, frühere Übertragungen und ausgeübte Optionsscheine (keine verdeckten Sammelzeilen). */
+/** Zeilen der Kapitaltabelle, aus denen eine Übertragung Anteile abgeben kann: Stammanteile, Rundenpositionen, frühere Übertragungen und ausgeübte Optionsscheine (keine verdeckten Sammelzeilen). */
 const QUELLE = /^(stamm|uebertragung:[0-9a-f-]{36}|ausuebung:[0-9a-f-]{36}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const alsQuelle = (z: KapitalZeile) => z.ausgegeben && Number(z.anteile) > 0 && QUELLE.test(z.id);
 
@@ -90,7 +90,7 @@ export function UebertragungenAbschnitt({ beteiligungId, organisationId, fondsId
 const FELDER = ["date", "source", "buyerFundId", "buyerVehicleId", "buyerOrganizationId", "shares", "pricePerShare", "purchasePriceFundCurrency", "note"];
 const ganzzahl = (wert: string) => wert.replace(/\s/g, "").replace(/\.(?=\d{3}(\D|$))/g, "");
 
-/** Übertragung erfassen: abgebender Bestand (Zeile der Captable zum Datum), Käufer (Fonds oder Investor), Anzahl und Preis. Die API prüft Bestände, Rechte und bucht eigene Fonds. */
+/** Übertragung erfassen: abgebender Bestand (Zeile der Kapitaltabelle zum Datum), Käufer (Fonds oder Investor), Anzahl und Preis. Die API prüft Bestände, Rechte und bucht eigene Fonds. */
 function UebertragungDialog({ beteiligungId, organisationId, onSchliessen }: { beteiligungId: string; organisationId: string; onSchliessen: () => void }) {
   const t = useT();
   const sprache = useSprache();
@@ -189,7 +189,7 @@ function UebertragungDialog({ beteiligungId, organisationId, onSchliessen }: { b
   );
 }
 
-/** Name des Inhabers einer Zeile der Captable (wie die Tabelle: Vehikel · Investor, Fonds, Stammanteile). */
+/** Name des Inhabers einer Zeile der Kapitaltabelle (wie die Tabelle: Vehikel · Investor, Fonds, Stammanteile). */
 function inhaberZeile(t: Texte, z: KapitalZeile): string {
   const h = z.halter;
   if (h.art === "stamm") return t.kapital.stamm;

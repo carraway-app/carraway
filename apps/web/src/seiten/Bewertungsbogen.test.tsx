@@ -1,7 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
 import { afterEach, describe, expect, it } from "vitest";
-import { BET_ID, bewertungZeile, rendereApp, spieleApi } from "../test/hilfen";
+import { portfolioAnApi } from "@carraway/api/portfolio-vertrag";
+import { BET_ID, bewertungZeile, FONDS_ID, ORG_A, rendereApp, spieleApi } from "../test/hilfen";
 
 /** Gespeicherter Bewertungsbogen in der Bewertungsliste (Issue #544). Alle Daten sind erfunden. */
 
@@ -39,7 +41,8 @@ const bogen = {
     { key: "revenue_trend", answer: "", level: null, evidence: "", notes: "" },
   ],
   metrics: [
-    { key: "cash_position", id: "00000000-0000-4000-8000-000000000002", value: "123400.00", periodStart: "2026-09-01", periodEnd: "2026-09-30" },
+    { key: "cash_position", id: "00000000-0000-4000-8000-000000000002", value: "123400.00", periodStart: "2026-09-01", periodEnd: "2026-09-30",
+      previous: { id: "00000000-0000-4000-8000-000000000003", value: "120000.00", periodStart: "2026-06-01", periodEnd: "2026-06-30" } },
     { key: "revenue", id: null, value: null, periodStart: null, periodEnd: null },
   ],
   missing: ["revenue", "criterion:revenue_trend"],
@@ -82,8 +85,10 @@ describe("Beobachtungskriterien", () => {
     });
     rendereApp(URL);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Bewertungsbogen erfassen" }));
-    const editor = within(screen.getByRole("dialog", { name: "Bewertungsbogen" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Bewertung erfassen" }));
+    await nutzer.click(screen.getByRole("button", { name: "Mit Richtlinie" }));
+    const editor = within(await screen.findByRole("dialog", { name: /^Bewertungsbogen · / }));
+    fireEvent.change(await editor.findByLabelText("Stichtag"), { target: { value: "2026-09-30" } });
     const auswahl = editor.getByRole("combobox", { name: "Beobachtung" });
     expect(editor.getAllByRole("option").map((o) => o.textContent)).toEqual(["Offen", "0 % · Entwicklung dokumentiert"]);
     await nutzer.selectOptions(auswahl, "0");
@@ -94,10 +99,111 @@ describe("Beobachtungskriterien", () => {
     }));
 
     await nutzer.click(await screen.findByRole("button", { name: /^Bewertungsbogen v1/ }));
-    const panel = await screen.findByRole("dialog", { name: "Bewertungsbogen v1" });
+    const panel = await screen.findByRole("dialog", { name: /^Bewertungsbogen v1 · / });
     expect(await within(panel).findByRole("heading", { name: BEOBACHTUNG.question })).toBeTruthy();
+    expect(panel.getAttribute("aria-labelledby")).toBeTruthy();
     expect(schmal(panel.textContent)).toContain("Beobachtung0 % · Entwicklung dokumentiert");
   });
+});
+
+describe("Bogen in der Akte", () => {
+  it("steht im Abschnitt Wert, sobald die Bewertung offen ist, und behält Eingaben beim Wechsel des Abschnitts", async () => {
+    const regel = { version: 1, name: "Marktbeobachtung", roundChecks: [], criteria: [BEOBACHTUNG] };
+    const zeile = { beteiligungId: BET_ID, organisation: "Alpha Energie", organisationId: ORG_A, aktiv: true, memoOffen: false, entwurf: null, freigegeben: null, abfrage: null };
+    spieleApi({
+      [RICHTLINIEN_API]: { koerper: [regel] },
+      [REFERENZ_API]: { koerper: [{ id: bogen.referenceId, asOfDate: "2026-09-30", value: "100000.00" }] },
+      [`/api/v1/funds/${FONDS_ID}/valuation-workspace`]: { koerper: portfolioAnApi({ waehrung: "EUR", zeilen: [zeile] }) },
+    });
+    rendereApp(`/investments/${BET_ID}?asOf=2026-09-30`);
+    const nutzer = userEvent.setup();
+    const leiste = () => within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ }));
+    // Das Band führt zum Bogen im Abschnitt Wert; die Leiste zeigt den offenen Schritt am Abschnitt.
+    const band = within(await screen.findByRole("region", { name: "Quartal Q3 2026" }));
+    await waitFor(() => expect(leiste().getByRole("link", { name: "Wert, Nächster Schritt: Bewerten" })).toBeTruthy());
+    await nutzer.click(band.getByRole("button", { name: "Bewerten" }));
+    const karte = within(await screen.findByRole("region", { name: /^Bewertungsbogen · / }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await nutzer.type(await karte.findByLabelText("Antwort"), "Entwicklung erfasst.");
+    await nutzer.click(leiste().getByRole("link", { name: /^Kennzahlen/ }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: /^Bewertungsbogen · / })).toBeNull());
+    await nutzer.click(leiste().getByRole("link", { name: /^Wert/ }));
+    const wieder = within(await screen.findByRole("region", { name: /^Bewertungsbogen · / }));
+    expect((await wieder.findByLabelText("Antwort") as HTMLTextAreaElement).value).toBe("Entwicklung erfasst.");
+    expect(wieder.getByRole("button", { name: "Entwurf speichern" })).toBeTruthy();
+  });
+
+  it("zeigt je Kriterium den Verlauf mit Vorquartal; der Schalter blendet ihn aus und die Wahl bleibt gemerkt", async () => {
+    const regel = { version: 1, name: "Beispielbewertung", roundChecks: [], criteria: [kriterium("liquidity", "Wie hat sich die Liquiditätslage verändert?", ["cash_position"])] };
+    const zeile = { beteiligungId: BET_ID, organisation: "Alpha Energie", organisationId: ORG_A, aktiv: true, memoOffen: false, entwurf: null, freigegeben: null, abfrage: null };
+    const wertAm = (ende: string, w: string) => ({
+      periodeBeginn: `${ende.slice(0, 8)}01`, periodeEnde: ende, plan: null, forecast: null, abweichung: null,
+      ist: { id: `i-${ende}`, wert: w, quelle: "intern", bestaetigtAm: "2026-10-05T10:00:00.000Z", kommentar: null },
+    });
+    const liquiditaet = {
+      id: "d-liquiditaet", schluessel: "liquiditaet", katalogVersion: 1, bezeichnungDe: "Kontostand", bezeichnungEn: "Cash balance", einheit: "EUR", typ: "betrag",
+      kategorie: "finanzen", periodizitaet: "quartal", aggregation: "stand", pflicht: false, reihenfolge: 10, gueltigAb: "2020-01-01", gueltigBis: null,
+      angefordert: false, verdichtung: null,
+      punkte: [wertAm("2026-03-31", "150000"), wertAm("2026-06-30", "120000"), wertAm("2026-09-30", "123400")],
+    };
+    const antwortenMitReihe = {
+      [RICHTLINIEN_API]: { koerper: [regel] },
+      [KATALOG]: { koerper: katalog },
+      [REFERENZ_API]: { koerper: [{ id: bogen.referenceId, asOfDate: "2026-09-30", value: "100000.00" }] },
+      [`/api/v1/funds/${FONDS_ID}/valuation-workspace`]: { koerper: portfolioAnApi({ waehrung: "EUR", zeilen: [zeile] }) },
+      [`/api/v1/beteiligungen/${BET_ID}/kennzahlen`]: { koerper: { beteiligungId: BET_ID, fondsId: FONDS_ID, von: null, bis: "2026-09-30", stand: null, kennzahlen: [liquiditaet], offen: [], runway: null } },
+    };
+    spieleApi(antwortenMitReihe);
+    rendereApp(`/investments/${BET_ID}?asOf=2026-09-30`);
+    const nutzer = userEvent.setup();
+    await nutzer.click(within(await screen.findByRole("region", { name: "Quartal Q3 2026" })).getByRole("button", { name: "Bewerten" }));
+    const karte = within(await screen.findByRole("region", { name: /^Bewertungsbogen · / }));
+    const linie = await karte.findByRole("img", { name: /^Verlauf Kontostand: 3 Werte/ });
+    expect(schmal(linie.getAttribute("aria-label"))).toBe("Verlauf Kontostand: 3 Werte von 150.000,00 € bis 123.400,00 €. Vorquartal 120.000,00 €.");
+    expect(linie.querySelector(".app-bogen-spark__vorquartal")).toBeTruthy();
+    expect(linie.querySelector(".app-bogen-spark__stichtag")).toBeTruthy();
+    const axeErgebnis = await axe.run(screen.getByRole("region", { name: /^Bewertungsbogen · / }), { runOnly: { type: "rule", values: ["label-content-name-mismatch", "aria-allowed-attr", "aria-valid-attr-value", "aria-allowed-role", "button-name", "label", "svg-img-alt"] }, resultTypes: ["violations"] });
+    expect(axeErgebnis.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" | ")}`)).toEqual([]);
+    const schalter = karte.getByRole("switch", { name: "Verlauf je Kriterium" });
+    expect((schalter as HTMLInputElement).checked).toBe(true);
+    schalter.focus();
+    await nutzer.keyboard(" ");
+    await waitFor(() => expect(karte.queryByRole("img", { name: /^Verlauf Kontostand/ })).toBeNull());
+    // Die Werte bleiben als Text stehen.
+    expect(schmal(karte.getByText(/^Vorquartal:/).textContent)).toContain("120.000,00 €");
+    // Neu geöffnet bleibt der Verlauf aus.
+    cleanup();
+    spieleApi(antwortenMitReihe);
+    rendereApp(`/investments/${BET_ID}?asOf=2026-09-30`);
+    await userEvent.setup().click(within(await screen.findByRole("region", { name: "Quartal Q3 2026" })).getByRole("button", { name: "Bewerten" }));
+    const neu = within(await screen.findByRole("region", { name: /^Bewertungsbogen · / }));
+    expect(((await neu.findByRole("switch", { name: "Verlauf je Kriterium" })) as HTMLInputElement).checked).toBe(false);
+    expect(neu.queryByRole("img", { name: /^Verlauf Kontostand/ })).toBeNull();
+  });
+});
+
+it("übernimmt keinen alten Beleg und erhält die Eingaben beim Nachtragen von Kennzahlen", async () => {
+  const alt = bewertungZeile("s1", "2026-06-30", "75000.00", "freigegeben", { bogen });
+  spieleApi({
+    ...antworten(),
+    [LISTE]: { koerper: { daten: [alt] } },
+    [REFERENZ_API]: { koerper: [{ id: bogen.referenceId, asOfDate: "2026-06-30", value: "100000.00" }] },
+    [`/api/v1/beteiligungen/${BET_ID}/kennzahlen`]: { koerper: { kennzahlen: [], runway: null } },
+  });
+  const nutzer = userEvent.setup();
+  rendereApp(URL);
+  await nutzer.click(await screen.findByRole("button", { name: "Bewertung erfassen" }));
+  await nutzer.click(screen.getByRole("button", { name: "Mit Richtlinie" }));
+  const editor = () => within(screen.getByRole("dialog", { name: /^Bewertungsbogen · / }));
+  await screen.findByRole("dialog", { name: /^Bewertungsbogen · / });
+  fireEvent.change(await editor().findByLabelText("Stichtag"), { target: { value: "2026-09-30" } });
+  expect((editor().getByLabelText("Beleg oder Fundstelle") as HTMLInputElement).value).toBe("");
+  fireEvent.change(editor().getByLabelText("Notizen"), { target: { value: "Noch zu prüfen" } });
+  const nachtragen = (await editor().findAllByRole("button", { name: "Kennzahlen nachtragen" }))[0]!;
+  await nutzer.click(nachtragen);
+  const kennzahlen = within(await screen.findByRole("dialog", { name: "Kennzahlenwert erfassen" }));
+  await nutzer.click(kennzahlen.getByRole("button", { name: "Schließen" }));
+  expect((editor().getByLabelText("Notizen") as HTMLTextAreaElement).value).toBe("Noch zu prüfen");
 });
 
 describe("Gespeicherter Bewertungsbogen", () => {
@@ -113,8 +219,9 @@ describe("Gespeicherter Bewertungsbogen", () => {
     oeffner.focus();
     await nutzer.keyboard("{Enter}");
 
-    const dialog = await screen.findByRole("dialog", { name: "Bewertungsbogen v1" });
+    const dialog = await screen.findByRole("dialog", { name: /^Bewertungsbogen v1 · / });
     const inhalt = within(dialog).getByRole("region", { name: "Inhalt des Bewertungsbogens" });
+    expect(await within(inhalt).findByText(/Vorquartal:.*120/)).toBeTruthy();
     expect(document.activeElement).toBe(inhalt);
     expect(await within(dialog).findByRole("heading", { name: "Wie hat sich die Liquiditätslage verändert?" })).toBeTruthy();
     expect(within(dialog).getByRole("heading", { name: "Wie hat sich der Umsatz entwickelt?" })).toBeTruthy();
@@ -124,7 +231,7 @@ describe("Gespeicherter Bewertungsbogen", () => {
     for (const erwartet of [
       "Beispielbewertung v1", "25 % · Wesentlicher Rückgang", "Der Kontostand ist deutlich gesunken. Die Planung wird überarbeitet.",
       "Saldenliste zum Stichtag, Konto 1200", "Rückfrage zur Planung offen", "Bis dahin bleibt das Kriterium offen.",
-      "Kennzahl fehlt: Umsatzerlöse", "Kriterium offen: Wie hat sich der Umsatz entwickelt?", "Kontostand123.400,00 € · 09/2026", "UmsatzerlöseFehlt", "75.000,00 €",
+      "Kennzahl fehlt: Umsatzerlöse", "Kriterium offen: Wie hat sich der Umsatz entwickelt?", "KontostandStichtag: 123.400,00 € · 09/2026", "UmsatzerlöseStichtag: Fehlt", "75.000,00 €",
     ]) expect(text).toContain(erwartet);
     for (const intern of ["Neuere Frage", "liquidity", "revenue_trend", "cash_position", "liquiditaet", "criterion:"]) expect(text).not.toContain(intern);
 
@@ -139,12 +246,12 @@ describe("Gespeicherter Bewertungsbogen", () => {
     rendereApp(URL);
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Valuation sheet v1: valuation at 30/09/2026" }));
-    const dialog = await screen.findByRole("dialog", { name: "Valuation sheet v1" });
+    const dialog = await screen.findByRole("dialog", { name: /^Valuation sheet v1 · / });
     expect(await within(dialog).findByRole("heading", { name: "Missing information" })).toBeTruthy();
     const text = schmal(dialog.textContent);
     for (const erwartet of [
       "Valuation policy", "Discount level25% · Wesentlicher Rückgang", "Discount levelPending", "AnswerMissing", "Evidence or source reference",
-      "Metric missing: Sales revenue", "Criterion pending: Wie hat sich der Umsatz entwickelt?", "Cash balance€123,400.00 · 09/2026", "Proposed value€75,000.00",
+      "Metric missing: Sales revenue", "Criterion pending: Wie hat sich der Umsatz entwickelt?", "Cash balanceValuation date: €123,400.00 · 09/2026", "Proposed value€75,000.00",
     ]) expect(text).toContain(erwartet);
     for (const intern of ["liquidity", "revenue_trend", "cash_position", "criterion:", "Kontostand123", "Fehlende Angaben"]) expect(text).not.toContain(intern);
   });
@@ -154,7 +261,7 @@ describe("Gespeicherter Bewertungsbogen", () => {
     rendereApp(URL);
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: /^Bewertungsbogen v1/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Bewertungsbogen v1" });
+    const dialog = await screen.findByRole("dialog", { name: /^Bewertungsbogen v1 · / });
     expect(await within(dialog).findByText("Kennzahlenwerte und fehlende Kennzahlen werden nur mit Leserecht für Kennzahlen angezeigt.")).toBeTruthy();
     expect(schmal(dialog.textContent)).toContain("0 % · Keine wesentliche Veränderung");
     expect(within(dialog).queryByText("Es fehlen keine Angaben.")).toBeNull();

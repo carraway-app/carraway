@@ -155,7 +155,7 @@ export function KapitalAbschnitt({ beteiligungId, organisationId, fondsId, stich
     { schluessel: "investiert", kopf: k.klassenSpalten.investiert, zahl: true, zelle: (x) => (Number(x.investiert) > 0 ? formatBetragCent(x.investiert, sprache) : t.gemeinsam.keinWert) },
   ];
 
-  // Abschnitte, die man zusammen liest (Captable, Übertragungen, Klassen, Mitarbeiterbeteiligung): untereinander mit Sprungmarken.
+  // Abschnitte, die man zusammen liest (Kapitaltabelle, Übertragungen, Klassen, Mitarbeiterbeteiligung): untereinander mit Sprungmarken.
   const marken = [
     { id: "captable", label: k.titel },
     { id: "uebertragungen", label: t.uebertragung.titel },

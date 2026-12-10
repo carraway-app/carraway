@@ -322,7 +322,11 @@ export function erzeugeDemodaten(optionen: DemoOptionen = {}): Demodaten {
   // Fonds ------------------------------------------------------------------------------------------------------
   const fondsIds = FONDS_DEFINITION.map((f) => {
     const id = rng.uuid();
-    d.fonds.push({ id, name: f.name, kurzname: f.kurzname, vintage: f.vintage, zeichnungskapital: euro(f.kapital * 100) });
+    // Erfundene Bankverbindung (Beispiel-IBAN mit gültiger Prüfziffer), damit Mitteilungen zu Abrufen in der Demo freigegeben werden können.
+    d.fonds.push({
+      id, name: f.name, kurzname: f.kurzname, vintage: f.vintage, zeichnungskapital: euro(f.kapital * 100),
+      anschrift: "Beispielstraße 1\n20095 Hamburg", bankKontoinhaber: `${f.name} GmbH & Co. KG`, bankName: "Beispielbank", bankIban: "DE89370400440532013000", bankBic: "COBADEFFXXX",
+    });
     return id;
   });
 

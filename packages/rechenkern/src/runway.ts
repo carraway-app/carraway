@@ -35,3 +35,20 @@ export function berechnePortfolioRunway(werte: readonly RunwayWert[]) {
     sourceIds: [saldo.id, ...brennwerte.map((w) => w.id)],
   };
 }
+
+/** Monatsende drei Monate vor einem Monatsende (`2026-09-30` → `2026-06-30`). */
+function monatsendeVorDrei(datum: string) {
+  const d = new Date(`${datum}T00:00:00Z`);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 2, 0)).toISOString().slice(0, 10);
+}
+
+/**
+ * Runway heute und im Vorquartal: Der Vergleichswert verwendet nur Werte bis drei Monate vor dem Kontostand des aktuellen Runways.
+ * Fehlt einer der beiden, bleibt er `null`.
+ */
+export function berechnePortfolioRunwayMitVorquartal(werte: readonly RunwayWert[]) {
+  const aktuell = berechnePortfolioRunway(werte);
+  if (!aktuell) return { aktuell: null, vorquartal: null };
+  const grenze = monatsendeVorDrei(aktuell.asOfDate);
+  return { aktuell, vorquartal: berechnePortfolioRunway(werte.filter((w) => w.periodeEnde <= grenze)) };
+}

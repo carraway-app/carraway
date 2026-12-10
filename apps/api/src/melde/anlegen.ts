@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { ladeDefinition, meldeZeitraum, werteAus, type Rhythmus } from "@carraway/berichte";
 import { foerderprogramm, fonds, meldeAktivierung, meldeDefinition, meldeLauf, meldeWert, type MeldeLauf } from "@carraway/db";
@@ -6,7 +7,8 @@ import { Fachfehler } from "../fehler";
 import { geltendeVersion } from "../routen/meldewesen";
 import type { Protokollant } from "../schreiben";
 import type { Tx } from "../zeitlimit";
-import { ladeWerte } from "./lauf";
+import { BEWERTUNGSTABELLE, ergaenzeBewertungstabelle, nurFreigegebeneQuellen, pruefeStichtagsbewertungen } from "./bewertungen";
+import { ladeWerte, schnappschussVon } from "./lauf";
 import { ladeAuswertungsEingabe } from "./quellen";
 
 /** Eingabe zum Anlegen eines Laufs (HTTP und Demo teilen sich diesen Weg). */
@@ -19,6 +21,7 @@ export interface NeuerLaufEingabe {
   stichtag?: string | undefined;
   sprache: "de" | "en";
   stand?: string | undefined;
+  reuseUnchanged?: boolean | undefined;
 }
 
 /** Wissensstand „jetzt“, eine Millisekunde aufgerundet (Zeitstempel der Datenbank haben Mikrosekunden). */
@@ -51,8 +54,14 @@ export async function legeLaufAn(tx: Tx, protokoll: Protokollant, e: NeuerLaufEi
   const gewaehlt = e.version ? await versionOderNull(tx, e.definition, e.version) : await geltendeVersion(tx, e.definition, periode.ende);
   if (!gewaehlt) throw new Fachfehler(409, "reporting_definition_not_valid", "There is no valid version of the definition for this period.", { schluessel: e.definition, ende: periode.ende });
   if (gewaehlt.format === "xml") throw new Fachfehler(409, "reporting_format_not_supported", "Generation for the xml format is not available yet.", { format: "xml" });
-  const inhalt = ladeDefinition(gewaehlt.definition);
+  const definition = ladeDefinition(gewaehlt.definition);
+  const inhalt = gewaehlt.schluessel === BEWERTUNGSTABELLE && gewaehlt.version === 1
+    ? await ergaenzeBewertungstabelle(tx, definition, e.fondsId, periode.ende) : definition;
 
+  const interneTabelle = gewaehlt.schluessel === BEWERTUNGSTABELLE && inhalt.interneBewertungstabelle;
+  if (interneTabelle) {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`valuation-export:${e.fondsId}:${periode.kennung}`}, 0))`);
+  }
   const standVorgabe = e.stand ? new Date(e.stand) : null;
   if (standVorgabe && standVorgabe.getTime() > Date.now()) throw fehlerhaft("stand", "knowledge_date_in_future", "The knowledge date must not be in the future");
   const stand = standVorgabe ?? jetzt();
@@ -66,20 +75,39 @@ export async function legeLaufAn(tx: Tx, protokoll: Protokollant, e: NeuerLaufEi
     .orderBy(desc(meldeLauf.fassung))
     .limit(1);
   const vorgaenger = vorherige[0] ?? null;
+  const alteWerte = vorgaenger ? await ladeWerte(tx, vorgaenger.id) : [];
   const manuell: Record<string, string | null> = {};
   // Übernommene Eingaben behalten ihren Urheber (Vier-Augen: wer sie eingegeben hat, darf auch die neue Fassung nicht freigeben).
   const urheber = new Map<string, string | null>();
   if (vorgaenger) {
-    for (const w of await ladeWerte(tx, vorgaenger.id)) {
+    for (const w of alteWerte) {
       if (!w.manuell) continue;
       manuell[w.schluessel] = w.wert;
       urheber.set(w.schluessel, w.geaendertVon);
     }
   }
 
-  const eingabe = await ladeAuswertungsEingabe(tx, { fondsId: e.fondsId, programm: programm ? { id: programm.id, schluessel: programm.schluessel, bezeichnung: programm.bezeichnung } : null, definition: inhalt, periode, stand: stand.toISOString(), manuell });
+  const eingabe = await ladeAuswertungsEingabe(tx, { fondsId: e.fondsId, programm: programm ? { id: programm.id, schluessel: programm.schluessel, bezeichnung: programm.bezeichnung } : null, definition: inhalt, periode, stand: stand.toISOString(), manuell, sprache: e.sprache });
+  if (interneTabelle) eingabe.beteiligungen = eingabe.beteiligungen.filter((b) => b.status !== "exit");
   const ergebnis = werteAus(eingabe);
-  const stufen = await ladeFreigabestufen(tx, e.fondsId);
+  const bewertungsbefunde = await pruefeStichtagsbewertungen(tx, eingabe, ergebnis.werte, stand);
+  const stufen = inhalt.interneBewertungstabelle && nurFreigegebeneQuellen(inhalt)
+    ? [] : await ladeFreigabestufen(tx, e.fondsId);
+
+  if (e.reuseUnchanged && interneTabelle && vorgaenger) {
+    const [vergleich] = vorgaenger.sprache === e.sprache ? [vorgaenger] : await tx.select().from(meldeLauf)
+      .where(and(eq(meldeLauf.fondsId, e.fondsId), eq(meldeLauf.definitionId, gewaehlt.id),
+        eq(meldeLauf.periodeKennung, periode.kennung), eq(meldeLauf.sprache, e.sprache)))
+      .orderBy(desc(meldeLauf.fassung)).limit(1);
+    if (vergleich?.definitionId === gewaehlt.id && vergleich.foerderprogrammId === (programm?.id ?? null)
+      && vergleich.standVorgabe?.getTime() === standVorgabe?.getTime()) {
+      const alt = schnappschussVon(vergleich);
+      const werte = (vergleich.id === vorgaenger.id ? alteWerte : await ladeWerte(tx, vergleich.id))
+        .map(({ schluessel, art, reihenfolge, wert, herkunft, manuell }) => ({ schluessel, art, reihenfolge, wert, herkunft, manuell }));
+      if (isDeepStrictEqual(alt.inhalt, inhalt) && isDeepStrictEqual(alt.bewertungsbefunde, bewertungsbefunde)
+        && isDeepStrictEqual(werte, ergebnis.werte)) return vergleich;
+    }
+  }
 
   const [lauf] = await tx
     .insert(meldeLauf)
@@ -89,7 +117,7 @@ export async function legeLaufAn(tx: Tx, protokoll: Protokollant, e: NeuerLaufEi
       definitionId: gewaehlt.id,
       definitionSchluessel: gewaehlt.schluessel,
       definitionVersion: gewaehlt.version,
-      definition: { meta: { schluessel: gewaehlt.schluessel, version: gewaehlt.version, bezeichnungDe: gewaehlt.bezeichnungDe, bezeichnungEn: gewaehlt.bezeichnungEn, herausgeber: gewaehlt.herausgeber, rhythmus: gewaehlt.rhythmus, format: gewaehlt.format }, inhalt },
+      definition: { meta: { schluessel: gewaehlt.schluessel, version: gewaehlt.version, bezeichnungDe: gewaehlt.bezeichnungDe, bezeichnungEn: gewaehlt.bezeichnungEn, herausgeber: gewaehlt.herausgeber, rhythmus: gewaehlt.rhythmus, format: gewaehlt.format }, inhalt, bewertungsbefunde },
       format: gewaehlt.format,
       sprache: e.sprache,
       periodeArt: gewaehlt.rhythmus,

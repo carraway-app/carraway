@@ -36,3 +36,9 @@ export const useKostenStorno = (fondsId: string) =>
     aufruf: ({ kostenId, grund }: { kostenId: string; grund: string }) => ausFonds(kosten[":costEntryId"].reverse.$post, { param: { id: fondsId, kostenId }, json: { grund } }),
     invalidiert: () => [[...schluessel.bewegungen, fondsId]],
   });
+
+/** Kapitalkontoauszug (Issue #613): einzeln mit `organisationId`, sonst gesammelt; als Link mit der Sitzung herunterladbar. */
+export const kontoauszugUrl = (fundId: string, o: { stichtag: string; stand?: string | undefined; organisationId?: string; sprache: "de" | "en"; format: "pdf" | "xlsx" }) =>
+  `/api/v1/funds/${fundId}/capital-accounts/statements?${new URLSearchParams({
+    asOf: o.stichtag, language: o.sprache, format: o.format, ...(o.stand ? { knowledgeDate: o.stand } : {}), ...(o.organisationId ? { organizationId: o.organisationId } : {}),
+  })}`;

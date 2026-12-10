@@ -10,9 +10,9 @@ import { pruefePeriodensperre } from "./zustand";
 type Zahlung = { organisationId: string; valuta: string; betrag: string; belegreferenz?: string | null | undefined };
 type Storno = { zahlungId: string; valuta: string; grund: string };
 
-export async function bucheLpZahlung(tx: Tx, protokoll: Protokollant, bewegungId: string, eingabe: Zahlung | Storno) {
+export async function bucheLpZahlung(tx: Tx, protokoll: Protokollant, bewegungId: string, eingabe: Zahlung | Storno, fondsId?: string) {
   const [abruf] = await tx.select().from(fondsBewegung).where(eq(fondsBewegung.id, bewegungId));
-  if (!abruf || abruf.art !== "abruf" || abruf.storniertBewegungId) throw new Fachfehler(404, "call_not_found", "Capital call not found.");
+  if (!abruf || abruf.art !== "abruf" || abruf.storniertBewegungId || (fondsId !== undefined && abruf.fondsId !== fondsId)) throw new Fachfehler(404, "call_not_found", "Capital call not found.");
   await sperreFonds(tx, abruf.fondsId);
   const [storno] = await tx.select({ id: fondsBewegung.id }).from(fondsBewegung).where(eq(fondsBewegung.storniertBewegungId, bewegungId));
   if (storno) throw new Fachfehler(409, "movement_reversed", "The capital call is reversed.");

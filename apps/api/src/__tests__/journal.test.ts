@@ -8,7 +8,7 @@ import { anzahl, aufrufe, grundbestand, ID, json, protokollZeilen } from "./hilf
 import { vorgaengeEinfuegen } from "./instrument-hilfen";
 
 const { db, pool } = oeffneTestdb();
-const { get, post } = aufrufe(erstelleTestApp(db));
+const { get, post } = aufrufe(erstelleTestApp(db), { kapitalSofortFreigeben: true });
 
 const F1 = ID.fonds;
 const F2 = ID.anderer;

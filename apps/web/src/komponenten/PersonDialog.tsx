@@ -1,3 +1,4 @@
+import { FormularDialog } from "./FormularDialog";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Button, Feld, Hinweis } from "@carraway/ui";
@@ -6,7 +7,6 @@ import type { Organisation } from "../api/abfragen";
 import { usePersonAendern, usePersonAnlegen } from "../api/mutationen";
 import { feldText } from "../i18n/fehler";
 import { useT } from "../i18n";
-import { Seitenpanel } from "@carraway/ui";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { KontaktAuswahl, type Treffer } from "./KontaktAuswahl";
 import { VorschlagFeld } from "./Suchfeld";
@@ -64,47 +64,37 @@ export function PersonDialog({ organisationId, person, namensvorschlag, onAngele
   }
 
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
-      <h2 className="cw-t-untertitel">{titel}</h2>
-      <form
-        className="app-formular"
-        noValidate
-        onSubmit={(e) => {
+    <FormularDialog titel={titel} onSchliessen={onSchliessen} speichern={person ? f.speichern : f.anlegen} laeuft={aktion.isPending}
+      onSubmit={(e) => {
           e.preventDefault();
           senden();
         }}
-      >
-        {kandidaten ? (
-          <Hinweis variante="fehler" titel={t.personDubletten.titel}>
-            {t.personDubletten.bestaetigung}
-            <ul className="app-dubletten">
-              {kandidaten.map((k) => (
-                <li key={k.id}>
-                  <Link to="/people/$id" params={{ id: k.id }} target="_blank" rel="noreferrer">
-                    {`${k.vorname} ${k.nachname}`}
-                  </Link>
-                  <span className="app-dubletten__info">{[k.grund === "email" ? t.personDubletten.grundEmail : t.personDubletten.grundName, k.email].filter(Boolean).join(" · ")}</span>
-                </li>
-              ))}
-            </ul>
-            <Button variante="gefahr" onClick={() => senden(true)} disabled={aktion.isPending}>
-              {t.personDubletten.trotzdemAnlegen}
-            </Button>
-          </Hinweis>
-        ) : (
-          <FehlerHinweis fehler={aktion.error} bekannt={FELDER} />
-        )}
-        <Feld label={f.vorname} {...feld("vorname")} fehler={feldText(t, aktion.error, "vorname")} />
-        <Feld label={f.nachname} {...feld("nachname")} fehler={feldText(t, aktion.error, "nachname")} />
-        <Feld label={f.email} type="email" {...feld("email")} fehler={feldText(t, aktion.error, "email")} />
-        <VorschlagFeld label={f.funktion} name="funktion" feld="funktion" value={feld("funktion").value} onChange={(wert) => setWerte((alt) => ({ ...alt, funktion: wert }))} fehler={feldText(t, aktion.error, "funktion")} />
-        {!organisationId && !person ? <KontaktAuswahl art="organisation" label={t.crm.unternehmenOptional} gewaehlt={unternehmen} onWaehlen={setUnternehmen} /> : null}
-        <div>
-          <Button type="submit" disabled={aktion.isPending}>
-            {person ? f.speichern : f.anlegen}
+    >
+      {kandidaten ? (
+        <Hinweis variante="fehler" titel={t.personDubletten.titel}>
+          {t.personDubletten.bestaetigung}
+          <ul className="app-dubletten">
+            {kandidaten.map((k) => (
+              <li key={k.id}>
+                <Link to="/people/$id" params={{ id: k.id }} target="_blank" rel="noreferrer">
+                  {`${k.vorname} ${k.nachname}`}
+                </Link>
+                <span className="app-dubletten__info">{[k.grund === "email" ? t.personDubletten.grundEmail : t.personDubletten.grundName, k.email].filter(Boolean).join(" · ")}</span>
+              </li>
+            ))}
+          </ul>
+          <Button variante="gefahr" onClick={() => senden(true)} disabled={aktion.isPending}>
+            {t.personDubletten.trotzdemAnlegen}
           </Button>
-        </div>
-      </form>
-    </Seitenpanel>
+        </Hinweis>
+      ) : (
+        <FehlerHinweis fehler={aktion.error} bekannt={FELDER} />
+      )}
+      <Feld label={f.vorname} {...feld("vorname")} fehler={feldText(t, aktion.error, "vorname")} />
+      <Feld label={f.nachname} {...feld("nachname")} fehler={feldText(t, aktion.error, "nachname")} />
+      <Feld label={f.email} type="email" {...feld("email")} fehler={feldText(t, aktion.error, "email")} />
+      <VorschlagFeld label={f.funktion} name="funktion" feld="funktion" value={feld("funktion").value} onChange={(wert) => setWerte((alt) => ({ ...alt, funktion: wert }))} fehler={feldText(t, aktion.error, "funktion")} />
+      {!organisationId && !person ? <KontaktAuswahl art="organisation" label={t.crm.unternehmenOptional} gewaehlt={unternehmen} onWaehlen={setUnternehmen} /> : null}
+    </FormularDialog>
   );
 }

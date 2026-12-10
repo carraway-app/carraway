@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { erzeugeMappe, type Blattzeilen } from "@carraway/import";
 import { json, leeren, oeffneTestdb } from "./hilfen";
 import { erstelleTestApp, person, type Testperson } from "./hilfen-auth";
+import { aufrufe, gibKapitalentwurfFrei } from "./hilfen-instrumente";
 
 /**
  * Import und manuelle Erfassung (Etappe 4b): Manuell angelegte Runden und Fondsbewegungen bekommen keinen Importschlüssel und kollidieren nie mit
@@ -11,6 +12,7 @@ import { erstelleTestApp, person, type Testperson } from "./hilfen-auth";
 
 const { db, pool } = oeffneTestdb();
 const t = erstelleTestApp(db);
+const { post } = aufrufe(t);
 const ANNA = person("ausr-anna", { globalVerwalter: true });
 const BERTA = person("ausr-berta", { globalVerwalter: true });
 
@@ -69,6 +71,7 @@ describe("Import neben manuell angelegten Daten", () => {
       body: JSON.stringify({ kind: "fund_posting", type: "capital_call", valueDate: "2022-02-01", amount: "100000" }),
     });
     expect(bewegung.status).toBe(201);
+    await gibKapitalentwurfFrei(post, bewegung);
     expect(await zaehle("import_zuordnung")).toBe(schluesselVorher);
     expect(await zaehle("finanzierungsrunde")).toBe(2);
     expect(await zaehle("fonds_bewegung")).toBe(2);

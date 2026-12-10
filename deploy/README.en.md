@@ -152,7 +152,8 @@ All routes run through the application and appear in the change log; none needs 
   [moving to the self-hosted core](../docs/operations/self-hosting-handover.md) for restoring the backup, transferring authentication data and
   comparing the two installations.
 - **API:** the OpenAPI description (`/api/v1/openapi.json`) and a documentation page (`/api/v1/docs`, no scripts and no external files) are
-  reachable without signing in; block both paths in the proxy if that is not wanted. Writing calls accept `Idempotency-Key` (24 hours),
+  available only after signing in (session or API key) by default; otherwise the API answers 401. `PUBLIC_API_DOCS=1` deliberately makes
+  both reachable without signing in (default `0`; check this before updating if tools have read the description without a key). Writing calls accept `Idempotency-Key` (24 hours),
   `POST /api/v1/stapel` combines up to 100 operations in one transaction, `GET /api/v1/changes` returns changes since a point in time.
 - **Fonts:** the interface serves Instrument Sans and IBM Plex Mono itself; opening the page sends no requests to third parties.
 

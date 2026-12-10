@@ -204,7 +204,7 @@ const SEITEN: [RegExp, readonly Bereich[]][] = [
   [/^\/funds\/[^/]+\/scenarios\/?$/, ["kennzahlen", "runden", "szenarien", "stamm"]],
   [/^\/funds\/[^/]+\/reserves\/?$/, ["runden", "szenarien", "stamm"]],
   [/^\/funds\/[^/]+\/interest\/?$/, ["instrumente", "stamm"]],
-  [/^\/funds\/[^/]+\/valuation-round\/?$/, ["runden", "stamm"]],
+  [/^\/funds\/[^/]+\/valuation-round\/?$/, ["instrumente", "kennzahlen", "mail", "runden", "stamm"]],
   [/^\/funds\/[^/]+\/target-funds\/?$/, ["stamm", "waehrung"]],
   [/^\/portfolio\/?$/, ["stamm", "waehrung"]],
   [/^\/funds\/[^/]+\/journal\/?$/, ["buchhaltung", "instrumente", "journal", "stamm"]],

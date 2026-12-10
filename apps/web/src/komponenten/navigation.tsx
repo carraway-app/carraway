@@ -18,6 +18,7 @@ import {
   StackIcon,
   UploadSimpleIcon,
   UsersIcon,
+  type NavStatus,
 } from "@carraway/ui";
 import { alle } from "../erweiterung";
 import type { Ich } from "../api/anmeldung";
@@ -39,6 +40,8 @@ export interface NavDefinition {
   aktiv: (ort: Ort) => boolean;
   /** Anzahl hinter dem Namen (zum Beispiel Dokumente). */
   zaehler?: number | undefined;
+  /** Stand als Punkt hinter dem Namen (zum Beispiel ein offener Schritt im Abschnitt einer Akte). */
+  status?: NavStatus | undefined;
   /** Reiter des Ortes (für die Suche: „Planung · Reserven“). */
   reiter?: { id: string; label: string; ziel: NavigateOptions }[] | undefined;
 }
@@ -162,7 +165,7 @@ export const FONDS_KAPITAL_TABS = ["kapital", "investoren"] as const;
  * Leiste im Fonds: Portfolio, Kapital, Finanzen, Fonds (höchstens etwa 14 Einträge). Die Finanzbereiche hängen am Fonds und stehen deshalb
  * hier; ihre Seiten behalten ihre Adressen (`/vouchers?fundId=…`). Ohne Recht auf das Portfolio des Fonds entfallen dessen Einträge.
  */
-export function fondsNavigation(t: Texte, ich: Ich | undefined, fondsId: string, darfPortfolio: boolean): NavGruppeDefinition[] {
+export function fondsNavigation(t: Texte, ich: Ich | undefined, fondsId: string, darfPortfolio: boolean, freigaben = 0, freigabeDatum?: string): NavGruppeDefinition[] {
   const fp = (unter: string): NavigateOptions => ({ to: `/funds/$fundId/${unter}` as never, params: { fundId: fondsId } as never, search: {} as never });
   const imFonds = (pfad: string, unter: string) => new RegExp(`^/funds/[^/]+/${unter}(/|$)`).test(pfad);
   const verwaltung = (tab?: string): NavigateOptions => ({ to: "/funds", search: { fondsId, ...(tab ? { tab } : {}) } });
@@ -179,7 +182,8 @@ export function fondsNavigation(t: Texte, ich: Ich | undefined, fondsId: string,
         { id: "kennzahlen", label: t.fondsTabs.kennzahlen, icon: <ChartLineUpIcon />, ziel: fp("metrics"), aktiv: ({ pfad }) => imFonds(pfad, "metrics") },
         ...zusatzNav("portfolio"),
         { id: "planung", label: t.nav.planung, icon: <ChartPieSliceIcon />, ziel: fp("scenarios"), aktiv: ({ pfad }) => imFonds(pfad, "scenarios") || imFonds(pfad, "reserves"), reiter: [{ id: "szenarien", label: t.fondsTabs.szenarien, ziel: fp("scenarios") }, { id: "reserven", label: t.fondsTabs.reserven, ziel: fp("reserves") }] },
-        { id: "bewertungsrunde", label: t.fondsTabs.bewertungsrunde, icon: <ScalesIcon />, ziel: fp("valuation-round"), aktiv: ({ pfad }) => imFonds(pfad, "valuation-round") },
+        { id: "bewertungsrunde", label: t.fondsTabs.bewertungsrunde, icon: <ScalesIcon />, zaehler: freigaben || undefined,
+          ziel: freigabeDatum ? { to: "/funds/$fundId/valuation-round", params: { fundId: fondsId }, search: { stichtag: freigabeDatum, freigabe: true } } : fp("valuation-round"), aktiv: ({ pfad }) => imFonds(pfad, "valuation-round") },
         { id: "zielfonds", label: t.fondsTabs.zielfonds, icon: <StackIcon />, ziel: fp("target-funds"), aktiv: ({ pfad }) => imFonds(pfad, "target-funds") },
       ]
     : [];

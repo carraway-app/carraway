@@ -1,3 +1,4 @@
+import { useDetailAusloeser } from "../komponenten/crm/useDetailAusloeser";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
@@ -159,18 +160,23 @@ export function KontaktePage() {
     if (feld.listeId && listeId) return listenFelder.mutateAsync({ listeId, datensatzId: zeile.id, felder: { [feld.schluessel]: wert } });
     return aendern.mutateAsync({ id: zeile.id, ...(feld.system ? { system: { [feld.schluessel]: wert } } : { eigene: { [feld.schluessel]: wert } }) });
   };
-  const oeffneZeile = (zeile: Zeile) => setzeDetail(zeile.id);
-  const setzeDetail = (id: string | undefined) => void navigate({ search: (alt) => ({ ...alt, datensatz: id }) });
+  const detailId = suche.datensatz;
+  const merkeAusloeser = useDetailAusloeser(detailId);
+  const setzeDetail = (id: string | undefined) => void navigate({ search: (alt) => ({ ...alt, datensatz: id }), resetScroll: false });
+  const oeffneZeile = (zeile: Zeile) => {
+    merkeAusloeser(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setzeDetail(zeile.id);
+  };
   const DETAIL_PFAD: Record<Objekt, RegExp> = { organisation: /^\/organizations\/([^/?#]+)$/, person: /^\/people\/([^/?#]+)$/, deal: /^\/deals\/([^/?#]+)$/ };
   const oeffneImDetail = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const link = (e.target as HTMLElement).closest?.("a[href]");
+    const link = (e.target as HTMLElement).closest?.<HTMLAnchorElement>("a[href]");
     const treffer = link?.getAttribute("href")?.match(DETAIL_PFAD[objekt]);
     if (!treffer || link?.closest(".cw-detailbereich")) return;
     e.preventDefault();
+    merkeAusloeser(link ?? null);
     setzeDetail(treffer[1]);
   };
-  const detailId = suche.datensatz;
   const detailZeile = zeilen.find((zeile) => zeile.id === detailId);
 
   const exportEingabe: AbfrageEingabe = { ...basis, spalten: spaltenKonfig.map((s) => ({ feld: s.feld })) };
@@ -230,7 +236,7 @@ export function KontaktePage() {
             istVerwalter={istVerwalter}
             mitSpalten
             exportEingabe={exportEingabe}
-            vorne={
+            listenwahl={
               <Auswahl kompakt labelVersteckt label={t.crm.liste} value={listeId ?? ""} onChange={(e) => setzeSuche({ liste: e.target.value || undefined, ansicht: undefined })} className="app-crm__listenwahl">
                 <option value="">{t.crm.alleDatensaetze(t.crm.objekte[objekt])}</option>
                 {(listen.data ?? []).map((l) => (

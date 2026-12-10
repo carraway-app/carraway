@@ -331,7 +331,7 @@ describe("Runden: Neue Runde als Brücke", () => {
     const api = spieleApi({ ...mitRunden(), [`POST ${RUNDEN}`]: { status: 201, koerper: BRUECKE } });
     rendereApp(rundenUrl);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Neue Runde" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Neue Finanzierungsrunde" }));
     const d = dialog();
     expect(d.getByLabelText("Pre-Money")).toBeTruthy();
     await nutzer.click(d.getByRole("button", { name: "Brückenrunde" }));

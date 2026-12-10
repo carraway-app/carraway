@@ -97,7 +97,7 @@ export async function pruefeBrowser(basis, ausgabe, pruefeErweiterungen) {
     schritt = "bewertungstabelle";
     await pruefeBewertungstabelle(page, new URL(beteiligungPfad, basis), pruefe);
     await oeffne(page, `${beteiligungPfad}?tab=financing&subtab=cap-table`, "captable");
-    await region("Captable nach Inhaber und Klasse").getByRole("cell").first().waitFor();
+    await region("Kapitaltabelle nach Inhaber und Klasse").getByRole("cell").first().waitFor();
     await pruefe(page, "captable");
 
     await oeffne(page, `/funds?fundId=${fonds.id}&tab=capital`, "kapital");

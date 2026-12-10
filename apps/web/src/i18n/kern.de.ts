@@ -48,7 +48,7 @@ export const kernDe = {
     reiter: { pipeline: "Pipeline", meineDeals: "Meine Deals", ohneZuordnung: "Ohne Zuordnung", unternehmen: "Unternehmen", personen: "Kontakte", deals: "Deals", heute: "Heute", kapital: "Kapitaltransaktionen", zugaenge: "Investoren", saldenlisten: "Saldenlisten", buchungsexport: "Buchungsexport", auswertungen: "Auswertungen", einstellungen: "Einstellungen" },
     gruppen: { uebersicht: "Übersicht", dealflow: "Dealflow & CRM", finanzen: "Finanzen", daten: "Daten", portfolio: "Portfolio", kapital: "Kapital", fonds: "Fonds" },
     // Seiten unterhalb eines Bereichs, für den Pfad in der Kopfzeile.
-    detail: { beteiligung: "Beteiligung", organisation: "Organisation", deal: "Deal", person: "Person", bericht: "Bericht", beleg: "Beleg", zinslauf: "Zinslauf", meldelauf: "Meldelauf", uebernahme: "Übernahme", dokument: "Dokument", auswertung: "Auswertung", vorlagen: "Vorlagen", wiedervorlagen: "Wiedervorlagen", beschlussvorlagen: "Beschlussvorlagen", kennzahlen: "Kennzahlenabfragen", szenarien: "Szenarien", reserven: "Reserven", zinsen: "Zinsen", bewertungsrunde: "Bewertungsrunde", kontaktImport: "Kontaktimport", zielfonds: "Zielfonds" },
+    detail: { beteiligung: "Beteiligung", organisation: "Organisation", deal: "Deal", person: "Person", bericht: "Bericht", beleg: "Beleg", zinslauf: "Zinslauf", meldelauf: "Meldelauf", uebernahme: "Übernahme", dokument: "Dokument", auswertung: "Auswertung", vorlagen: "Vorlagen", wiedervorlagen: "Wiedervorlagen", beschlussvorlagen: "Beschlussvorlagen", kennzahlen: "Kennzahlenabfragen", szenarien: "Szenarien", reserven: "Reserven", zinsen: "Zinsen", bewertungsrunde: "Bewertungsarbeitsraum", kontaktImport: "Kontaktimport", zielfonds: "Zielfonds" },
     pfad: "Pfad",
   },
   kopf: {
@@ -61,6 +61,7 @@ export const kernDe = {
     sprachen: { de: "DE", en: "EN" },
   },
   gemeinsam: {
+    abbrechen: "Abbrechen",
     keinWert: "–",
     schliessen: "Schließen",
     erneutVersuchen: "Erneut versuchen",
@@ -108,6 +109,8 @@ export const kernDe = {
     TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "Zu viele Versuche. Bitte neu anmelden.",
     ACCOUNT_TEMPORARILY_LOCKED: "Zu viele Fehlversuche. Das Konto ist vorübergehend gesperrt.",
     seiteFehlt: "Diese Seite gibt es nicht.",
+    seiteFehltBeschreibung: "Prüfen Sie die Adresse oder kehren Sie zur Startseite zurück.",
+    zurStartseite: "Zur Startseite",
   },
   platzhalter: {
     keinFondsTitel: "Noch kein Fonds",
@@ -124,7 +127,7 @@ export const kernDe = {
   },
   // Gemeinsame Namen von Reitern und Unterreitern (Etappe 19); Seiten ergänzen eigene in ihrem Wörterbuch.
   // Reiterleiste unter der Kopfzeile, solange ein Fonds im Kontext ist: jeder Reiter ist eine eigene Adresse.
-  fondsTabs: { beschriftung: "Bereiche des Portfolios", gruppeBestand: "Bestand", gruppePlanung: "Planung", gruppeBewertung: "Bewertung", uebersicht: "Übersicht", journal: "Journal", berichte: "Berichte", meldungen: "Meldungen", szenarien: "Szenarien", reserven: "Reserven", zinsen: "Zinsen", kennzahlen: "Kennzahlen", bewertungsrunde: "Bewertungsrunde", buchhaltung: "Buchhaltung", zielfonds: "Zielfonds" },
+  fondsTabs: { beschriftung: "Bereiche des Portfolios", gruppeBestand: "Bestand", gruppePlanung: "Planung", gruppeBewertung: "Bewertung", uebersicht: "Übersicht", journal: "Journal", berichte: "Berichte", meldungen: "Meldungen", szenarien: "Szenarien", reserven: "Reserven", zinsen: "Zinsen", kennzahlen: "Kennzahlen", bewertungsrunde: "Bewertungsarbeitsraum", buchhaltung: "Buchhaltung", zielfonds: "Zielfonds" },
   dialog: {
     schliessen: "Schließen",
   },

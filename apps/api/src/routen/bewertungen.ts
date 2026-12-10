@@ -1,18 +1,22 @@
+import { sendeBewertungWartet } from "../mail/benachrichtigung";
 import { portfolioAnApi } from "../portfolio-vertrag";
 import { pruefePortfolio } from "../portfolio-pruefung";
-import { and, asc, desc, eq, lte } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lte } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { beteiligung, bewertung, bewertungMethode, bewertungsrunde, fonds, organisation, rundenVorschlag, type Db } from "@carraway/db";
 import { Fachfehler, fehlerAntwort } from "../fehler";
+import { aktuellerAkteur, hatRolle } from "../anmeldung/akteur";
+import { ausstehendeFreigaben, ladeBewertungsarbeitsraum } from "../instrumente/bewertungsarbeitsraum";
 import { aendereEntwurf, benoetigteBewertungsfreigaben, gibBewertungFrei, legeEntwurfAn, ohneBogenKennzahlen, verwirfEntwurf, type BewertungZeile } from "../instrumente/bewertung";
-import { gibRundeFrei, legeRundeAn, pruefeRundeFuerEntwurf, sperreRunde, verwirfRunde, type Uebersprungen } from "../instrumente/bewertungsrunde";
+import { schliesseRundeOhneEntwuerfe, sperreRunde } from "../instrumente/bewertungsstichtag";
+import { gibRundeFrei, legeRundeAn, verwirfRunde, type Uebersprungen } from "../instrumente/bewertungsrunde";
 import { wirksameBewertung } from "../kennzahlen/fonds";
 import { pruefeStichtag } from "../instrumente/stichtag";
 import { idParam, ladeFonds, MINDESTENS_EIN_FELD, mindestensEins, optionalerText, schreibe } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
 import { darfFondsSehen } from "../rechte/sichtbarkeit";
-import { ladeBewertungspruefung, pruefzeitraum } from "../instrumente/bewertungspruefung";
+import { bewertungIstFreigabebereit, ladeBewertungspruefung, pruefzeitraum } from "../instrumente/bewertungspruefung";
 import { loeseBetrag } from "../waehrung/betrag";
 
 /**
@@ -45,7 +49,10 @@ const aenderungSchema = z
     begruendung: optionalerText(2000),
   })
   .refine(mindestensEins, MINDESTENS_EIN_FELD);
-const rundeSchema = z.object({ stichtag: z.iso.date(), vorschlag: z.enum(rundenVorschlag.enumValues) });
+const rundeSchema = z.object({
+  stichtag: z.iso.date(), vorschlag: z.enum(rundenVorschlag.enumValues),
+  investmentIds: z.array(z.uuid()).min(1).max(500).optional(),
+});
 const memoParam = idParam.extend({ beteiligungId: z.uuid() });
 const memoEingabe = z.object({
   notiz: z.string().trim().max(500),
@@ -84,10 +91,12 @@ export function beteiligungBewertungRouten(db: Db) {
         const [b] = await tx.select().from(beteiligung).where(eq(beteiligung.id, id));
         if (!b) throw new Fachfehler(404, "investment_not_found", "Investment not found.");
         await pruefeStichtag(tx, b.fondsId, e.stichtag);
-        if (e.bewertungsrundeId) await pruefeRundeFuerEntwurf(tx, e.bewertungsrundeId, b.fondsId, e.stichtag);
         const { wertLokal, wert: _w, ...rest } = e;
         const betrag = await loeseBetrag(tx, b, { betrag: e.wert, betragLokal: wertLokal, datum: e.stichtag, feld: "wert" });
         const r = await legeEntwurfAn(tx, protokoll, id, { ...rest, wert: betrag.fonds, lokal: betrag.betragLokal === null ? null : { wertLokal: betrag.betragLokal, kurs: betrag.kurs!, kursId: betrag.kursId } });
+        if (c.get("mail") && await bewertungIstFreigabebereit(tx, b, r.bewertung)) {
+          await sendeBewertungWartet(tx, protokoll, c.get("mail"), { ...r.bewertung, fondsId: b.fondsId });
+        }
         return { bewertung: r.bewertung, ersetzt: r.ersetzt ? lesbarerBogen(c, b.fondsId, r.ersetzt) : null };
       });
       return c.json(portfolioAnApi(ergebnis), 201);
@@ -136,30 +145,56 @@ export function bewertungRouten(db: Db) {
     })
     .post("/:id/discard", pruefePortfolio("param", idParam), async (c) => {
       const { id } = c.req.valid("param");
-      const nachher = await schreibe(db, c, (tx, protokoll) => verwirfEntwurf(tx, protokoll, id));
+      const nachher = await schreibe(db, c, async (tx, protokoll) => {
+        const [b] = await tx.select({ fondsId: beteiligung.fondsId }).from(bewertung)
+          .innerJoin(beteiligung, eq(beteiligung.id, bewertung.beteiligungId)).where(eq(bewertung.id, id));
+        if (!b) throw new Fachfehler(404, "valuation_not_found", "Valuation not found.");
+        const verworfen = await verwirfEntwurf(tx, protokoll, id, false, !hatRolle(aktuellerAkteur(c), b.fondsId, "freigeber", "portfolio"));
+        // Für freie Werte kann anschließend ein Ersatzentwurf explizit derselben Runde zugeordnet werden.
+        if (verworfen.bogen) await schliesseRundeOhneEntwuerfe(tx, protokoll, verworfen.bewertungsrundeId, true);
+        return verworfen;
+      });
       return c.json(portfolioAnApi(await einzelneBewertung(db, c, nachher)), 200);
     });
 }
 
 export function fondsBewertungRouten(db: Db) {
+  const arbeitsraumSchema = z.object({ asOfDate: z.iso.date() });
   return new Hono()
+    .get("/valuation-workspace", pruefePortfolio("param", idParam, { query: arbeitsraumSchema }), pruefePortfolio("query", arbeitsraumSchema), async (c) => {
+      const { id } = c.req.valid("param");
+      const { asOfDate } = c.req.valid("query");
+      const sicht = { kennzahlen: darfFondsSehen(c, id, "kennzahlen"), meldewesen: darfFondsSehen(c, id, "meldewesen") };
+      const daten = await lese(db, (tx) => ladeBewertungsarbeitsraum(tx, id, asOfDate, sicht));
+      return c.json(portfolioAnApi(daten), 200);
+    })
     /** Entwürfe für alle aktiven Beteiligungen ohne Bewertung zum Stichtag, gebündelt in einer Runde. */
     .post("/valuation-rounds", pruefePortfolio("param", idParam), pruefePortfolio("json", rundeSchema), async (c) => {
       const { id } = c.req.valid("param");
-      const { stichtag, vorschlag } = c.req.valid("json");
+      const { stichtag, vorschlag, investmentIds } = c.req.valid("json");
       const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
         await ladeFonds(tx, id);
         await pruefeStichtag(tx, id, stichtag);
-        return legeRundeAn(tx, protokoll, id, stichtag, vorschlag);
+        const ergebnis = await legeRundeAn(tx, protokoll, id, stichtag, vorschlag, investmentIds);
+        if (c.get("mail") && ergebnis.bewertungen.length) {
+          const bestand = await tx.select().from(beteiligung).where(inArray(beteiligung.id, ergebnis.bewertungen.map((e) => e.beteiligungId)));
+          for (const e of ergebnis.bewertungen) {
+            const b = bestand.find((b) => b.id === e.beteiligungId)!;
+            if (await bewertungIstFreigabebereit(tx, b, e)) await sendeBewertungWartet(tx, protokoll, c.get("mail"), { ...e, fondsId: id });
+          }
+        }
+        return ergebnis;
       });
       return c.json(portfolioAnApi(ergebnis), 201);
     })
     .get("/valuation-rounds", pruefePortfolio("param", idParam), async (c) => {
       const { id } = c.req.valid("param");
-      const daten = await lese(db, (tx) =>
-        tx.select().from(bewertungsrunde).where(eq(bewertungsrunde.fondsId, id)).orderBy(desc(bewertungsrunde.stichtag), desc(bewertungsrunde.erstelltAm)),
-      );
-      return c.json(portfolioAnApi({ daten }), 200);
+      const snapshot = await lese(db, async (tx) => {
+        const daten = await tx.select().from(bewertungsrunde).where(eq(bewertungsrunde.fondsId, id)).orderBy(desc(bewertungsrunde.stichtag), desc(bewertungsrunde.erstelltAm));
+        const pendingValuations = await ausstehendeFreigaben(tx, aktuellerAkteur(c), id);
+        return { daten, pendingValuations };
+      });
+      return c.json(portfolioAnApi(snapshot), 200);
     })
     /** Bewertungen eines Fonds zu einem Stichtag mit Organisation und Status (Grundlage der Freigabeansicht). */
     .get("/valuations", pruefePortfolio("param", idParam, { query: rundenListe }), pruefePortfolio("query", rundenListe), async (c) => {
@@ -207,12 +242,20 @@ export function bewertungsrundeRouten(db: Db) {
         if (runde.status !== "entwurf" || !pruefzeitraum(runde.stichtag)) {
           throw new Fachfehler(409, "valuation_round_memo_closed", "Memos can be edited in an open half-year or year-end round.");
         }
-        const [b] = await tx.select({ id: beteiligung.id }).from(beteiligung)
+        const [b] = await tx.select().from(beteiligung)
           .where(and(eq(beteiligung.id, investmentId), eq(beteiligung.fondsId, runde.fondsId), lte(beteiligung.erstinvestment, runde.stichtag)));
         if (!b) throw new Fachfehler(404, "investment_not_found", "Investment not found.");
+        const mail = c.get("mail");
+        const [entwurf] = mail ? await tx.select().from(bewertung)
+          .where(and(eq(bewertung.bewertungsrundeId, id), eq(bewertung.beteiligungId, b.id), eq(bewertung.status, "entwurf")))
+          .orderBy(asc(bewertung.ereignisbewertung), desc(bewertung.erfasstAm)).limit(1) : [];
+        const bereit = entwurf ? await bewertungIstFreigabebereit(tx, b, entwurf) : false;
         const kurzMemos = { ...runde.kurzMemos, [investmentId]: e };
         await tx.update(bewertungsrunde).set({ kurzMemos }).where(eq(bewertungsrunde.id, id));
         await protokoll("aendern", "bewertungsrunde", id, { beteiligungId: investmentId, memo: runde.kurzMemos[investmentId] ?? null }, { beteiligungId: investmentId, memo: e });
+        if (entwurf && !bereit && await bewertungIstFreigabebereit(tx, b, entwurf)) {
+          await sendeBewertungWartet(tx, protokoll, mail, { ...entwurf, fondsId: b.fondsId });
+        }
         return e;
       });
       return c.json(portfolioAnApi(neu), 200);

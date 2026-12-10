@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Formulargruppe, Kontrollfeld, Button, Hinweis } from "@carraway/ui";
+import { Button, Feld, Hinweis } from "@carraway/ui";
 import { kennzahlAuswahl, kennzahlKatalog, useAuswahlSetzen } from "../api/kennzahlen";
-import { aufzaehlung, useSprache, useT } from "../i18n";
+import { useSprache, useT } from "../i18n";
 import { kennzahlName } from "../lib/kennzahlen";
+import { KennzahlAuswahlliste } from "./KennzahlAuswahlliste";
 import { FehlerHinweis } from "./FehlerHinweis";
 
 /**
@@ -14,6 +15,8 @@ export function KennzahlAuswahl({ fondsId, kannAendern }: { fondsId: string; kan
   const t = useT();
   const sprache = useSprache();
   const a = t.kennzahlen.auswahl;
+  const k = t.kennzahlen.unternehmensAuswahl;
+  const [suche, setSuche] = useState("");
   const { data: katalog } = useQuery(kennzahlKatalog());
   const { data: auswahl } = useQuery(kennzahlAuswahl(fondsId));
   const setzen = useAuswahlSetzen(fondsId);
@@ -29,9 +32,14 @@ export function KennzahlAuswahl({ fondsId, kannAendern }: { fondsId: string; kan
   if (!katalog || !auswahl) return null;
   const veraltet = auswahl.filter((z) => !z.gueltig);
 
-  function umschalten(schluessel: string) {
+  function setzeAuswahl(keys: string[], angefordert: boolean) {
+    const neu = new Set(liste);
+    for (const key of keys) {
+      if (angefordert) neu.add(key);
+      else neu.delete(key);
+    }
     setGespeichert(false);
-    setGewaehlt(liste.includes(schluessel) ? liste.filter((s) => s !== schluessel) : [...liste, schluessel]);
+    setGewaehlt([...neu]);
   }
 
   return (
@@ -39,9 +47,9 @@ export function KennzahlAuswahl({ fondsId, kannAendern }: { fondsId: string; kan
       <h2 id="kz-auswahl-titel" className="cw-t-untertitel app-karte__titel">
         {a.titel}
       </h2>
-      <p className="app-leer-text">{a.einleitung}</p>
+      <p className="app-leer-text">{a.einleitung} {a.runwayHilfe}</p>
       {kannAendern ? null : <Hinweis>{a.keinRecht}</Hinweis>}
-      <form
+      <form className="app-formular"
         onSubmit={(e) => {
           e.preventDefault();
           // Reihenfolge wie im Katalog
@@ -49,22 +57,17 @@ export function KennzahlAuswahl({ fondsId, kannAendern }: { fondsId: string; kan
           setzen.mutate(reihenfolge.filter((s) => liste.includes(s) && katalog.some((d) => d.schluessel === s)), { onSuccess: () => setGespeichert(true) });
         }}
       >
-        <Formulargruppe className="app-kz-auswahl" disabled={!kannAendern}>
-          <legend>{a.gruppe}</legend>
-          {katalog.map((d) => (
-            <label key={d.schluessel}>
-              <Kontrollfeld checked={liste.includes(d.schluessel)} onChange={() => umschalten(d.schluessel)} />
-              <span>
-                {kennzahlName(d, sprache)} <span className="app-kz-einheit">({aufzaehlung(t.kennzahlen.kategorie, d.kategorie)}{d.einheit && d.typ !== "ja_nein" && d.typ !== "text" ? `, ${d.einheit}` : ""})</span>
-              </span>
-            </label>
-          ))}
-          {veraltet.map((z) => (
-            <p key={z.schluessel} className="app-leer-text">
-              {kennzahlName(z.definition, sprache)}: {a.ausserKraft}
-            </p>
-          ))}
-        </Formulargruppe>
+        <Feld label={k.suche} type="search" value={suche} onChange={(e) => setSuche(e.target.value)} />
+        {kannAendern ? <div className="app-zusammenhang">
+          <Button variante="sekundaer" disabled={setzen.isPending} onClick={() => setzeAuswahl(katalog.map((d) => d.schluessel), true)}>{k.alleAn}</Button>
+          <Button variante="sekundaer" disabled={setzen.isPending} onClick={() => setzeAuswahl(katalog.map((d) => d.schluessel), false)}>{k.alleAus}</Button>
+        </div> : null}
+        <KennzahlAuswahlliste zeilen={katalog.filter((d) =>
+          kennzahlName(d, sprache).toLocaleLowerCase(sprache).includes(suche.trim().toLocaleLowerCase(sprache))).map((d) => ({
+          key: d.schluessel, name: kennzahlName(d, sprache), gruppe: d.kategorie, angefordert: liste.includes(d.schluessel),
+          detail: d.einheit && d.typ !== "ja_nein" && d.typ !== "text" ? <span className="app-kz-einheit"> ({d.einheit})</span> : null,
+        }))} bearbeitbar={kannAendern && !setzen.isPending} onAuswahl={setzeAuswahl} />
+        {veraltet.map((z) => <p key={z.schluessel} className="app-leer-text">{kennzahlName(z.definition, sprache)} · {a.ausserKraft}</p>)}
         {kannAendern ? (
           <Button type="submit" disabled={setzen.isPending}>
             {a.speichern}

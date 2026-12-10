@@ -76,8 +76,16 @@ export function kontenAusVerteilung(verteilung: Awaited<ReturnType<typeof ladeVe
   const { zeichnungen, gewichte, bewegungen } = verteilung;
 
   const ausgeschuettet = zeichnungen.map(() => new Decimal(0));
+  // Issue #614: wieder abrufbare Teile und Aufschlüsselung der Ausschüttungen nach Art je Investor.
+  const wiederabrufbar = zeichnungen.map(() => new Decimal(0));
+  const arten = zeichnungen.map(() => new Map<string, Decimal>());
   for (const b of bewegungen) {
-    if (b.art === "ausschuettung") b.teile.forEach((teil, i) => (ausgeschuettet[i] = ausgeschuettet[i]!.plus(teil)));
+    if (b.art !== "ausschuettung") continue;
+    b.teile.forEach((teil, i) => (ausgeschuettet[i] = ausgeschuettet[i]!.plus(teil)));
+    b.ausschuettungsteile?.forEach((t, i) => {
+      wiederabrufbar[i] = wiederabrufbar[i]!.plus(t.wiederabrufbar);
+      for (const a of t.arten) arten[i]!.set(a.art, (arten[i]!.get(a.art) ?? new Decimal(0)).plus(a.betrag));
+    });
   }
   const mitKosten = kapitalkontenMitKosten(
     nav === null || zeichnungen.length === 0 ? null : nav,
@@ -97,7 +105,10 @@ export function kontenAusVerteilung(verteilung: Awaited<ReturnType<typeof ladeVe
       ...z,
       ...verteilung.jeLp.get(z.organisationId)!,
       ausgeschuettet: (ausgeschuettet[i] as Decimal).toFixed(2),
-      offeneZusage: new Decimal(z.zusage).minus(verteilung.jeLp.get(z.organisationId)!.abgerufen).toFixed(2),
+      // Wieder abrufbare Ausschüttungen erhöhen die offene Zusage (Issue #614).
+      offeneZusage: new Decimal(z.zusage).minus(verteilung.jeLp.get(z.organisationId)!.abgerufen).plus(wiederabrufbar[i]!).toFixed(2),
+      wiederabrufbar: (wiederabrufbar[i] as Decimal).toFixed(2),
+      ausschuettungsarten: [...arten[i]!.entries()].map(([art, betrag]) => ({ art, betrag: betrag.toFixed(2) })),
       navAnteil: k.navAnteil,
       verwaltungsverguetung: k.verwaltungsverguetung,
       fondskosten: k.fondskosten,

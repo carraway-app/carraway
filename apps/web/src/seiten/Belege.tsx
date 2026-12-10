@@ -8,6 +8,7 @@ import { fondsListe } from "../api/abfragen";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { wirksamerFonds } from "../lib/fonds";
 import { formatBetragCent } from "../lib/zahl";
+import { useRechte } from "../lib/rechte";
 import { merkeFonds } from "../zustand";
 
 const route = getRouteApi("/vouchers");
@@ -28,6 +29,7 @@ function BelegeFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName: s
   const t = useT();
   const sprache = useSprache();
   const b = t.buchhaltung.belege;
+  const { darf } = useRechte();
   const [status, setStatus] = useState("");
   const artText = (z: BelegZeile) => (sprache === "de" ? z.artNameDe : z.artNameEn) ?? aufzaehlung(t.buchhaltung.belegArt, z.art);
   const { data: belege } = useSuspenseQuery(belegListe(fondsId, status || undefined));
@@ -65,7 +67,7 @@ function BelegeFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName: s
             ))}
           </Auswahl>
         </div>
-        {belege.length === 0 ? <Leer titel={b.keine} beschreibung="" /> : <Tabelle dicht beschriftung={b.liste} spalten={spalten} zeilen={belege} zeilenSchluessel={(z) => z.id} />}
+        {belege.length === 0 ? <Leer titel={status ? b.keineZumFilter : b.keine} beschreibung={status ? b.filterAendern : darf("bearbeiter", fondsId, "finanzen") ? b.keineBearbeiten : b.keineLesen} /> : <Tabelle dicht beschriftung={b.liste} spalten={spalten} zeilen={belege} zeilenSchluessel={(z) => z.id} />}
       </section>
     </div>
   );

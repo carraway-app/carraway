@@ -158,7 +158,7 @@ describe("Runden: neue Runde wird gewählt", () => {
 
   it("wählt die neue Runde in der Liste (Beteiligung)", async () => {
     const { api, nutzer } = await anlegen(`/investments/${BET_ID}?tab=financing`);
-    await nutzer.click(await screen.findByRole("button", { name: "Neue Runde" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Neue Finanzierungsrunde" }));
     const d = within(screen.getByRole("dialog"));
     await nutzer.type(d.getByLabelText("Bezeichnung"), "Serie Z");
     await nutzer.type(d.getByLabelText("Pre-Money"), "8000000");
@@ -174,7 +174,7 @@ describe("Runden: neue Runde wird gewählt", () => {
   it("wählt die neue Runde auch auf der Organisationsseite (mit Fondswahl)", async () => {
     const { api, nutzer } = await anlegen(`/organizations/${ORG_A}`);
     await nutzer.click(await within(await screen.findByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).findByRole("link", { name: /^Runden/ }));
-    await nutzer.click(await screen.findByRole("button", { name: "Neue Runde" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Neue Finanzierungsrunde" }));
     const d = within(screen.getByRole("dialog"));
     await nutzer.type(d.getByLabelText("Bezeichnung"), "Serie Z");
     await nutzer.type(d.getByLabelText("Pre-Money"), "8000000");
@@ -254,7 +254,7 @@ describe("Runden: Vorschau im Dialog", () => {
     });
     rendereApp(`/investments/${BET_ID}?tab=financing`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Neue Runde" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Neue Finanzierungsrunde" }));
     const d = within(screen.getByRole("dialog"));
     await nutzer.type(d.getByLabelText("Bezeichnung"), "Serie B");
     await nutzer.type(d.getByLabelText("Pre-Money"), "13500000");

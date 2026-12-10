@@ -8,6 +8,7 @@ import * as dbSchema from "@carraway/db";
 import { kpiZeitraumAus } from "@carraway/rechenkern";
 import { DateiSpeicher } from "../berichte/speicher";
 import { erstelleTestApp, legePersonAn, person, type Testperson } from "./hilfen-auth";
+import { portfolioVonApi } from "../portfolio-vertrag";
 import { grundbestand, ID } from "./hilfen-instrumente";
 import { json, leeren, oeffneTestdb } from "./hilfen";
 
@@ -167,6 +168,31 @@ it("prüft die drei Bewertungsfälle mit Abfragelink, getrennten Freigaben und e
   for (const f of d.faelle) {
     expect(ausgabe.get(f.unternehmen)).toEqual([Number(f.vorschlag), Number(f.referenzwert), f.kennzahlen.geschaeftsentwicklung]);
   }
+  await leseAntwort(await senden("PUT", `/funds/${ID.fonds}/reporting-definitions/bewertungstabelle`, { aktiv: true }), 200);
+  const anlegen = () => senden("POST", "/reporting-runs", { fondsId: ID.fonds, definition: "bewertungstabelle", stichtag: d.stichtag, reuseUnchanged: true }, erfassung);
+  const intern = await leseAntwort(await anlegen(), 201);
+  expect(intern).toMatchObject({ freigabestufen: [], interneDateiFertig: true, befunde: [] });
+  expect(await leseAntwort(await anlegen(), 201)).toMatchObject({ id: intern.id });
+  const arbeitsraum = portfolioVonApi(await leseAntwort(await app.requestApi(`/funds/${ID.fonds}/valuation-workspace?asOfDate=${d.stichtag}`, { als: erfassung }), 200));
+  expect(arbeitsraum.zeilen.some((z: { meldelaufId: string | null }) => z.meldelaufId === intern.id)).toBe(false);
+  expect(arbeitsraum.zeilen.some((z: { meldelaufId: string | null }) => z.meldelaufId === lauf.id)).toBe(true);
+  const datei = await app.request(`/reporting-runs/${intern.id}/file`, { als: erfassung });
+  expect(datei.status).toBe(200);
+  expect(datei.headers.get("content-disposition")).not.toContain("-entwurf");
+  const tabelle = new ExcelJS.Workbook();
+  await tabelle.xlsx.load(Buffer.from(await datei.arrayBuffer()) as unknown as ExcelJS.Buffer);
+  expect(tabelle.getWorksheet("Meldung")!.getSheetValues().flat()).toContain("Sonstige");
+  expect(tabelle.getWorksheet("Meldung")!.getSheetValues().flat()).toContain(d.faelle[0]!.kennzahlen.geschaeftsentwicklung);
+
+  await leseAntwort(await senden("POST", `/api/v1/investments/${ID.eigen}/valuations`, {
+    asOf: d.stichtag, value: "5000", method: "acquisition_cost",
+  }, erfassung), 201);
+  const mitEntwurf = await leseAntwort(await anlegen(), 201);
+  expect(mitEntwurf).toMatchObject({ interneDateiFertig: false, befunde: [expect.objectContaining({ code: "BEWERTUNG_ENTWURF" })] });
+  const entwurfsdatei = await app.request(`/reporting-runs/${mitEntwurf.id}/file`, { als: erfassung });
+  expect(entwurfsdatei.status).toBe(200);
+  expect(entwurfsdatei.headers.get("content-disposition")).toContain("-entwurf");
+
 });
 
 it("übernimmt den niedrigeren Anteilspreis nur nach Maßgabe der Richtlinienversion", async () => {

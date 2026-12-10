@@ -22,8 +22,9 @@ describe("Meldungen: Übersetzungen", () => {
   it("jeder Code der Prüfregeln hat in beiden Sprachen einen Text", () => {
     const quelle = lies("../../packages/berichte/src/melde/regeln.ts");
     const codes = /BEFUND_CODES = \[([^\]]+)\]/.exec(quelle)![1]!.match(/"([A-Z_]+)"/g)!.map((c) => c.replaceAll('"', ""));
-    expect(codes.length).toBe(5);
-    for (const tabelle of [de, en]) for (const code of codes) expect(Object.hasOwn(tabelle.melde.lauf.befunde.codes, code), code).toBe(true);
+    for (const tabelle of [de, en]) {
+      expect(Object.keys(tabelle.melde.lauf.befunde.codes).sort()).toEqual([...codes].sort());
+    }
   });
 
   it("jeder Fehlercode der Definitionsprüfung aus dem Paket hat einen Text in beiden Sprachen (oder fällt auf die Meldung zurück)", () => {

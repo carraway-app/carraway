@@ -33,7 +33,7 @@ export function FondsZinsenSeite() {
       schluessel: "unternehmen",
       kopf: z.spalten.unternehmen,
       zelle: (r) => (
-        <Link to="/investments/$id" params={{ id: r.beteiligungId }} search={{ tab: "finanzierung", unter: "zinsen", ...(data ? { stichtag: data.stichtag } : {}) }} aria-label={z.zurBeteiligung(r.organisation.name)}>
+        <Link to="/investments/$id" params={{ id: r.beteiligungId }} search={{ tab: "zahlungen", unter: "zinsen", ...(data ? { stichtag: data.stichtag } : {}) }} aria-label={z.zurBeteiligung(r.organisation.name)}>
           {r.organisation.name}
         </Link>
       ),

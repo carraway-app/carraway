@@ -38,12 +38,14 @@ interface Props {
   exportEingabe: AbfrageEingabe;
   /** Weitere Bedienelemente vorn in derselben Zeile (zum Beispiel Liste oder Auswahl), damit es eine Werkzeugzeile bleibt. */
   vorne?: ReactNode;
+  /** Liste des Kontaktrasters innerhalb der Ansichtsgruppe. */
+  listenwahl?: ReactNode;
   /** Weitere Bedienelemente am Ende der Zeile (zum Beispiel Tabelle/Board). */
   hinten?: ReactNode;
 }
 
 /** Werkzeugzeile einer Ansicht: Suche, Filter (UND/ODER), Spalten, gespeicherte Ansichten und CSV-Export. */
-export function Werkzeuge({ z, objekt, listeId, suche, onSuche, onAnsicht, istVerwalter, mitSpalten, exportEingabe, vorne, hinten }: Props) {
+export function Werkzeuge({ z, objekt, listeId, suche, onSuche, onAnsicht, istVerwalter, mitSpalten, exportEingabe, vorne, listenwahl, hinten }: Props) {
   const t = useT();
   const [offen, setOffen] = useState<null | "filter" | "spalten">(null);
   const [exportFehler, setExportFehler] = useState<unknown>(null);
@@ -56,14 +58,18 @@ export function Werkzeuge({ z, objekt, listeId, suche, onSuche, onAnsicht, istVe
     <div className="cw-crm-werkzeuge">
       <FehlerHinweis fehler={(speichern.error ?? aendern.error ?? loeschen.error ?? exportFehler) as Error | null} />
       <div className="cw-crm-werkzeuge__zeile">
-        {vorne}
         <Feld type="search" label={t.crm.suche} placeholder={t.crm.suche} value={suche} onChange={(e) => onSuche(e.target.value)} className="cw-crm-werkzeuge__suche" />
         <Button variante="sekundaer" groesse="s" icon={<FunnelIcon />} onClick={() => setOffen("filter")}>
           {bedingungen ? t.crm.filterMitAnzahl(bedingungen) : t.crm.filter}
         </Button>
+        {vorne}
+      </div>
+      <div className="cw-crm-werkzeuge__ansicht">
+        {listenwahl}
         {mitSpalten ? (
-          <Button variante="sekundaer" groesse="s" icon={<ListIcon />} onClick={() => setOffen("spalten")}>
-            {t.crm.spalten}
+          <Button variante="sekundaer" groesse="s" icon={<ListIcon />} className="cw-crm-werkzeuge__kompakt"
+            aria-label={t.crm.spalten} title={t.crm.spalten} onClick={() => setOffen("spalten")}>
+            <span>{t.crm.spalten}</span>
           </Button>
         ) : null}
         {mitSpalten ? <GruppierenWahl felder={z.felder} wert={z.konfig.gruppierung ?? null} board={z.art === "kanban"} onChange={(schluessel) => z.setzeKonfig({ gruppierung: schluessel })} /> : null}
@@ -81,28 +87,28 @@ export function Werkzeuge({ z, objekt, listeId, suche, onSuche, onAnsicht, istVe
               .catch(setExportFehler);
           }}
         />
-      </div>
-      <Ansichtenleiste
-        ansichten={z.ansichten}
-        aktuell={z.aktuell}
-        geaendert={z.geaendert}
-        istVerwalter={istVerwalter}
-        onWaehlen={(id) => {
-          z.verwerfen();
-          onAnsicht(id);
-        }}
-        onNeu={(name, geteilt) =>
-          speichern.mutateAsync({ objekt, ...(listeId ? { listeId } : {}), name, art: z.art, konfig: z.konfig, geteilt }).then((neu) => {
+        <Ansichtenleiste
+          ansichten={z.ansichten}
+          aktuell={z.aktuell}
+          geaendert={z.geaendert}
+          istVerwalter={istVerwalter}
+          onWaehlen={(id) => {
             z.verwerfen();
-            onAnsicht(neu.id);
-          })
-        }
-        onSpeichern={() => aendern.mutateAsync({ id: z.aktuell!.id, konfig: z.konfig, art: z.art }).then(() => z.verwerfen())}
-        onLoeschen={() => loeschen.mutateAsync(z.aktuell!.id).then(() => onAnsicht(null))}
-        onTeilen={(geteilt) => aendern.mutateAsync({ id: z.aktuell!.id, geteilt })}
-        onStandard={(standard) => aendern.mutateAsync({ id: z.aktuell!.id, standard })}
-      />
-      {hinten ? <div className="cw-crm-werkzeuge__hinten">{hinten}</div> : null}
+            onAnsicht(id);
+          }}
+          onNeu={(name, geteilt) =>
+            speichern.mutateAsync({ objekt, ...(listeId ? { listeId } : {}), name, art: z.art, konfig: z.konfig, geteilt }).then((neu) => {
+              z.verwerfen();
+              onAnsicht(neu.id);
+            })
+          }
+          onSpeichern={() => aendern.mutateAsync({ id: z.aktuell!.id, konfig: z.konfig, art: z.art }).then(() => z.verwerfen())}
+          onLoeschen={() => loeschen.mutateAsync(z.aktuell!.id).then(() => onAnsicht(null))}
+          onTeilen={(geteilt) => aendern.mutateAsync({ id: z.aktuell!.id, geteilt })}
+          onStandard={(standard) => aendern.mutateAsync({ id: z.aktuell!.id, standard })}
+        />
+        {hinten}
+      </div>
       {offen === "filter" ? (
         <Seitenpanel titel={t.crm.filterTitel} onSchliessen={() => setOffen(null)} breit>
           <h2 className="cw-t-untertitel">{t.crm.filterTitel}</h2>
@@ -137,12 +143,13 @@ function GruppierenWahl({ felder, wert, board, onChange }: { felder: CrmFeld[]; 
       ausloeser={
         <>
           <StackIcon />
-          {text}
+          <span>{text}</span>
         </>
       }
       aria-label={board ? t.crm.darstellungBoard : t.crm.gruppieren}
       ausloeserLabel={text}
-      ausloeserKlasse="cw-button cw-button--s cw-button--sekundaer"
+      ausloeserKlasse="cw-button cw-button--s cw-button--sekundaer cw-crm-werkzeuge__kompakt"
+      title={text}
       aktiv={Boolean(gewaehlt)}
       kante="links"
     >

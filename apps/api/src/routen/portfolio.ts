@@ -2,6 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { fonds, managerProfil, organisation, zielfondsBeteiligung, zielfondsBewegung, zielfondsMeldung, type Db } from "@carraway/db";
+import { ausstehendeFreigaben } from "../instrumente/bewertungsarbeitsraum";
 import { Decimal, type ZielfondsKennzahlen } from "@carraway/rechenkern";
 import { gruppiereZielfonds, pruefeVerknuepfung } from "../kennzahlen/zielfonds";
 import { aktuellerAkteur, sichtbareFonds } from "../anmeldung/akteur";
@@ -91,7 +92,6 @@ export function managerProfilRouten(db: Db) {
     });
 }
 
-/** Mount unter `/portfolio`. */
 export function portfolioRouten(db: Db) {
   return new Hono()
     /**
@@ -107,7 +107,8 @@ export function portfolioRouten(db: Db) {
         const summen = await ladePortfolioSummen(tx, ids, stichtag, q.knowledgeDate, profil.hauswaehrung);
         const allocation = await ladeAllokation(tx, ids, stichtag, q.knowledgeDate, profil.hauswaehrung);
         const history = await ladeVerlauf(tx, ids, stichtag, q.knowledgeDate, profil.hauswaehrung, q.quarters);
-        return { managerName: profil.name, knowledgeDate: q.knowledgeDate ?? null, ...summen, gaps: summen.gaps.map(kursluecke), allocation, history };
+        const pendingValuations = q.knowledgeDate ? [] : await ausstehendeFreigaben(tx, aktuellerAkteur(c));
+        return { pendingValuations, managerName: profil.name, knowledgeDate: q.knowledgeDate ?? null, ...summen, gaps: summen.gaps.map(kursluecke), allocation, history };
       });
       return c.json(daten, 200);
     });

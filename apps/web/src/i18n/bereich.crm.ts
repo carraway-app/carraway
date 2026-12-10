@@ -52,6 +52,7 @@ export const crmBereichDe = {
     // Schnellaktionen
     schnellaktionen: "Schnellaktionen",
     schnellaktionenFuer: (name: string) => `Schnellaktionen: ${name}`,
+    horizontalScrollen: "Weitere Spalten durch horizontales Scrollen",
     mailAn: (name: string) => `E-Mail an ${name}`,
     mailKopieren: (name: string) => `E-Mail-Adresse kopieren: ${name}`,
     anrufen: (name: string) => `Anrufen: ${name}`,

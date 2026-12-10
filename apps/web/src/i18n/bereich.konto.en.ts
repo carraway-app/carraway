@@ -176,7 +176,7 @@ export const kontoBereichEn: typeof kontoBereichDe = {
   },
   einrichtung: {
     token: "Setup token",
-    tokenHilfe: "Use the token from the API startup log or the configured SETUP_TOKEN.",
+    tokenHilfe: "Use the token from the API startup log or the token configured during server setup.",
     titel: "Set up the installation",
     einleitung: "Creates the first administrator. This works only while there is no user yet. Sign-in with a second factor follows.",
     name: "Name",

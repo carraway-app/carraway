@@ -1,10 +1,18 @@
-import { useState } from "react";
+import { portfolioMetrikVonApi } from "@carraway/api/portfolio-vertrag";
+import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Formulargruppe, Kontrollfeld, Seitenpanel, Textbereich, formatDatum } from "@carraway/ui";
+import { Auswahl, Button, ChartLineIcon, Dialog, Fakten, Feld, Hinweis, Formulargruppe, Kontrollfeld, Schalter, Seitenpanel, Textbereich, formatBetrag, formatDatum } from "@carraway/ui";
 import { api, auspacken } from "../api/client";
-import { finanzierungsrunden, schluessel } from "../api/abfragen";
+import { beteiligungBewertungen, finanzierungsrunden, fondsListe, schluessel, type BewertungZeile } from "../api/abfragen";
+import { kennzahlReihe, type Reihe } from "../api/kennzahlen";
+import { formatAbweichung, formatKennzahlWert, kennzahlName, letztesQuartal, zeitraum } from "../lib/kennzahlen";
 import { useSprache, useT } from "../i18n";
+import { useRechte } from "../lib/rechte";
+import { useVorliebe } from "../lib/vorliebe";
+import type { FehlendeAngabe } from "./KennzahlenTab";
 import { FehlerHinweis } from "./FehlerHinweis";
+
+const WertDialog = lazy(() => import("./KennzahlenTab").then((m) => ({ default: m.WertDialog })));
 
 export const richtlinien = {
   queryKey: ["valuation-policies"],
@@ -104,27 +112,20 @@ function RichtlinienDialog({ vorlage, schliessen, gespeichert }: { vorlage: Rich
 
 const zeilen = (text: string) => text.split("\n").map((z) => z.trim()).filter(Boolean);
 
-export function RichtlinienBewertung({ id, organisationId, stichtag, bogenStichtag, onBogenSchliessen }: { id: string; organisationId: string; stichtag: string; bogenStichtag: string | null; onBogenSchliessen: () => void }) {
+export function RichtlinienBewertung({ id, organisationId, organisation, fondsId, stichtag, waehrung, bogenStichtag, onBogenSchliessen }: { id: string; organisationId: string; organisation: string; fondsId: string; stichtag: string; waehrung: string; bogenStichtag: string | null; onBogenSchliessen: () => void }) {
   const w = useT().bewertungen.richtlinie;
   const sprache = useSprache();
   const policies = useQuery(richtlinien);
   const refs = useQuery(referenzen(id));
-  const [dialog, setDialog] = useState<"reference" | "sheet" | null>(null);
+  const [referenzdialog, setReferenzdialog] = useState(false);
   const regel = policies.data?.[0];
-  const datum = bogenStichtag ?? stichtag;
-  const referenz = refs.data?.find((r) => r.value !== null && r.asOfDate <= datum);
-  const fehlt = policies.isPending || refs.isPending ? w.laden :
-    [!regel && w.regelFehlt,
-      !referenz && w.referenzFehlt].filter(Boolean).join(" ");
-  const schliessen = () => { setDialog(null); onBogenSchliessen(); };
+  const schliessen = () => { setReferenzdialog(false); onBogenSchliessen(); };
   return (
     <div>
       <FehlerHinweis fehler={policies.error ?? refs.error} />
       <div className="app-knoepfe">
-        <Button variante="sekundaer" onClick={() => setDialog("reference")}>{w.referenzdialog}</Button>
-        <Button variante="sekundaer" onClick={() => setDialog("sheet")}>{w.bogenErfassen}</Button>
+        <Button variante="ruhig" aria-label={`${w.referenzKurz}: ${w.referenzdialog}`} onClick={() => setReferenzdialog(true)}>{w.referenzKurz}</Button>
       </div>
-      {fehlt ? <p className="app-leer-text">{fehlt}</p> : null}
       {refs.data?.length ? <details>
         <summary>{w.referenzhistorie}</summary>
         <ul>{refs.data.map((r) => <li key={r.id}>
@@ -138,23 +139,23 @@ export function RichtlinienBewertung({ id, organisationId, stichtag, bogenSticht
           </ul> : null}
         </li>)}</ul>
       </details> : null}
-      {dialog === "reference" ? <ReferenzDialog id={id} organisationId={organisationId} stichtag={stichtag} regel={regel} schliessen={schliessen} /> : null}
-      {dialog === "sheet" || bogenStichtag !== null ? regel && referenz
-        ? <BogenDialog id={id} stichtag={datum} regel={regel} referenz={referenz} schliessen={schliessen} />
-        : <Seitenpanel titel={w.bogen} onSchliessen={schliessen}><p>{fehlt}</p></Seitenpanel> : null}
+      {referenzdialog ? <ReferenzDialog id={id} organisationId={organisationId} stichtag={stichtag} regel={regel} schliessen={schliessen} /> : null}
+      {bogenStichtag !== null ? <RichtlinienBogen id={id} organisationId={organisationId} organisation={organisation} fondsId={fondsId}
+        stichtag={bogenStichtag} {...(regel ? { regel } : {})} waehrung={waehrung} schliessen={schliessen} /> : null}
     </div>
   );
 }
 
-function ReferenzDialog({ id, organisationId, stichtag, regel, schliessen }: { id: string; organisationId: string; stichtag: string; regel: Richtlinie | undefined; schliessen: () => void }) {
+function ReferenzDialog({ id, organisationId, stichtag, regel, initialeRunde, schliessen }: { id: string; organisationId: string; stichtag: string; regel: Richtlinie | undefined; initialeRunde?: string; schliessen: () => void }) {
   const w = useT().bewertungen.richtlinie;
+  const sprache = useSprache();
   const client = useQueryClient();
   const [datum, setDatum] = useState(stichtag);
-  const [quelle, setQuelle] = useState<"entry" | "manual" | "financingRound">("manual");
+  const [quelle, setQuelle] = useState<"entry" | "manual" | "financingRound">(initialeRunde ? "financingRound" : "manual");
   const [wert, setWert] = useState("");
   const [grund, setGrund] = useState("");
-  const [rundeId, setRundeId] = useState("");
-  const [qualifiziert, setQualifiziert] = useState(false);
+  const [rundeId, setRundeId] = useState(initialeRunde ?? "");
+  const [abweichung, setAbweichung] = useState(false);
   const [antworten, setAntworten] = useState<boolean[]>(regel?.roundChecks.map(() => false) ?? []);
   const mitRunde = quelle === "financingRound" && regel !== undefined;
   const runden = useQuery({ ...finanzierungsrunden(organisationId), enabled: mitRunde });
@@ -165,6 +166,8 @@ function ReferenzDialog({ id, organisationId, stichtag, regel, schliessen }: { i
       param: { id }, query: { asOfDate: datum, roundId: rundeId, policyVersion: String(regel!.version) },
     })),
   });
+  const pruefpunkteErfuellt = antworten.every(Boolean);
+  const qualifiziert = pruefpunkteErfuellt && !abweichung;
   const brauchtWert = !mitRunde || qualifiziert || vorschau.data?.eligibleWithoutQualification === true;
   const vorschlag = mitRunde ? vorschau.data?.calculation.proposedValue : null;
   const speichern = useMutation({
@@ -188,23 +191,38 @@ function ReferenzDialog({ id, organisationId, stichtag, regel, schliessen }: { i
           {regel ? <option value="financingRound">{w.runde}</option> : null}
         </Auswahl>
         {mitRunde ? <>
-          <Auswahl label={w.runde} value={rundeId} onChange={(e) => setRundeId(e.target.value)} required>
+          <Auswahl label={w.runde} value={rundeId} onChange={(e) => { setRundeId(e.target.value); setAntworten(regel.roundChecks.map(() => false)); setAbweichung(false); }} required>
             <option value="">{w.rundeWaehlen}</option>
             {runden.data?.filter((r) => r.status === "abgeschlossen" && r.art === "eigenkapital" && r.datum <= datum)
               .map((r) => <option key={r.id} value={r.id}>{r.datum} · {r.bezeichnung} · {r.preisJeAnteil}</option>)}
           </Auswahl>
-          {vorschau.data ? <p><Rundenrechnung rechnung={vorschau.data.calculation} /></p> : null}
+          {vorschau.data ? <>
+            <Fakten eintraege={[
+              { id: "aktuell", label: w.rundenpreis, wert: formatAnteilspreis(vorschau.data.calculation.sharePrice, vorschau.data.calculation.localCurrency, sprache) },
+              { id: "vorher", label: w.preisVorrunde, wert: formatAnteilspreis(vorschau.data.previousSharePrice, vorschau.data.calculation.localCurrency, sprache) },
+              { id: "referenzpreis", label: w.referenzpreis, wert: formatAnteilspreis(vorschau.data.referenceSharePrice, vorschau.data.calculation.localCurrency, sprache) },
+              { id: "referenz", label: w.referenzwert, wert: vorschau.data.referenceValue ? formatBetrag(vorschau.data.referenceValue, sprache, { waehrung: vorschau.data.calculation.currency }) : "—" },
+            ]} />
+            {vorschau.data.lowerPrice || vorschau.data.lowerThanReference ? <Hinweis>{w.niedrigererPreisHinweis}</Hinweis> : null}
+            <p><Rundenrechnung rechnung={vorschau.data.calculation} /></p>
+          </> : null}
           {vorschau.data?.eligibleWithoutQualification && !qualifiziert ? <p>{w.richtlinieErlaubtPreis}</p> : null}
           {regel.roundChecks.map((frage, i) => <Kontrollfeld key={i} label={frage} checked={antworten[i] ?? false}
             onChange={(e) => setAntworten((alt) => alt.map((a, j) => j === i ? e.target.checked : a))} />)}
-          <Kontrollfeld label={w.rundeQualifiziert} checked={qualifiziert} onChange={(e) => setQualifiziert(e.target.checked)} />
+          <Kontrollfeld label={w.rundeQualifiziert} checked={qualifiziert} disabled={!pruefpunkteErfuellt} onChange={(e) => setAbweichung(!e.target.checked)} />
         </> : null}
         {brauchtWert ? <Feld label={w.referenzInFondswahrung} inputMode="decimal" placeholder={vorschlag ?? ""} value={wert} onChange={(e) => setWert(e.target.value)} required={!vorschlag} /> : null}
-        <Textbereich label={w.begruendung} value={grund} onChange={(e) => setGrund(e.target.value)} required />
+        <Textbereich label={w.begruendung} hilfe={mitRunde && pruefpunkteErfuellt && abweichung ? w.abweichungBegruenden : undefined} value={grund} onChange={(e) => setGrund(e.target.value)} required />
         <Button type="submit" disabled={speichern.isPending || (mitRunde && !vorschau.data)}>{w.speichern}</Button>
       </form>
     </Seitenpanel>
   );
+}
+
+function formatAnteilspreis(wert: string | null, waehrung: string, sprache: "de" | "en") {
+  return wert === null ? "—" : new Intl.NumberFormat(sprache === "de" ? "de-DE" : "en-GB", {
+    style: "currency", currency: waehrung, maximumFractionDigits: 8,
+  }).format(Number(wert));
 }
 
 function Rundenrechnung({ rechnung }: { rechnung: { shares: string | null; sharePrice: string | null; proposedValue: string | null; currency: string; localCurrency: string; rate: string | null } }) {
@@ -217,32 +235,167 @@ function Rundenrechnung({ rechnung }: { rechnung: { shares: string | null; share
   return <><span>{x.shares ?? "—"} {w.anteile} × {x.sharePrice ?? "—"} {x.localCurrency}{kurs} = {x.proposedValue ?? "—"} {x.currency} {fehlt}</span><br />{w.anteilsumfang}</>;
 }
 
-function BogenDialog({ id, stichtag, regel, referenz, schliessen }: { id: string; stichtag: string; regel: Richtlinie; referenz: { id: string; value: string | null }; schliessen: () => void }) {
+type Referenz = Awaited<ReturnType<ReturnType<typeof referenzen>["queryFn"]>>[number];
+
+type Antwort = NonNullable<BewertungZeile["bogen"]>["answers"][number];
+
+/** Eingaben eines Bogens, die einen Wechsel des Abschnitts überdauern (Antworten, abweichender Wert, Begründung). */
+export interface BogenEntwurf {
+  aenderungen: Partial<Record<string, Antwort>>;
+  wert: string;
+  grund: string;
+}
+
+/** Ablage für Eingaben im Bogen der Akte; die Seite hält sie im Speicher, nicht im Browser. */
+export interface BogenSpeicher {
+  lesen: () => BogenEntwurf | undefined;
+  schreiben: (entwurf: BogenEntwurf | undefined) => void;
+}
+
+/**
+ * Bewertungsbogen nach Richtlinie. Im Arbeitsraum steht er im Dialog; in der Akte (`inline`) als Karte im Abschnitt Wert mit fester
+ * Aktionszeile, die Eingaben liegen dann im `speicher` der Seite und bleiben beim Wechsel des Abschnitts erhalten.
+ */
+export function RichtlinienBogen({ id, organisationId, organisation, fondsId, stichtag, regel: vorgabe, waehrung, vorlageZeile, schliessen, inline, speicher }: {
+  id: string; organisationId: string; organisation: string; fondsId: string; stichtag?: string; regel?: Richtlinie; waehrung: string; vorlageZeile?: BewertungZeile; schliessen: () => void;
+  inline?: boolean; speicher?: BogenSpeicher;
+}) {
   const w = useT().bewertungen.richtlinie;
+  const titel = w.bogenFuer(organisation);
+  const quartal = letztesQuartal();
+  const [datum, setDatum] = useState(stichtag ?? zeitraum("quartal", quartal.jahr, quartal.nummer).ende);
+  const policies = useQuery({ ...richtlinien, enabled: !vorgabe });
+  const refs = useQuery(referenzen(id));
+  const bewertungen = useQuery(beteiligungBewertungen(id));
+  const regel = vorlageZeile?.bogen ? policies.data?.find((r) => r.version === vorlageZeile.bogen?.policyVersion) : vorgabe ?? policies.data?.[0];
+  const referenz = refs.data?.find((r) => r.value !== null && r.asOfDate <= datum);
+  const vorlage = bewertungen.data?.filter((b) => b.status === "freigegeben" && b.bogen && b.stichtag < datum)
+    .sort((a, b) => b.stichtag.localeCompare(a.stichtag))[0]?.bogen;
+  if (regel && refs.data && bewertungen.data) {
+    return <BogenDialog id={id} organisationId={organisationId} organisation={organisation} stichtag={datum} setStichtag={setDatum} regel={regel} waehrung={waehrung} fondsId={fondsId}
+      referenz={referenz} vorlage={vorlage} vorlageZeile={vorlageZeile} schliessen={schliessen} inline={inline ?? false} speicher={speicher} />;
+  }
+  const inhalt = <>
+    <FehlerHinweis fehler={policies.error ?? refs.error ?? bewertungen.error} />
+    {policies.isPending || refs.isPending || bewertungen.isPending ? <p role="status">{w.laden}</p> : <p>{w.regelFehlt}</p>}
+  </>;
+  return inline
+    ? <BogenKarte titel={titel}>{inhalt}</BogenKarte>
+    : <Seitenpanel titel={titel} onSchliessen={schliessen}><h2>{titel}</h2>{inhalt}</Seitenpanel>;
+}
+
+/** Rahmen des Bogens in der Akte: Karte mit Überschrift und fester Aktionszeile unten. */
+function BogenKarte({ titel, aktionen, children }: { titel: string; aktionen?: ReactNode; children: ReactNode }) {
+  const titelId = useId();
+  return (
+    <section className="app-karte app-bogen-inline" id="bogen" aria-labelledby={titelId}>
+      <h2 id={titelId} className="cw-t-untertitel">{titel}</h2>
+      {children}
+      {aktionen ? <div className="app-bogen-inline__aktionen">{aktionen}</div> : null}
+    </section>
+  );
+}
+
+function BogenDialog({ id, organisationId, organisation, fondsId, stichtag, setStichtag, regel, referenz, vorlage, vorlageZeile, waehrung, schliessen, inline, speicher }: {
+  id: string; organisationId: string; organisation: string; fondsId: string; stichtag: string; setStichtag: (datum: string) => void; regel: Richtlinie;
+  referenz: Referenz | undefined; vorlage: BewertungZeile["bogen"] | undefined; vorlageZeile: BewertungZeile | undefined; waehrung: string; schliessen: () => void;
+  inline: boolean; speicher: BogenSpeicher | undefined;
+}) {
+  const t = useT();
+  const w = t.bewertungen.richtlinie;
+  const formularId = useId();
+  const sperrgrundId = useId();
+  const { data: fonds } = useQuery(fondsListe());
+  const fondsName = fonds?.find((f) => f.id === fondsId)?.name;
+  const sprache = useSprache();
   const client = useQueryClient();
-  const [antworten, setAntworten] = useState(regel.criteria.map(({ key }) => ({ key, level: null as number | null, answer: "", evidence: "", notes: "" })));
-  const [wert, setWert] = useState("");
-  const [grund, setGrund] = useState("");
+  const { darf } = useRechte();
+  const darfKennzahlen = darf("bearbeiter", fondsId, "kennzahlen");
+  const [nachtragen, setNachtragen] = useState<FehlendeAngabe | null>(null);
+  const [referenzBearbeiten, setReferenzBearbeiten] = useState(false);
+  // Verlauf je Kriterium: Standard an, die Wahl merkt sich die Anwendung je Person.
+  const [sparklines, setSparklines] = useVorliebe<"an" | "aus">("bogen.sparklines", ["an", "aus"], "an");
+  const gespeichert = speicher?.lesen();
+  const [aenderungen, setAenderungen] = useState<Partial<Record<string, Antwort>>>(() => gespeichert?.aenderungen ?? Object.fromEntries((vorlageZeile?.bogen?.answers ?? []).map((a) => [a.key, a])));
+  const runden = useQuery(finanzierungsrunden(organisationId));
+  const reihe = useQuery({ ...kennzahlReihe(id, { bis: stichtag }), enabled: Boolean(stichtag) && darf("betrachter", fondsId, "kennzahlen") && regel.criteria.some((k) => k.metrics.length > 0) });
+  const neueRunde = referenz && runden.data?.filter((r) => r.status === "abgeschlossen" && r.art === "eigenkapital" && r.datum > referenz.asOfDate && r.datum <= stichtag)
+    .sort((a, b) => b.datum.localeCompare(a.datum))[0];
+  const vorschlaege = regel.criteria.map((k) => {
+    const vorher = vorlage?.answers.find((a) => a.key === k.key
+      && (a.level === 0 || k.levels.some((s) => s.discountPercent === a.level)));
+    return vorher ? { ...vorher, evidence: "" } : undefined;
+  });
+  const antworten = regel.criteria.map(({ key }, i) =>
+    aenderungen[key] ?? vorschlaege[i] ?? { key, level: null, answer: "", evidence: "", notes: "" });
+  const nochPruefen = vorschlaege.some((v, i) => v && !aenderungen[regel.criteria[i]!.key]);
+  const [wert, setWert] = useState(gespeichert?.wert ?? (vorlageZeile?.bogen && vorlageZeile.wert !== vorlageZeile.bogen.proposedValue ? vorlageZeile.wert : ""));
+  const [grund, setGrund] = useState(() => {
+    if (gespeichert) return gespeichert.grund;
+    const text = vorlageZeile?.begruendung ?? "";
+    return /^(Bewertungsrichtlinie|Valuation policy) v\d+$/.test(text) ? "" : text;
+  });
+  // Eingaben in der Akte in die Ablage der Seite schreiben, damit sie einen Wechsel des Abschnitts überdauern.
+  useEffect(() => { speicher?.schreiben({ aenderungen, wert, grund }); }, [speicher, aenderungen, wert, grund]);
   const aendere = (i: number, patch: Partial<(typeof antworten)[number]>) =>
-    setAntworten((alt) => alt.map((a, j) => i === j ? { ...a, ...patch } : a));
+    setAenderungen((alt) => ({ ...alt, [antworten[i]!.key]: { ...antworten[i]!, ...patch } }));
   const speichern = useMutation({
     mutationFn: () => auspacken(api.api.v1.investments[":id"]["valuation-sheets"].$post({ param: { id }, json: {
-      asOfDate: stichtag, policyVersion: regel.version, referenceId: referenz.id, answers: antworten, justification: grund,
+      asOfDate: stichtag, policyVersion: regel.version, referenceId: referenz!.id, answers: antworten, justification: grund,
+      ...(vorlageZeile?.status === "entwurf" ? { draftId: vorlageZeile.id } : {}),
       ...(wert ? { value: wert.replace(",", ".") } : {}),
     } })),
     onSuccess: () => {
+      speicher?.schreiben(undefined);
       void client.invalidateQueries({ queryKey: schluessel.bewertungen });
+      void client.invalidateQueries({ queryKey: schluessel.runden });
+      void client.invalidateQueries({ queryKey: ["portfolio"] });
       schliessen();
     },
   });
-  return (
-    <Seitenpanel titel={w.bogen} onSchliessen={schliessen}>
-      <p>{stichtag} · {regel.name} v{regel.version} · {w.referenzwert} {referenz.value}</p>
-      <form className="app-formular" onSubmit={(e) => { e.preventDefault(); speichern.mutate(); }}>
-        <FehlerHinweis fehler={speichern.error} />
-        {regel.criteria.map((k, i) => <Formulargruppe key={k.key} className="app-formular">
+  const unterdialog = nachtragen
+    ? <Suspense fallback={null}><WertDialog beteiligungId={id} nachtragen={nachtragen} onSchliessen={() => setNachtragen(null)} /></Suspense>
+    : referenzBearbeiten
+      ? <ReferenzDialog id={id} organisationId={organisationId} stichtag={stichtag} regel={regel}
+          {...(neueRunde ? { initialeRunde: neueRunde.id } : {})} schliessen={() => setReferenzBearbeiten(false)} />
+      : null;
+  // Im Dialog ersetzt ein Unterdialog den Bogen; in der Akte bleibt die Karte stehen.
+  if (unterdialog && !inline) return unterdialog;
+  const sperrgrund = !referenz ? w.referenzFehlt : nochPruefen ? w.uebernahmeOffen : null;
+  const aktionen = <>
+    <Button variante="sekundaer" onClick={schliessen}>{t.gemeinsam.schliessen}</Button>
+    <Button type="submit" form={formularId} disabled={speichern.isPending || sperrgrund !== null}
+      aria-describedby={sperrgrund ? sperrgrundId : undefined}>{w.entwurfSpeichern}</Button>
+  </>;
+  const inhalt = (
+    <>
+      <Fakten eintraege={[
+        ...(fondsName ? [{ id: "fonds", label: t.nav.fonds, wert: fondsName }] : []),
+        { id: "richtlinie", label: t.bewertungen.bogen.richtlinie, wert: `${regel.name} v${regel.version}` },
+        ...(referenz?.value ? [{ id: "referenz", label: w.referenzwert,
+          wert: <>{formatBetrag(referenz.value, sprache, { waehrung })} · {formatDatum(referenz.asOfDate, sprache)}<br />{referenz.justification}</> }] : []),
+      ]} />
+      {sperrgrund ? <p id={sperrgrundId} className="app-leer-text">{sperrgrund}</p> : null}
+      {neueRunde ? <p>{w.neueRunde}</p> : null}
+      {!referenz || neueRunde ? <Button variante="sekundaer" onClick={() => setReferenzBearbeiten(true)}>{w.referenzAktualisieren}</Button> : null}
+      <form id={formularId} className="app-formular app-bogen-formular" onSubmit={(e) => {
+        e.preventDefault();
+        if (stichtag && referenz && !nochPruefen) speichern.mutate();
+      }}>
+        <FehlerHinweis fehler={speichern.error ?? reihe.error ?? runden.error} />
+        <Feld label={w.stichtag} type="date" value={stichtag} readOnly={Boolean(vorlageZeile)} onChange={(e) => { setStichtag(e.target.value); setAenderungen({}); }} required />
+        {regel.criteria.some((k) => k.metrics.length > 0) && reihe.data ? (
+          <Schalter className="app-bogen-schalter" label={<><ChartLineIcon /> {w.sparklines}</>} zustand={sparklines === "an" ? w.sparklinesAn : w.sparklinesAus} hilfe={w.sparklinesHilfe}
+            checked={sparklines === "an"} onChange={(e) => setSparklines(e.target.checked ? "an" : "aus")} />
+        ) : null}
+        {regel.criteria.map((k, i) => <Formulargruppe key={k.key} className="app-formular app-bogen-formular__kriterium">
           <legend>{k.question}</legend>
-          {k.help && <p>{k.help}</p>}
+          {k.help && <p className="app-leer-text">{k.help}</p>}
+          {k.metrics.length ? <BogenKennzahlen stichtag={stichtag} schluessel={k.metrics} reihen={reihe.data?.kennzahlen} verlauf={sparklines === "an"} nachtragen={darfKennzahlen ? setNachtragen : undefined} /> : null}
+          {reihe.data?.runway?.asOfDate === stichtag && k.metrics.some((key) => portfolioMetrikVonApi(key) === "liquiditaet") ? (
+            <p>{w.runway(formatKennzahlWert("zahl", reihe.data.runway.monate, "", sprache, t))}</p>
+          ) : null}
+          {vorschlaege[i] && !aenderungen[k.key] ? <div className="app-knoepfe"><span>{w.uebernommen}</span><Button variante="ruhig" onClick={() => aendere(i, {})}>{w.uebernahmeBestaetigen}</Button></div> : null}
           <Textbereich label={w.antwort} value={antworten[i]?.answer ?? ""} onChange={(e) => aendere(i, { answer: e.target.value })} />
           <Auswahl label={k.levels.length ? w.abschlagsstufe : w.beobachtung} value={antworten[i]?.level ?? ""} onChange={(e) => aendere(i, { level: e.target.value === "" ? null : Number(e.target.value) })}>
             <option value="">{w.offen}</option>
@@ -252,10 +405,84 @@ function BogenDialog({ id, stichtag, regel, referenz, schliessen }: { id: string
           <Feld label={w.beleg} value={antworten[i]?.evidence ?? ""} onChange={(e) => aendere(i, { evidence: e.target.value })} />
           <Textbereich label={w.notizen} value={antworten[i]?.notes ?? ""} onChange={(e) => aendere(i, { notes: e.target.value })} />
         </Formulargruppe>)}
-        <Feld label={w.abweichenderWert} inputMode="decimal" value={wert} onChange={(e) => setWert(e.target.value)} />
+        <Feld label={w.abweichenderWert} inputMode="decimal" hilfe={w.betragHilfe} value={wert} onChange={(e) => setWert(e.target.value)} />
         <Textbereich label={w.begruendung} value={grund} onChange={(e) => setGrund(e.target.value)} required={wert !== "" || antworten.some((a) => !a.answer.trim() || a.level === null)} />
-        <Button type="submit" disabled={speichern.isPending}>{w.entwurfSpeichern}</Button>
       </form>
-    </Seitenpanel>
+    </>
+  );
+  if (inline) return <><BogenKarte titel={w.bogenFuer(organisation)} aktionen={aktionen}>{inhalt}</BogenKarte>{unterdialog}</>;
+  return <Dialog titel={w.bogenFuer(organisation)} scrollbarerInhalt onSchliessen={schliessen} aktionen={aktionen}>{inhalt}</Dialog>;
+}
+
+function BogenKennzahlen({ stichtag, schluessel, reihen, verlauf, nachtragen }: { stichtag: string; schluessel: string[]; reihen: Reihe[] | undefined; verlauf: boolean; nachtragen: ((e: FehlendeAngabe) => void) | undefined }) {
+  const t = useT();
+  const w = t.bewertungen.richtlinie;
+  const sprache = useSprache();
+  if (!reihen) return null;
+  const vorquartal = letztesQuartal(new Date(`${stichtag}T12:00:00`));
+  const endeVorquartal = zeitraum("quartal", vorquartal.jahr, vorquartal.nummer).ende;
+  return <div className="app-bogen-kennzahlen">
+    <strong>{w.kennzahlenBis}</strong>
+    <ul className="app-liste-klein">{schluessel.map((key) => {
+      const intern = portfolioMetrikVonApi(key);
+      const reihe = reihen.find((r) => r.schluessel === intern);
+      const punktAm = (datum: string) => reihe?.punkte.filter((p) => p.periodeEnde === datum && p.ist)
+        .sort((a, b) => (b.ist?.bestaetigtAm ?? "").localeCompare(a.ist?.bestaetigtAm ?? ""))[0];
+      const aktuell = punktAm(stichtag);
+      const vorher = punktAm(endeVorquartal);
+      const name = reihe ? kennzahlName(reihe, sprache) : key;
+      const jahr = Number(stichtag.slice(0, 4));
+      const monat = Number(stichtag.slice(5, 7));
+      const art = reihe?.periodizitaet ?? "quartal";
+      const nummer = art === "monat" ? monat : Math.ceil(monat / 3);
+      const format = (punkt: ReturnType<typeof punktAm>) => punkt?.ist && reihe
+        ? `${formatKennzahlWert(reihe.typ, punkt.ist.wert, reihe.einheit, sprache, t)} · ${formatDatum(punkt.periodeEnde, sprache)}`
+        : t.bewertungen.bogen.fehlt;
+      const delta = aktuell?.ist && vorher?.ist && reihe && ["betrag", "zahl", "prozent"].includes(reihe.typ)
+        ? formatAbweichung(reihe.typ, reihe.einheit, (Number(aktuell.ist.wert) - Number(vorher.ist.wert)).toFixed(8), null, sprache, t)
+        : null;
+      return <li key={key}>
+        <span className="app-bogen-kennzahl__kopf">
+          <strong>{name}</strong>
+          {verlauf && reihe ? <Sparkline reihe={reihe} name={name} stichtag={stichtag} vorquartal={endeVorquartal} /> : null}
+        </span>
+        <div>{w.standAktuell}: {format(aktuell)}</div>
+        <div>{w.vorquartal}: {format(vorher)}{delta ? ` · ${delta}` : ""}</div>
+        {!aktuell?.ist && nachtragen ? <Button variante="ruhig" onClick={() => nachtragen({ schluessel: intern, art, jahr, nummer })}>{w.kennzahlenNachtragen}</Button> : null}
+      </li>;
+    })}</ul>
+  </div>;
+}
+
+const SPARK_B = 96;
+const SPARK_H = 24;
+
+/**
+ * Kleiner Verlauf der bestätigten Ist-Werte bis zum Stichtag (höchstens acht Zeiträume): Linie in der Akzentfarbe, der Stichtag als voller,
+ * das Vorquartal als offener Punkt. Die Werte stehen daneben als Text; das Bild trägt eine kurze Textfassung.
+ */
+function Sparkline({ reihe, name, stichtag, vorquartal }: { reihe: Reihe; name: string; stichtag: string; vorquartal: string }) {
+  const t = useT();
+  const sprache = useSprache();
+  if (!["betrag", "zahl", "prozent"].includes(reihe.typ)) return null;
+  const jeEnde = new Map<string, { ende: string; wert: number }>();
+  for (const p of reihe.punkte) if (p.ist && p.periodeEnde <= stichtag) jeEnde.set(p.periodeEnde, { ende: p.periodeEnde, wert: Number(p.ist.wert) });
+  const punkte = [...jeEnde.values()].sort((a, b) => a.ende.localeCompare(b.ende)).slice(-8);
+  if (punkte.length < 2) return null;
+  const werte = punkte.map((p) => p.wert);
+  const min = Math.min(...werte);
+  const max = Math.max(...werte);
+  const x = (i: number) => 3 + (i * (SPARK_B - 6)) / (punkte.length - 1);
+  const y = (v: number) => (max === min ? SPARK_H / 2 : SPARK_H - 3 - ((v - min) / (max - min)) * (SPARK_H - 6));
+  const vorIndex = punkte.findIndex((p) => p.ende === vorquartal);
+  const letzter = punkte.length - 1;
+  const wertText = (v: number) => formatKennzahlWert(reihe.typ, String(v), reihe.einheit, sprache, t);
+  const text = t.bewertungen.richtlinie.sparkline(name, punkte.length, wertText(werte[0]!), wertText(werte[letzter]!), vorIndex >= 0 ? wertText(werte[vorIndex]!) : null);
+  return (
+    <svg className="app-bogen-spark" viewBox={`0 0 ${SPARK_B} ${SPARK_H}`} width={SPARK_B} height={SPARK_H} role="img" aria-label={text}>
+      <polyline className="app-bogen-spark__linie" points={punkte.map((p, i) => `${x(i).toFixed(1)},${y(p.wert).toFixed(1)}`).join(" ")} />
+      {vorIndex >= 0 && vorIndex !== letzter ? <circle className="app-bogen-spark__vorquartal" cx={x(vorIndex)} cy={y(werte[vorIndex]!)} r={2.5} /> : null}
+      {punkte[letzter]!.ende === stichtag ? <circle className="app-bogen-spark__stichtag" cx={x(letzter)} cy={y(werte[letzter]!)} r={2.5} /> : null}
+    </svg>
   );
 }

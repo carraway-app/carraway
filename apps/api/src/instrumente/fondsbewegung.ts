@@ -20,7 +20,20 @@ export interface BewegungEingabe {
   betrag: string;
   faelligAm?: string | undefined;
   bemerkung?: string | null | undefined;
+  /**
+   * Aufschlüsselung, Summe gleich `betrag`: beim Abruf nach Verwendung (Issue #612, nur für Mitteilungen), bei der Ausschüttung nach Art
+   * (Kapitalrückzahlung, Gewinn, Erträge; Issue #614), gezeigt in Mitteilung und Kapitalkonto.
+   */
+  positionen?: { art: string; betrag: string }[] | undefined;
+  /** Wieder abrufbarer Teil einer Ausschüttung (Issue #614); nur wenn der Fonds Wiederabruf erlaubt. */
+  wiederabrufbar?: string | null | undefined;
 }
+
+/** Erlaubte Positionsarten je Bewegungsart. */
+export const POSITIONSARTEN_JE_ART = {
+  abruf: ["anlage", "verwaltungsverguetung", "fondskosten", "sonstiges"],
+  ausschuettung: ["kapitalrueckzahlung", "gewinn", "ertraege"],
+} as const;
 
 /** Sperrt die Fondszeile bis zum Ende der Transaktion: serialisiert alle Buchungen von Fondsbewegungen je Fonds. */
 export async function sperreFonds(tx: Tx, fondsId: string) {
@@ -35,19 +48,44 @@ export async function abgerufen(tx: Tx, fondsId: string): Promise<Decimal> {
   return new Decimal(rows[0]?.summe ?? 0);
 }
 
+/** Summe der wieder abrufbaren Teile aller Ausschüttungen (Stornos mindern): erweitert den Rahmen für Abrufe (Issue #614). */
+export async function wiederabrufbar(tx: Pick<Tx, "execute">, fondsId: string, bis?: string): Promise<Decimal> {
+  const { rows } = await tx.execute<{ summe: string }>(sql`SELECT coalesce(sum(wiederabrufbar), 0)::text AS summe FROM fonds_bewegung
+    WHERE fonds_id = ${fondsId} AND art = 'ausschuettung'${bis ? sql` AND valuta <= ${bis}::date` : sql``}`);
+  return new Decimal(rows[0]?.summe ?? 0);
+}
+
 /** Prüft die Buchbarkeit auch in der Vorschau. Für die Buchung hält der Aufrufer die Fondszeile gesperrt. */
-export async function pruefeFondsbewegung(tx: Tx, f: Pick<typeof fonds.$inferSelect, "id" | "zeichnungskapital">, eingabe: BewegungEingabe) {
+export async function pruefeFondsbewegung(tx: Tx, f: Pick<typeof fonds.$inferSelect, "id" | "zeichnungskapital" | "wiederabrufErlaubt">, eingabe: BewegungEingabe) {
   await pruefePeriodensperre(tx, f.id, eingabe.valuta);
   // Abrufe und Ausschüttungen verteilen nach Zusagen; unvollständige Zusagen sperren sie (Issue #275).
   await pruefeZusagenVollstaendig(tx, f.id);
   if (eingabe.art !== "abruf" && eingabe.faelligAm) throw new Fachfehler(400, "invalid_input", "A due date belongs to a capital call.");
   const betrag = new Decimal(eingabe.betrag);
+  if (eingabe.positionen?.length) {
+    const erlaubt: readonly string[] = POSITIONSARTEN_JE_ART[eingabe.art];
+    if (eingabe.positionen.some((p) => !erlaubt.includes(p.art))) {
+      throw new Fachfehler(400, "invalid_input", eingabe.art === "abruf" ? "A capital call is broken down by purpose." : "A distribution is broken down into capital return, gain and income.");
+    }
+    if (new Set(eingabe.positionen.map((p) => p.art)).size !== eingabe.positionen.length) throw new Fachfehler(400, "invalid_input", "Each item type may appear only once.");
+    const summe = eingabe.positionen.reduce((s, p) => s.plus(p.betrag), new Decimal(0));
+    if (!summe.equals(betrag)) throw new Fachfehler(400, "breakdown_sum_mismatch", "The items of the breakdown must add up to the amount.", { summe: summe.toFixed(2), betrag: betrag.toFixed(2) });
+  }
+  if (eingabe.wiederabrufbar != null) {
+    if (eingabe.art !== "ausschuettung") throw new Fachfehler(400, "invalid_input", "A recallable amount belongs to a distribution.");
+    if (!f.wiederabrufErlaubt) throw new Fachfehler(409, "recall_not_allowed", "The fund does not allow recallable distributions.");
+    const w = new Decimal(eingabe.wiederabrufbar);
+    if (w.lessThanOrEqualTo(0) || w.greaterThan(betrag)) throw new Fachfehler(400, "recallable_amount_invalid", "The recallable amount must be greater than zero and at most the amount of the distribution.");
+  }
   if (eingabe.art === "abruf") {
     if (eingabe.faelligAm && eingabe.faelligAm < eingabe.valuta) throw new Fachfehler(400, "due_date_before_call", "The due date is before the call.");
     const bisher = await abgerufen(tx, f.id);
-    if (bisher.plus(betrag).greaterThan(f.zeichnungskapital)) {
+    // Wieder abrufbare Teile von Ausschüttungen erweitern den Rahmen (Issue #614).
+    const zurueck = await wiederabrufbar(tx, f.id);
+    if (bisher.plus(betrag).greaterThan(zurueck.plus(f.zeichnungskapital))) {
       throw new Fachfehler(409, "call_exceeds_subscribed_capital", "The calls would exceed the subscribed capital.", {
         zeichnungskapital: new Decimal(f.zeichnungskapital).toFixed(2),
+        wiederabrufbar: zurueck.toFixed(2),
         abgerufen: bisher.toFixed(2),
         betrag: betrag.toFixed(2),
       });
@@ -62,7 +100,11 @@ export async function bucheFondsbewegung(tx: Tx, protokoll: Protokollant, fondsI
   const betrag = await pruefeFondsbewegung(tx, f, eingabe);
   const [zeile] = await tx
     .insert(fondsBewegung)
-    .values({ fondsId, art: eingabe.art, valuta: eingabe.valuta, betrag, faelligAm: eingabe.art === "abruf" ? eingabe.faelligAm ?? eingabe.valuta : null, bemerkung: eingabe.bemerkung ?? null })
+    .values({
+      fondsId, art: eingabe.art, valuta: eingabe.valuta, betrag, faelligAm: eingabe.art === "abruf" ? eingabe.faelligAm ?? eingabe.valuta : null, bemerkung: eingabe.bemerkung ?? null,
+      positionen: eingabe.positionen?.length ? eingabe.positionen.map((p) => ({ art: p.art, betrag: new Decimal(p.betrag).toFixed(2) })) : null,
+      wiederabrufbar: eingabe.art === "ausschuettung" && eingabe.wiederabrufbar != null ? new Decimal(eingabe.wiederabrufbar).toFixed(2) : null,
+    })
     .returning();
   if (!zeile) throw new Error("Fondsbewegung nicht angelegt");
   if (zeile.art === "abruf") {
@@ -122,9 +164,9 @@ export async function ladeGebuchteBewegungsaufteilung(tx: Tx, bewegung: Pick<Fon
 }
 
 /** Storno einer Fondsbewegung: Gegenbuchung mit negiertem Betrag, Valuta nicht vor dem Original (Vorgabe: heute oder die des Originals). */
-export async function storniereFondsbewegung(tx: Tx, protokoll: Protokollant, id: string, grund: string, gewuenschteValuta: string | undefined) {
+export async function storniereFondsbewegung(tx: Tx, protokoll: Protokollant, id: string, grund: string, gewuenschteValuta: string | undefined, fondsId?: string) {
   const [original] = await tx.select().from(fondsBewegung).where(eq(fondsBewegung.id, id));
-  if (!original) throw new Fachfehler(404, "fund_movement_not_found", "Fund movement not found.");
+  if (!original || (fondsId !== undefined && original.fondsId !== fondsId)) throw new Fachfehler(404, "fund_movement_not_found", "Fund movement not found.");
   await sperreFonds(tx, original.fondsId);
   if (original.storniertBewegungId) throw new Fachfehler(409, "reversal_not_allowed", "A reversal cannot itself be reversed.");
   const [schon] = await tx.select({ id: fondsBewegung.id }).from(fondsBewegung).where(eq(fondsBewegung.storniertBewegungId, id));
@@ -142,6 +184,14 @@ export async function storniereFondsbewegung(tx: Tx, protokoll: Protokollant, id
   if (zahlungen.some((z) => !z.storniertZahlungId && !aufgehoben.has(z.id))) {
     throw new Fachfehler(409, "call_has_payments", "Reverse the incoming payments for the call first.");
   }
+  if (original.wiederabrufbar !== null) {
+    // Ohne den wieder abrufbaren Teil darf der Rahmen nicht unter die bereits abgerufene Summe fallen.
+    const [f] = await tx.select({ zeichnungskapital: fonds.zeichnungskapital }).from(fonds).where(eq(fonds.id, original.fondsId));
+    const rahmen = (await wiederabrufbar(tx, original.fondsId)).minus(original.wiederabrufbar).plus(f!.zeichnungskapital);
+    if ((await abgerufen(tx, original.fondsId)).greaterThan(rahmen)) {
+      throw new Fachfehler(409, "recallable_amount_already_called", "The recallable amount has already been called again; reverse those calls first.");
+    }
+  }
   const [storno] = await tx
     .insert(fondsBewegung)
     .values({
@@ -150,6 +200,9 @@ export async function storniereFondsbewegung(tx: Tx, protokoll: Protokollant, id
       valuta: stornoValuta,
       betrag: new Decimal(original.betrag).neg().toFixed(2),
       bemerkung: `Storno: ${grund}`,
+      // Die Aufschlüsselung bleibt als Gewicht erhalten; der wieder abrufbare Teil wird mit negiert.
+      positionen: original.positionen,
+      wiederabrufbar: original.wiederabrufbar === null ? null : new Decimal(original.wiederabrufbar).neg().toFixed(2),
       storniertBewegungId: original.id,
     })
     .returning();

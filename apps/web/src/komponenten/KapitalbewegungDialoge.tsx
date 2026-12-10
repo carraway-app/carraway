@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Button, Feld, Hinweis, Seitenpanel, Tabelle, formatDatum } from "@carraway/ui";
+import { Button, Feld, Hinweis, Seitenpanel, Tabelle, formatDatum, Formulargruppe } from "@carraway/ui";
 import { heuteIso } from "../api/datum";
+import { fondsStammdaten } from "../api/fonds-stammdaten";
 import { bewegungsDetails, ladeAufteilungsVorschau, type AufteilungsEingabe, type BewegungsAufteilung, type Kapitalart } from "../api/kapitalbewegungen";
 import { useBuchungAnlegen } from "../api/mutationen";
 import { aufzaehlung, useSprache, useT } from "../i18n";
@@ -68,7 +69,32 @@ export function KapitalbewegungAnlegen({ fondsId, art, waehrung, onSchliessen }:
   const t = useT();
   const sprache = useSprache();
   const k = kapitalTexte[sprache];
-  const { werte, feld, pruefeAlle } = useFormular(() => ({ valuta: heuteIso(), faelligAm: "", betrag: "", bemerkung: "" }), { valuta: datumRegel({ pflicht: true }), betrag: betragRegel({ vorzeichen: "positiv", pflicht: true }) });
+  const stamm = useQuery({ ...fondsStammdaten(fondsId), enabled: art === "ausschuettung" });
+  const wiederabrufErlaubt = art === "ausschuettung" && stamm.data?.wiederabrufErlaubt === true;
+  const { werte, feld, pruefeAlle } = useFormular(() => ({ valuta: heuteIso(), faelligAm: "", betrag: "", bemerkung: "", verguetung: "", kosten: "", gewinn: "", ertraege: "", wiederabrufbar: "" }), {
+    valuta: datumRegel({ pflicht: true }), betrag: betragRegel({ vorzeichen: "positiv", pflicht: true }), verguetung: betragRegel({ vorzeichen: "positiv" }), kosten: betragRegel({ vorzeichen: "positiv" }),
+    gewinn: betragRegel({ vorzeichen: "positiv" }), ertraege: betragRegel({ vorzeichen: "positiv" }), wiederabrufbar: betragRegel({ vorzeichen: "positiv" }),
+  });
+  // Aufschlüsselung für die Mitteilung (Issue #612): Vergütung und Kosten, der Rest ist Anlage. Beträge in Cent, um Rundung zu vermeiden.
+  // `beteiligung` wird auf dem Weg zur API zu `investment`.
+  const inCent = (wert: string) => Math.round(Number(betragOderNichts(wert, sprache) ?? 0) * 100);
+  const restCent = inCent(werte.betrag) - inCent(werte.verguetung) - inCent(werte.kosten);
+  const aufgeschluesselt = art === "abruf" && (inCent(werte.verguetung) > 0 || inCent(werte.kosten) > 0);
+  // Ausschüttung nach Art (Issue #614): Gewinn und Erträge, der Rest ist Kapitalrückzahlung; `ertrag` wird auf dem Weg zur API zu `income`.
+  const restAusCent = inCent(werte.betrag) - inCent(werte.gewinn) - inCent(werte.ertraege);
+  const ausAufgeschluesselt = art === "ausschuettung" && (inCent(werte.gewinn) > 0 || inCent(werte.ertraege) > 0);
+  const ausPositionen = ausAufgeschluesselt ? [
+    ...(restAusCent > 0 ? [{ art: "capital_return", betrag: (restAusCent / 100).toFixed(2) }] : []),
+    ...(inCent(werte.gewinn) > 0 ? [{ art: "gain", betrag: (inCent(werte.gewinn) / 100).toFixed(2) }] : []),
+    ...(inCent(werte.ertraege) > 0 ? [{ art: "ertrag", betrag: (inCent(werte.ertraege) / 100).toFixed(2) }] : []),
+  ] as { art: "capital_return" | "gain" | "ertrag"; betrag: string }[] : undefined;
+  const wiederabrufCent = wiederabrufErlaubt ? inCent(werte.wiederabrufbar) : 0;
+  const zuViel = (aufgeschluesselt && restCent < 0) || (ausAufgeschluesselt && restAusCent < 0) || wiederabrufCent > inCent(werte.betrag);
+  const positionen = aufgeschluesselt ? [
+    ...(restCent > 0 ? [{ art: "beteiligung", betrag: (restCent / 100).toFixed(2) }] : []),
+    ...(inCent(werte.verguetung) > 0 ? [{ art: "management_fee", betrag: (inCent(werte.verguetung) / 100).toFixed(2) }] : []),
+    ...(inCent(werte.kosten) > 0 ? [{ art: "fund_expense", betrag: (inCent(werte.kosten) / 100).toFixed(2) }] : []),
+  ] as { art: "beteiligung" | "management_fee" | "fund_expense"; betrag: string }[] : undefined;
   const anlegen = useBuchungAnlegen(fondsId);
   const vorschau = useMutation({ mutationFn: (eingabe: AufteilungsEingabe) => ladeAufteilungsVorschau(fondsId, eingabe) });
   const eingabe = { art, valuta: werte.valuta, ...(art === "abruf" && werte.faelligAm ? { faelligAm: werte.faelligAm } : {}), betrag: betragOderNichts(werte.betrag, sprache) ?? "" };
@@ -91,7 +117,12 @@ export function KapitalbewegungAnlegen({ fondsId, art, waehrung, onSchliessen }:
             vorschau.mutate(eingabe);
             return;
           }
-          anlegen.mutate({ typ: "fondsbewegung", ...eingabe, bemerkung: textOderNichts(werte.bemerkung) }, { onSuccess: onSchliessen });
+          if (zuViel) return;
+          anlegen.mutate({
+            typ: "fondsbewegung", ...eingabe, bemerkung: textOderNichts(werte.bemerkung),
+            ...(positionen ? { positionen } : {}), ...(ausPositionen ? { positionen: ausPositionen } : {}),
+            ...(wiederabrufCent > 0 ? { wiederabrufbar: (wiederabrufCent / 100).toFixed(2) } : {}),
+          }, { onSuccess: onSchliessen });
         }}
       >
         <FehlerHinweis fehler={fehler} bekannt={["valuta", "betrag", "bemerkung"]} />
@@ -99,8 +130,34 @@ export function KapitalbewegungAnlegen({ fondsId, art, waehrung, onSchliessen }:
         {art === "abruf" ? <Feld label={k.faellig} type="date" min={werte.valuta} {...feld("faelligAm")} value={werte.faelligAm || werte.valuta} disabled={anlegen.isPending} /> : null}
         <BetragFeld label={k.betrag(waehrung)} required {...feld("betrag", feldText(t, fehler, "betrag"))} disabled={anlegen.isPending} />
         <Feld label={k.bemerkung} maxLength={1000} {...feld("bemerkung")} fehler={feldText(t, fehler, "bemerkung")} disabled={anlegen.isPending} />
+        {art === "abruf" ? (
+          <Formulargruppe className="app-gruppe">
+            <legend className="cw-feld__label">{k.aufschluesselung}</legend>
+            <p className="app-leer-text">{k.aufschluesselungHilfe}</p>
+            <div className="cw-formularraster">
+              <BetragFeld label={k.verwaltungsverguetung} {...feld("verguetung")} disabled={anlegen.isPending} />
+              <BetragFeld label={k.fondskosten} {...feld("kosten")} {...(aufgeschluesselt && restCent < 0 ? { fehler: k.aufschluesselungZuHoch } : {})} disabled={anlegen.isPending} />
+            </div>
+            {aufgeschluesselt && restCent >= 0 ? <p role="status">{k.anlageRest(formatBetragCent((restCent / 100).toFixed(2), sprache, waehrung))}</p> : null}
+          </Formulargruppe>
+        ) : null}
+        {art === "ausschuettung" ? (
+          <Formulargruppe className="app-gruppe">
+            <legend className="cw-feld__label">{k.ausschuettungsarten}</legend>
+            <p className="app-leer-text">{k.ausschuettungsartenHilfe}</p>
+            <div className="cw-formularraster">
+              <BetragFeld label={k.gewinn} {...feld("gewinn")} disabled={anlegen.isPending} />
+              <BetragFeld label={k.ertraege} {...feld("ertraege")} {...(ausAufgeschluesselt && restAusCent < 0 ? { fehler: k.ausschuettungsartenZuHoch } : {})} disabled={anlegen.isPending} />
+            </div>
+            {ausAufgeschluesselt && restAusCent >= 0 ? <p role="status">{k.kapitalrueckzahlungRest(formatBetragCent((restAusCent / 100).toFixed(2), sprache, waehrung))}</p> : null}
+            {wiederabrufErlaubt ? (
+              <BetragFeld label={k.wiederabrufbar} hilfe={k.wiederabrufbarHilfe} {...feld("wiederabrufbar")} {...(wiederabrufCent > inCent(werte.betrag) ? { fehler: k.wiederabrufbarZuHoch } : {})} disabled={anlegen.isPending} />
+            ) : stamm.data ? <p className="app-leer-text">{k.wiederabrufGesperrt}</p> : null}
+          </Formulargruppe>
+        ) : null}
         {geprueft ? <Aufteilung daten={geprueft} /> : null}
         {vorschau.isPending ? <p role="status">{t.gemeinsam.laedt}</p> : null}
+        {buchbar ? <Hinweis>{k.entwuerfe.alsEntwurf}</Hinweis> : null}
         <div>
           <Button type="submit" disabled={vorschau.isPending || anlegen.isPending}>{buchbar ? k.buchen[art] : k.vorschau}</Button>
         </div>

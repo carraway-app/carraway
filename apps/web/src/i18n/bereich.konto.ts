@@ -174,7 +174,7 @@ export const kontoBereichDe = {
   },
   einrichtung: {
     token: "Einrichtungs-Token",
-    tokenHilfe: "Das Token steht im Startprotokoll der API oder wurde beim Betrieb als SETUP_TOKEN festgelegt.",
+    tokenHilfe: "Verwende das Token aus dem Startprotokoll der API oder das bei der Einrichtung des Servers festgelegte Token.",
     titel: "Installation einrichten",
     einleitung: "Legt die erste Verwalterperson an. Das geht nur, solange es noch keinen Benutzer gibt. Danach folgt die Anmeldung mit zweitem Faktor.",
     name: "Name",

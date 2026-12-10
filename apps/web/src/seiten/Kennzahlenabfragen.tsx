@@ -1,8 +1,9 @@
+import { alle } from "../erweiterung";
 import { Bereichskopf } from "../komponenten/Bereichskopf";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Formulargruppe, Kontrollfeld, Auswahl, BellIcon, Button, ChartLineUpIcon, Feld, formatDatum, Hinweis, ListChecksIcon, Status, Tabelle, Tabs, Textbereich, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, Auswahl, BellIcon, Button, ChartLineUpIcon, Feld, formatDatum, Hinweis, ListChecksIcon, Status, Tabelle, Tabs, Textbereich, type MenueEintrag, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
 import { useTabs } from "../lib/tabs";
 import { api, auspacken } from "../api/client";
 import { heuteIso } from "../api/datum";
@@ -26,8 +27,10 @@ import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { KennzahlAuswahl } from "../komponenten/KennzahlAuswahl";
 import { EmpfaengerAuswahl, PerMailDialog } from "../komponenten/MailEmpfaenger";
 import { aufzaehlung, useSprache, useT } from "../i18n";
-import { aktuellesQuartal, formatKennzahlWert, kennzahlName, passtZeitraum, periodeKurz, zeitraum, type Periodenart } from "../lib/kennzahlen";
+import { letztesQuartal, formatKennzahlWert, kennzahlName, passtZeitraum, periodeKurz, zeitraum, type Periodenart } from "../lib/kennzahlen";
 import { useRechte } from "../lib/rechte";
+
+const AbfrageZugang = ({ id, personId }: { id: string; personId: string }) => alle("abfrageZugang").map((Zugang, i) => <Zugang key={i} id={id} personId={personId} />);
 
 const route = getRouteApi("/funds/$fundId/metrics");
 
@@ -44,7 +47,7 @@ export function KennzahlenabfragenSeite() {
   const f = t.kennzahlen.fonds;
   const { fundId: fondsId } = route.useParams();
   const { darf } = useRechte();
-  const q = aktuellesQuartal();
+  const q = letztesQuartal();
   const [art, setArt] = useState<Periodenart>("quartal");
   const [jahr, setJahr] = useState(String(q.jahr));
   const [nummer, setNummer] = useState(String(q.nummer));
@@ -65,10 +68,27 @@ export function KennzahlenabfragenSeite() {
   const verwalten = darf("verwalter", fondsId, "kennzahlen");
 
   const erinnerungen = (abfragen ?? []).filter((a) => a.erinnerung !== null);
+  const abfrageAktionen = (u: Zeile): MenueEintrag[] => {
+    if (!schreiben) return [];
+    const liste: MenueEintrag[] = [];
+    const a = u.abfrage;
+    if (a?.status === "offen") {
+      liste.push(
+        { id: "link", label: f.neuerLink, deaktiviert: neuerLink.isPending,
+          onClick: () => neuerLink.mutate(a.id, { onSuccess: (r) => setLink({ link: r.link, name: u.organisation }) }) },
+        { id: "mail", label: t.mail.abfrage.senden, onClick: () => setPerMail({ zeile: u, abfrageId: a.id }) },
+        { id: "widerrufen", label: f.widerrufen, deaktiviert: widerrufen.isPending, gefahr: true, onClick: () => widerrufen.mutate(a.id) },
+      );
+    }
+    if (verwalten) liste.push({ id: "plan", label: f.plan.aktion, onClick: () => setPlanen(u) });
+    return liste;
+  };
   const spalten: TabelleSpalte<Zeile>[] = [
     {
       schluessel: "unternehmen",
       kopf: f.spalten.unternehmen,
+      umbruch: "voll",
+      zeilenkopf: true,
       zelle: (u) => (
         <Link to="/investments/$id" params={{ id: u.beteiligungId }} search={{ tab: "kennzahlen" }}>
           {u.organisation}
@@ -81,6 +101,7 @@ export function KennzahlenabfragenSeite() {
     {
       schluessel: "fehlend",
       kopf: f.spalten.fehlend,
+      umbruch: "voll",
       zelle: (u) =>
         u.fehlend.length === 0
           ? f.keineKennzahlenFuerUnternehmen
@@ -89,6 +110,7 @@ export function KennzahlenabfragenSeite() {
     {
       schluessel: "anfrage",
       kopf: f.spalten.anfrage,
+      umbruch: "voll",
       zelle: (u) =>
         u.abfrage ? (
           <span className="app-zusammenhang">
@@ -100,47 +122,21 @@ export function KennzahlenabfragenSeite() {
           t.gemeinsam.keinWert + " " + f.keineAnfrage
         ),
     },
-    ...(schreiben
-      ? [
-          {
-            schluessel: "aktion",
-            kopf: f.spalten.aktion,
-            zelle: (u: Zeile) => {
-              const a = u.abfrage;
-              return (
-                <span className="app-zusammenhang">
-                  {verwalten ? <Button variante="ruhig" onClick={() => setPlanen(u)}>
-                    {sprache === "de" ? "Abfrage planen" : "Schedule request"}
-                  </Button> : null}
-                  {!a || a.status === "widerrufen" ? (
-                    <Button variante="sekundaer" aria-label={f.anlegenFuer(u.organisation)} onClick={() => setAnlegen(u)} disabled={uebersicht?.kennzahlen.length === 0}>
-                      {f.anlegen}
-                    </Button>
-                  ) : null}
-                  {a?.status === "offen" ? (
-                    <>
-                      <Button variante="sekundaer" aria-label={f.neuerLinkFuer(u.organisation)} disabled={neuerLink.isPending} onClick={() => neuerLink.mutate(a.id, { onSuccess: (r) => setLink({ link: r.link, name: u.organisation }) })}>
-                        {f.neuerLink}
-                      </Button>
-                      <Button variante="sekundaer" aria-label={t.mail.abfrage.sendenFuer(u.organisation)} onClick={() => setPerMail({ zeile: u, abfrageId: a.id })}>
-                        {t.mail.abfrage.senden}
-                      </Button>
-                      <Button variante="ruhig" aria-label={f.widerrufenFuer(u.organisation)} disabled={widerrufen.isPending} onClick={() => widerrufen.mutate(a.id)}>
-                        {f.widerrufen}
-                      </Button>
-                    </>
-                  ) : null}
-                  {a && (a.status === "eingereicht" || a.status === "bestaetigt") ? (
-                    <Button variante="sekundaer" aria-label={f.pruefenFuer(u.organisation)} onClick={() => setPruefen(u)}>
-                      {f.pruefen}
-                    </Button>
-                  ) : null}
-                </span>
-              );
-            },
-          } satisfies TabelleSpalte<Zeile>,
-        ]
-      : []),
+    ...(schreiben ? [{
+      schluessel: "aktion",
+      kopf: f.spalten.aktion,
+      umbruch: "voll",
+      zelle: (u: Zeile) => {
+        if (!u.abfrage || u.abfrage.status === "widerrufen") {
+          return <Button groesse="s" variante="sekundaer" aria-label={f.anlegenFuer(u.organisation)}
+            onClick={() => setAnlegen(u)} disabled={uebersicht?.kennzahlen.length === 0}>{f.anlegen}</Button>;
+        }
+        if (u.abfrage.status === "eingereicht" || u.abfrage.status === "bestaetigt") {
+          return <Button groesse="s" variante="sekundaer" aria-label={f.pruefenFuer(u.organisation)} onClick={() => setPruefen(u)}>{f.pruefen}</Button>;
+        }
+        return null;
+      },
+    } satisfies TabelleSpalte<Zeile>] : []),
   ];
 
   const erinnerungSpalten: TabelleSpalte<AbfrageZeile>[] = [
@@ -191,7 +187,7 @@ export function KennzahlenabfragenSeite() {
             <Hinweis>{f.keineKennzahlen}</Hinweis>
           ) : (
             <>
-              <Tabelle beschriftung={f.uebersichtBeschriftung} spalten={spalten} zeilen={uebersicht.unternehmen} zeilenSchluessel={(u) => u.beteiligungId} />
+              <Tabelle beschriftung={f.uebersichtBeschriftung} dicht className="app-kennzahlen-uebersicht" {...(schreiben ? { aktionen: abfrageAktionen } : {})} spalten={spalten} zeilen={uebersicht.unternehmen} zeilenSchluessel={(u) => u.beteiligungId} />
               <p className="app-leer-text app-kz-hinweis">{f.summe(uebersicht.summe.angefordert, uebersicht.summe.eingereicht, uebersicht.summe.bestaetigt)}</p>
             </>
           )
@@ -240,12 +236,13 @@ const planEndpunkt = api.api.v1.investments[":id"].metrics["request-schedule"];
 const ladeAbfragePlan = (id: string) => auspacken(planEndpunkt.$get({ param: { id } }));
 type Plan = NonNullable<Awaited<ReturnType<typeof ladeAbfragePlan>>["schedule"]>;
 
-function AbfragePlanDialog({ zeile, schliessen }: { zeile: Zeile; schliessen: () => void }) {
-  const de = useSprache() === "de";
+type AbfrageUnternehmen = Pick<Zeile, "beteiligungId" | "organisationId" | "organisation">;
+
+export function AbfragePlanDialog({ zeile, schliessen }: { zeile: AbfrageUnternehmen; schliessen: () => void }) {
+  const titel = useT().kennzahlen.fonds.plan.titel;
   const param = { id: zeile.beteiligungId };
   const queryKey = ["metric-request-schedule", param.id];
   const plan = useQuery({ queryKey, queryFn: () => ladeAbfragePlan(param.id) });
-  const titel = de ? "Wiederkehrende Kennzahlen-Abfrage" : "Recurring metric request";
   return (
     <Seitenpanel titel={titel} onSchliessen={schliessen}>
       <p>{zeile.organisation}</p>
@@ -255,9 +252,9 @@ function AbfragePlanDialog({ zeile, schliessen }: { zeile: Zeile; schliessen: ()
   );
 }
 
-function AbfragePlanFormular({ zeile, plan, queryKey, schliessen }: { zeile: Zeile; plan: Plan | null; queryKey: string[]; schliessen: () => void }) {
+function AbfragePlanFormular({ zeile, plan, queryKey, schliessen }: { zeile: AbfrageUnternehmen; plan: Plan | null; queryKey: string[]; schliessen: () => void }) {
   const sprache = useSprache();
-  const de = sprache === "de";
+  const texte = useT().kennzahlen.fonds.plan;
   const client = useQueryClient();
   const [period, setPeriod] = useState<Plan["period"]>(plan?.period ?? "quarterly");
   const [recipientId, setRecipientId] = useState(plan?.recipientValid ? plan.recipientId ?? "" : "");
@@ -276,18 +273,19 @@ function AbfragePlanFormular({ zeile, plan, queryKey, schliessen }: { zeile: Zei
   return (
     <form className="app-formular" onSubmit={(e) => { e.preventDefault(); speichern.mutate(); }}>
       <FehlerHinweis fehler={speichern.error} />
-      {plan?.active && !plan.recipientValid ? <Hinweis>{de ? "Der Plan braucht eine neue Kontaktperson mit gültiger E-Mail-Adresse." : "Select a new contact with a valid email address for this schedule."}</Hinweis> : null}
-      <Kontrollfeld label={de ? "Wiederkehrende Abfrage aktiv" : "Recurring request active"} checked={active} onChange={(e) => setActive(e.target.checked)} />
-      <Auswahl label={de ? "Intervall" : "Interval"} value={period} onChange={(e) => setPeriod(e.target.value === "monthly" ? "monthly" : "quarterly")}>
-        <option value="monthly">{de ? "Monatlich" : "Monthly"}</option>
-        <option value="quarterly">{de ? "Quartalsweise" : "Quarterly"}</option>
+      {plan?.active && !plan.recipientValid ? <Hinweis>{texte.ungueltigerKontakt}</Hinweis> : null}
+      <Kontrollfeld label={texte.aktiv} checked={active} onChange={(e) => setActive(e.target.checked)} />
+      <Auswahl label={texte.intervall} value={period} onChange={(e) => setPeriod(e.target.value === "monthly" ? "monthly" : "quarterly")}>
+        <option value="monthly">{texte.monat}</option>
+        <option value="quarterly">{texte.quartal}</option>
       </Auswahl>
-      <Feld label={de ? "Fällig in Tagen nach Periodenende" : "Due days after period end"} type="number" min={1} max={28} required value={dueDays} onChange={(e) => setDueDays(e.target.value)} />
-      <Auswahl label={de ? "Sprache" : "Language"} value={language} onChange={(e) => setLanguage(e.target.value === "en" ? "en" : "de")}>
+      <Feld label={texte.faellig} type="number" min={1} max={28} required value={dueDays} onChange={(e) => setDueDays(e.target.value)} />
+      <Auswahl label={texte.sprache} value={language} onChange={(e) => setLanguage(e.target.value === "en" ? "en" : "de")}>
         <option value="de">Deutsch</option><option value="en">English</option>
       </Auswahl>
       {active ? <EmpfaengerAuswahl organisationId={zeile.organisationId} wert={recipientId} onChange={setRecipientId} pflicht /> : null}
-      <Button type="submit" disabled={(active && !recipientId) || speichern.isPending}>{de ? "Speichern" : "Save"}</Button>
+      {active && recipientId ? <AbfrageZugang id={zeile.beteiligungId} personId={recipientId} /> : null}
+      <Button type="submit" disabled={(active && !recipientId) || speichern.isPending}>{texte.speichern}</Button>
     </form>
   );
 }
@@ -344,6 +342,7 @@ function AbfrageDialog({ zeile, zeitraumKurz, art, voreinstellung, onFertig, onS
         </Formulargruppe>
         <p className="app-leer-text">{d.kennzahlenHilfe}</p>
         <EmpfaengerAuswahl organisationId={zeile.organisationId} wert={empfaenger} onChange={setEmpfaenger} />
+        {empfaenger ? <AbfrageZugang id={zeile.beteiligungId} personId={empfaenger} /> : null}
         {anlegen.error ? <FehlerHinweis fehler={anlegen.error} /> : null}
         <Button type="submit" disabled={anlegen.isPending || alleGewaehlt.length === 0}>
           {d.anlegen}
@@ -394,7 +393,7 @@ export function PruefDialog({ name, abfrageId, schreiben, onSchliessen }: { name
   const verwerfen = useWertVerwerfen();
   const eingereicht = (data?.kennzahlen ?? []).filter((x) => x.wert?.status === "eingereicht" && x.wert.verworfenAm === null);
   const spalten: TabelleSpalte<NonNullable<typeof data>["kennzahlen"][number]>[] = [
-    { schluessel: "kennzahl", kopf: p.kennzahl, zelle: (x) => kennzahlName(x, sprache) },
+    { schluessel: "kennzahl", kopf: p.kennzahl, umbruch: "voll", zeilenkopf: true, zelle: (x) => x.monat ? `${kennzahlName(x, sprache)} · ${formatDatum(x.periodeEnde, sprache)}` : kennzahlName(x, sprache) },
     { schluessel: "wert", kopf: p.wert, zahl: true, zelle: (x) => (x.wert && x.wert.verworfenAm === null ? formatKennzahlWert(x.typ, x.wert.wert, x.einheit, sprache, t) : p.keineWerte) },
     ...(data?.abfrage.art === "esg"
       ? [
@@ -404,40 +403,30 @@ export function PruefDialog({ name, abfrageId, schreiben, onSchliessen }: { name
       : []),
     { schluessel: "anmerkung", kopf: p.anmerkung, umbruch: "vorschau", zelle: (x) => x.wert?.kommentar ?? t.gemeinsam.keinWert },
     { schluessel: "stand", kopf: p.stand, zelle: (x) => (x.wert && x.wert.verworfenAm === null ? aufzaehlung(k.status, x.wert.status) : t.gemeinsam.keinWert) },
-    ...(schreiben
-      ? [
-          {
-            schluessel: "aktion",
-            kopf: k.offen.spalten.aktion,
-            zelle: (x: NonNullable<typeof data>["kennzahlen"][number]) =>
-              x.wert && x.wert.status === "eingereicht" && x.wert.verworfenAm === null ? (
-                <span className="app-zusammenhang">
-                  <Button variante="sekundaer" aria-label={k.bestaetigenFuer(kennzahlName(x, sprache), "")} onClick={() => einzeln.mutate(x.wert!.id)}>
-                    {k.bestaetigen}
-                  </Button>
-                  <Button variante="ruhig" aria-label={k.verwerfenFuer(kennzahlName(x, sprache), "")} onClick={() => verwerfen.mutate(x.wert!.id)}>
-                    {k.verwerfen}
-                  </Button>
-                </span>
-              ) : null,
-          } satisfies TabelleSpalte<NonNullable<typeof data>["kennzahlen"][number]>,
-        ]
-      : []),
+
   ];
   return (
-    <Seitenpanel titel={p.titel(name)} breit onSchliessen={onSchliessen}>
+    <Seitenpanel titel={p.titel(name)} breit onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      {schreiben && eingereicht.length > 0 ? <Button disabled={alle.isPending} onClick={() => alle.mutate(abfrageId)}>
+        {p.alleBestaetigen}
+      </Button> : null}
+    </>}>
       <h2 className="cw-t-untertitel">{p.titel(name)}</h2>
       {data ? (
         <>
           <p className="app-leer-text">
             {periodeKurz(data.abfrage.periodeBeginn, data.abfrage.periodeEnde)} · {aufzaehlung(t.kennzahlen.fonds.abfrageStatus, data.abfrage.status)}
           </p>
-          <Tabelle beschriftung={p.titel(name)} spalten={spalten} zeilen={data.kennzahlen} zeilenSchluessel={(x) => x.schluessel} />
-          {schreiben && eingereicht.length > 0 ? (
-            <Button disabled={alle.isPending} onClick={() => alle.mutate(abfrageId)}>
-              {p.alleBestaetigen}
-            </Button>
-          ) : null}
+          <Tabelle dicht beschriftung={p.titel(name)} spalten={spalten} zeilen={data.kennzahlen} zeilenSchluessel={(x) => x.schluessel}
+            {...(schreiben ? { aktionen: (x: typeof data.kennzahlen[number]) => {
+              const w = x.wert;
+              if (w?.status !== "eingereicht" || w.verworfenAm !== null) return [];
+              return [
+                { id: "bestaetigen", label: k.bestaetigen, deaktiviert: einzeln.isPending, onClick: () => einzeln.mutate(w.id) },
+                { id: "verwerfen", label: k.verwerfen, gefahr: true, deaktiviert: verwerfen.isPending, onClick: () => verwerfen.mutate(w.id) },
+              ];
+            } } : {})} />
         </>
       ) : null}
       {alle.error ? <FehlerHinweis fehler={alle.error} /> : null}

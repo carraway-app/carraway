@@ -1,7 +1,10 @@
+import { begruendungAnzeigen } from "../lib/bewertungstexte";
 import { useQuery } from "@tanstack/react-query";
 import { portfolioMetrikVonApi } from "@carraway/api/portfolio-vertrag";
-import { Fakten, Markdown, Seitenpanel, formatDatum } from "@carraway/ui";
-import type { BewertungZeile } from "../api/abfragen";
+import { Button, Dialog, Fakten, Hinweis, Markdown, formatDatum } from "@carraway/ui";
+import { fondsListe, type BewertungZeile } from "../api/abfragen";
+import { useBewertungAktion } from "../api/mutationen";
+import { useRechte } from "../lib/rechte";
 import { kennzahlKatalog } from "../api/kennzahlen";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { formatKennzahlWert, kennzahlName, periodeKurz } from "../lib/kennzahlen";
@@ -18,12 +21,23 @@ const KRITERIUM = "criterion:";
  * Gespeicherter Bewertungsbogen zum Lesen vor der Freigabe. Fragen und Abschlagsstufen kommen aus der Richtlinienversion des Bogens,
  * die Namen der Kennzahlen aus dem Katalog. Die internen Schlüssel erscheinen nur, wenn es dazu keinen Eintrag gibt.
  */
-export function BewertungsbogenPanel({ zeile, bogen, waehrung, onSchliessen }: { zeile: BewertungZeile; bogen: Bogen; waehrung?: string; onSchliessen: () => void }) {
+export function BewertungsbogenPanel({ zeile, bogen, waehrung, fondsId, organisation, neueresEreignis, onAendern, onSchliessen }: { zeile: BewertungZeile; bogen: Bogen; waehrung?: string; fondsId?: string; organisation: string; neueresEreignis?: boolean; onAendern?: () => void; onSchliessen: () => void }) {
   const t = useT();
   const sprache = useSprache();
   const b = t.bewertungen;
   const f = b.bogen;
+  const { ich, darf } = useRechte();
+  const aktion = useBewertungAktion();
+  const kannFreigeben = Boolean(fondsId && darf("freigeber", fondsId, "portfolio"));
+  const eigenerBogen = Boolean(fondsId && ich?.id === zeile.erstelltVon && darf("bearbeiter", fondsId, "portfolio"));
+  const selbst = ich !== undefined && (zeile.erstelltVon === ich.id || zeile.entwurfUrheber?.includes(ich.id));
+  const sperrgrund = selbst ? t.rechte.vierAugenBewertung
+    : !kannFreigeben ? t.rechte.braucht(aufzaehlung(t.rolle, "freigeber"))
+    : neueresEreignis ? b.ereignisAbgeloest
+    : zeile.freigaben?.some((x) => x.von === ich?.id) && zeile.bewertungsfreigaben === 2 ? b.weiterePerson : null;
   const regeln = useQuery(richtlinien);
+  const { data: fonds } = useQuery(fondsListe());
+  const fondsName = fonds?.find((x) => x.id === fondsId)?.name;
   // Ohne Leserecht für Kennzahlen liefert die API den Bogen ohne Kennzahlen; dann bleibt auch der Katalog ungefragt.
   const katalog = useQuery({ ...kennzahlKatalog(true), enabled: bogen.metrics.length > 0 });
   const regel = regeln.data?.find((r) => r.version === bogen.policyVersion);
@@ -39,9 +53,9 @@ export function BewertungsbogenPanel({ zeile, bogen, waehrung, onSchliessen }: {
     const d = definition(key);
     return d ? kennzahlName(d, sprache) : key;
   };
-  const kennzahlWert = (m: Bogen["metrics"][number]) => {
+  const kennzahlWert = (m: Omit<Bogen["metrics"][number], "key">, key: string) => {
     if (m.value === null) return f.fehlt;
-    const d = definition(m.key);
+    const d = definition(key);
     const wert = d ? formatKennzahlWert(d.typ, m.value, d.einheit, sprache, t) : m.value;
     return m.periodStart && m.periodEnd ? `${wert} · ${periodeKurz(m.periodStart, m.periodEnd)}` : wert;
   };
@@ -55,11 +69,21 @@ export function BewertungsbogenPanel({ zeile, bogen, waehrung, onSchliessen }: {
   const freitext = (text: string) => <span className="app-mehrzeilig">{text}</span>;
   const betrag = (wert: string) => formatBetragCent(wert, sprache, waehrung);
   const kennzahlenAusgeblendet = bogen.metrics.length === 0 && regel?.criteria.some((k) => k.metrics.length > 0);
-  const titel = f.titel(bogen.policyVersion);
+  const titel = `${f.titel(bogen.policyVersion)} · ${organisation}`;
 
   return (
-    <Seitenpanel titel={titel} breit onSchliessen={onSchliessen}>
-      <h2 className="cw-t-untertitel">{titel}</h2>
+    <Dialog titel={titel} breit scrollbarerInhalt onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      {fondsId && zeile.status === "entwurf" ? <>
+        {!zeile.ereignisbewertung && (kannFreigeben || eigenerBogen) ? <Button variante="ruhig" disabled={aktion.isPending}
+          onClick={() => aktion.mutate({ id: zeile.id, aktion: "verwerfen" }, { onSuccess: onSchliessen })}>{b.verwerfen}</Button> : null}
+        {eigenerBogen && onAendern ? <Button variante="sekundaer" onClick={onAendern}>{t.runde.aendern}</Button> : null}
+        <Button disabled={aktion.isPending || sperrgrund !== null}
+          onClick={() => aktion.mutate({ id: zeile.id, aktion: "freigeben" }, { onSuccess: onSchliessen })}>{b.freigeben}</Button>
+      </> : null}
+    </>}>
+      <FehlerHinweis fehler={aktion.error} />
+      {fondsId && zeile.status === "entwurf" && sperrgrund ? <Hinweis>{sperrgrund}</Hinweis> : null}
       {/* Fokussierbar, damit sich der Inhalt mit den Pfeiltasten und Bild auf/ab lesen lässt. */}
       <div className="app-bogen" role="region" aria-label={f.inhalt} tabIndex={0}>
         <FehlerHinweis fehler={regeln.error ?? katalog.error} />
@@ -69,6 +93,7 @@ export function BewertungsbogenPanel({ zeile, bogen, waehrung, onSchliessen }: {
           <>
             <Fakten
               eintraege={[
+                ...(fondsName ? [{ id: "fonds", label: t.nav.fonds, wert: fondsName }] : []),
                 ...(regel ? [{ id: "richtlinie", label: f.richtlinie, wert: `${regel.name} v${regel.version}` }] : []),
                 { id: "stichtag", label: b.spalten.stichtag, wert: formatDatum(zeile.stichtag, sprache) },
                 { id: "status", label: b.spalten.status, wert: aufzaehlung(b.status, zeile.status) },
@@ -80,7 +105,7 @@ export function BewertungsbogenPanel({ zeile, bogen, waehrung, onSchliessen }: {
             />
             <section className="app-unterabschnitt">
               <h3 className="cw-t-untertitel">{b.spalten.begruendung}</h3>
-              <Markdown text={zeile.begruendung ?? t.gemeinsam.keinWert} />
+              <Markdown text={begruendungAnzeigen(zeile.begruendung, bogen.policyVersion, t, sprache)} />
             </section>
             <section className="app-unterabschnitt">
               <h3 className="cw-t-untertitel">{f.fehlendeAngaben}</h3>
@@ -115,12 +140,15 @@ export function BewertungsbogenPanel({ zeile, bogen, waehrung, onSchliessen }: {
             {bogen.metrics.length ? (
               <section className="app-unterabschnitt">
                 <h3 className="cw-t-untertitel">{f.kennzahlen}</h3>
-                <Fakten eintraege={bogen.metrics.map((m) => ({ id: m.key, label: kennzahl(m.key), wert: kennzahlWert(m) }))} />
+                <Fakten eintraege={bogen.metrics.map((m) => ({ id: m.key, label: kennzahl(m.key), wert: <>
+                  <span>{b.richtlinie.standAktuell}: {kennzahlWert(m, m.key)}</span>
+                  {m.previous ? <span className="app-kz-einheit">{b.richtlinie.vorquartal}: {kennzahlWert(m.previous, m.key)}</span> : null}
+                </> }))} />
               </section>
             ) : null}
           </>
         )}
       </div>
-    </Seitenpanel>
+    </Dialog>
   );
 }

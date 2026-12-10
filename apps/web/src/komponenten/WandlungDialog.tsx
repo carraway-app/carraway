@@ -238,7 +238,7 @@ export function WandlungDialog({ beteiligungId, organisationId, instrumentId, vo
             </p>
           ) : gebucht.zielInstrumentId ? (
             <p>
-              <Link to="/investments/$id" params={{ id: beteiligungId }} search={{ tab: "finanzierung", unter: "instrumente" }} hash={`instrument-${gebucht.zielInstrumentId}`}>
+              <Link to="/investments/$id" params={{ id: beteiligungId }} search={{ tab: "zahlungen", unter: "instrumente" }} hash={`instrument-${gebucht.zielInstrumentId}`}>
                 {f.zumInstrument}
               </Link>
             </p>

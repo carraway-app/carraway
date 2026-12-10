@@ -75,7 +75,7 @@ describe("Instrument: Anzeige", () => {
     const inst = await abschnitt();
     await nutzer.click(await inst.findByRole("button", { name: /^Carrying amount /, description: "Show origin of Carrying amount" }));
     expect(within(screen.getByRole("dialog")).getByText("Capitalised interest")).toBeTruthy();
-    await nutzer.click(within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).getByRole("link", { name: /^Financing/ }));
+    await nutzer.click(within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).getByRole("link", { name: /^Payments/ }));
     await nutzer.click(await screen.findByRole("tab", { name: "Instruments" }));
     expect(await screen.findByRole("button", { name: "Terms: Wandeldarlehen 2021" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add tranche: Wandeldarlehen 2021" })).toBeTruthy();

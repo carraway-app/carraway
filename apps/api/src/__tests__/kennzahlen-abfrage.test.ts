@@ -275,6 +275,65 @@ describe("Entwurf, Einreichen, danach nur lesbar, Protokoll", () => {
   });
 });
 
+describe("Quartalsabfrage für den Runway", () => {
+  it("verlangt drei Monatswerte und den Kontostand, wertet sie erst nach der Bestätigung aus", async () => {
+    await db.insert(s.fondsKennzahl).values({ fondsId: ID.fonds, schluessel: "mittelabfluss_monat" });
+    const a = await neueAbfrage(ID.eigen, ["mittelabfluss_monat"]);
+    const pfad = extern(a.token);
+    expect(await json(await oeffentlich(pfad))).toMatchObject({
+      kennzahlen: [
+        { schluessel: "liquiditaet", pflicht: true, erlaeuterungDe: expect.stringContaining("Reichweite") },
+        { schluessel: "mittelabfluss_monat:1", periodeEnde: "2026-07-31", pflicht: true },
+        { schluessel: "mittelabfluss_monat:2", periodeEnde: "2026-08-31", pflicht: true },
+        { schluessel: "mittelabfluss_monat:3", periodeEnde: "2026-09-30", pflicht: true },
+      ],
+    });
+    const werte = [
+      { schluessel: "liquiditaet", wert: "600" },
+      { schluessel: "mittelabfluss_monat:1", wert: "50" },
+      { schluessel: "mittelabfluss_monat:2", wert: "100" },
+      { schluessel: "mittelabfluss_monat:3", wert: "150" },
+    ];
+    expect((await oeffentlich(pfad, "PUT", { werte: werte.slice(0, 3) })).status).toBe(200);
+    expect((await oeffentlich(`${pfad}/einreichen`, "POST", {})).status).toBe(400);
+    expect((await oeffentlich(pfad, "PUT", { werte })).status).toBe(200);
+    expect((await oeffentlich(`${pfad}/einreichen`, "POST", {})).status).toBe(200);
+    const reihe = () => get(`/beteiligungen/${ID.eigen}/kennzahlen?von=2026-01-01&bis=2026-12-31`, betrachter).then(json);
+    expect((await reihe()).runway).toBeNull();
+    const uebersicht = async () => (await json(await get(`/fonds/${ID.fonds}/kennzahlen/uebersicht?periode=2026-Q3`, betrachter)))
+      .unternehmen.find((u: { beteiligungId: string }) => u.beteiligungId === ID.eigen);
+    expect((await uebersicht()).fehlend).toContain("mittelabfluss_monat");
+    const monate = (await db.select().from(s.kennzahlWert)).filter((w) => w.periodeBeginn !== Q3.periodeBeginn || w.periodeEnde !== Q3.periodeEnde);
+    for (const w of monate.slice(0, 2)) {
+      expect((await post(`/kennzahlen/werte/${w.id}/bestaetigen`, undefined, bearbeiter)).status).toBe(200);
+    }
+    expect((await uebersicht()).fehlend).toContain("mittelabfluss_monat");
+    expect((await post(`/kennzahlen/abfragen/${a.abfrage.id}/bestaetigen`, undefined, bearbeiter)).status).toBe(200);
+    expect((await reihe()).runway).toMatchObject({ monate: "6.00" });
+    expect((await reihe()).runwayVorquartal).toBeNull();
+    expect((await uebersicht()).fehlend).not.toContain("mittelabfluss_monat");
+    // Vorquartal: Kontostand zum 30.06. und die drei Monatsabflüsse davor ergeben die Reichweite drei Monate früher.
+    const erfassen = (periodeBeginn: string, periodeEnde: string, schluessel: string, wert: string) =>
+      post(`/beteiligungen/${ID.eigen}/kennzahlen/werte`, { periodeBeginn, periodeEnde, schluessel, szenario: "ist", wert, confirm: true }, bearbeiter);
+    expect((await erfassen("2026-04-01", "2026-06-30", "liquiditaet", "900")).status).toBe(201);
+    for (const [beginn, ende] of [["2026-04-01", "2026-04-30"], ["2026-05-01", "2026-05-31"], ["2026-06-01", "2026-06-30"]] as const) {
+      expect((await erfassen(beginn, ende, "mittelabfluss_monat", "100")).status).toBe(201);
+    }
+    const mitVorquartal = await reihe();
+    expect(mitVorquartal.runway).toMatchObject({ monate: "6.00" });
+    expect(mitVorquartal.runwayVorquartal).toMatchObject({ monate: "9.00" });
+  });
+
+  it("bestätigt selbst erfasste Werte direkt mit den vorhandenen Bearbeiterrechten", async () => {
+    const pfad = `/beteiligungen/${ID.eigen}/kennzahlen/werte`;
+    const werte = { ...Q3, schluessel: "umsatz", szenario: "ist", wert: "100", confirm: true };
+    expect((await post(pfad, werte, betrachter)).status).toBe(403);
+    const antwort = await post(pfad, werte, bearbeiter);
+    expect(antwort.status).toBe(201);
+    expect(await json(antwort)).toMatchObject({ status: "bestaetigt", wert: "100" });
+  });
+});
+
 describe("Prüfung durch das Haus", () => {
   async function eingereicht() {
     const a = await neueAbfrage();

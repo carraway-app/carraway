@@ -21,7 +21,7 @@ const zuordnung = {
   einladung: "mandant", administrator_einladung: "betreiber",
   testmail: "mandant", betreiber_testmail: "betreiber", betreiber_mitteilung: "betreiber",
   kennzahl_abfrage: "mandant", esg_abfrage: "mandant", bericht_anforderung: "mandant",
-  lp_mitteilung: "mandant", bericht_freigegeben: "mandant", register_ereignis: "mandant",
+  lp_mitteilung: "mandant", bericht_freigegeben: "mandant", bewertung_wartet: "mandant", register_ereignis: "mandant",
   passwort_zuruecksetzen: "passwort", unternehmen_anmeldecode: "mandant",
 } as const satisfies Record<Vorlage, Kanal | "passwort">;
 

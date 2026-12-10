@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { klassen } from "../hilfen";
 import { XIcon } from "../icons/X";
 import { useUiTexte } from "../sprache";
@@ -23,13 +23,20 @@ export interface DetailbereichProps {
 export function Detailbereich({ titel, meta, aktionen, onSchliessen, children, className, titelSprache }: DetailbereichProps) {
   const t = useUiTexte();
   const kopf = useRef<HTMLHeadingElement>(null);
+  const titelId = useId();
   useEffect(() => {
-    kopf.current?.focus({ preventScroll: true });
+    const titel = kopf.current;
+    if (!titel) return;
+    titel.focus({ preventScroll: true });
+    const bereich = titel.closest<HTMLElement>(".cw-detailbereich");
+    if (bereich && getComputedStyle(bereich).position !== "sticky") {
+      bereich.scrollIntoView?.({ block: "start", inline: "nearest", behavior: "instant" });
+    }
   }, []);
   return (
     <aside
       className={klassen("cw-detailbereich", className)}
-      aria-labelledby="cw-detailbereich-titel"
+      aria-labelledby={titelId}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !e.defaultPrevented) {
           e.preventDefault();
@@ -39,7 +46,7 @@ export function Detailbereich({ titel, meta, aktionen, onSchliessen, children, c
     >
       <div className="cw-detailbereich__kopf">
         <div className="cw-detailbereich__titelblock">
-          <h2 id="cw-detailbereich-titel" ref={kopf} tabIndex={-1} className="cw-detailbereich__titel" lang={titelSprache}>
+          <h2 id={titelId} ref={kopf} tabIndex={-1} className="cw-detailbereich__titel" lang={titelSprache}>
             {titel}
           </h2>
           {meta ? <div className="cw-detailbereich__meta">{meta}</div> : null}

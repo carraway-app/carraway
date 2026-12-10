@@ -78,7 +78,7 @@ This repository contains the AGPL-3.0 core for self-hosting, including the workf
 - [Portfolio model, instruments, and calculations](docs/portfolio-model.md)
 - [Fund permissions and roles](docs/permissions-model.md)
 - [Webhooks and live updates](docs/webhooks-and-live.md)
-- OpenAPI reference on your instance at `/api/v1/docs` and the schema at `/api/v1/openapi.json`.
+- OpenAPI reference on your instance at `/api/v1/docs` and the schema at `/api/v1/openapi.json`. Both require signing in (session or API key) unless the operator sets `PUBLIC_API_DOCS=1`.
 
 ## Contributing
 

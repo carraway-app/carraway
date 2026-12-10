@@ -66,6 +66,12 @@ const anfrage = (methode: string, pfad: string, als: Testperson | null, body?: u
   t.request(pfad, { method: methode, als, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 
 describe("Berechtigungstabelle", () => {
+  it("der Bewertungsarbeitsraum ist nur im sichtbaren Fonds lesbar", async () => {
+    const pfad = `/funds/${F1}/valuation-workspace?asOfDate=2026-09-30`;
+    expect((await anfrage("GET", pfad, betrachter)).status).toBe(200);
+    expect((await anfrage("GET", pfad, nurFonds2)).status).toBe(403);
+  });
+
   it("jede Route der App ist klassifiziert und jede Regel gehört zu einer Route", () => {
     const alle = t.app.routes.filter((r) => r.method !== "ALL");
     // Außerhalb von /api/v1 gilt die Berechtigungstabelle nicht: `/metriken` hat ein eigenes Token (betrieb.test.ts), sonst gibt es nichts.
@@ -114,8 +120,6 @@ describe("Berechtigungstabelle", () => {
       "POST /setup",
       // Passwort zurücksetzen per Mail: gleiche Antwort für jede Adresse, begrenzt je IP und Adresse, siehe `passwort-zuruecksetzen.test.ts`.
       "POST /password/forgot",
-      "GET /openapi.json",
-      "GET /docs",
       // Link ohne Konto der Kennzahlen-Abfrage (Etappe 11): der Zugang ist das Token, siehe `kennzahlen-abfrage.test.ts`.
       "GET /external/requests/:token",
       "PUT /external/requests/:token",

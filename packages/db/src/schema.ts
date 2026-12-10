@@ -9,6 +9,7 @@ import {
   foreignKey,
   index,
   integer,
+  smallint,
   real,
   jsonb,
   numeric,
@@ -167,6 +168,22 @@ export const fonds = pgTable("fonds", {
   lpVerteilungNachZusage: boolean("lp_verteilung_nach_zusage").notNull().default(false),
   bewertungspruefung: jsonb("bewertungspruefung").$type<{ aktiv?: boolean; begruendungMonate: number; grossMonate: number; grossProzent: number }>(),
   bewertungsfreigaben: integer("bewertungsfreigaben").$type<1 | 2>().notNull().default(1),
+  /** Freigaben je Kapitalbuchung (Abruf, Ausschüttung, Zahlung, Kosten und deren Storno), jeweils von anderen Personen als dem Erfasser. */
+  kapitalfreigaben: integer("kapitalfreigaben").$type<1 | 2>().notNull().default(2),
+  /**
+   * Wiederabruf von Ausschüttungen (Issue #614) nach dem Gesellschaftsvertrag erlaubt. Ohne diese Einstellung bleiben wieder abrufbare
+   * Beträge gesperrt, etwa für Fondsarten, deren Bedingungen einen Wiederabruf ausschließen.
+   */
+  wiederabrufErlaubt: boolean("wiederabruf_erlaubt").notNull().default(false),
+  /**
+   * Briefkopf und Bankverbindung für Mitteilungen an Investoren (Issue #612). Ohne Bankverbindung gibt es keine Mitteilung zu einem Abruf;
+   * Änderungen nur durch Personen (nicht über API-Schlüssel), die IBAN prüft die API mit Prüfziffer.
+   */
+  anschrift: text("anschrift"),
+  bankKontoinhaber: text("bank_kontoinhaber"),
+  bankName: text("bank_name"),
+  bankIban: text("bank_iban"),
+  bankBic: text("bank_bic"),
   waehrung: text("waehrung").notNull().default("EUR"),
   /** Werte eigener Felder (Etappe 21): Schlüssel ist die ID der Felddefinition, der Wert wird von der API gegen die Definition geprüft. */
   felder: jsonb("felder").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
@@ -189,6 +206,16 @@ export const fondsBewegung = pgTable(
     valuta: date("valuta").notNull(),
     betrag: betrag("betrag").notNull(),
     bemerkung: text("bemerkung"),
+    /**
+     * Optionale Aufschlüsselung des Betrags nach Verwendung (Issue #612), Summe gleich `betrag`. Nur für Mitteilungen: Kapitalkonten rechnen
+     * weiter mit dem Betrag; Gebühren und Kosten mindern die Konten über `fonds_kosten`.
+     */
+    positionen: jsonb("positionen").$type<{ art: string; betrag: string }[]>(),
+    /**
+     * Wieder abrufbarer Teil einer Ausschüttung (Issue #614). Erhöht die offene Zusage der Investoren im Verhältnis ihres Anteils an der
+     * Ausschüttung und den Rahmen für Abrufe des Fonds. Am Storno mit negiertem Betrag.
+     */
+    wiederabrufbar: betrag("wiederabrufbar"),
     /** Nur bei einem Storno (Gegenbuchung mit negiertem Betrag): die stornierte Bewegung. Zeilen sind unveränderlich (Trigger), wie bei `vorgang`. */
     storniertBewegungId: uuid("storniert_bewegung_id").references((): AnyPgColumn => fondsBewegung.id),
     erfasstAm: timestamp("erfasst_am", { withTimezone: true }).notNull().defaultNow(),
@@ -275,6 +302,61 @@ export const fondsKostenAnteil = pgTable("fonds_kosten_anteil", {
   primaryKey({ columns: [t.kostenId, t.organisationId] }),
   index("fonds_kosten_anteil_organisation_idx").on(t.organisationId),
 ]);
+
+/**
+ * Entwürfe von Kapitalbuchungen (Issue #611): Abruf, Ausschüttung, Zahlungseingang, Kosten und deren Storno. Erst die letzte Freigabe
+ * durch andere Personen als die Urheber bucht die Zeile in `fonds_bewegung`, `lp_zahlung` oder `fonds_kosten`; vorher zählt nichts davon
+ * im Kapitalkonto, in Kennzahlen oder im Export. `eingabe` hält die geprüfte Eingabe, die die Freigabe erneut prüft und bucht.
+ */
+export const kapitalbuchungArt = pgEnum("kapitalbuchung_art", [
+  "fondsbewegung",
+  "fondsbewegung_storno",
+  "lp_zahlung",
+  "lp_zahlung_storno",
+  "fonds_kosten",
+  "fonds_kosten_storno",
+]);
+export const kapitalbuchungStatus = pgEnum("kapitalbuchung_status", ["entwurf", "freigegeben", "verworfen"]);
+
+export const kapitalbuchungEntwurf = pgTable(
+  "kapitalbuchung_entwurf",
+  {
+    id: id(),
+    fondsId: uuid("fonds_id").notNull().references(() => fonds.id),
+    art: kapitalbuchungArt("art").notNull(),
+    status: kapitalbuchungStatus("status").notNull().default("entwurf"),
+    /** Bezug: stornierte Bewegung, Zahlung oder Kostenbuchung; bei einem Zahlungseingang der Abruf. */
+    bezugId: uuid("bezug_id"),
+    eingabe: jsonb("eingabe").$type<Record<string, unknown>>().notNull(),
+    /** Valuta und Betrag der Buchung, wie sie die Prüfung beim Anlegen ergab (Liste und Hinweise). */
+    valuta: date("valuta").notNull(),
+    betrag: betrag("betrag"),
+    /**
+     * Was die Freigebenden sehen: Valuta, Betrag und Aufteilung je Investor aus der Probe beim Anlegen oder Ändern. Die letzte Freigabe
+     * bucht nur, wenn die Buchung genau diese Werte ergibt (sonst 409 `capital_draft_outdated`).
+     */
+    pruefwerte: jsonb("pruefwerte").$type<{ valuta: string; betrag: string | null; aufteilung: { organisationId: string; betrag: string }[] }>().notNull(),
+    erstelltVon: text("erstellt_von").notNull(),
+    entwurfUrheber: jsonb("entwurf_urheber").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    freigaben: jsonb("freigaben").$type<{ von: string; am: string }[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Die gebuchte Zeile nach der letzten Freigabe. */
+    ergebnisId: uuid("ergebnis_id"),
+    freigegebenVon: text("freigegeben_von"),
+    freigegebenAm: timestamp("freigegeben_am", { withTimezone: true }),
+    verworfenVon: text("verworfen_von"),
+    verworfenAm: timestamp("verworfen_am", { withTimezone: true }),
+    verwurfGrund: text("verwurf_grund"),
+    erfasstAm: timestamp("erfasst_am", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("kapitalbuchung_entwurf_fonds_status_idx").on(t.fondsId, t.status),
+    index("kapitalbuchung_entwurf_ergebnis_idx").on(t.ergebnisId),
+    uniqueIndex("kapitalbuchung_entwurf_storno_uq").on(t.art, t.bezugId)
+      .where(sql`${t.status} = 'entwurf' AND ${t.art} IN ('fondsbewegung_storno', 'lp_zahlung_storno', 'fonds_kosten_storno')`),
+    check("kapitalbuchung_entwurf_freigabe", sql`(${t.status} = 'freigegeben') = (${t.ergebnisId} IS NOT NULL AND ${t.freigegebenAm} IS NOT NULL)`),
+    check("kapitalbuchung_entwurf_verwurf", sql`(${t.status} = 'verworfen') = (${t.verworfenAm} IS NOT NULL)`),
+  ],
+);
 
 // Dealflow -------------------------------------------------------------------------------------------------------
 
@@ -675,6 +757,13 @@ export const bewertungsreferenz = pgTable("bewertungsreferenz", {
   erstelltAm: erstelltAm(),
 }, (t) => [index("bewertungsreferenz_beteiligung_idx").on(t.beteiligungId, t.stichtag)]);
 
+interface BogenKennzahlwert {
+  id: string | null;
+  value: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+}
+
 export interface Bewertungsbogen {
   policyVersion: number;
   referenceId: string;
@@ -682,7 +771,7 @@ export interface Bewertungsbogen {
   discountPercent: number;
   proposedValue: string;
   answers: { key: string; answer: string; level: number | null; evidence: string; notes: string }[];
-  metrics: { key: string; id: string | null; value: string | null; periodStart: string | null; periodEnd: string | null }[];
+  metrics: (BogenKennzahlwert & { key: string; previous?: BogenKennzahlwert })[];
   missing: string[];
 }
 
@@ -2413,8 +2502,12 @@ export const kennzahlAbfragePosition = pgTable(
   {
     abfrageId: uuid("abfrage_id").notNull().references(() => kennzahlAbfrage.id),
     definitionId: uuid("definition_id").notNull().references(() => kennzahlDefinition.id),
+    monatImQuartal: smallint("monat_im_quartal").notNull().default(0),
   },
-  (t) => [primaryKey({ columns: [t.abfrageId, t.definitionId] })],
+  (t) => [
+    primaryKey({ columns: [t.abfrageId, t.definitionId, t.monatImQuartal] }),
+    check("kennzahl_abfrage_position_monat", sql`${t.monatImQuartal} BETWEEN 0 AND 3`),
+  ],
 );
 
 export const budgetFassung = pgTable("budget_fassung", {
@@ -2474,7 +2567,7 @@ export const kennzahlWert = pgTable(
     index("kennzahl_wert_budget_idx").on(t.budgetFassungId).where(sql`${t.budgetFassungId} IS NOT NULL`),
     check("kennzahl_wert_budget", sql`${t.budgetFassungId} IS NULL OR (${t.szenario} = 'plan' AND ${t.quelle} = 'import' AND ${t.abfrageId} IS NULL)`),
     index("kennzahl_wert_abfrage_idx").on(t.abfrageId),
-    uniqueIndex("kennzahl_wert_abfrage_offen_uq").on(t.abfrageId, t.definitionId).where(sql`${t.abfrageId} IS NOT NULL AND ${t.status} IN ('entwurf', 'eingereicht') AND ${t.verworfenAm} IS NULL`),
+    uniqueIndex("kennzahl_wert_abfrage_offen_uq").on(t.abfrageId, t.definitionId, t.periodeBeginn).where(sql`${t.abfrageId} IS NOT NULL AND ${t.status} IN ('entwurf', 'eingereicht') AND ${t.verworfenAm} IS NULL`),
     check("kennzahl_wert_periode", sql`${t.periodeEnde} >= ${t.periodeBeginn}`),
     check("kennzahl_wert_bestaetigt", sql`(${t.status} = 'bestaetigt') = (${t.bestaetigtAm} IS NOT NULL)`),
   ],

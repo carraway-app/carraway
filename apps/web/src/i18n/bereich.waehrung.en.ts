@@ -5,6 +5,7 @@ export const waehrungBereichEn: typeof waehrungBereichDe = {
   waehrung: {
     sicht: "Currency view",
     dashboard: {
+      ausstehendeBewertungen: "Valuations awaiting approval",
       etikett: "Overview",
       titel: "Portfolio dashboard",
       beschreibung: (waehrung: string) => `All funds you may see, in the home currency ${waehrung}. Interests of one fund in another visible fund count only once.`,

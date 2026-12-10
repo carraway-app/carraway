@@ -15,6 +15,7 @@ const parameter: { [V in Vorlage]: VorlagenParameter[V] } = {
   esg_abfrage: { unternehmen: "Alpha Beispiel GmbH", jahr: "2025", faelligAm: "2026-10-15", link: LINK, hinweis: "Bitte bis Mitte des Monats" },
   bericht_anforderung: { unternehmen: "Alpha Beispiel GmbH", art: "kpi_bericht", periodeBeginn: "2026-07-01", periodeEnde: "2026-09-30", faelligAm: "2026-10-15", erinnerung: 1, hinweis: "Bitte als PDF" },
   lp_mitteilung: { fonds: "Beispielfonds Eins", art: "abruf", link: "https://fonds.example.org/portal" },
+  bewertung_wartet: { link: "https://example.test/valuation" },
   bericht_freigegeben: { bericht: "quartalsbericht", fonds: "Beispielfonds Eins", link: "https://fonds.example.org/reports/123" },
   register_ereignis: { unternehmen: "Alpha Beispiel GmbH", art: "insolvenz", link: "https://fonds.example.org/organizations/123" },
   unternehmen_anmeldecode: { code: "01234567", gueltigMinuten: 10 },

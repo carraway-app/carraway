@@ -1,7 +1,8 @@
+import { FormularDialog } from "./FormularDialog";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Formulargruppe, Kontrollfeld, Auswahl, Button, Feld, Segment } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, Auswahl, Feld, Segment } from "@carraway/ui";
 import { fondsListe, organisationSuche, type OrganisationArt } from "../api/abfragen";
 import { useRechte } from "../lib/rechte";
 import { heuteIso } from "../api/datum";
@@ -10,7 +11,6 @@ import { useDealAnlegen, type NeuerDeal } from "../api/mutationen";
 type NeuerDealPhase = NonNullable<NeuerDeal["phase"]>;
 import { feldText } from "../i18n/fehler";
 import { useT } from "../i18n";
-import { Seitenpanel } from "@carraway/ui";
 import type { Dealtyp } from "../lib/dealtyp";
 import { DealtypAuswahl } from "./DealtypAuswahl";
 import { DublettenBestaetigung, DublettenHinweis, kandidatenAus } from "./Dubletten";
@@ -89,120 +89,109 @@ export function NeuerDealDialog({ onSchliessen, phase, onAngelegt, initialerDeal
   const orgName = feld("orgName");
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
-      <h2 className="cw-t-untertitel">{f.titel}</h2>
-      <form
-        className="app-formular"
-        noValidate
-        onSubmit={(e) => {
+    <FormularDialog titel={f.titel} onSchliessen={onSchliessen} speichern={f.anlegen} laeuft={anlegen.isPending}
+      onSubmit={(e) => {
           e.preventDefault();
           senden(false);
         }}
-      >
-        {kandidaten ? (
-          <DublettenBestaetigung
-            kandidaten={kandidaten}
-            laeuft={anlegen.isPending}
-            onBestaetigen={() => senden(true)}
-            onVerwenden={(k) => {
-              anlegen.reset();
-              setModus("bestehend");
-              setGewaehlt({ id: k.id, name: k.name });
-              setOhneAuswahl(false);
-            }}
+    >
+      {kandidaten ? (
+        <DublettenBestaetigung
+          kandidaten={kandidaten}
+          laeuft={anlegen.isPending}
+          onBestaetigen={() => senden(true)}
+          onVerwenden={(k) => {
+            anlegen.reset();
+            setModus("bestehend");
+            setGewaehlt({ id: k.id, name: k.name });
+            setOhneAuswahl(false);
+          }}
+        />
+      ) : (
+        <FehlerHinweis fehler={anlegen.error} bekannt={FELDER} />
+      )}
+      <Feld label={f.dealTitel} {...feld("titel")} fehler={feldText(t, anlegen.error, "titel")} />
+
+      <Formulargruppe className="app-gruppe">
+        <legend className="cw-feld__label">{f.organisation}</legend>
+        <Segment<Modus>
+          aria-label={f.organisation}
+          value={modus}
+          onChange={(neu) => {
+            setModus(neu);
+            anlegen.reset();
+          }}
+          options={[
+            { wert: "bestehend", label: f.bestehend },
+            { wert: "neu", label: f.neu },
+          ]}
+        />
+        {modus === "bestehend" ? (
+          <Combobox
+            label={f.organisationSuchen}
+            text={suche}
+            onText={(text) => { setSuche(text); setGewaehlt(null); }}
+            fehler={ohneAuswahl && !gewaehlt ? f.organisationWaehlen : feldText(t, anlegen.error, "organisationId")}
+            hilfe={gewaehlt ? f.gewaehlt(gewaehlt.name) : undefined}
+            laedt={sucht}
+            leerText={t.auswahl.keine}
+            optionen={(sucht ? [] : treffer.data ?? []).map((o) => ({
+              id: o.id,
+              label: o.name,
+              info: [t.organisationArt[o.art], o.ort].filter(Boolean).join(" · "),
+              wahl: () => {
+                setGewaehlt({ id: o.id, name: o.name });
+                setSuche("");
+                setOhneAuswahl(false);
+              },
+            }))}
           />
         ) : (
-          <FehlerHinweis fehler={anlegen.error} bekannt={FELDER} />
-        )}
-        <Feld label={f.dealTitel} {...feld("titel")} fehler={feldText(t, anlegen.error, "titel")} />
-
-        <Formulargruppe className="app-gruppe">
-          <legend className="cw-feld__label">{f.organisation}</legend>
-          <Segment<Modus>
-            aria-label={f.organisation}
-            value={modus}
-            onChange={(neu) => {
-              setModus(neu);
-              anlegen.reset();
-            }}
-            options={[
-              { wert: "bestehend", label: f.bestehend },
-              { wert: "neu", label: f.neu },
-            ]}
-          />
-          {modus === "bestehend" ? (
-            <Combobox
-              dauerhaft
-              label={f.organisationSuchen}
-              text={suche}
-              onText={setSuche}
-              gewaehlt={gewaehlt?.id}
-              fehler={ohneAuswahl && !gewaehlt ? f.organisationWaehlen : feldText(t, anlegen.error, "organisationId")}
-              hilfe={gewaehlt ? f.gewaehlt(gewaehlt.name) : undefined}
-              laedt={sucht}
-              leerText={t.auswahl.keine}
-              optionen={(sucht ? [] : treffer.data ?? []).map((o) => ({
-                id: o.id,
-                label: o.name,
-                info: [t.organisationArt[o.art], o.ort].filter(Boolean).join(" · "),
-                wahl: () => {
-                  setGewaehlt({ id: o.id, name: o.name });
-                  setOhneAuswahl(false);
-                },
-              }))}
+          <>
+            <Feld
+              label={f.orgName}
+              {...orgName}
+              onChange={(e) => {
+                orgName.onChange(e);
+                if (kandidaten) anlegen.reset();
+              }}
+              fehler={orgFehler("name")}
             />
-          ) : (
-            <>
-              <Feld
-                label={f.orgName}
-                {...orgName}
-                onChange={(e) => {
-                  orgName.onChange(e);
-                  if (kandidaten) anlegen.reset();
-                }}
-                fehler={orgFehler("name")}
-              />
-              <Auswahl label={f.orgArt} {...feld("orgArt")} fehler={orgFehler("art")}>
-                {ORGANISATION_ARTEN.map((art) => (
-                  <option key={art} value={art}>
-                    {t.organisationArt[art]}
-                  </option>
-                ))}
-              </Auswahl>
-              <VorschlagFeld label={f.orgSektor} feld="sektor" value={werte.orgSektor} onChange={(wert) => setWerte((alt) => ({ ...alt, orgSektor: wert }))} fehler={orgFehler("sektor")} />
-              <VorschlagFeld label={f.orgOrt} feld="ort" value={werte.orgOrt} onChange={(wert) => setWerte((alt) => ({ ...alt, orgOrt: wert }))} fehler={orgFehler("ort")} />
-              {kandidaten ? null : <DublettenHinweis name={werte.orgName} onVerwenden={(k) => { setModus("bestehend"); setGewaehlt({ id: k.id, name: k.name }); }} />}
-            </>
-          )}
-        </Formulargruppe>
+            <Auswahl label={f.orgArt} {...feld("orgArt")} fehler={orgFehler("art")}>
+              {ORGANISATION_ARTEN.map((art) => (
+                <option key={art} value={art}>
+                  {t.organisationArt[art]}
+                </option>
+              ))}
+            </Auswahl>
+            <VorschlagFeld label={f.orgSektor} feld="sektor" value={werte.orgSektor} onChange={(wert) => setWerte((alt) => ({ ...alt, orgSektor: wert }))} fehler={orgFehler("sektor")} />
+            <VorschlagFeld label={f.orgOrt} feld="ort" value={werte.orgOrt} onChange={(wert) => setWerte((alt) => ({ ...alt, orgOrt: wert }))} fehler={orgFehler("ort")} />
+            {kandidaten ? null : <DublettenHinweis name={werte.orgName} onVerwenden={(k) => { setModus("bestehend"); setGewaehlt({ id: k.id, name: k.name }); }} />}
+          </>
+        )}
+      </Formulargruppe>
 
-        <Feld label={f.ticket} zahl inputMode="decimal" hilfe={f.ticketHilfe} {...feld("ticket")} fehler={feldText(t, anlegen.error, "ticket")} />
-        <Feld label={t.dealflow.eingangsdatum} type="date" {...feld("eingangsdatum")} fehler={feldText(t, anlegen.error, "eingangsdatum")} />
-        <Auswahl label={t.dealflow.herkunft} {...feld("herkunft")} fehler={feldText(t, anlegen.error, "herkunft")}>
-          <option value="">{t.gemeinsam.keinWert}</option>
-          <option value="anfrage">{t.dealflow.herkuenfte.anfrage}</option>
-          <option value="sourcing">{t.dealflow.herkuenfte.sourcing}</option>
-        </Auswahl>
-        <DealtypAuswahl wert={dealtyp} onWechsel={setDealtyp} fehler={feldText(t, anlegen.error, "dealtyp")} />
-        <Feld label={f.quelle} {...feld("quelle")} fehler={feldText(t, anlegen.error, "quelle")} />
-        <Auswahl label={f.fonds} {...feld("fondsId")} fehler={feldText(t, anlegen.error, "fondsId")}>
-          <option value="">{f.keinFonds}</option>
-          {fonds.data?.filter((f) => darf("bearbeiter", f.id, "dealflow")).map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-        </Auswahl>
-        <label className="app-dealflow__kontrollfeld">
-          <Kontrollfeld checked={selbstUebernehmen} onChange={(e) => setSelbstUebernehmen(e.target.checked)} />
-          {t.dealflow.mirZuweisen}
-        </label>
-        <div>
-          <Button type="submit" disabled={anlegen.isPending}>
-            {f.anlegen}
-          </Button>
-        </div>
-      </form>
-    </Seitenpanel>
+      <Feld label={f.ticket} zahl inputMode="decimal" hilfe={f.ticketHilfe} {...feld("ticket")} fehler={feldText(t, anlegen.error, "ticket")} />
+      <Feld label={t.dealflow.eingangsdatum} type="date" {...feld("eingangsdatum")} fehler={feldText(t, anlegen.error, "eingangsdatum")} />
+      <Auswahl label={t.dealflow.herkunft} {...feld("herkunft")} fehler={feldText(t, anlegen.error, "herkunft")}>
+        <option value="">{t.gemeinsam.keinWert}</option>
+        <option value="anfrage">{t.dealflow.herkuenfte.anfrage}</option>
+        <option value="sourcing">{t.dealflow.herkuenfte.sourcing}</option>
+      </Auswahl>
+      <DealtypAuswahl wert={dealtyp} onWechsel={setDealtyp} fehler={feldText(t, anlegen.error, "dealtyp")} />
+      <Feld label={f.quelle} {...feld("quelle")} fehler={feldText(t, anlegen.error, "quelle")} />
+      <Auswahl label={f.fonds} {...feld("fondsId")} fehler={feldText(t, anlegen.error, "fondsId")}>
+        <option value="">{f.keinFonds}</option>
+        {fonds.data?.filter((f) => darf("bearbeiter", f.id, "dealflow")).map((x) => (
+          <option key={x.id} value={x.id}>
+            {x.name}
+          </option>
+        ))}
+      </Auswahl>
+      <label className="app-dealflow__kontrollfeld">
+        <Kontrollfeld checked={selbstUebernehmen} onChange={(e) => setSelbstUebernehmen(e.target.checked)} />
+        {t.dealflow.mirZuweisen}
+      </label>
+    </FormularDialog>
   );
 }

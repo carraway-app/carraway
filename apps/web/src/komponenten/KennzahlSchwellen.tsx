@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Auswahl, Button, Feld, Seitenpanel } from "@carraway/ui";
 import { useSchwellenSetzen, type Reihe, type Schwellen } from "../api/kennzahlen";
-import { parseWert, wertFuerFeld } from "../extern/abfrage";
+import { parseWert } from "../extern/wert-eingabe";
+import { wertFuerFeld } from "../extern/abfrage";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { kennzahlName, type Periodenart } from "../lib/kennzahlen";
 import { FehlerHinweis } from "./FehlerHinweis";

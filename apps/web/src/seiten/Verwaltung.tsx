@@ -1,3 +1,4 @@
+import { FormularDialog } from "../komponenten/FormularDialog";
 import { ApiFehler } from "../api/client";
 import { lazy, Suspense, useState } from "react";
 import { useQueries, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
@@ -297,13 +298,8 @@ function BenutzerDialog({ onSchliessen, onAngelegt }: { onSchliessen: () => void
   const fehler = (name: string) => feldText(t, anlegen.error, name);
   if (link) return <Einladungslink link={link} onSchliessen={onSchliessen} />;
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
-      <h2 className="cw-t-untertitel">{f.titel}</h2>
-      <p className="app-leer-text">{f.beschreibung}</p>
-      <form
-        className="app-formular"
-        noValidate
-        onSubmit={(e) => {
+    <FormularDialog titel={f.titel} onSchliessen={onSchliessen} speichern={f.anlegen} laeuft={anlegen.isPending}
+      onSubmit={(e) => {
           e.preventDefault();
           setVersucht(true);
           if (zuKurz) return;
@@ -321,33 +317,28 @@ function BenutzerDialog({ onSchliessen, onAngelegt }: { onSchliessen: () => void
             },
           );
         }}
-      >
-        <FehlerHinweis fehler={anlegen.error} bekannt={["name", "email", "password", "globalAdmin"]} />
-        <Feld label={f.name} {...feld("name")} fehler={fehler("name")} />
-        <Feld label={f.email} type="email" {...feld("email")} fehler={fehler("email")} />
-        {umgebung && !mailMoeglich && <MailEinrichtungHinweis />}
-        <ZugangWahl wert={zugang} onWahl={setZugang} mail={mailMoeglich} />
-        {einladung ? null : (
-          <Feld zugang
-            label={f.passwort}
-            type="password"
-            autoComplete="new-password"
-            hilfe={f.passwortHilfe(MINDESTLAENGE_PASSWORT)}
-            {...feld("passwort")}
-            fehler={versucht && zuKurz ? t.passwort.zuKurz(MINDESTLAENGE_PASSWORT) : fehler("password")}
-          />
-        )}
-        <label className="app-haken">
-          <Kontrollfeld checked={werte.globalVerwalter === "ja"} onChange={(e) => setWerte((alt) => ({ ...alt, globalVerwalter: e.target.checked ? "ja" : "nein" }))} />
-          <span>{f.globalVerwalter}</span>
-        </label>
-        <div>
-          <Button type="submit" disabled={anlegen.isPending}>
-            {f.anlegen}
-          </Button>
-        </div>
-      </form>
-    </Seitenpanel>
+    >
+      <p className="app-leer-text">{f.beschreibung}</p>
+      <FehlerHinweis fehler={anlegen.error} bekannt={["name", "email", "password", "globalAdmin"]} />
+      <Feld label={f.name} {...feld("name")} fehler={fehler("name")} />
+      <Feld label={f.email} type="email" {...feld("email")} fehler={fehler("email")} />
+      {umgebung && !mailMoeglich && <MailEinrichtungHinweis />}
+      <ZugangWahl wert={zugang} onWahl={setZugang} mail={mailMoeglich} />
+      {einladung ? null : (
+        <Feld zugang
+          label={f.passwort}
+          type="password"
+          autoComplete="new-password"
+          hilfe={f.passwortHilfe(MINDESTLAENGE_PASSWORT)}
+          {...feld("passwort")}
+          fehler={versucht && zuKurz ? t.passwort.zuKurz(MINDESTLAENGE_PASSWORT) : fehler("password")}
+        />
+      )}
+      <label className="app-haken">
+        <Kontrollfeld checked={werte.globalVerwalter === "ja"} onChange={(e) => setWerte((alt) => ({ ...alt, globalVerwalter: e.target.checked ? "ja" : "nein" }))} />
+        <span>{f.globalVerwalter}</span>
+      </label>
+    </FormularDialog>
   );
 }
 

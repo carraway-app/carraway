@@ -98,7 +98,7 @@ describe("Thema", () => {
   });
 
   it("steht in der OpenAPI-Beschreibung", async () => {
-    const doc = await json(await t.request("/openapi.json", { als: null }));
+    const doc = await json(await t.request("/openapi.json"));
     expect(doc.paths["/theme"].get).toBeDefined();
     expect(doc.paths["/theme"].patch.requestBody.content["application/json"].schema.properties.theme.enum).toEqual(["system", "light", "dark"]);
   });

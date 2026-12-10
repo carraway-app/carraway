@@ -1,182 +1,138 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { portfolioAnApi } from "@carraway/api/portfolio-vertrag";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { alsRolle, FONDS_ID, ICH_ID, RUNDE_ID, fehler, rendereApp, rundeDetailDaten, rundenListeDaten, spieleApi } from "../test/hilfen";
-import { de } from "../i18n/de";
-import { en } from "../i18n/en";
+import { alsRolle, bewertungZeile, FONDS_ID, ICH_ID, RUNDE_ID, rendereApp, rundenListeDaten, spieleApi } from "../test/hilfen";
 
-const URL_RUNDE = `/funds/${FONDS_ID}/valuation-round`;
+const URL = `/funds/${FONDS_ID}/valuation-round?stichtag=2026-12-31`;
+const API = `/api/v1/funds/${FONDS_ID}/valuation-workspace`;
+const RUNDE = `/api/v1/funds/${FONDS_ID}/valuation-rounds`;
+const basis = {
+  aktiv: true, erstinvestment: "2025-01-01", abfrage: null, freigegeben: null, entwurf: null,
+  meldelaufId: null, memoOffen: false, letzteRunde: null, referenzStichtag: null, ersteBewertung: false, fortschreiben: true,
+};
+const erster = { ...basis, beteiligungId: "b1", organisationId: "o1", organisation: "Unternehmen Eins" };
+const zweiter = { ...basis, beteiligungId: "b2", organisationId: "o2", organisation: "Unternehmen Zwei" };
+const daten = (zeilen: unknown[]) => ({ koerper: portfolioAnApi({ zeilen, waehrung: "EUR", runden: rundenListeDaten.daten, pruefung: null, pruefRundeId: null }) });
 
-describe("Bewertungsrunde", () => {
-  it("ist vom Portfolio aus erreichbar und zeigt die offene Runde mit ihren Entwürfen", async () => {
-    spieleApi();
+describe("Bewertungsarbeitsraum", () => {
+  it("listet jede Beteiligung mit Kennzahlenstand und dem nächsten Schritt", async () => {
+    spieleApi({ [API]: daten([{ ...erster, abfrage: { id: "a1", status: "eingereicht" } }, zweiter]) });
+    rendereApp(URL);
+    const tabelle = within(await screen.findByRole("region", { name: "Bewertungsarbeitsraum" }));
+    const zeile = within(await tabelle.findByRole("row", { name: /Unternehmen Eins/ }));
+    expect(zeile.getByText("Eingereicht")).toBeTruthy();
+    expect(zeile.getByRole("button", { name: "Prüfen" })).toBeTruthy();
+    await userEvent.click(await zeile.findByRole("button", { name: "Weitere Aktionen" }));
+    expect(await screen.findByRole("menuitem", { name: "Bewerten" })).toBeTruthy();
+    expect(tabelle.getByRole("row", { name: /Unternehmen Zwei/ })).toBeTruthy();
+  });
+
+  it("schreibt ausschließlich ausgewählte Beteiligungen fort", async () => {
+    const api = spieleApi({
+      [API]: daten([erster, zweiter]),
+      [`POST ${RUNDE}`]: { status: 201, koerper: portfolioAnApi({ runde: null, bewertungen: [], uebersprungen: [] }) },
+    });
+    rendereApp(URL);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("checkbox", { name: "Auswahl zur Fortschreibung: Unternehmen Eins" }));
+    await nutzer.click(screen.getByRole("button", { name: "Auswahl fortschreiben (1)" }));
+    await waitFor(() => expect(api.anfragen("POST", RUNDE)[0]?.koerper).toMatchObject({ investmentIds: ["b1"] }));
+  });
+
+  it("filtert zur Freigabe auf fremde, freigabebereite Entwürfe", async () => {
+    const entwurf = { ...bewertungZeile("rw1", "2026-12-31", "150.00", "entwurf"), freigaben: [], entwurfUrheber: [], bewertungsfreigaben: 1, bewertungsrundeId: RUNDE_ID };
+    spieleApi({ [API]: daten([
+      { ...erster, entwurf },
+      { ...zweiter, entwurf: { ...entwurf, id: "rw2", erstelltVon: ICH_ID } },
+    ]) });
+    rendereApp(URL);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Zur Freigabe bei mir" }));
+    expect(await screen.findByRole("row", { name: /Unternehmen Eins/ })).toBeTruthy();
+    expect(screen.queryByRole("row", { name: /Unternehmen Zwei/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Freigeben" })).toBeTruthy();
+  });
+
+  it("unterscheidet offene Memos und den Stand der Freigaben", async () => {
+    const entwurf = { ...bewertungZeile("rw1", "2026-12-31", "150.00", "entwurf"), entwurfUrheber: [], freigaben: [{ von: "p1", am: "2026-12-31T12:00:00Z" }], bewertungsfreigaben: 2 };
+    spieleApi({ [API]: daten([{ ...erster, entwurf, memoOffen: true }, { ...zweiter, entwurf: { ...entwurf, id: "rw2" } }]) });
+    rendereApp(URL);
+    expect(await within(await screen.findByRole("row", { name: /Unternehmen Eins/ })).findByText("Wartet auf Memo")).toBeTruthy();
+    expect(within(await screen.findByRole("row", { name: /Unternehmen Zwei/ })).getByText(/1 von 2/)).toBeTruthy();
+  });
+
+  it("führt insolvente oder abgeschriebene Beteiligungen ohne offenen Schritt", async () => {
+    spieleApi({ [API]: daten([{ ...erster, aktiv: false }]) });
+    rendereApp(URL);
+    const zeile = within(await screen.findByRole("row", { name: /Unternehmen Eins/ }));
+    expect(zeile.getByText("Nicht aktiv")).toBeTruthy();
+    expect(zeile.queryByText("Bewertung offen")).toBeNull();
+  });
+
+  it("verlinkt von der Fondsnavigation auf den Stichtag mit offenen Freigaben", async () => {
+    const entwurf = { ...bewertungZeile("rw1", "2026-12-31", "150.00", "entwurf"), freigaben: [], entwurfUrheber: [], bewertungsfreigaben: 1 };
+    spieleApi({
+      [RUNDE]: { koerper: portfolioAnApi({ ...rundenListeDaten, pendingValuations: [{ asOfDate: "2026-12-31" }] }) },
+      [API]: daten([{ ...erster, entwurf }, zweiter]),
+    });
     rendereApp(`/funds/${FONDS_ID}`);
-    const nutzer = userEvent.setup();
-    await nutzer.click(await within(await screen.findByRole("navigation", { name: "Hauptnavigation" })).findByRole("link", { name: "Bewertungsrunde" }));
-    expect(await screen.findByRole("heading", { level: 2, name: "Bewertungsrunde" })).toBeTruthy();
-    const offen = within(await screen.findByRole("region", { name: /Offene Runde zum 31\.12\.2026/ }));
-    const tabelle = within(await offen.findByRole("region", { name: "Entwürfe der Bewertungsrunde" }));
-    expect(tabelle.getAllByRole("row")).toHaveLength(3);
-    // Die Liste der Übersprungenen kommt mit der Runde aus der API, auch nach dem Neuladen der Seite.
-    expect(offen.getByText(/Es gibt keine frühere Bewertung, die sich fortschreiben ließe\./)).toBeTruthy();
-    expect(offen.getByRole("link", { name: "Gamma Logistik" }).getAttribute("href")).toContain("/investments/b3");
-    expect(tabelle.getByRole("link", { name: "Zur Beteiligung Alpha Energie" }).getAttribute("href")).toContain("/investments/b1");
-    // frühere Runden stehen getrennt
-    expect(within(screen.getByRole("region", { name: "Frühere Runden" })).getByText("Freigegeben")).toBeTruthy();
+    const hinweis = await screen.findByRole("link", { name: /Bewertungsarbeitsraum.*1/ });
+    expect(hinweis.getAttribute("href")).toContain("asOf=2026-12-31");
+    await userEvent.click(hinweis);
+    expect(await screen.findByRole("row", { name: /Unternehmen Eins/ })).toBeTruthy();
+    expect(screen.queryByRole("row", { name: /Unternehmen Zwei/ })).toBeNull();
   });
 
-  it("zeigt fehlenden NAV und nennt bei einem fehlenden Kurz-Memo die betroffene Beteiligung", async () => {
-    spieleApi({
-      [`/api/v1/bewertungsrunden/${RUNDE_ID}`]: { koerper: { ...rundeDetailDaten, pruefung: {
-        jahresende: true, pruefpflicht: true, navFehlt: true, navNichtPositiv: false,
-        waehrung: "EUR", positionen: [], pruefschwellen: { begruendungMonate: 12, grossMonate: 24, grossProzent: 15 },
-      } } },
-      [`POST /api/v1/bewertungsrunden/${RUNDE_ID}/freigeben`]: fehler(400, "valuation_round_memo_required", { investmentName: "Beteiligung Eins" }),
-    });
-    rendereApp(URL_RUNDE);
-    expect(await screen.findByText(/Nicht prüfbar, NAV fehlt/)).toBeTruthy();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Alle Entwürfe freigeben" }));
-    expect(await screen.findByText(/Betroffene Beteiligung ist Beteiligung Eins/)).toBeTruthy();
+  it("zeigt Betrachtern den Stand ohne Erfassungsaktionen", async () => {
+    spieleApi({ "/api/v1/me": alsRolle("betrachter"), [API]: daten([erster]) });
+    rendereApp(URL);
+    expect(await screen.findByRole("row", { name: /Unternehmen Eins/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Bewerten" })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+});
+
+describe("Quartalsablauf außerhalb des Arbeitsraums", () => {
+  it("zeigt an der Beteiligung das Quartalsband mit Stufen und genau einem nächsten Schritt", async () => {
+    spieleApi({ [API]: daten([{ ...erster, abfrage: { id: "a1", status: "bestaetigt" } }]) });
+    rendereApp("/investments/b1?asOf=2026-12-31");
+    const band = within(await screen.findByRole("region", { name: "Quartal Q4 2026" }));
+    const stufen = within(band.getByRole("list", { name: "Stand im Quartal" })).getAllByRole("listitem");
+    expect(stufen.map((s) => s.textContent)).toEqual(["✓Werte da", "✓Werte bestätigt", "3Bewertet", "4Freigegeben", "5Im Meldelauf"]);
+    expect(stufen[2]!.getAttribute("aria-current")).toBe("step");
+    expect(band.getByText("Schritt 3 von 5")).toBeTruthy();
+    expect(band.getAllByRole("button")).toHaveLength(1);
+    expect(band.getByRole("button", { name: "Bewerten" })).toBeTruthy();
+    expect(band.getByRole("link", { name: "Im Bewertungsarbeitsraum öffnen" }).getAttribute("href")).toContain("/valuation-round");
   });
 
-  it("legt eine Runde mit dem gewählten Vorschlag an und zeigt die übersprungenen Beteiligungen mit Grund", async () => {
-    const neueRunde = { ...rundenListeDaten.daten[0]!, id: "ru9" };
-    let angelegt = false;
-    const api = spieleApi({
-      [`/api/v1/fonds/${FONDS_ID}/bewertungsrunden`]: () => ({ koerper: { daten: angelegt ? [neueRunde] : [] } }),
-      [`POST /api/v1/fonds/${FONDS_ID}/bewertungsrunde`]: () => {
-        angelegt = true;
-        return {
-          status: 201,
-          koerper: {
-            runde: neueRunde,
-            bewertungen: rundeDetailDaten.bewertungen,
-            uebersprungen: [
-              { beteiligungId: "b2", organisation: "Beta Medizin", grund: "bewertung_vorhanden" },
-              { beteiligungId: "b3", organisation: "Gamma Logistik", grund: "keine_vorherige_bewertung" },
-            ],
-          },
-        };
-      },
-      "/api/v1/bewertungsrunden/ru9": {
-        koerper: {
-          ...rundeDetailDaten,
-          runde: neueRunde,
-          uebersprungen: [
-            { beteiligungId: "b2", organisation: "Beta Medizin", grund: "bewertung_vorhanden" },
-            { beteiligungId: "b3", organisation: "Gamma Logistik", grund: "keine_vorherige_bewertung" },
-          ],
-        },
-      },
-    });
-    rendereApp(`${URL_RUNDE}?asOf=2026-12-31`);
-    const nutzer = userEvent.setup();
-    expect(await screen.findByText(de.runde.keineOffene)).toBeTruthy();
-    expect((screen.getByLabelText("Stichtag") as HTMLInputElement).value).toBe("2026-12-31");
-    await nutzer.click(screen.getByRole("button", { name: "Letzte Runde" }));
-    expect(screen.getByText(de.runde.vorschlagHilfe.letzte_runde ?? "")).toBeTruthy();
-    await nutzer.click(screen.getByRole("button", { name: "Runde anlegen" }));
-    expect(await screen.findByText("Die Runde ist angelegt: 2 Entwürfe, 2 übersprungen.")).toBeTruthy();
-    expect(api.anfragen("POST", `/api/v1/fonds/${FONDS_ID}/bewertungsrunde`)[0]!.koerper).toEqual({ stichtag: "2026-12-31", vorschlag: "letzte_runde" });
-    const offen = within(await screen.findByRole("region", { name: /Offene Runde zum 31\.12\.2026/ }));
-    expect(await offen.findByText(/Es gibt schon eine freigegebene Bewertung zum Stichtag\./)).toBeTruthy();
-    expect(offen.getByText(/Es gibt keine frühere Bewertung, die sich fortschreiben ließe\./)).toBeTruthy();
-    expect(offen.getByRole("link", { name: "Gamma Logistik" }).getAttribute("href")).toContain("/investments/b3");
+  it("zeigt ohne eigenen Schritt den Stand", async () => {
+    spieleApi({ "/api/v1/me": alsRolle("betrachter"), [API]: daten([{ ...erster, abfrage: { id: "a1", status: "eingereicht" } }]) });
+    rendereApp("/investments/b1?asOf=2026-12-31");
+    const band = within(await screen.findByRole("region", { name: "Quartal Q4 2026" }));
+    expect(band.queryByRole("button")).toBeNull();
+    expect(band.getByText("Kein Schritt bei Ihnen")).toBeTruthy();
   });
 
-  it("ändert den Wert eines Entwurfs der Runde mit PATCH und lädt die Runde neu", async () => {
-    let wert = "2000000.00";
-    const api = spieleApi({
-      [`/api/v1/bewertungsrunden/${RUNDE_ID}`]: () => ({ koerper: { ...rundeDetailDaten, bewertungen: [{ ...rundeDetailDaten.bewertungen[0]!, wert }, rundeDetailDaten.bewertungen[1]!] } }),
-      "PATCH /api/v1/bewertungen/rw1": (anfrage) => {
-        wert = (anfrage.koerper as { wert: string }).wert;
-        return { koerper: { ...rundeDetailDaten.bewertungen[0]!, wert, erstelltVon: ICH_ID } };
-      },
-    });
-    rendereApp(URL_RUNDE);
-    const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Entwurf ändern: Alpha Energie" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Entwurf ändern" }));
-    const feld = dialog.getByLabelText("Wert in Euro") as HTMLInputElement;
-    expect(feld.value).toBe("2000000");
-    await nutzer.clear(feld);
-    await nutzer.type(feld, "2150000,50");
-    await nutzer.click(dialog.getByRole("button", { name: "Änderung speichern" }));
-    await waitFor(() => expect(api.anfragen("PATCH", "/api/v1/bewertungen/rw1")).toHaveLength(1));
-    expect(api.anfragen("PATCH", "/api/v1/bewertungen/rw1")[0]!.koerper).toEqual({ wert: "2150000.50", methode: "letzte_runde", begruendung: "Fortgeschrieben vom 2026-09-30" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await screen.findByText(/2\.150\.001/)).toBeTruthy();
+  it("führt im Portfolio je Beteiligung genau einen nächsten Schritt", async () => {
+    spieleApi({ [API]: daten([{ ...erster, abfrage: { id: "a1", status: "eingereicht" } }, { ...zweiter, beteiligungId: "b2" }]) });
+    rendereApp(`/funds/${FONDS_ID}`);
+    const tabelle = (await screen.findAllByRole("table"))[0]!;
+    expect(await within(tabelle).findByRole("columnheader", { name: "Nächster Schritt" })).toBeTruthy();
+    const erste = within(within(tabelle).getByRole("row", { name: /Alpha Energie/ }));
+    expect(erste.getAllByRole("button")).toHaveLength(1);
+    expect(erste.getByRole("button", { name: "Prüfen" })).toBeTruthy();
   });
 
-  it("zeigt Fehler beim Ändern und verlangt für andere Methoden als Anschaffungskosten eine Begründung", async () => {
-    spieleApi({ "PATCH /api/v1/bewertungen/rw1": fehler(409, "period_locked", { gesperrtBis: "2026-12-31" }) });
-    rendereApp(URL_RUNDE);
-    const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Entwurf ändern: Alpha Energie" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Entwurf ändern" }));
-    expect(dialog.getByText(de.bewertungen.form.begruendungHilfePflicht)).toBeTruthy();
-    await nutzer.click(dialog.getByRole("button", { name: "Änderung speichern" }));
-    expect(await dialog.findByText(/gesperrt/i)).toBeTruthy();
-  });
-
-  it("blendet das Ändern für Betrachter aus und sperrt die Freigabe, wenn die Person einen Entwurf der Runde angelegt hat", async () => {
-    spieleApi({ "/api/v1/me": alsRolle("betrachter") });
-    const { unmount } = rendereApp(URL_RUNDE);
-    await screen.findByRole("button", { name: "Alle Entwürfe freigeben" });
-    expect(screen.queryByRole("button", { name: /Entwurf ändern/ })).toBeNull();
-    unmount();
-
-    spieleApi({
-      [`/api/v1/bewertungsrunden/${RUNDE_ID}`]: { koerper: { ...rundeDetailDaten, bewertungen: [{ ...rundeDetailDaten.bewertungen[0]!, erstelltVon: ICH_ID }, rundeDetailDaten.bewertungen[1]!] } },
-    });
-    rendereApp(URL_RUNDE);
-    const freigeben = await screen.findByRole("button", { name: "Alle Entwürfe freigeben" });
-    await waitFor(() => expect((freigeben as HTMLButtonElement).disabled).toBe(true));
-    expect(await screen.findByText(de.runde.vierAugenEntwurf)).toBeTruthy();
-  });
-
-  it("gibt alle Entwürfe frei, wenn eine andere Person die Runde angelegt hat", async () => {
-    const api = spieleApi({
-      [`POST /api/v1/bewertungsrunden/${RUNDE_ID}/freigeben`]: { koerper: { runde: { ...rundenListeDaten.daten[0]!, status: "freigegeben" }, freigegeben: 2 } },
-    });
-    rendereApp(URL_RUNDE);
-    const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Alle Entwürfe freigeben" }));
-    expect(await screen.findByText("Die Runde ist freigegeben: 2 Bewertungen gelten jetzt.")).toBeTruthy();
-    expect(api.anfragen("POST", `/api/v1/bewertungsrunden/${RUNDE_ID}/freigeben`)).toHaveLength(1);
-  });
-
-  it("sperrt die Freigabe für die Person, die die Runde angelegt hat, und lässt das Verwerfen zu", async () => {
-    const api = spieleApi({
-      [`/api/v1/fonds/${FONDS_ID}/bewertungsrunden`]: { koerper: { daten: [{ ...rundenListeDaten.daten[0]!, erstelltVon: ICH_ID }] } },
-      [`POST /api/v1/bewertungsrunden/${RUNDE_ID}/verwerfen`]: { koerper: { ...rundenListeDaten.daten[0]!, status: "verworfen" } },
-    });
-    rendereApp(URL_RUNDE);
-    const nutzer = userEvent.setup();
-    const freigeben = await screen.findByRole("button", { name: "Alle Entwürfe freigeben" });
-    expect((freigeben as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(de.rechte.vierAugenRunde)).toBeTruthy();
-    await nutzer.click(screen.getByRole("button", { name: "Runde verwerfen" }));
-    expect(await screen.findByText(de.runde.verworfenMeldung)).toBeTruthy();
-    expect(api.anfragen("POST", `/api/v1/bewertungsrunden/${RUNDE_ID}/verwerfen`)).toHaveLength(1);
-  });
-
-  it("blendet das Anlegen für Betrachter aus und übersetzt valuation_round_open in beiden Sprachen", async () => {
-    spieleApi({ "/api/v1/me": alsRolle("betrachter") });
-    const { unmount } = rendereApp(URL_RUNDE);
-    await screen.findByRole("heading", { level: 2, name: "Bewertungsrunde" });
-    expect(screen.queryByRole("button", { name: "Runde anlegen" })).toBeNull();
-    expect((screen.getByRole("button", { name: "Alle Entwürfe freigeben" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(de.rechte.braucht("Freigeber"))).toBeTruthy();
-    unmount();
-
-    spieleApi({ [`POST /api/v1/fonds/${FONDS_ID}/bewertungsrunde`]: fehler(409, "valuation_round_open", { bewertungsrundeId: RUNDE_ID }) });
-    localStorage.setItem("carraway.sprache", "en");
-    rendereApp(URL_RUNDE);
-    const nutzer = userEvent.setup();
-    fireEvent.change(await screen.findByLabelText("Reporting date"), { target: { value: "2026-12-31" } });
-    await nutzer.click(screen.getByRole("button", { name: "Start round" }));
-    expect(await screen.findByText(en.fehler.valuation_round_open)).toBeTruthy();
-    localStorage.removeItem("carraway.sprache");
+  it("führt im Portfolio zum Freigeben in den Arbeitsraum und zeigt nach der Freigabe nur den Stand", async () => {
+    const entwurf = { ...bewertungZeile("rw1", "2026-09-30", "150.00", "entwurf"), freigaben: [], entwurfUrheber: [], bewertungsfreigaben: 1 };
+    spieleApi({ [API]: daten([{ ...erster, entwurf }, { ...zweiter, beteiligungId: "b2", freigegeben: bewertungZeile("rw2", "2026-09-30", "90.00", "freigegeben") }]) });
+    rendereApp(`/funds/${FONDS_ID}?asOf=2026-11-15`);
+    const tabelle = (await screen.findAllByRole("table"))[0]!;
+    const link = await within(tabelle).findByRole("link", { name: "Freigeben" });
+    expect(link.getAttribute("href")).toContain("/valuation-round");
+    expect(link.getAttribute("href")).toContain("2026-09-30");
+    expect(within(within(tabelle).getByRole("row", { name: /Beta/ })).queryByRole("button")).toBeNull();
   });
 });

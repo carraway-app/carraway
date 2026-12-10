@@ -1,6 +1,6 @@
 import "../../crm.css";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { CopyIcon, EnvelopeSimpleIcon, GlobeSimpleIcon, LinkedinLogoIcon, PhoneIcon, type TabelleSpalte } from "@carraway/ui";
+import { CopyIcon, DotsThreeIcon, EnvelopeSimpleIcon, GlobeSimpleIcon, LinkedinLogoIcon, Menue, PhoneIcon, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
 import type { Feld, Objekt } from "../../api/crm";
 import { useSprache, useT, type Texte } from "../../i18n";
 import { sichereUrl } from "../../lib/sichereUrl";
@@ -38,9 +38,19 @@ export function Schnellaktionen({ werte, name, raster = false }: { werte: Schnel
   const [kopiert, setKopiert] = useState(false);
   const leer = !mail && !telefon && !linkedin && !website;
   if (leer && !raster) return null;
+  const menueEintraege: MenueEintrag[] = raster ? [
+    ...(mail ? [
+      { id: "mail", href: `mailto:${mail}`, label: <span>{t.crm.mailAn(name)}<small className="app-schnell__wert">{mail}</small></span>, icon: <EnvelopeSimpleIcon /> },
+      { id: "kopieren", label: t.crm.mailKopieren(name), onClick: () => void kopiere(mail).then(setKopiert), icon: <CopyIcon /> },
+    ] : []),
+    ...(telefon ? [{ id: "telefon", href: `tel:${telefon.replace(/[^+0-9]/g, "")}`, label: <span>{t.crm.anrufen(name)}<small className="app-schnell__wert">{telefon}</small></span>, icon: <PhoneIcon /> }] : []),
+    ...(linkedin ? [{ id: "linkedin", href: linkedin, extern: true, label: t.crm.linkedinVon(name), icon: <LinkedinLogoIcon /> }] : []),
+    ...(website ? [{ id: "website", href: website, extern: true, label: <span>{t.crm.websiteVon(name)}<small className="app-schnell__wert">{website}</small></span>, icon: <GlobeSimpleIcon /> }] : []),
+  ] : [];
   // Im Raster der Tabelle hat jede Aktion ihren festen Platz (leere Plätze bleiben unsichtbar und unbedienbar), damit gleiche Symbole untereinander stehen.
   const platz = (key: string) => <span key={key} className="app-schnell__platz" aria-hidden="true" />;
   return (
+    <>
     <span className="app-schnell" data-raster={raster ? "" : undefined} {...(leer ? { "aria-hidden": true } : { role: "group", "aria-label": t.crm.schnellaktionenFuer(name) })}>
       {raster && !mail ? [platz("m"), platz("k")] : null}
       {mail ? (
@@ -80,10 +90,13 @@ export function Schnellaktionen({ werte, name, raster = false }: { werte: Schnel
       ) : raster ? (
         platz("w")
       ) : null}
-      <span className="cw-nur-lesen" role="status">
-        {kopiert ? t.crm.kopiert : ""}
-      </span>
     </span>
+    {menueEintraege.length > 0 ? (
+      <Menue portal className="app-schnell__menue" ausloeserKlasse="app-schnell__knopf"
+        ausloeser={<DotsThreeIcon size={20} />} aria-label={t.crm.schnellaktionenFuer(name)} eintraege={menueEintraege} />
+    ) : null}
+    {kopiert ? <span className="cw-nur-lesen" role="status">{t.crm.kopiert}</span> : null}
+    </>
   );
 }
 

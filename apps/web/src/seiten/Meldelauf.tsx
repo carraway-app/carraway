@@ -52,6 +52,7 @@ export function MeldelaufSeite() {
   useEffect(() => merkeFonds(lauf.fondsId), [lauf.fondsId]);
   const name = sprache === "de" ? lauf.meta.bezeichnungDe : lauf.meta.bezeichnungEn;
   const hinweis = lauf.definition.hinweis ? lauf.definition.hinweis[sprache] : null;
+  const interneDateiFertig = Boolean(lauf.definition.interneBewertungstabelle && lauf.interneDateiFertig);
   const zeitraum = zeitraumText(lauf.periodeKennung, sprache);
 
   return (
@@ -63,7 +64,7 @@ export function MeldelaufSeite() {
               {l.zurListe}
             </Link>
             {fondsName ? ` · ${fondsName}` : ""}
-            <Status variante={LAUF_STATUS[lauf.status] ?? "entwurf"}>{aufzaehlung(m.status, lauf.status)}</Status>
+            <Status variante={interneDateiFertig ? "freigegeben" : LAUF_STATUS[lauf.status] ?? "entwurf"}>{interneDateiFertig ? l.dateiFertig : aufzaehlung(m.status, lauf.status)}</Status>
           </>
         }
         titel={`${name} ${zeitraum} · ${l.fassung(lauf.fassung)}`}
@@ -94,7 +95,7 @@ export function MeldelaufSeite() {
         <p className="app-leer-text">{l.angelegt(person(lauf.erstelltVon) ?? "", formatZeitpunkt(lauf.erstelltAm, sprache))}</p>
         <p className="app-leer-text">{l.standText(formatZeitpunkt(lauf.stand, sprache))}</p>
         {darf("bearbeiter", lauf.fondsId, "meldewesen") ? (
-          <p>
+          <div className="app-meldelauf__aktion">
             <Button
               variante="sekundaer"
               disabled={neueFassung.isPending}
@@ -111,9 +112,9 @@ export function MeldelaufSeite() {
               }
             >
               {l.neueFassung}
-            </Button>{" "}
-            <span className="app-leer-text">{l.neueFassungHinweis}</span>
-          </p>
+            </Button>
+            <p className="app-leer-text">{l.neueFassungHinweis}</p>
+          </div>
         ) : null}
         {neueFassung.error ? <FehlerHinweis fehler={neueFassung.error} /> : null}
       </section>
@@ -214,6 +215,8 @@ function Stufen({ lauf, person }: { lauf: MeldeLauf; person: Namen }) {
     }
     aktion.mutate({ stufe: name, ergebnis, ...(kommentar.trim() ? { kommentar: kommentar.trim() } : {}) }, { onSuccess: () => setKommentar("") });
   }
+
+  if (stufen.length === 0) return <Hinweis>{t.melde.lauf.interneTabelle}</Hinweis>;
 
   return (
     <section className="app-karte" aria-label={s.titel}>
@@ -427,7 +430,7 @@ function Dateien({ lauf }: { lauf: MeldeLauf }) {
   return (
     <section className="app-karte" aria-label={d.titel}>
       <h2 className="cw-t-untertitel app-karte__titel">{d.titel}</h2>
-      {lauf.status !== "freigegeben" ? <p className="app-leer-text">{d.entwurf}</p> : null}
+      {lauf.status !== "freigegeben" && !lauf.interneDateiFertig ? <p className="app-leer-text">{d.entwurf}</p> : null}
       <ul className="app-liste">
         {arten.map((art) => {
           const datei = lauf.dateien.find((x) => x.art === art);

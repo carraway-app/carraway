@@ -396,12 +396,12 @@ export type NeuerBericht = BerichteEingabe<"report", typeof api.api.v1.reports.$
 export type BerichtStufeEingabe = BerichteEingabe<"report", (typeof api.api.v1.reports)[":id"]["stage"]["$post"]>["json"];
 
 /** Eine freigegebene Bewertung ändert NAV, Kennzahlen, Verlauf, Snapshots und die Kontrolle der Berichte. */
-const bewertet = [schluessel.bewertungen, schluessel.runden, schluessel.beteiligungen, schluessel.fonds, schluessel.berichte] as const;
+const bewertet = [["portfolio"], schluessel.bewertungen, schluessel.runden, schluessel.beteiligungen, schluessel.fonds, schluessel.berichte] as const;
 
 export const useBewertungAnlegen = (beteiligungId: string) =>
   useApiMutation({
     aufruf: (json: NeueBewertung) => auspackenPortfolio(api.api.v1.investments[":id"].valuations.$post, { param: { id: beteiligungId }, json }),
-    invalidiert: () => [schluessel.bewertungen, schluessel.runden, schluessel.berichte],
+    invalidiert: () => [schluessel.bewertungen, schluessel.runden, schluessel.berichte, ["portfolio"]],
   });
 
 export type BewertungAenderung = PortfolioEingabe<(typeof api.api.v1.valuations)[":id"]["$patch"]>["json"];
@@ -410,7 +410,7 @@ export type BewertungAenderung = PortfolioEingabe<(typeof api.api.v1.valuations)
 export const useBewertungAendern = () =>
   useApiMutation({
     aufruf: ({ id, ...json }: { id: string } & BewertungAenderung) => auspackenPortfolio(api.api.v1.valuations[":id"].$patch, { param: { id }, json }),
-    invalidiert: () => [schluessel.bewertungen, schluessel.runden, schluessel.berichte],
+    invalidiert: () => [schluessel.bewertungen, schluessel.runden, schluessel.berichte, ["portfolio"]],
   });
 
 export type BewertungAktion = "freigeben" | "verwerfen";
@@ -421,12 +421,12 @@ export const useBewertungAktion = () =>
       const param = { param: { id } };
       return aktion === "freigeben" ? auspackenPortfolio(api.api.v1.valuations[":id"].approve.$post, param) : auspackenPortfolio(api.api.v1.valuations[":id"].discard.$post, param);
     },
-    invalidiert: (_ergebnis, { aktion }) => (aktion === "freigeben" ? bewertet : [schluessel.bewertungen, schluessel.runden, schluessel.berichte]),
+    invalidiert: (_ergebnis, { aktion }) => (aktion === "freigeben" ? bewertet : [schluessel.bewertungen, schluessel.runden, schluessel.berichte, ["portfolio"]]),
   });
 
 export const useRundeAnlegen = (fondsId: string) =>
   useApiMutation({
-    aufruf: (json: { stichtag: string; vorschlag: "fortschreiben" | "letzte_runde" }) => auspackenPortfolio(api.api.v1.funds[":id"]["valuation-rounds"].$post, { param: { id: fondsId }, json }),
+    aufruf: (json: { stichtag: string; vorschlag: "fortschreiben" | "letzte_runde"; investmentIds?: string[] }) => auspackenPortfolio(api.api.v1.funds[":id"]["valuation-rounds"].$post, { param: { id: fondsId }, json }),
     invalidiert: () => [schluessel.runden, schluessel.bewertungen],
   });
 
@@ -448,8 +448,11 @@ export const useBerichtAnlegen = () =>
 /** Gibt die Mitteilungen zu einer Kapitalbewegung frei: je Investor eine PDF, eine Sprache für alle, einmal je Bewegung. */
 export const useMitteilungenFreigeben = (fondsId: string) =>
   useApiMutation({
-    aufruf: ({ bewegungId, sprache, perMail = false }: { bewegungId: string; sprache: "de" | "en"; perMail?: boolean }) =>
-      ausFonds(api.api.v1.funds[":id"].movements[":movementId"].notices.approve.$post, { param: { id: fondsId, bewegungId }, json: { sprache, ...(perMail ? { perMail } : {}) } }),
+    aufruf: ({ bewegungId, sprache, perMail = false, offeneVerrechnen = false, gegenbewegungId }: { bewegungId: string; sprache: "de" | "en"; perMail?: boolean; offeneVerrechnen?: boolean; gegenbewegungId?: string | undefined }) =>
+      ausFonds(api.api.v1.funds[":id"].movements[":movementId"].notices.approve.$post, {
+        param: { id: fondsId, bewegungId },
+        json: { sprache, ...(perMail ? { perMail } : {}), ...(offeneVerrechnen ? { offeneVerrechnen } : {}), ...(gegenbewegungId ? { gegenbewegungId } : {}) },
+      }),
     // Die Bewegungsliste zeigt den Stand der Mitteilungen; die Änderungsabfrage bleibt unberührt.
     invalidiert: () => [[...schluessel.bewegungen, fondsId]],
   });

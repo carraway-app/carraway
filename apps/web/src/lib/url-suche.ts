@@ -47,6 +47,7 @@ const intern = new Map(Array.from(englisch, ([name, ziel]) => [ziel, name]));
 // Nur Navigations- und Filterwerte übersetzen. Suchtext, IDs und Rücksprungziele sind Nutzdaten.
 const auswahl = new Set(["tab", "unter", "bereich", "objekt", "umfang", "darstellung", "gruppe", "status", "sicht", "ergebnis", "zustaendig", "ansicht", "art", "typ", "gruppierung"]);
 const werte = new Map<string, string>([
+  ["ablage", "records"],
   ["abgesagt", "declined"],
   ["abgrenzung", "accruals"],
   ["abruf", "capital-call"],
@@ -161,6 +162,7 @@ const werte = new Map<string, string>([
   ["wertberichtigung", "impairment"],
   ["werte", "values"],
   ["zeit", "time"],
+  ["zahlungen", "payments"],
   ["zins", "interest-accrual"],
   ["zinsen", "interest"],
   ["zinszahlung", "interest-payment"],

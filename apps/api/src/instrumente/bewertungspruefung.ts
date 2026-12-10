@@ -46,6 +46,16 @@ export async function pruefeRundenbegruendung(tx: Tx, b: BeteiligungZeile, entwu
   throw new Fachfehler(400, "valuation_round_justification_required", "An extended justification is required for an investment without a recent financing round.", details);
 }
 
+export async function bewertungIstFreigabebereit(tx: Tx, b: BeteiligungZeile, entwurf: Bewertung) {
+  try {
+    await pruefeRundenbegruendung(tx, b, entwurf);
+    return true;
+  } catch (e) {
+    if (e instanceof Fachfehler && ["valuation_round_memo_required", "valuation_round_justification_required"].includes(e.code)) return false;
+    throw e;
+  }
+}
+
 async function preiswert(tx: Tx, b: BeteiligungZeile, runde: typeof finanzierungsrunde.$inferSelect) {
   const kapital = await ladeKapital(tx, b, runde.datum);
   const w = await waehrungen(tx, b);

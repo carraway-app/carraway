@@ -152,8 +152,8 @@ function DealPipelineListe({ basis, label, onSortieren }: {
   const ohne = t.gemeinsam.keinWert;
   const sortierung = basis.sortierung?.[0];
   const spalten: TabelleSpalte<Zeile>[] = [
-    { schluessel: "titel", kopf: f.spalten.titel, sortierbar: true, zelle: (d) => <Datensatzlink objekt="deal" id={d.id}>{String(d.titel ?? "")}</Datensatzlink> },
-    { schluessel: "unternehmen", kopf: s.unternehmen, sortierbar: true, zelle: (d) => typeof d.unternehmen === "string" ? (
+    { schluessel: "titel", className: "app-tabelle-passend__hauptspalte", kopf: f.spalten.titel, sortierbar: true, zelle: (d) => <Datensatzlink objekt="deal" id={d.id}>{String(d.titel ?? "")}</Datensatzlink> },
+    { schluessel: "unternehmen", className: "app-tabelle-passend__hauptspalte", kopf: s.unternehmen, sortierbar: true, zelle: (d) => typeof d.unternehmen === "string" ? (
       <Datensatzlink objekt="organisation" id={d.unternehmen}>{bezuege[`organisation:${d.unternehmen}`] ?? ohne}</Datensatzlink>
     ) : ohne },
     { schluessel: "dealtyp", kopf: s.dealtyp, sortierbar: true, zelle: (d) => dealtypName((d.dealtyp ?? null) as PipelineDealtyp, sprache) },
@@ -162,14 +162,14 @@ function DealPipelineListe({ basis, label, onSortieren }: {
       const status = d.status as Deal["status"];
       return t.dealStatus[status] ? <Status variante={STATUS_VARIANTE[status]}>{t.dealStatus[status]}</Status> : ohne;
     } },
-    { schluessel: "ticket", kopf: s.ticket, sortierbar: true, zahl: true, zelle: (d) => typeof d.ticket === "string" ? formatBetrag(d.ticket, sprache) : ohne },
+    { schluessel: "ticket", className: "app-tabelle-passend__betrag", kopf: s.ticket, sortierbar: true, zahl: true, zelle: (d) => typeof d.ticket === "string" ? formatBetrag(d.ticket, sprache) : ohne },
     { schluessel: "investmentmanager", kopf: s.investmentmanager, sortierbar: true, zelle: (d) => String(d.investmentmanager ?? ohne) },
     { schluessel: "projektleiter", kopf: s.projektleiter, sortierbar: true, zelle: (d) => String(d.projektleiter ?? ohne) },
   ];
 
   return (
     <div className="app-pipeline-liste" aria-busy={abfrage.isPlaceholderData}>
-      <Tabelle key={abfrage.data.offset} beschriftung={label} spalten={spalten} zeilen={daten} zeilenSchluessel={(d) => d.id}
+      <Tabelle key={abfrage.data.offset} className="app-tabelle-passend" beschriftung={label} spalten={spalten} zeilen={daten} zeilenSchluessel={(d) => d.id}
         sortierung={sortierung && { schluessel: sortierung.feld, richtung: sortierung.richtung }}
         onSortieren={onSortieren} dicht leer={f.keineDealsBeschreibung}
       />

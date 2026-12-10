@@ -12,7 +12,7 @@ const { get, post } = aufrufe(erstelleTestApp(db, {
     schreibe: async (name, daten) => { dateien.set(name, daten); },
     lese: async (name) => dateien.get(name)!,
   },
-}));
+}), { kapitalSofortFreigeben: true });
 
 const buchung = `/funds/${ID.fonds}/postings`;
 const vorschau = (betrag: string, art = "capital_call") => `/funds/${ID.fonds}/fund-movements/preview?type=${art}&valueDate=2025-02-01&amount=${betrag}`;

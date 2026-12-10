@@ -92,7 +92,7 @@ export function FondsMandate({ fondsId }: { fondsId: string }) {
       schluessel: "unternehmen",
       kopf: g.spalten.unternehmen,
       zelle: (m) => (
-        <Link to="/investments/$id" params={{ id: m.beteiligungId }} search={{ tab: "gremien" }}>
+        <Link to="/investments/$id" params={{ id: m.beteiligungId }} search={{ tab: "ablage", unter: "gremien" }}>
           {m.organisation.name}
         </Link>
       ),

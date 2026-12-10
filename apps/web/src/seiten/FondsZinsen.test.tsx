@@ -34,7 +34,7 @@ describe("Fonds → Zinsen", () => {
     const ziel = link.getAttribute("href") ?? "";
     expect(ziel).toContain(`/investments/${BET_ID}`);
     expect(ziel).toContain("subtab=interest");
-    expect(ziel).toContain("tab=financing");
+    expect(ziel).toContain("tab=payments");
     expect(screen.getByRole("link", { name: "Zinsläufe" }).getAttribute("href")).toContain("/interest-runs");
   });
 

@@ -487,6 +487,28 @@ describe("Verwaltung und Einstellungen", () => {
   });
 });
 
+it("meldet wartende Bewertungen nur Freigebern mit aktivierten Freigabehinweisen", async () => {
+  await grundbestand(db);
+  for (const konto of [bearbeiter, betrachter, freigeber]) {
+    const benutzerId = await legePersonAn(db, konto);
+    await db.insert(s.benutzerEinstellung).values({ benutzerId, mailBerichtFreigegeben: true, sprache: "en" });
+  }
+  const entwerfen = (stichtag: string) => post(`/investments/${ID.eigen}/valuations`, {
+    asOf: stichtag, value: "5000", method: "acquisition_cost",
+  }, bearbeiter);
+
+  expect((await entwerfen("2025-09-30")).status).toBe(201);
+  const mailer = new FakeMailer();
+  await verarbeite(mailer);
+  expect(mailer.gesendet.map((m) => m.an)).toEqual([freigeber.email]);
+  expect(mailer.gesendet[0]?.betreff).toBe("Valuation awaiting approval");
+  expect(mailer.gesendet[0]?.text).toContain(`/funds/${ID.fonds}/valuation-round?asOf=2025-09-30&freigabe=true`);
+  await db.update(s.benutzerEinstellung).set({ mailBerichtFreigegeben: false });
+  expect((await entwerfen("2025-12-31")).status).toBe(201);
+  await verarbeite(mailer);
+  expect(mailer.gesendet).toHaveLength(1);
+});
+
 describe("Berichtsfreigabe: interne Hinweise mit Opt-in", () => {
   const STUFEN = ["Investmentmanager", "Teamleitung", "Geschäftsführung"];
   let fondsId = "";

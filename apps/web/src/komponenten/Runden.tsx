@@ -428,7 +428,7 @@ function RundeDetail({
           )}
           {p.investor.art === "fonds" && p.investor.id === fondsId ? <Status>{f.diesFonds}</Status> : null}
           {p.instrumentId && p.beteiligungId ? (
-            <Link to="/investments/$id" params={{ id: p.beteiligungId }} search={{ tab: "finanzierung", unter: "instrumente" }} aria-label={f.zumInstrumentFuer(positionsName(p))}>
+            <Link to="/investments/$id" params={{ id: p.beteiligungId }} search={{ tab: "zahlungen", unter: "instrumente" }} aria-label={f.zumInstrumentFuer(positionsName(p))}>
               {f.zumInstrument}
             </Link>
           ) : null}

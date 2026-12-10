@@ -222,7 +222,7 @@ export function rechtePruefung(db: Db, auth: Auth, konfig: Konfiguration, regelw
         throw keineBerechtigung();
       }
     }
-    if (regel?.zugriff === "oeffentlich") return next();
+    if (regel?.zugriff === "oeffentlich" || (regel?.oeffentlichPerEinstellung === true && konfig.apiDokuOeffentlich && !operation)) return next();
 
     let akteur: Akteur;
     try {

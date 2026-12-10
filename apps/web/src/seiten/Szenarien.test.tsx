@@ -100,7 +100,7 @@ describe("Szenarien: Liste und Vergleich", () => {
     await nutzer.click(v.getByRole("button", { name: "Tabelle" }));
     expect(within(v.getByRole("region", { name: "J-Kurve · Tabelle" })).getAllByRole("row")).toHaveLength(4);
     // Befunde mit eingesetzten Namen und Beträgen
-    expect(v.getAllByText(/Basis: Alpha Energie: Der Fonds hat keine Captable/).length).toBe(1);
+    expect(v.getAllByText(/Basis: Alpha Energie: Der Fonds hat keine Kapitaltabelle/).length).toBe(1);
     expect(v.getAllByText((t) => /Ab 2028 übersteigen die Abrufe das Zeichnungskapital \(um 12\.000/.test(schmal(t))).length).toBe(2);
     expect(v.getByRole("link", { name: "Szenariobericht als PDF herunterladen" }).getAttribute("href")).toBe(`/api/v1/funds/${FONDS_ID}/scenarios/report?ids=${S1},${S2}&format=pdf&language=de`);
     expect(v.getByRole("link", { name: "Szenariobericht als Excel herunterladen" }).getAttribute("href")).toContain("format=xlsx");

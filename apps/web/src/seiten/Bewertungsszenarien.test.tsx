@@ -82,7 +82,7 @@ describe("Bewertungsszenarien im Bereich Szenarien", () => {
 });
 
 describe("Bewertungsszenarien: Erlös laut Wasserfall und Kennzahl in Fremdwährung", () => {
-  it("zeigt je Fall den Erlös laut Wasserfall, den Grund ohne Captable und die Währung der Kennzahl mit Kurs; ältere Szenarien ohne die Angabe bleiben lesbar", async () => {
+  it("zeigt je Fall den Erlös laut Wasserfall, den Grund ohne Kapitaltabelle und die Währung der Kennzahl mit Kurs; ältere Szenarien ohne die Angabe bleiben lesbar", async () => {
     const d = detail("entwurf");
     const faelle = [
       { schluessel: "base", name: null, gewicht: "0.5", methode: "multiple", wert: "691244.24", abweichung: "-1808755.76", eingaben: { kennzahlWaehrung: "USD", kurs: "0.92165899", kursDatum: "2026-11-20" }, exit: { unternehmenswert: "4608294.93", erloesFonds: "1500000.00", grund: null, unterschied: "808755.76", beteiligungenDesFonds: 1 } },
@@ -92,7 +92,7 @@ describe("Bewertungsszenarien: Erlös laut Wasserfall und Kennzahl in Fremdwähr
     spieleApi({ ...antworten("entwurf"), [`/api/v1/szenarien/${S1}`]: { koerper: mit } });
     rendereApp(`/funds/${FONDS_ID}/scenarios?tab=valuation`);
     expect(await screen.findByText(/Basis: 1\.500\.000/, {}, { timeout: 5000 })).toBeTruthy();
-    expect(screen.getByText(/Bulle: keine Captable|bull: keine Captable/)).toBeTruthy();
+    expect(screen.getByText(/Bulle: keine Kapitaltabelle|bull: keine Kapitaltabelle/)).toBeTruthy();
     expect(screen.getByText(/Kennzahl in USD, Kurs 0\.92165899 vom 20\.11\.2026/)).toBeTruthy();
     expect(screen.getByText(/Der Erlös laut Wasserfall zeigt/)).toBeTruthy();
   });

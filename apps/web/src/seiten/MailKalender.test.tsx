@@ -454,7 +454,9 @@ describe("Kennzahlen-Abfrage: Link per Mail", () => {
     });
     rendereApp(`/funds/${FONDS_ID}/metrics`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Link für Alpha Energie per Mail senden" }));
+    const zeile = within(await screen.findByRole("row", { name: /Alpha Energie/ }));
+    await nutzer.click(await zeile.findByRole("button", { name: "Weitere Aktionen" }));
+    await nutzer.click(await screen.findByRole("menuitem", { name: de.mail.abfrage.senden }));
     await dialog().findByLabelText("Empfänger");
     await nutzer.click(dialog().getByRole("button", { name: "Per Mail senden" }));
     expect(await dialog().findByText(de.mail.versand.fehlt, { exact: false })).toBeTruthy();
@@ -482,7 +484,9 @@ describe("Kennzahlen-Abfrage: Link per Mail", () => {
     spieleApi({ ...abfrageAntworten({ id: "a1", status: "offen", faelligAm: "2099-10-15", erinnerung: null, abgelaufen: false }) });
     rendereApp(`/funds/${FONDS_ID}/metrics`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: en.mail.abfrage.sendenFuer("Alpha Energie") }));
+    const zeile = within(await screen.findByRole("row", { name: /Alpha Energie/ }));
+    await nutzer.click(await zeile.findByRole("button", { name: "More actions" }));
+    await nutzer.click(await screen.findByRole("menuitem", { name: en.mail.abfrage.senden }));
     expect(await dialog().findByLabelText(en.mail.abfrage.empfaenger)).toBeTruthy();
     expect(dialog().getByRole("button", { name: "Send by e-mail" })).toBeTruthy();
   });
@@ -495,7 +499,9 @@ describe("Mitteilungen freigeben: ohne Portal", () => {
     rendereApp(`/funds?fundId=${FONDS_ID}&tab=capital`);
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Mitteilungen freigeben: Kapitalabruf vom 15.03.2026" }));
-    expect(dialog().queryByRole("checkbox")).toBeNull();
+    // Die einzige Auswahl ist die Verrechnung (Issue #612); eine Mail-Auswahl gibt es ohne Portal nicht.
+    expect(dialog().getAllByRole("checkbox").map((c) => c.closest("label")?.textContent)).toEqual(["Offene Beträge früherer Abrufe verrechnen"]);
+    expect(dialog().queryByRole("checkbox", { name: /per Mail/ })).toBeNull();
     await nutzer.click(dialog().getByRole("button", { name: "Jetzt freigeben" }));
     await waitFor(() => expect(api.anfragen("POST", pfad)).toHaveLength(1));
     expect(api.anfragen("POST", pfad)[0]!.koerper).toEqual({ sprache: "de" });

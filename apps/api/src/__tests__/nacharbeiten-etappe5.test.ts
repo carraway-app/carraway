@@ -61,13 +61,17 @@ describe("Entwurf ändern (PATCH /bewertungen/:id)", () => {
     expect((await json(antwort)).error.code).toBe("period_locked");
   });
 
-  it("Vier-Augen: wer einen Entwurf ändert, kann ihn nicht allein freigeben", async () => {
+  it("Vier-Augen: Ersteller und Änderer eines Entwurfs brauchen eine unabhängige Freigabe", async () => {
     const d = await json(await neu(entwurf, "ersteller"));
-    await patch(`/bewertungen/${d.bewertung.id}`, { wert: "999999.00" }, "aendernde");
-    const selbst = await post(`/bewertungen/${d.bewertung.id}/freigeben`, undefined, "aendernde");
-    expect(selbst.status).toBe(409);
-    expect((await json(selbst)).error.code).toBe("four_eyes_violated");
-    expect((await post(`/bewertungen/${d.bewertung.id}/freigeben`, undefined, "ersteller")).status).toBe(200);
+    const id = d.bewertung.id;
+    expect((await patch(`/bewertungen/${id}`, { wert: "999999.00" }, "aendernde")).status).toBe(200);
+    for (const akteur of ["ersteller", "aendernde"]) {
+      const antwort = await post(`/bewertungen/${id}/freigeben`, undefined, akteur);
+      expect(antwort.status).toBe(409);
+      expect((await json(antwort)).error.code).toBe("four_eyes_violated");
+    }
+    expect(await json(await get(`/bewertungen/${id}`))).toMatchObject({ status: "entwurf", freigaben: [] });
+    expect((await post(`/bewertungen/${id}/freigeben`, undefined, "pruefer")).status).toBe(200);
   });
 
   it("Vier-Augen in der Runde: weder Rundenersteller noch Änderer können freigeben, eine dritte Person kann es", async () => {
@@ -80,7 +84,23 @@ describe("Entwurf ändern (PATCH /bewertungen/:id)", () => {
     const durchB = await post(`/bewertungsrunden/${runde.runde.id}/freigeben`, undefined, "b");
     expect(durchB.status).toBe(409);
     expect((await json(durchB)).error.code).toBe("four_eyes_violated");
+    expect(await json(await get(`/bewertungen/${runde.bewertungen[0].id}`))).toMatchObject({ status: "entwurf", freigaben: [] });
     expect((await post(`/bewertungsrunden/${runde.runde.id}/freigeben`, undefined, "c")).status).toBe(200);
+  });
+
+  it("Sammelfreigabe verarbeitet fremde Entwürfe und lässt eigene unverändert", async () => {
+    const stichtag = "2025-06-30";
+    const { bewertung: fremd } = await json(await neu({ ...entwurf, stichtag }, "ersteller"));
+    const anlage = await post(`/beteiligungen/${ID.darlehen}/bewertungen`, { ...entwurf, stichtag }, "aendernde");
+    expect(anlage.status).toBe(201);
+    const { bewertung: eigen } = await json(anlage);
+    const antwort = await post(`/bewertungsrunden/${fremd.bewertungsrundeId}/freigeben`, undefined, "aendernde");
+    expect(antwort.status).toBe(200);
+    expect(await json(antwort)).toMatchObject({
+      freigegeben: 1, blockiert: [{ beteiligungId: ID.darlehen, code: "four_eyes_violated" }],
+    });
+    expect(await json(await get(`/bewertungen/${fremd.id}`))).toMatchObject({ status: "freigegeben" });
+    expect(await json(await get(`/bewertungen/${eigen.id}`))).toMatchObject({ status: "entwurf", freigaben: [] });
   });
 
   it("Rechte: bearbeiter darf ändern, betrachter und fremder Fonds nicht", async () => {
@@ -115,7 +135,7 @@ describe("Bewertungsrunde: Übersprungene und bewertungsrundeId", () => {
     await freigegeben(ID.eigen, "2025-03-31");
     const runde = await json(await post(`/fonds/${ID.fonds}/bewertungsrunde`, { stichtag: "2025-06-30", vorschlag: "fortschreiben" }, "a"));
     const alt = runde.bewertungen[0];
-    await post(`/bewertungen/${alt.id}/verwerfen`, undefined, "b");
+    expect((await post(`/bewertungen/${alt.id}/verwerfen`, undefined, "b")).status).toBe(200);
     const neuer = await neu({ stichtag: "2025-06-30", wert: "5.00", methode: "sonstige", begruendung: "Korrigiert", bewertungsrundeId: runde.runde.id }, "a");
     expect(neuer.status).toBe(201);
     expect((await json(neuer)).bewertung.bewertungsrundeId).toBe(runde.runde.id);

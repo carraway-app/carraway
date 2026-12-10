@@ -50,3 +50,15 @@ Im Reiter **Kennzahlen** öffnet **Kennzahlen aus Dokument** die Vorschau. Die D
 - Übernommene Vorschläge erscheinen mit Fundstelle als Kennzahlenentwürfe. Der Wert zählt nach Bestätigung im Reiter **Kennzahlen**. Einzelne fehlende Angaben können dort erfasst werden.
 
 Für die lokale Abnahme stehen [drei erfundene Bewertungsfälle mit Testanleitung](bewertungstest.md) bereit.
+
+
+### Bewertungsarbeitsraum
+
+Öffnen Sie den Bewertungsarbeitsraum des Fonds und wählen Sie den Stichtag. Pro Beteiligung sehen Sie den Stand der Abfrage und Bewertung sowie die verfügbaren nächsten Schritte. Bestätigen Sie eingereichte Kennzahlen direkt aus der Zeile. Wählen Sie **Bewerten** für den Richtlinienbogen oder markieren Sie Beteiligungen, deren letzten freigegebenen Wert Sie fortschreiben möchten. Der erste Entwurf legt die Runde an. Weitere Entwürfe zum selben Stichtag gehören zur offenen Runde.
+
+Zum Halb- und Jahresende stehen Kurz-Memo und Prüfhinweise an der Beteiligung. Erfordert die Fondsregel ein Memo, ergänzt es die bearbeitende Person vor der Freigabe. Unter **Zur Freigabe bei mir** sehen Freigeber die Beteiligungen, bei denen sie den nächsten Schritt übernehmen können. Bei einer bereits freigegebenen Bewertung führt **Meldelauf öffnen** zum Lauf, der diesen Wert verwendet.
+
+
+### Bewertungstabelle
+
+Aktivieren Sie die mitgelieferte **Bewertungstabelle** einmal im Meldewesen des Fonds. Ein Lauf zum Stichtag enthält Bewertungswert, Methode, Referenz, Abschlag, Begründung und die letzten bestätigten Werte der im Fonds gewählten Kennzahlen bis zum Stichtag. Die interne Tabelle hat keine eigenen Freigabestufen. Offene Bewertungsentwürfe und fehlende Freigaben zum Periodenende erscheinen als Befunde. Solange ein solcher Befund vorliegt, ist die Datei als Entwurf gekennzeichnet. Nach der Freigabe lässt sich ein neuer Lauf erstellen.

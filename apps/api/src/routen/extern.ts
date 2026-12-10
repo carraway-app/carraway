@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { kontaktJson, pruefeKontakt } from "../kontakte/http";
-import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
+import { and, count, eq, isNull, sql } from "drizzle-orm";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { abfrageZugriff, beteiligung, kennzahlAbfrage, dokument, kennzahlAbfrageDatei, kennzahlAbfragePosition, kennzahlDefinition, kennzahlWert, organisation, type Db, type KennzahlAbfrage } from "@carraway/db";
+import { abfrageZugriff, beteiligung, kennzahlAbfrage, dokument, kennzahlAbfrageDatei, kennzahlWert, organisation, type Db, type KennzahlAbfrage } from "@carraway/db";
 import { sha256, type Speicher } from "../berichte/speicher";
 import { extrahierePdfIsoliert } from "../dokumente/isoliert";
 import { legeDokumentAn, pruefeDokumentinhalt } from "../dokumente/speichern";
@@ -15,6 +15,7 @@ import { kanonischerWert } from "../kpi/wert";
 import type { Konfiguration } from "../konfiguration";
 import { schreibe } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
+import { KONTOSTAND, ladeAbfragePositionen } from "../kpi/abfrage-position";
 import { tokenHash } from "./kennzahlen";
 
 /**
@@ -62,7 +63,7 @@ async function pruefeExternesPdf(bytes: Uint8Array) {
 
 const eintrag = z
   .object({
-    schluessel: z.string().regex(/^[a-z][a-z0-9_]{1,59}$/),
+    schluessel: z.string().regex(/^(?:[a-z][a-z0-9_]{1,59}|mittelabfluss_monat:[1-3])$/),
     /** `null` oder leer entfernt den Entwurf dieser Kennzahl. */
     wert: z.string().max(2100).nullable(),
     kommentar: z.string().trim().max(1000).nullable().optional(),
@@ -170,13 +171,9 @@ export function abfrageRouten<Pfad extends "/requests/:token" | "/requests/:id">
   /** Inhalt der Seite: genau das, was die Person sehen darf. */
   async function inhalt(tx: Tx, a: KennzahlAbfrage) {
     const [b] = await tx.select({ name: organisation.name }).from(beteiligung).innerJoin(organisation, eq(organisation.id, beteiligung.organisationId)).where(eq(beteiligung.id, a.beteiligungId));
-    const positionen = await tx
-      .select({ d: kennzahlDefinition })
-      .from(kennzahlAbfragePosition)
-      .innerJoin(kennzahlDefinition, eq(kennzahlDefinition.id, kennzahlAbfragePosition.definitionId))
-      .where(eq(kennzahlAbfragePosition.abfrageId, a.id))
-      .orderBy(asc(kennzahlDefinition.reihenfolge), asc(kennzahlDefinition.schluessel));
+    const positionen = await ladeAbfragePositionen(tx, a);
     const werte = await tx.select().from(kennzahlWert).where(and(eq(kennzahlWert.abfrageId, a.id), isNull(kennzahlWert.verworfenAm), art === "portal" ? eq(kennzahlWert.quelle, "unternehmen") : undefined));
+    const runway = positionen.some((p) => p.monat > 0);
     return {
       unternehmen: b?.name ?? "",
       periodeBeginn: a.periodeBeginn,
@@ -190,20 +187,26 @@ export function abfrageRouten<Pfad extends "/requests/:token" | "/requests/:id">
       status: a.status === "offen" ? ("offen" as const) : ("eingereicht" as const),
       schreibgeschuetzt: a.status !== "offen",
       uploadedDocumentCount: a.art === "kennzahlen" ? await dateiAnzahl(tx, a.id) : 0,
-      kennzahlen: positionen.map(({ d }) => {
-        const w = werte.find((x) => x.definitionId === d.id);
+      kennzahlen: positionen.map(({ d, schluessel, monat, periodeBeginn, periodeEnde }) => {
+        const w = werte.find((x) => x.definitionId === d.id && x.periodeBeginn === periodeBeginn);
+        const kontostand = runway && d.schluessel === KONTOSTAND;
         return {
-          schluessel: d.schluessel,
-          bezeichnungDe: d.bezeichnungDe,
-          bezeichnungEn: d.bezeichnungEn,
+          schluessel,
+          ...(monat ? { periodeEnde } : {}),
+          bezeichnungDe: monat ? `${d.bezeichnungDe} · ${periodeEnde.slice(5, 7)}/${periodeEnde.slice(0, 4)}` : d.bezeichnungDe,
+          bezeichnungEn: monat ? `${d.bezeichnungEn} · ${periodeEnde.slice(5, 7)}/${periodeEnde.slice(0, 4)}` : d.bezeichnungEn,
           einheit: d.einheit,
           typ: d.typ,
-          pflicht: d.pflicht && a.art !== "esg",
+          pflicht: a.art !== "esg" && (d.pflicht || monat > 0 || (d.schluessel === KONTOSTAND && runway)),
           /** ESG-Datenpunkte (Kategorie esg_*) und die Hilfsgröße Unternehmenswert: Erläuterung, Schätzkennzeichen und Quelle werden angezeigt. */
           esg: d.kategorie.startsWith("esg_") || d.regelwerk !== null,
           regelwerk: d.regelwerk,
-          erlaeuterungDe: d.erlaeuterungDe,
-          erlaeuterungEn: d.erlaeuterungEn,
+          erlaeuterungDe: kontostand
+            ? "Für die finanzielle Reichweite zählen der Kontostand am Quartalsende und der Netto-Mittelabfluss der drei Monate. Tragen Sie Mittelabflüsse als positive Beträge ein."
+            : d.erlaeuterungDe,
+          erlaeuterungEn: kontostand
+            ? "Cash runway uses the quarter-end cash balance and the net cash burn for each of the three months. Enter cash outflows as positive amounts."
+            : d.erlaeuterungEn,
           wert: d.typ === "ja_nein" && w?.wert ? (w.wert === "ja" ? "yes" : "no") : (w?.wert ?? null),
           kommentar: w?.kommentar ?? null,
           geschaetzt: w?.geschaetzt ?? false,
@@ -235,17 +238,14 @@ export function abfrageRouten<Pfad extends "/requests/:token" | "/requests/:id">
       pruefeZustand(zugang.abfrage, true);
       const antwort = await schreibe(db, zugang.akteur, async (tx, protokoll) => {
         const a = await sperreAbfrage(tx, zugang);
-        const positionen = await tx
-          .select({ d: kennzahlDefinition })
-          .from(kennzahlAbfragePosition)
-          .innerJoin(kennzahlDefinition, eq(kennzahlDefinition.id, kennzahlAbfragePosition.definitionId))
-          .where(eq(kennzahlAbfragePosition.abfrageId, a.id));
-        const nachSchluessel = new Map(positionen.map(({ d }) => [d.schluessel, d]));
+        const positionen = await ladeAbfragePositionen(tx, a);
+        const nachSchluessel = new Map(positionen.map((p) => [p.schluessel, p]));
         if (new Set(werte.map((w) => w.schluessel)).size !== werte.length) throw new Fachfehler(400, "invalid_input", "The input is invalid.", { felder: [{ feld: "werte", code: "custom", meldung: "Duplicate metrics" }] });
         for (const e of werte) {
-          const d = nachSchluessel.get(e.schluessel);
-          if (!d) throw new Fachfehler(400, "metric_not_requested", `The metric "${e.schluessel}" is not part of this request.`, { schluessel: e.schluessel });
-          const [vorhanden] = await tx.select().from(kennzahlWert).where(and(eq(kennzahlWert.abfrageId, a.id), eq(kennzahlWert.definitionId, d.id), isNull(kennzahlWert.verworfenAm))).for("update");
+          const position = nachSchluessel.get(e.schluessel);
+          if (!position) throw new Fachfehler(400, "metric_not_requested", `The metric "${e.schluessel}" is not part of this request.`, { schluessel: e.schluessel });
+          const { d, periodeBeginn, periodeEnde } = position;
+          const [vorhanden] = await tx.select().from(kennzahlWert).where(and(eq(kennzahlWert.abfrageId, a.id), eq(kennzahlWert.definitionId, d.id), eq(kennzahlWert.periodeBeginn, periodeBeginn), isNull(kennzahlWert.verworfenAm))).for("update");
           if (e.wert === null || e.wert.trim() === "") {
             if (vorhanden) {
               const [zeile] = await tx.update(kennzahlWert).set({ verworfenAm: new Date(), verworfenVon: protokoll.akteur }).where(eq(kennzahlWert.id, vorhanden.id)).returning();
@@ -267,7 +267,7 @@ export function abfrageRouten<Pfad extends "/requests/:token" | "/requests/:id">
           } else {
             const [zeile] = await tx
               .insert(kennzahlWert)
-              .values({ beteiligungId: a.beteiligungId, definitionId: d.id, periodeBeginn: a.periodeBeginn, periodeEnde: a.periodeEnde, szenario: "ist", wert, quelle: "unternehmen", erfasstVon: protokoll.akteur, status: "entwurf", kommentar, geschaetzt, quellenangabe, abfrageId: a.id })
+              .values({ beteiligungId: a.beteiligungId, definitionId: d.id, periodeBeginn, periodeEnde, szenario: "ist", wert, quelle: "unternehmen", erfasstVon: protokoll.akteur, status: "entwurf", kommentar, geschaetzt, quellenangabe, abfrageId: a.id })
               .returning();
             await protokoll("anlegen", "kennzahl_wert", zeile!.id, null, zeile);
           }
@@ -346,14 +346,11 @@ export function abfrageRouten<Pfad extends "/requests/:token" | "/requests/:id">
       pruefeZustand(zugang.abfrage, true);
       const antwort = await schreibe(db, zugang.akteur, async (tx, protokoll) => {
         const a = await sperreAbfrage(tx, zugang);
-        const positionen = await tx
-          .select({ d: kennzahlDefinition })
-          .from(kennzahlAbfragePosition)
-          .innerJoin(kennzahlDefinition, eq(kennzahlDefinition.id, kennzahlAbfragePosition.definitionId))
-          .where(eq(kennzahlAbfragePosition.abfrageId, a.id));
+        const positionen = await ladeAbfragePositionen(tx, a);
         const entwuerfe = await tx.select().from(kennzahlWert).where(and(eq(kennzahlWert.abfrageId, a.id), isNull(kennzahlWert.verworfenAm), eq(kennzahlWert.status, "entwurf"))).for("update");
         // Im ESG-Fragebogen ist keine Angabe verpflichtend (Daten dürfen lückenhaft sein, die Abdeckung zeigt es); ein Wert muss aber da sein.
-        const fehlend = a.art === "esg" ? [] : positionen.filter(({ d }) => d.pflicht && !entwuerfe.some((w) => w.definitionId === d.id)).map(({ d }) => d.schluessel);
+        const runway = positionen.some((p) => p.monat > 0);
+        const fehlend = a.art === "esg" ? [] : positionen.filter(({ d, monat, periodeBeginn }) => (d.pflicht || monat > 0 || (d.schluessel === KONTOSTAND && runway)) && !entwuerfe.some((w) => w.definitionId === d.id && w.periodeBeginn === periodeBeginn)).map(({ schluessel }) => schluessel);
         if (fehlend.length > 0 || (entwuerfe.length === 0 && await dateiAnzahl(tx, a.id) === 0)) {
           throw new Fachfehler(400, "metric_required_missing", fehlend.length > 0 ? "Values for required metrics are missing." : "No value has been entered yet.", { fehlend });
         }

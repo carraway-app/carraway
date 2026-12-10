@@ -18,11 +18,12 @@ import type { Tx } from "../zeitlimit";
 export interface Schnappschuss {
   meta: { schluessel: string; version: number; bezeichnungDe: string; bezeichnungEn: string; herausgeber: string; rhythmus: string; format: string };
   inhalt: DefinitionInhalt;
+  bewertungsbefunde: Befund[];
 }
 
 export function schnappschussVon(lauf: Pick<MeldeLauf, "definition">): Schnappschuss {
-  const roh = lauf.definition as { meta: Schnappschuss["meta"]; inhalt: unknown };
-  return { meta: roh.meta, inhalt: ladeDefinition(roh.inhalt) };
+  const roh = lauf.definition as { meta: Schnappschuss["meta"]; inhalt: unknown; bewertungsbefunde?: Befund[] };
+  return { meta: roh.meta, inhalt: ladeDefinition(roh.inhalt), bewertungsbefunde: roh.bewertungsbefunde ?? [] };
 }
 
 export async function sperreLauf(tx: Tx, id: string): Promise<MeldeLauf> {
@@ -37,10 +38,20 @@ export interface BefundMitKommentar extends Befund {
   kommentar: { text: string; von: string; am: string } | null;
 }
 
-export function befundeAus(inhalt: DefinitionInhalt, werte: readonly MeldeWert[], kommentare: unknown): BefundMitKommentar[] {
+export function befundeAus(inhalt: DefinitionInhalt, werte: readonly MeldeWert[], kommentare: unknown, weitere: readonly Befund[] = []): BefundMitKommentar[] {
   const karte = new Map(werte.map((w) => [w.schluessel, w.wert]));
   const k = (kommentare ?? {}) as Record<string, { text: string; von: string; am: string }>;
-  return pruefeRegeln(inhalt, karte).map((b) => ({ ...b, kommentar: k[b.regelId] ?? null }));
+  return [...pruefeRegeln(inhalt, karte), ...weitere].map((b) => ({ ...b, kommentar: k[b.regelId] ?? null }));
+}
+
+export function laufBefunde(lauf: MeldeLauf, werte: readonly MeldeWert[]): BefundMitKommentar[] {
+  const s = schnappschussVon(lauf);
+  return befundeAus(s.inhalt, werte, lauf.befundKommentare, s.bewertungsbefunde);
+}
+
+/** Interne Tabellen können mit vollständigen Stichtagswerten ohne eigene Freigabestufen heruntergeladen werden. */
+export function interneDateiOhneEntwurf(lauf: MeldeLauf, werte: readonly MeldeWert[]): boolean {
+  return (lauf.freigabestufen as string[]).length === 0 && laufBefunde(lauf, werte).length === 0;
 }
 
 /** Alle Personen, die Eingaben von Hand gemacht oder Warnungen kommentiert haben: Sie dürfen den Lauf nicht freigeben (wie die Bearbeiter von Berichtsabschnitten). */
@@ -91,7 +102,7 @@ export async function ausgabeFuer(tx: Tx, lauf: MeldeLauf, entwurf: boolean): Pr
   const werte = await ladeWerte(tx, lauf.id);
   const [f] = await tx.select().from(fonds).where(eq(fonds.id, lauf.fondsId));
   const [p] = lauf.foerderprogrammId ? await tx.select().from(foerderprogramm).where(eq(foerderprogramm.id, lauf.foerderprogrammId)) : [];
-  const befunde = befundeAus(s.inhalt, werte, lauf.befundKommentare);
+  const befunde = befundeAus(s.inhalt, werte, lauf.befundKommentare, s.bewertungsbefunde);
   return {
     sprache,
     bezeichnung: sprache === "de" ? s.meta.bezeichnungDe : s.meta.bezeichnungEn,

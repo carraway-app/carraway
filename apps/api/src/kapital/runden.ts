@@ -266,7 +266,7 @@ export interface RundenDublette {
 
 /**
  * Runden desselben Unternehmens mit gleichem Datum oder gleichem Preis je Anteil (Entwürfe eingeschlossen). Das ist ein Hinweis, kein Fehler:
- * Zwei Runden am selben Tag oder zum selben Preis kommen vor (Nachzügler, Tranchen), meist ist es aber ein doppelt erfasster Abschluss.
+ * Zwei Runden zum selben Preis kommen vor (Nachzügler, Tranchen), meist ist es aber ein doppelt erfasster Abschluss.
  * Gemeldet werden nur Runden, die die Person auch in der Rundenliste sähe (globale Verwalter, Rolle an einem Fonds der Rechtsgrundlage oder
  * Rolle an einem Fonds mit Position in der Runde); Id, Datum und Bezeichnung sind alles, was der Hinweis enthält.
  */

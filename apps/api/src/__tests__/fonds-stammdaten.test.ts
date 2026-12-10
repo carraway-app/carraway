@@ -34,7 +34,7 @@ describe("Fondsstammdaten", () => {
     expect(angelegt.status).toBe(201);
     const neu = await json(angelegt);
     expect(neu).toEqual({ ...eingabe, id: expect.any(String), name: "Neuer Fonds", kurzname: "NF", waehrung: "USD" });
-    expect(await json(await get(`/fonds/${neu.id}`))).toEqual({ ...neu, bewertungsfreigaben: 1, bewertungspruefung: null });
+    expect(await json(await get(`/fonds/${neu.id}`))).toEqual({ ...neu, bewertungsfreigaben: 1, bewertungspruefung: null, kapitalfreigaben: 2, wiederabrufErlaubt: false, anschrift: null, bankKontoinhaber: null, bankName: null, bankIban: null, bankBic: null });
     expect((await json(await get("/fonds"))).daten).toContainEqual({ ...neu, abgedeckt: "0.00", zusagenVollstaendig: true });
     expect((await json(await get("/fonds", verwalter))).daten).not.toContainEqual(expect.objectContaining({ id: neu.id }));
 
@@ -65,16 +65,17 @@ describe("Fondsstammdaten", () => {
     const detailPfad = `/funds/${fonds.id}`;
     const detail = await app.requestApi(detailPfad);
     expect(detail.status).toBe(200);
-    expect(await json(detail)).toEqual({ ...fonds, valuationApprovalsRequired: 1, valuationReview: null });
+    expect(await json(detail)).toEqual({ ...fonds, valuationApprovalsRequired: 1, valuationReview: null, capitalApprovalsRequired: 2, recallAllowed: false, address: null, bankAccountHolder: null, bankName: null, bankIban: null, bankBic: null });
 
     const geaendert = await app.requestApi(detailPfad, {
       method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(einstellungen),
     });
     expect(geaendert.status).toBe(200);
-    expect(await json(geaendert)).toEqual({ ...fonds, ...einstellungen });
+    const ohneBank = { capitalApprovalsRequired: 2, recallAllowed: false, address: null, bankAccountHolder: null, bankName: null, bankIban: null, bankBic: null };
+    expect(await json(geaendert)).toEqual({ ...fonds, ...einstellungen, ...ohneBank });
     const gespeichert = await app.requestApi(detailPfad);
     expect(gespeichert.status).toBe(200);
-    expect(await json(gespeichert)).toEqual({ ...fonds, ...einstellungen });
+    expect(await json(gespeichert)).toEqual({ ...fonds, ...einstellungen, ...ohneBank });
 
     const liste = await app.requestApi("/funds?changedSince=2020-01-01T00:00:00Z");
     expect(liste.status).toBe(200);

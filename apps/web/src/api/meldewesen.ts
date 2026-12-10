@@ -53,7 +53,7 @@ export const meldeLaeufe = (fondsId: string) => queryOptions({ queryKey: [...wur
 export const meldeLauf = (id: string) => queryOptions({ queryKey: [...wurzel, "lauf", id], queryFn: () => ladeLauf(id) });
 export const meldeHerkunft = (id: string, schluessel: string) => queryOptions({ queryKey: [...wurzel, "herkunft", id, schluessel], queryFn: () => ladeHerkunft(id, schluessel) });
 
-const alles = () => [wurzel] as const;
+const alles = () => [wurzel, ["runden"]] as const;
 
 /** Prüft eine Definition ohne zu speichern (Pfad und Meldung je Fehler). */
 export async function pruefeDefinitionRemote(definition: unknown): Promise<{ ok: boolean; fehler: DefinitionsFehler[] }> {

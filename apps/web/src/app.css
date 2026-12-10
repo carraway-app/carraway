@@ -195,13 +195,12 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 
 
 /* Platzhalter beim Laden */
-.app-skelett { border-radius: var(--r-m); background: var(--cw-surface-2); animation: app-puls 1.4s ease-in-out infinite; }
+.app-skelett { border-radius: var(--r-m); background: var(--cw-selected); animation: app-puls 1.4s ease-in-out infinite; }
 .app-skelett--kopf { height: 120px; max-width: 480px; }
 .app-skelett--kachel { height: 128px; border-radius: var(--r-l); }
 .app-skelett--zeile { height: var(--zeile); margin-bottom: var(--s-1); }
 .app-skelett--zeile:last-child { margin-bottom: 0; }
-.app-kennzahlen .app-skelett--kachel { background: var(--cw-surface); }
-@keyframes app-puls { 50% { opacity: 0.55; } }
+@keyframes app-puls { 50% { opacity: 0.75; } }
 @media (prefers-reduced-motion: reduce) { .app-skelett { animation: none; } }
 
 /* Formulare im Dialog */
@@ -231,7 +230,31 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 .app-liste { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s-1); }
 .app-mehrzeilig { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Gespeicherter Bewertungsbogen: Abstand zum Fokusring, je Kriterium ein Block, Freitext in voller Breite. */
-.app-bogen { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-1); overflow-wrap: anywhere; }
+.app-bogen { display: flex; flex-direction: column; gap: var(--s-2); overflow-wrap: anywhere; }
+.app-bogen-formular__kriterium { padding: var(--s-2); border: 1px solid var(--cw-line); border-radius: var(--r-m); }
+.app-bogen-formular__kriterium legend { padding-inline: var(--s-0); font-weight: 600; }
+.app-bogen-formular__kriterium p, .app-bogen-kennzahlen ul { margin-block: 0; }
+.app-bogen-kennzahlen { display: grid; gap: var(--s-1); }
+.app-bogen-kennzahl__kopf { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.app-bogen-spark { display: block; overflow: visible; }
+.app-bogen-spark__linie { fill: none; stroke: var(--cw-primary); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.app-bogen-spark__stichtag { fill: var(--cw-primary); }
+.app-bogen-spark__vorquartal { fill: var(--cw-surface); stroke: var(--cw-text-muted); stroke-width: 1.5; }
+.app-bogen-schalter .cw-schalter svg { width: 1em; height: 1em; vertical-align: -0.125em; }
+.app-arbeitsraum-kopf { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2); }
+.app-arbeitsraum-kopf p { margin-block: var(--s-0) 0; }
+.cw-tabelle.app-bewertungsraum-tabelle, .cw-tabelle.app-kennzahlen-uebersicht { width: 100%; table-layout: fixed; }
+.cw-tabelle.app-bewertungsraum-tabelle { min-width: max(100%, 34rem); }
+.cw-tabelle.app-kennzahlen-uebersicht { min-width: max(100%, 42rem); }
+:is(.app-bewertungsraum-tabelle, .app-kennzahlen-uebersicht) :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+:is(.app-bewertungsraum-tabelle, .app-kennzahlen-uebersicht) :is(th, td).cw-tabelle__umbruch { min-width: 0; }
+:is(.app-bewertungsraum-tabelle, .app-kennzahlen-uebersicht) .cw-button { max-inline-size: 100%; white-space: normal; overflow-wrap: normal; }
+.app-bewertungsraum-tabelle .cw-status { white-space: normal; }
+.app-bewertungsraum-tabelle .app-bewertungsraum-auswahl { width: 3rem; }
+.app-bewertungsraum-tabelle .app-bewertungsraum-aktion { width: 24%; }
+.app-bewertungsraum-tabelle .cw-zahl { width: 14%; }
+.app-kennzahlen-uebersicht .cw-zahl { width: 10%; }
+.app-bogen .app-kz-einheit { display: block; }
 .app-bogen__kriterium { display: flex; flex-direction: column; gap: var(--s-1); }
 .app-bogen :is(h3, h4) { margin: 0; }
 .cw-fakten.app-bogen__angaben { grid-template-columns: minmax(0, 1fr); }
@@ -304,10 +327,20 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 
 /* Berichte */
 .app-berichte__auswahl { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-3); margin-bottom: var(--s-2); }
-.app-bericht { display: flex; flex-direction: column; gap: var(--s-2); }
+.app-berichtsraster { grid-auto-rows: auto; align-items: stretch; }
+.app-berichtsraster > .app-bericht { display: grid; grid-template-rows: subgrid; grid-row: span 4; row-gap: var(--s-1); min-width: 0; }
+.app-bericht > .app-karte__kopf { grid-row: 1; }
+.app-bericht > .app-leer-text { grid-row: 2; }
+.app-bericht__auswahl { grid-row: 3; min-width: 0; }
+.app-bericht__aktionen { grid-row: 4; }
+@media (max-width: 700px) {
+  .app-berichtsraster { grid-template-columns: minmax(0, 1fr); }
+  .app-berichtsraster > .app-bericht { display: flex; flex-direction: column; grid-row: auto; }
+}
+.app-meldelauf__aktion { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); }
+.app-meldelauf__aktion > p { flex: 1 1 24rem; margin: 0; }
 .app-bericht .app-karte__kopf { margin-bottom: 0; }
-.app-bericht__aktionen { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2); margin-top: auto; }
-.app-bericht__aktionen .cw-feld { min-width: 240px; flex: 1 1 240px; }
+.app-bericht__aktionen { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-1); }
 .cw-tabelle .app-auswahl--klein { min-width: 176px; }
 
 /* Instrument, Vorgänge, Wandlung, Verkauf, Zinsläufe */
@@ -452,9 +485,20 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-kz-hinweis { margin-top: var(--s-2); font-size: var(--fs-klein); }
 .app-kz-abw { font-size: var(--fs-beschriftung); color: var(--cw-text-muted); }
 .app-kz-abw--stark { font-weight: 600; color: var(--cw-text); }
-.app-kz-multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-2); }
+.app-kz-multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--s-2); }
 .app-kz-diagramm { margin: 0; padding: var(--s-2); border-radius: var(--r-l); background: var(--cw-surface-2); min-width: 0; }
-.app-kz-diagramm__titel { margin-bottom: var(--s-1); font-weight: 600; overflow-wrap: anywhere; }
+.app-kz-diagramm__kopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1); margin-bottom: var(--s-1); }
+.app-kz-diagramm__aktion { margin-left: auto; }
+.app-kz-diagramm__titel { font-weight: 600; overflow-wrap: anywhere; }
+.app-kz-diagramm__letzt { margin-inline-start: auto; font-weight: 600; }
+.app-kz-warnung { padding-inline: var(--s-1); border-radius: var(--r-s); background: var(--cw-warning-tint); color: var(--cw-warning); }
+.app-kz-band--warnung { fill: var(--cw-warning-tint); }
+.app-kz-band--kritisch { fill: var(--cw-danger-tint); }
+.app-kz-schwelle { stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.app-kz-schwelle--warnung { stroke: var(--cw-warning); }
+.app-kz-schwelle--kritisch { stroke: var(--cw-danger); }
+.app-kz-achsentext { fill: var(--cw-text-muted); font-family: var(--font-mono); font-size: 10px; }
+.app-kz-punkt--letzt { stroke: var(--cw-surface-2); stroke-width: 2; }
 .app-kz-svg { display: block; width: 100%; height: auto; }
 .app-kz-achse { stroke: var(--cw-line-strong); stroke-width: 1; }
 .app-kz-linie { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
@@ -465,6 +509,36 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-kz-legende { display: flex; gap: var(--s-2); margin-top: var(--s-1); font-size: var(--fs-beschriftung); font-family: var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--cw-text-muted); }
 .app-kz-legende__ist::before, .app-kz-legende__plan::before { content: ""; display: inline-block; width: 16px; margin-right: var(--s-1); vertical-align: middle; border-top: 2px solid var(--cw-chart-1); }
 .app-kz-legende__plan::before { border-top: 2px dashed var(--cw-chart-3); }
+.app-kz-legende__band::before { content: ""; display: inline-block; width: 12px; height: 8px; margin-right: var(--s-1); vertical-align: middle; background: var(--cw-warning-tint); border-top: 1px dashed var(--cw-warning); }
+
+/* Runway als Bullet Graph: Zonen, heutiger Wert als Marke, Vorquartal als Strich. */
+.app-runway { display: grid; grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr); gap: var(--s-4); align-items: center; }
+@media (max-width: 720px) { .app-runway { grid-template-columns: 1fr; gap: var(--s-2); } }
+.app-runway__titel { margin: 0 0 var(--s-1); color: var(--cw-text-muted); text-transform: uppercase; }
+.app-runway__wert { margin: 0; font-family: var(--font-display); font-size: 28px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.app-runway__offen { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 700; }
+.app-runway__wert--kritisch, .app-runway__vergleich--kritisch { color: var(--cw-danger); }
+.app-runway__wert--warnung, .app-runway__vergleich--warnung { color: var(--cw-warning); }
+.app-runway__vergleich { margin: var(--s-1) 0 0; font-size: var(--fs-klein); }
+.app-runway__vergleich--ruhig { color: var(--cw-text-muted); }
+.app-runway__stand { display: flex; align-items: center; gap: var(--s-1); margin: var(--s-1) 0 0; font-size: var(--fs-beschriftung); color: var(--cw-text-muted); }
+.app-runway__balken { position: relative; height: 24px; }
+.app-runway__zonen { display: flex; height: 100%; border-radius: var(--r-s); overflow: hidden; }
+.app-runway__zone { flex-basis: 0; }
+.app-runway__zone + .app-runway__zone { border-left: 1px solid var(--cw-surface); }
+.app-runway__zone--kritisch { background: var(--cw-danger-tint); }
+.app-runway__zone--warnung { background: var(--cw-warning-tint); }
+.app-runway__zone--ruhig { background: var(--cw-surface-2); }
+.app-runway__heute { position: absolute; top: 4px; bottom: 4px; width: 8px; margin-left: -4px; border-radius: var(--r-s); background: var(--cw-text); }
+.app-runway__vorquartal { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--cw-text-muted); }
+.app-runway__achse { position: relative; height: 20px; margin-top: var(--s-1); font-family: var(--font-mono); font-size: 10px; color: var(--cw-text-muted); }
+.app-runway__achse span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.app-runway__achse span:first-child { transform: none; }
+.app-runway__achse span:last-child { transform: translateX(-100%); }
+.app-runway__legende { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-1) 0 0; font-size: var(--fs-beschriftung); color: var(--cw-text-muted); }
+.app-runway__legende-heute::before, .app-runway__legende-vorquartal::before { content: ""; display: inline-block; margin-right: var(--s-1); vertical-align: middle; }
+.app-runway__legende-heute::before { width: 8px; height: 12px; border-radius: 2px; background: var(--cw-text); }
+.app-runway__legende-vorquartal::before { width: 2px; height: 12px; background: var(--cw-text-muted); }
 .app-kz-auswahl { display: flex; flex-direction: column; gap: var(--s-1); margin: 0 0 var(--s-2); padding: 0; border: 0; }
 .app-kz-auswahl legend { margin-bottom: var(--s-1); font-weight: 600; }
 .app-kz-auswahl label { display: flex; align-items: center; gap: var(--s-1); min-height: 32px; }
@@ -559,6 +633,18 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-journal-buchungen__kopf h2 { font: 650 1.125rem/1.25 var(--font-display); }
 .app-journal-buchungen__kopf .app-aktionen { gap: var(--s-1); }
 
+.cw-tabelle.app-tabelle-passend { width: 100%; table-layout: fixed; min-width: 46rem; }
+.cw-tabelle.app-tabelle-passend--definitionen { min-width: 36rem; }
+.cw-tabelle.app-tabelle-passend :is(th, td):not(.cw-tabelle__aktion) {
+  padding-block: var(--s-0);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.app-tabelle-passend__hauptspalte { width: 18%; }
+.app-tabelle-passend__betrag { width: 14%; }
+.app-tabelle-passend__definition { width: 36%; }
+.app-tabelle-passend__zusatz { display: block; color: var(--cw-text-muted); font-size: var(--fs-klein); }
+
 /* Ein Scroll-Fenster für beide Achsen; Kopf und Aktionsspalte bleiben sichtbar. */
 .app-journal {
   --journal-spalten: 5.5rem 5.5rem 7.5rem minmax(9rem, 1fr) 9rem 8.5rem 12rem 5.75rem 7rem 3.25rem;
@@ -588,6 +674,8 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
   overflow-wrap: anywhere;
   white-space: normal;
 }
+.app-journal .app-journal__instrument-knopf { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 0.15em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.app-journal__instrument-text { overflow-wrap: anywhere; }
 .app-journal .app-journal__kasse { white-space: normal; line-height: 1.25; }
 .app-journal__kasse span { display: inline-block; white-space: nowrap; }
 .app-journal__richtung { color: var(--cw-text-muted); font-family: var(--font-sans); font-size: var(--fs-klein); }
@@ -771,10 +859,10 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-bewertungen-tabelle :is(.app-aktion-spalte, .app-aktionen__knoepfe) { flex-direction: column; align-items: flex-start; gap: var(--s-0); white-space: normal; }
 /* Zweite Zeile einer Zelle (Rolle, Anteil nach Runde, gezahlt): klein und ruhig, damit zusammengefasste Spalten lesbar bleiben. */
 .app-zelle-zusatz { display: block; font-size: var(--fs-klein); color: var(--cw-text-muted); font-weight: 400; }
-/* Auswahl in einer Tabellenzelle (Klasse im Captable): schmal, lange Namen werden im Feld gekürzt. */
+/* Auswahl in einer Tabellenzelle (Klasse in der Kapitaltabelle): schmal, lange Namen werden im Feld gekürzt. */
 .app-zellwahl { max-inline-size: 11rem; }
 .app-zellwahl .cw-feld__eingabe { inline-size: 100%; text-overflow: ellipsis; }
-/* Tabellen mit mehreren Namensspalten (Captable, Übertragungen): Freitext und Namen brechen früher um. */
+/* Tabellen mit mehreren Namensspalten (Kapitaltabelle, Übertragungen): Freitext und Namen brechen früher um. */
 .app-tabelle-schmal td.cw-tabelle__umbruch { max-width: 22ch; }
 /* Abdeckung des Zeichnungskapitals durch LP-Zusagen (Hinweis mit Fortschrittsanzeige). */
 .app-zusagen-abdeckung__balken {
@@ -820,3 +908,60 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-kz-trend svg { width: 4.125rem; height: 1.25rem; stroke: var(--cw-chart-1); }
 .app-kz-kritisch { padding-inline: var(--s-1); border-radius: var(--r-s); background: var(--cw-danger-tint); color: var(--cw-danger); }
 .app-kz-befunde { max-block-size: 15rem; overflow: auto; }
+
+.app-kz-satz { display: grid; gap: var(--s-2); }
+.app-kz-satz__gruppe { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.app-kz-satz-formular { padding-block-end: var(--s-2); }
+.app-kz-satz__gruppe legend { font-weight: 600; }
+.app-kz-satz__liste { margin: 0; padding: 0; list-style: none; }
+.app-kz-satz__zeile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 13rem); gap: var(--s-1); align-items: center; border-bottom: 1px solid var(--cw-line); }
+.app-kz-satz__zeile label { display: flex; align-items: center; min-height: 32px; gap: var(--s-1); overflow-wrap: anywhere; }
+.app-kz-satz__zeile label input { flex-shrink: 0; }
+.app-kz-satz__zeile > label:only-child { grid-column: 1 / -1; }
+.app-kz-satz__gruppe > .app-zusammenhang { margin-block: var(--s-0); }
+@media (max-width: 640px) {
+  .app-kz-satz__zeile { grid-template-columns: minmax(0, 1fr); gap: var(--s-0); }
+}
+
+/* Quartalsband der Beteiligung: fünf Stufen, Stand und genau ein nächster Schritt. */
+.app-quartalsband { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-1h) var(--s-3); align-items: center; padding: var(--s-2) var(--s-3); border: 1px solid var(--cw-line); border-radius: var(--r-xl); background: var(--cw-surface); }
+.app-quartalsband__titel { grid-column: 1 / -1; margin: 0; color: var(--cw-text-muted); text-transform: uppercase; }
+.app-quartalsband__stufen { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); margin: 0; padding: 0; list-style: none; }
+.app-quartalsband__stufe { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-klein); color: var(--cw-text-muted); }
+.app-quartalsband__stufe + .app-quartalsband__stufe::before { content: ""; width: var(--s-3); border-top: 1px solid var(--cw-line-strong); margin-inline-end: var(--s-1); }
+.app-quartalsband__stufe--erledigt { color: var(--cw-text); }
+.app-quartalsband__stufe--aktuell { color: var(--cw-text); font-weight: 600; }
+.app-quartalsband__punkt { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--r-voll); border: 1px solid var(--cw-line-strong); font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
+.app-quartalsband__stufe--erledigt .app-quartalsband__punkt { border-color: var(--cw-primary); background: var(--cw-primary); color: var(--cw-on-primary); }
+.app-quartalsband__stufe--aktuell .app-quartalsband__punkt { border: 2px solid var(--cw-accent); color: var(--cw-text); }
+.app-quartalsband__schritt { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1h); justify-content: flex-end; }
+.app-quartalsband__stand { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+@media (max-width: 720px) {
+  .app-quartalsband { grid-template-columns: 1fr; }
+  .app-quartalsband__schritt { justify-content: flex-start; }
+}
+
+/* Anteile je Runde: ein gestapelter Balken pro Runde, dieser Fonds in der Akzentfarbe der Diagramme. */
+.app-anteilsbalken__liste { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: var(--s-1h); }
+.app-anteilsbalken__zeile { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr) minmax(7rem, auto); gap: var(--s-3); align-items: center; }
+.app-anteilsbalken__runde { display: flex; flex-direction: column; }
+.app-anteilsbalken__balken { display: flex; height: 0.875rem; border: 1px solid var(--cw-line-control); border-radius: 3px; overflow: hidden; }
+.app-anteilsbalken__teil { height: 100%; }
+.app-anteilsbalken__teil + .app-anteilsbalken__teil { box-shadow: inset 1px 0 0 var(--cw-surface); }
+.app-anteilsbalken__teil--fonds { background: var(--cw-chart-2); }
+.app-anteilsbalken__teil--neu { background: var(--cw-chart-4); }
+.app-anteilsbalken__teil--frueher { background: var(--cw-chart-3); }
+.app-anteilsbalken__teil--uebrig { background: var(--cw-chart-1); }
+.app-anteilsbalken__wert { font-variant-numeric: tabular-nums; text-align: right; }
+.app-anteilsbalken__legende { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); color: var(--cw-text-muted); }
+.app-anteilsbalken__legende li { display: inline-flex; align-items: center; gap: var(--s-1); }
+.app-anteilsbalken__marke { width: 0.75rem; height: 0.75rem; border: 1px solid var(--cw-line-control); border-radius: 2px; }
+@media (max-width: 720px) {
+  .app-anteilsbalken__zeile { grid-template-columns: 1fr auto; gap: var(--s-1); }
+  .app-anteilsbalken__balken { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Akte der Beteiligung: Link zum nächsten Abschnitt und Bogen im Abschnitt Wert mit fester Aktionszeile. */
+.app-akte-weiter { display: flex; justify-content: flex-end; margin: var(--s-3) 0 0; font-size: var(--fs-klein); }
+.app-bogen-inline { display: grid; gap: var(--s-2); margin-bottom: var(--s-3); border: 1px solid var(--cw-line-strong); }
+.app-bogen-inline__aktionen { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: var(--s-1h); margin: 0 calc(-1 * var(--s-3)) calc(-1 * var(--s-3)); padding: var(--s-2) var(--s-3); border-top: 1px solid var(--cw-line); border-radius: 0 0 var(--r-xl) var(--r-xl); background: var(--cw-surface); }

@@ -54,6 +54,10 @@ const de = {
     kontoVon: (investor: string) => `Kapitalkonto ${investor}`,
     navFehlt: "NAV fehlt",
     stichtag: (datum: string) => `Stichtag ${datum}`,
+    auszuegePdf: "Kontoauszüge (PDF)",
+    auszuegeExcel: "Excel",
+    auszugPdf: "Kontoauszug (PDF)",
+    auszugHinweis: "Auszüge zum Stichtag in der Sprache der Oberfläche, nur mit freigegebenen Buchungen.",
   },
 };
 
@@ -113,6 +117,10 @@ const en: Texte = {
     kontoVon: (investor) => `Capital account ${investor}`,
     navFehlt: "NAV missing",
     stichtag: (datum) => `Reporting date ${datum}`,
+    auszuegePdf: "Account statements (PDF)",
+    auszuegeExcel: "Excel",
+    auszugPdf: "Account statement (PDF)",
+    auszugHinweis: "Statements at the reporting date in the interface language, with approved bookings only.",
   },
 };
 

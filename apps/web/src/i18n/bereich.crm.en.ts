@@ -53,6 +53,7 @@ export const crmBereichEn: typeof crmBereichDe = {
     exportCsv: "Export as CSV",
     schnellaktionen: "Quick actions",
     schnellaktionenFuer: (name: string) => `Quick actions: ${name}`,
+    horizontalScrollen: "Scroll horizontally for more columns",
     mailAn: (name: string) => `E-mail ${name}`,
     mailKopieren: (name: string) => `Copy e-mail address: ${name}`,
     anrufen: (name: string) => `Call ${name}`,

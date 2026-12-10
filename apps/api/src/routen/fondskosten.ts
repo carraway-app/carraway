@@ -4,16 +4,18 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { type Db } from "@carraway/db";
 import { Decimal } from "@carraway/rechenkern";
-import { kontenAusVerteilung } from "../berichte/daten";
-import { ladeKapitalstand } from "../instrumente/kapitalstand";
-import { bucheKosten, ladeKostenbuchungen, rechneKosten, storniereKosten } from "../kapital/fondskosten";
-import { berechneFondsUebersicht, standardStichtag } from "../kennzahlen/fonds";
+import { erzeugeKontoauszug, erzeugeKontoauszugExcel } from "@carraway/berichte";
+import { dispositionKopf } from "../dokumente/typ";
+import { kontoauszugAus, kontoauszugDateiname, ladeKapitalkonten, XLSX } from "../kapital/kontoauszug";
+import { ladeKostenbuchungen, rechneKosten } from "../kapital/fondskosten";
+import { benoetigteKapitalfreigaben, legeKapitalentwurfAn } from "../instrumente/kapitalentwurf";
+import { entwurfAnsicht } from "./kapitalentwuerfe";
 import { betragEingabe, idParam, ladeFonds, optionalerText, schreibe, textEingabe } from "../schreiben";
 import { lese } from "../zeitlimit";
 
 /**
  * Verwaltungsvergütung und Fondskosten (Issue #157) und die Kapitalkonten der Investoren mit Rechenweg. Mount unter `/funds`.
- * Lesen = betrachter, Buchen und Stornieren = bearbeiter (Periodensperre gilt). Die Pfade folgen noch den deutschen Namen des Bereichs
+ * Lesen = betrachter, Buchen und Stornieren = bearbeiter (Periodensperre gilt); beides entsteht als Entwurf und bucht erst mit der Freigabe (Issue #611). Die Pfade folgen noch den deutschen Namen des Bereichs
  * „Fonds, Kapital, Investoren“ (Ausnahme der Englisch-Prüfung bis zur Umstellung des Bereichs).
  */
 
@@ -30,6 +32,7 @@ const kostenEingabe = z.object({
 });
 const schnitt = z.object({ stichtag: datum.optional(), stand: z.iso.datetime({ offset: true }).optional() });
 const stornoEingabe = z.object({ grund: textEingabe(500), valuta: datum.optional() });
+const auszugAbfrage = schnitt.extend({ organisationId: z.uuid().optional(), sprache: z.enum(["de", "en"]).default("de"), format: z.enum(["pdf", "xlsx"]).default("pdf") });
 
 export function fondsKostenRouten(db: Db) {
   return new Hono()
@@ -58,7 +61,8 @@ export function fondsKostenRouten(db: Db) {
       const eingabe = c.req.valid("json");
       const buchung = await schreibe(db, c, async (tx, protokoll) => {
         await ladeFonds(tx, id);
-        return bucheKosten(tx, protokoll, id, eingabe);
+        const { entwurf } = await legeKapitalentwurfAn(tx, protokoll, id, { art: "fonds_kosten", eingabe });
+        return { entwurf: await entwurfAnsicht(tx, entwurf, await benoetigteKapitalfreigaben(tx, id)) };
       });
       return c.json(fondsAnApi(buchung), 201);
     })
@@ -67,7 +71,8 @@ export function fondsKostenRouten(db: Db) {
       const { grund, valuta } = c.req.valid("json");
       const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
         await ladeFonds(tx, id);
-        return storniereKosten(tx, protokoll, id, kostenId, grund, valuta);
+        const { entwurf } = await legeKapitalentwurfAn(tx, protokoll, id, { art: "fonds_kosten_storno", bezugId: kostenId, eingabe: { grund, valuta } });
+        return { entwurf: await entwurfAnsicht(tx, entwurf, await benoetigteKapitalfreigaben(tx, id)) };
       });
       return c.json(fondsAnApi(ergebnis), 201);
     })
@@ -79,15 +84,11 @@ export function fondsKostenRouten(db: Db) {
       const { id } = c.req.valid("param");
       const { stichtag: gewuenscht, stand } = c.req.valid("query");
       const daten = await lese(db, async (tx) => {
-        const f = await ladeFonds(tx, id);
-        const stichtag = gewuenscht ?? (await standardStichtag(tx, id, stand));
-        const uebersicht = await berechneFondsUebersicht(tx, id, stichtag, stand);
-        const verteilung = await ladeKapitalstand(tx, id, uebersicht.stichtag, stand);
-        const konten = kontenAusVerteilung(verteilung, uebersicht.kennzahlen.nav.wert);
+        const { fonds: f, stichtag, nav, konten } = await ladeKapitalkonten(tx, id, gewuenscht, stand);
         return {
-          stichtag: uebersicht.stichtag,
+          stichtag,
           waehrung: f.waehrung,
-          nav: uebersicht.kennzahlen.nav.wert,
+          nav,
           konten: konten.map((k) => ({
             organisationId: k.organisationId,
             investor: k.investor,
@@ -99,6 +100,8 @@ export function fondsKostenRouten(db: Db) {
             offen: k.offen,
             ausgeschuettet: k.ausgeschuettet,
             offeneZusage: k.offeneZusage,
+            wiederabrufbar: k.wiederabrufbar,
+            ausschuettungsarten: k.ausschuettungsarten,
             verwaltungsverguetung: k.verwaltungsverguetung,
             fondskosten: k.fondskosten,
             kostenausgleich: k.kostenausgleich,
@@ -110,5 +113,20 @@ export function fondsKostenRouten(db: Db) {
         };
       });
       return c.json(fondsAnApi(daten), 200);
+    })
+    /**
+     * Kapitalkontoauszug zum Stichtag (Issue #613): mit `organisationId` für einen Investor, sonst gesammelt für alle (eine Seite bzw.
+     * eine Zeile je Investor). PDF oder Excel mit denselben Zahlen wie `GET /:id/capital-accounts`; nur freigegebene Buchungen.
+     */
+    .get("/:id/capital-accounts/statements", pruefeFonds("param", idParam), pruefeFonds("query", auszugAbfrage), async (c) => {
+      const { id } = c.req.valid("param");
+      const { stichtag, stand, organisationId, sprache, format } = c.req.valid("query");
+      const auszug = await lese(db, async (tx) => kontoauszugAus(await ladeKapitalkonten(tx, id, stichtag, stand), new Date(), organisationId ? [organisationId] : undefined));
+      const datei = kontoauszugDateiname(auszug, sprache, organisationId !== undefined);
+      if (format === "xlsx") {
+        const bytes = await erzeugeKontoauszugExcel(auszug, sprache);
+        return c.body(Buffer.from(bytes), 200, { "Content-Type": XLSX, "Content-Disposition": dispositionKopf("attachment", `${datei}.xlsx`), "Cache-Control": "no-store" });
+      }
+      return c.body(Buffer.from(erzeugeKontoauszug(auszug, sprache)), 200, { "Content-Type": "application/pdf", "Content-Disposition": dispositionKopf("attachment", `${datei}.pdf`), "Cache-Control": "no-store" });
     });
 }

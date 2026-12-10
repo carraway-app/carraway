@@ -94,12 +94,9 @@ export async function auspacken<R extends { ok: boolean; status: number; json():
     // Eigene Fehler der API stehen unter `error`; Better Auth (`/auth/*`) antwortet mit `{ code, message }` auf oberster Ebene.
     const koerper = (await antwort.json()) as { error?: Record<string, unknown>; code?: unknown; message?: unknown };
     const eigener = typeof koerper.error === "object" && koerper.error !== null ? koerper.error : undefined;
-    if (!eigener && typeof koerper.code === "string") {
-      code = koerper.code;
-      if (typeof koerper.message === "string") meldung = koerper.message;
-    }
-    if (typeof eigener?.code === "string") code = eigener.code;
-    if (typeof eigener?.message === "string") meldung = eigener.message;
+    const fehler = eigener ?? koerper;
+    if (typeof fehler.code === "string") code = fehler.code;
+    if (typeof fehler.message === "string") meldung = fehler.message;
     if (eigener) {
       const { code: _code, message: _message, fields: roheFelder, ...rest } = eigener;
       felder = alsFeldfehler(roheFelder);

@@ -645,7 +645,7 @@ describe("Befunde, Stufen, Vier-Augen und Freigabe", () => {
 
 describe("OpenAPI und Rechte der Routen", () => {
   it("die Routen stehen mit Schema und Rechten in der Beschreibung", async () => {
-    const doc = await json(await t.request("/openapi.json", { als: null }));
+    const doc = await json(await t.request("/openapi.json"));
     const zugriff = (pfad: string, methode: string) => doc.paths[pfad]?.[methode]?.["x-carraway-access"];
     expect(zugriff("/reporting-runs/{id}/stage", "post")).toMatchObject({ access: "role", role: "approver", humanOnly: true });
     expect(zugriff("/reporting-runs", "post")).toMatchObject({ role: "editor" });

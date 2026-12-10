@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
 import { Kontrollfeld, CaretDownIcon, CaretUpIcon } from "@carraway/ui";
 import type { Feld, Konfig, Objekt, Zeile } from "../../api/crm";
@@ -55,6 +55,7 @@ interface Props {
 export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortierung, onSortieren, onBreite, onVerschieben, auswahl, onAuswahl, darfSchreiben, onAendern, ladeMehr, laedtMehr, beschriftung, onOeffnen, fensterHoehe = FENSTERHOEHE }: Props) {
   const t = useT();
   const sprache = useSprache();
+  const scrollHinweis = useId();
   // Ein einziger Scrollbereich für Kopf und Zeilen (waagerecht und senkrecht): Kopfzeile, erste Spalte und Aktionsspalte kleben darin am Rand.
   const [fenster, setFenster] = useState<HTMLDivElement | null>(null);
   const wurzel = useRef<HTMLDivElement | null>(null);
@@ -279,6 +280,8 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
       className="app-gitter"
       role="grid"
       aria-label={beschriftung}
+      aria-describedby={kanten.links || kanten.rechts ? scrollHinweis : undefined}
+      tabIndex={kanten.links || kanten.rechts ? 0 : undefined}
       aria-rowcount={gesamt + 1}
       aria-colcount={spaltenAnzahl + 2}
       aria-multiselectable="true"
@@ -410,6 +413,7 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
                       aria-colindex={c + 2}
                       aria-readonly={!bearbeitbar || undefined}
                       className={c === 0 ? "app-gitter__zelle app-gitter__links app-gitter__erste" : "app-gitter__zelle"}
+                      data-email={s.feld.typ === "email" || undefined}
                       data-zahl={s.feld.typ === "zahl" || s.feld.typ === "betrag" || undefined}
                       data-aktiv={istAktiv || undefined}
                       onFocus={(e) => {
@@ -462,6 +466,7 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
       <div className="app-gitter__fuss" aria-live="polite">
         {t.crm.zeilenVon(zeilen.length, gesamt)}
         {laedtMehr ? ` · ${t.gemeinsam.laedt}` : ""}
+        {kanten.links || kanten.rechts ? <span id={scrollHinweis}>{t.crm.horizontalScrollen}</span> : null}
       </div>
     </div>
   );

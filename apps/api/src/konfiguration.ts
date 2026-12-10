@@ -37,6 +37,8 @@ export interface Konfiguration {
   externLimit: { tokenProMinute: number; ipProMinute: number; fehlgriffeProZehnMinuten: number };
   /** Token für `GET /metriken` (Prometheus, `Authorization: Bearer`); ohne Token ist der Endpunkt aus (404). */
   metrikenToken?: string;
+  /** `API_DOKU_OEFFENTLICH=1`: `GET /api/v1/openapi.json` und `GET /api/v1/docs` ohne Anmeldung; Standard aus (dann 401 ohne Sitzung oder API-Schlüssel). */
+  apiDokuOeffentlich: boolean;
   /** Verzeichnis der gebauten Oberfläche; gesetzt nur mit `WEB_AUSLIEFERN=1`, dann liefert die API sie vom selben Ursprung aus. */
   webVerzeichnis?: string;
   /** Ausgehende Mail (Etappe 17): SMTP aus der Umgebung; ohne `SMTP_HOST` aus. */
@@ -120,6 +122,7 @@ export function ladeKonfiguration(env: Umgebungsvariablen = process.env): Konfig
     zweiFaktorPflicht: istEin(env.ZWEI_FAKTOR_PFLICHT, true),
     proxyVertrauen: istEin(env.PROXY_VERTRAUEN, false),
     registrierungOffen: istEin(env.REGISTRIERUNG_OFFEN, false),
+    apiDokuOeffentlich: istEin(env.API_DOKU_OEFFENTLICH, false),
     anmeldeLimit: { versuche: 10, fensterMs: 15 * 60 * 1000 },
     passwortLimit: { proAdresse: 3, proIp: 10, fensterMs: 60 * 60 * 1000 },
     passwortAntwortMinMs: 400,

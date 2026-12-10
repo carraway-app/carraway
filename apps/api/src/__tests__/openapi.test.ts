@@ -1,8 +1,9 @@
 import { Validator } from "@seriousme/openapi-schema-validator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { REGELN } from "../rechte/tabelle";
-import { json, oeffneTestdb } from "./hilfen";
-import { erstelleTestApp } from "./hilfen-auth";
+import { json, leeren, oeffneTestdb } from "./hilfen";
+import { grundbestand, ID } from "./hilfen-instrumente";
+import { erstelleTestApp, legeInvestorAn, person } from "./hilfen-auth";
 
 const { db, pool } = oeffneTestdb();
 const t = erstelleTestApp(db);
@@ -11,7 +12,7 @@ type Operation = { parameters?: { name?: string; in?: string; required?: boolean
 let doc: { openapi: string; paths: Record<string, Record<string, Operation>>; components: { schemas: Record<string, unknown> } };
 
 beforeAll(async () => {
-  const antwort = await t.request("/openapi.json", { als: null });
+  const antwort = await t.request("/openapi.json");
   expect(antwort.status).toBe(200);
   doc = await json(antwort);
 });
@@ -22,7 +23,7 @@ afterAll(async () => {
 const alsPfad = (muster: string) => muster.replace(/:([A-Za-z0-9_]+)/g, "{$1}").replace(/\*/g, "{path}");
 
 describe("OpenAPI 3.1", () => {
-  it("ist ohne Anmeldung abrufbar und ein gültiges OpenAPI-3.1-Dokument (Schema-Validator)", async () => {
+  it("ist mit Anmeldung abrufbar und ein gültiges OpenAPI-3.1-Dokument (Schema-Validator)", async () => {
     expect(doc.openapi).toBe("3.1.0");
     const ergebnis = await new Validator().validate(doc as never);
     expect(ergebnis.valid, JSON.stringify(ergebnis.errors)).toBe(true);
@@ -143,8 +144,8 @@ describe("OpenAPI 3.1", () => {
     expect(await falsch.json()).toMatchObject({ error: { code: "invalid_input", fields: [{ field: "status" }] } });
   });
 
-  it("Docs-Seite: ohne Anmeldung, aus dem Dokument gerendert, ohne Skripte und externe Adressen", async () => {
-    const antwort = await t.request("/docs", { als: null });
+  it("Docs-Seite: aus dem Dokument gerendert, ohne Skripte und externe Adressen", async () => {
+    const antwort = await t.request("/docs");
     expect(antwort.status).toBe(200);
     expect(antwort.headers.get("content-type")).toContain("text/html");
     expect(antwort.headers.get("content-security-policy")).toContain("default-src 'none'");
@@ -154,5 +155,49 @@ describe("OpenAPI 3.1", () => {
     expect(html).toContain("openapi.json");
     expect(html).not.toMatch(/<script|<link|<img|src="|href="https?:/i);
     expect(html.match(/<details/g)!.length).toBe(REGELN.length);
+  });
+});
+
+describe("Anmeldung für API-Beschreibung und Docs-Seite", () => {
+  const adressen = ["/openapi.json", "/docs"];
+  const oeffentlich = erstelleTestApp(db, { apiDokuOeffentlich: true });
+  beforeAll(async () => {
+    await leeren(db);
+    await grundbestand(db);
+  });
+
+  it("verlangt standardmäßig Anmeldung: ohne Sitzung und ohne Schlüssel 401, mit falschem Schlüssel 401", async () => {
+    for (const adresse of adressen) {
+      const anonym = await t.request(adresse, { als: null });
+      expect(anonym.status, adresse).toBe(401);
+      expect((await json(anonym)).error.code).toBe("not_authenticated");
+      expect((await t.request(adresse, { als: null, headers: { authorization: "Bearer falsch-falsch-falsch" } })).status, adresse).toBe(401);
+    }
+  });
+
+  it("liefert mit Sitzung oder API-Schlüssel 200", async () => {
+    const neu = await t.request("/api-keys", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Docs-Probe", scopes: [{ fundId: ID.fonds, permission: "read" }] }),
+    });
+    expect(neu.status).toBe(201);
+    const { key } = (await json(neu)) as { key: string };
+    for (const adresse of adressen) {
+      expect((await t.request(adresse)).status, `${adresse} Sitzung`).toBe(200);
+      expect((await t.request(adresse, { als: null, headers: { authorization: `Bearer ${key}` } })).status, `${adresse} Schlüssel`).toBe(200);
+    }
+  });
+
+  it("liefert mit der Einstellung apiDokuOeffentlich auch ohne Anmeldung 200", async () => {
+    for (const adresse of adressen) expect((await oeffentlich.request(adresse, { als: null })).status, adresse).toBe(200);
+    // Andere Routen bleiben geschützt.
+    expect((await oeffentlich.request("/funds", { als: null })).status).toBe(401);
+  });
+
+  it("zeigt Investor-Benutzern des LP-Portals die Beschreibung nicht", async () => {
+    const portal = person("docs-portal");
+    await legeInvestorAn(db, portal, []);
+    for (const adresse of adressen) expect((await t.request(adresse, { als: portal })).status, adresse).toBe(403);
   });
 });

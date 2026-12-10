@@ -1,7 +1,7 @@
 import "./Dashboard.css";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getRouteApi } from "@tanstack/react-router";
+import { getRouteApi, Link } from "@tanstack/react-router";
 import { Hinweis, Kennzahl, KennzahlenReihe, Leer, Segment, Seitenkopf, Tabelle, formatBetrag, formatDatum, formatMultiple, formatProzent, type TabelleSpalte } from "@carraway/ui";
 import { alsRechenschritte, portfolioDashboard, type ApiKennzahl, type Dashboard } from "../api/portfolio";
 import { BeteiligungAnlegen } from "../komponenten/BeteiligungAnlegen";
@@ -61,6 +61,14 @@ export function PortfolioDashboardSeite() {
     <div className="app-seite app-dashboard">
       <Seitenkopf meta={data.managerName ? `${d.etikett} · ${data.managerName}` : d.etikett} titel={d.titel} zeitbezug={zeitbezug} aktionen={<BeteiligungAnlegen />} />
       <p className="app-leer-text app-lesetext">{d.beschreibung(haus)}</p>
+      {data.pendingValuations?.length ? <section className="app-karte" aria-label={d.ausstehendeBewertungen}>
+        <h2 className="cw-t-untertitel app-karte__titel">{d.ausstehendeBewertungen}</h2>
+        <ul className="app-liste-klein">{data.pendingValuations.map((v) => <li key={v.id}>
+          <Link to="/funds/$fundId/valuation-round" params={{ fundId: v.fundId }} search={{ stichtag: v.asOfDate, freigabe: true }}>
+            {v.company} · {v.fundName} · {formatDatum(v.asOfDate, sprache)}
+          </Link>
+        </li>)}</ul>
+      </section> : null}
       {data.funds.length === 0 ? (
         <Leer titel={d.leer} beschreibung="" />
       ) : (

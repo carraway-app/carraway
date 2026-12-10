@@ -312,7 +312,7 @@ describe("Export und Schnittstelle", () => {
   });
 
   it("die OpenAPI beschreibt die Routen und das Schema der Werte", async () => {
-    const doc = await json(await t.request("/openapi.json", { als: null }));
+    const doc = await json(await t.request("/openapi.json"));
     for (const pfad of ["/funds/{id}/fields", "/investments/{id}/fields", "/investments/{id}/instrument-fields", "/financing-rounds/{id}/fields", "/transactions/{id}/fields", "/custom-fields/{object}/schema", "/custom-fields/{object}/definitions"]) {
       expect(doc.paths[pfad], pfad).toBeDefined();
     }

@@ -185,7 +185,7 @@ describe("Hinweis auf der Beteiligung", () => {
     spieleApi({ [`/api/v1/beteiligungen/${BET_ID}/register-hinweise`]: { koerper: { daten: [{ ...hinweis, art: "kapitalerhoehung", aktion: "runde" }] } } });
     rendereApp(`/investments/${BET_ID}`);
     const link = await screen.findByRole("link", { name: "Runde am Unternehmen erfassen" });
-    expect(link.getAttribute("href")).toMatch(/^\/organizations\/.+#runden-titel$/);
+    expect(link.getAttribute("href")).toMatch(/^\/organizations\/[^?#]+\?tab=rounds$/);
   });
 
   it("zeigt in Englisch den übersetzten Hinweis und ohne Hinweise nichts", async () => {

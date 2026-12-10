@@ -1,3 +1,4 @@
+import { wiederabrufbar } from "../instrumente/fondsbewegung";
 import { ladeKapitalstand } from "../instrumente/kapitalstand";
 import { eq, sql } from "drizzle-orm";
 import { Decimal, prognose, verteileAnteilig, wasserfall, type PrognoseBeteiligung, type Rechenschritt, type Zahlungsstrom } from "@carraway/rechenkern";
@@ -232,6 +233,8 @@ export async function rechneSzenario(tx: Tx, fondsId: string, basisStichtag: str
     basisStichtag,
     endJahr,
     zeichnungskapital: f.zeichnungskapital,
+    // Wieder abrufbare Ausschüttungen erhöhen die offene Zusage (Issue #614).
+    wiederabrufbar: await wiederabrufbar(tx, fondsId, ue.stichtag),
     eingezahlt: ue.kennzahlen.eingezahlt.wert ?? "0",
     abgerufen: ue.kennzahlen.abgerufen.wert ?? "0",
     ausschuettungen: ue.kennzahlen.ausschuettungen.wert ?? "0",

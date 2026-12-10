@@ -1308,6 +1308,7 @@ export function spieleApi(abweichend: Antworten = {}) {
     [`/api/v1/fonds/${FONDS_ID}/zinsen`]: { koerper: fondsZinsenDaten },
     [`/api/v1/fonds/${FONDS_ID}/bewegungen/kapitalstand`]: { koerper: { quellenstand: "2026-10-01T10:11:12.345678Z", fonds: { abgerufen: "500.00", eingezahlt: "400.00", offen: "100.00", ueberfaellig: "0.00", ungeklaert: "0.00" }, konten: [] } },
     [`/api/v1/fonds/${FONDS_ID}/bewegungen`]: { koerper: bewegungenDaten },
+    [`/api/v1/funds/${FONDS_ID}/capital-drafts`]: { koerper: { drafts: [] } },
     [`/api/v1/fonds/${FONDS_ID}/abgrenzung`]: { koerper: { ...abgrenzungDaten, darlehen: [], summe: { offen: "0.00", gesamt: "0.00" } } },
     "/api/v1/users/names": { koerper: namenDaten },
     [`/api/v1/fonds/${FONDS_ID}/kennzahlen/auswahl`]: { koerper: { daten: [] } },

@@ -1,3 +1,4 @@
+import { FormularDialog } from "./FormularDialog";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -94,35 +95,25 @@ export function OrganisationNeuDialog({ onSchliessen, namensvorschlag = "", art 
   }
 
   return (
-    <Seitenpanel titel={t.organisationForm.titelNeu} onSchliessen={onSchliessen}>
-      <h2 className="cw-t-untertitel">{t.organisationForm.titelNeu}</h2>
-      <form
-        className="app-formular"
-        noValidate
-        onSubmit={(e) => {
+    <FormularDialog titel={t.organisationForm.titelNeu} onSchliessen={onSchliessen} speichern={t.organisationForm.anlegen} laeuft={anlegen.isPending}
+      onSubmit={(e) => {
           e.preventDefault();
           senden(false);
         }}
-      >
-        {kandidaten ? (
-          <DublettenBestaetigung
-            kandidaten={kandidaten}
-            laeuft={anlegen.isPending}
-            onBestaetigen={() => senden(true)}
-            onVerwenden={(k) => (onAngelegt ? uebernehmen({ id: k.id, name: k.name, art: werte.art as OrganisationArt }) : void navigate({ to: "/organizations/$id", params: { id: k.id } }))}
-          />
-        ) : (
-          <FehlerHinweis fehler={anlegen.error} bekannt={FELDER} />
-        )}
-        <OrganisationFelder feld={feld} setze={(name, wert) => setWerte((alt) => ({ ...alt, [name]: wert }))} fehler={anlegen.error} onName={() => anlegen.error instanceof ApiFehler && anlegen.reset()} />
-        {kandidaten ? null : <DublettenHinweis name={werte.name} />}
-        <div>
-          <Button type="submit" disabled={anlegen.isPending}>
-            {t.organisationForm.anlegen}
-          </Button>
-        </div>
-      </form>
-    </Seitenpanel>
+    >
+      {kandidaten ? (
+        <DublettenBestaetigung
+          kandidaten={kandidaten}
+          laeuft={anlegen.isPending}
+          onBestaetigen={() => senden(true)}
+          onVerwenden={(k) => (onAngelegt ? uebernehmen({ id: k.id, name: k.name, art: werte.art as OrganisationArt }) : void navigate({ to: "/organizations/$id", params: { id: k.id } }))}
+        />
+      ) : (
+        <FehlerHinweis fehler={anlegen.error} bekannt={FELDER} />
+      )}
+      <OrganisationFelder feld={feld} setze={(name, wert) => setWerte((alt) => ({ ...alt, [name]: wert }))} fehler={anlegen.error} onName={() => anlegen.error instanceof ApiFehler && anlegen.reset()} />
+      {kandidaten ? null : <DublettenHinweis name={werte.name} />}
+    </FormularDialog>
   );
 }
 

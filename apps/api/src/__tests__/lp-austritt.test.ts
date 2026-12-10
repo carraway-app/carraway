@@ -11,7 +11,7 @@ import { erstelleTestApp, legeInvestorAn, legePersonAn, person, type Testperson 
 
 const { db, pool } = oeffneTestdb();
 const t = erstelleTestApp(db);
-const { get, post } = aufrufe(t);
+const { get, post } = aufrufe(t, { kapitalSofortFreigeben: true });
 const anfrage = (methode: string, pfad: string, als: Testperson, body?: unknown) =>
   t.request(pfad, { method: methode, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), als });
 

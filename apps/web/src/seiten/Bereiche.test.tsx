@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { BET_ID, DEAL_ID, FONDS_ID, ORG_A, alsRolle, rendereApp, spieleApi } from "../test/hilfen";
@@ -56,10 +56,10 @@ describe("Bereiche in der Oberfläche", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Alpha Energie" })).toBeTruthy();
     expect(hatEintrag(/^Dokumente/)).toBe(false);
     expect(screen.queryByRole("link", { name: /Eigene Felder|Felder/ })).toBeNull();
-    await nutzer.click(within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).getByRole("link", { name: /^Finanzierung/ }));
+    await nutzer.click(within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).getByRole("link", { name: /^Zahlungen/ }));
     expect(await screen.findByRole("tab", { name: /^Zinsen/ })).toBeTruthy();
-    await nutzer.click(within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).getByRole("link", { name: /^Unternehmen/ }));
-    expect(await screen.findByRole("tab", { name: /^Kennzahlen/ })).toBeTruthy();
+    await nutzer.click(within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).getByRole("link", { name: /^Kennzahlen/ }));
+    await waitFor(() => expect(within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).getByRole("link", { name: /^Kennzahlen/ }).getAttribute("aria-current")).toBe("page"));
     expect(angefragt(api, "/api/v1/documents")).toBe(false);
     await nutzer.click(await screen.findByRole("button", { name: /Weitere Aktionen/ }));
     expect(await screen.findByRole("menuitem", { name: "Beleg erzeugen" })).toBeTruthy();
@@ -71,11 +71,12 @@ describe("Bereiche in der Oberfläche", () => {
     rendereApp(`/investments/${BET_ID}`);
     expect(await screen.findByRole("heading", { level: 1, name: "Alpha Energie" })).toBeTruthy();
     for (const name of [/^Dokumente/]) expect(hatEintrag(name)).toBe(false);
-    await nutzer.click(within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).getByRole("link", { name: /^Finanzierung/ }));
+    await nutzer.click(within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).getByRole("link", { name: /^Zahlungen/ }));
     expect(await screen.findByRole("tab", { name: /^Transaktionen/ })).toBeTruthy();
     for (const name of [/^Zinsen/, /^Kennzahlen/, /^ESG/, /^Förder/]) expect(hatEintrag(name)).toBe(false);
     expect(screen.queryByRole("link", { name: /Quartalsbericht/ })).toBeNull();
-    await nutzer.click(await screen.findByRole("button", { name: /Weitere Aktionen/ }));
+    // Das erste Menü „Weitere Aktionen“ ist das des Seitenkopfs (die Instrumente in Zahlungen haben eigene).
+    await nutzer.click((await screen.findAllByRole("button", { name: /Weitere Aktionen/ }))[0]!);
     expect(screen.queryByRole("menuitem", { name: "Beleg erzeugen" })).toBeNull();
   });
 

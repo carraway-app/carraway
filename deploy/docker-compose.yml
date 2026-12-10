@@ -2,7 +2,7 @@
 name: ${COMPOSE_PROJECT_NAME:-carraway}
 
 x-carraway: &carraway
-  image: ${CARRAWAY_IMAGE:-ghcr.io/carraway-app/carraway:0.11.0}
+  image: ${CARRAWAY_IMAGE:-ghcr.io/carraway-app/carraway:0.12.0}
   read_only: true
   tmpfs:
     - /tmp
@@ -158,6 +158,7 @@ services:
       SETUP_TOKEN: ${SETUP_TOKEN:-}
       REGISTRIERUNG_OFFEN: ${OPEN_REGISTRATION:-${REGISTRIERUNG_OFFEN:-0}}
       METRIKEN_TOKEN: ${METRICS_TOKEN:-${METRIKEN_TOKEN:-}}
+      API_DOKU_OEFFENTLICH: ${PUBLIC_API_DOCS:-${API_DOKU_OEFFENTLICH:-0}}
       OIDC_MICROSOFT_CLIENT_ID: ${OIDC_MICROSOFT_CLIENT_ID:-}
       OIDC_MICROSOFT_CLIENT_SECRET: ${OIDC_MICROSOFT_CLIENT_SECRET:-}
       OIDC_MICROSOFT_TENANT_ID: ${OIDC_MICROSOFT_TENANT_ID:-}

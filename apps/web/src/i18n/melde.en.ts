@@ -73,6 +73,9 @@ export const meldeEn: typeof meldeDe = {
     standText: (wann) => `Calculated at knowledge date ${wann}. A recalculation is a new run.`,
     neueFassung: "Calculate a new version",
     neueFassungHinweis: "Recalculates the period at the current knowledge date; manual entries are carried over, the earlier version stays.",
+    interneTabelle: "Internal valuation table with no separate approval stages. Open findings mark the file as a draft.",
+    dateiFertig: "File ready",
+    interneDateiFertig: "The file contains the approved valuations for the valuation date.",
     stufen: {
       titel: "Approval in steps",
       ausstehend: "pending",
@@ -100,6 +103,8 @@ export const meldeEn: typeof meldeDe = {
       kommentarVon: (person) => `Commented by ${person}`,
       einleitung: "Errors block approval. A warning can be approved with a comment.",
       codes: {
+        BEWERTUNG_FEHLT: "Record and approve a valuation for the period end, then create a new revision.",
+        BEWERTUNG_ENTWURF: "Approve the valuation or discard the draft, then create a new revision.",
         PFLICHT_FEHLT: "A required value is missing.",
         WERT_UNTER_MINIMUM: (wert, grenze) => `The value ${wert} is below ${grenze}.`,
         WERT_UEBER_MAXIMUM: (wert, grenze) => `The value ${wert} is above ${grenze}.`,

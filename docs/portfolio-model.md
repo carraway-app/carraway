@@ -193,7 +193,7 @@ In Capital, “Called” and “Paid in” open their components in fund currenc
 
 For legacy postings, the value date used in notices serves as due date. An approved notice supports the called amount. Receipt of cash requires a separate payment voucher. Old outstanding amounts appear as unconfirmed. Record evidence at its actual value date. An optional voucher reference can identify a bank statement line. Approved reports and notices retain their file and checksum. New calculations use evidenced receipts, including for earlier as-of dates.
 
-The internal API accepts a call through `POST /fonds/:id/buchungen` with `typ: "fondsbewegung"`, `art: "abruf"`, `betrag`, `valuta` and optional `faelligAm`. Amounts are decimal strings in fund currency.
+The internal API records a call draft through `POST /fonds/:id/buchungen` with `typ: "fondsbewegung"`, `art: "abruf"`, `betrag`, `valuta` and optional `faelligAm`. The call is booked when the draft is approved (see below). Amounts are decimal strings in fund currency.
 
 | Route | Contents |
 |---|---|
@@ -201,8 +201,48 @@ The internal API accepts a call through `POST /fonds/:id/buchungen` with `typ: "
 | `GET /fonds/:id/bewegungen/herkunft` | Components for `stichtag` and `stand`. `bewegungId` also returns the posted call and approved evidence. |
 | `GET /fonds/:id/bewegungen/mitteilungen/:mitteilungId/datei` | Approved notice PDF at the same as-of and knowledge dates. |
 | `GET /fondsbewegungen/:id/zahlungen` | Call components and payment history. Optional `stichtag` and `stand`. |
-| `POST /fondsbewegungen/:id/zahlungen` | `organisationId`, `valuta`, `betrag` and optional `belegreferenz`. |
-| `POST /fondsbewegungen/:id/zahlungen/storno` | `zahlungId`, `valuta` and `grund`. Returns the reversal with `storniertZahlungId`. |
+| `POST /fondsbewegungen/:id/zahlungen` | `organisationId`, `valuta`, `betrag` and optional `belegreferenz`. Creates a draft. |
+| `POST /fondsbewegungen/:id/zahlungen/storno` | `zahlungId`, `valuta` and `grund`. Creates a draft. After approval the reversal carries `storniertZahlungId`. |
+| `GET /funds/:id/capital-drafts` | Drafts of capital bookings. `status=open` (default) or `all`. Each draft lists author, approvals and the required count. |
+| `POST /funds/:id/capital-drafts/:draftId/approve` | Approves a draft. The last required approval books it and returns `posted: true` with the booking. |
+| `POST /funds/:id/capital-drafts/:draftId/discard` | Discards a draft with an optional `reason`. |
+| `PATCH /funds/:id/capital-drafts/:draftId` | Changes value date, due date, amount or remark of a call or distribution draft. Resets approvals. |
+
+#### Distribution types and recallable amounts
+
+A distribution can carry `items` of type `capital_return`, `gain` and `income` that add up to the amount. Each investor's share is split by largest remainder in proportion to the fund amounts, as in the notice. The capital account (`distributionTypes`), the statement and the notice show the split.
+
+`recallableAmount` marks the part of a distribution that may be called again (greater than zero, at most the amount). It requires the fund setting `recallAllowed` (default off), because no general fund type exists and the partnership agreement decides. Without it the API answers 409 `recall_not_allowed`. The recallable part:
+
+- raises each investor's unfunded commitment by the investor's share of it (capital accounts, statement, notices, LP report, portal and Excel, which all read the same capital accounts);
+- raises the room for calls: total calls may reach subscribed capital plus all recallable parts.
+
+A reversal negates the recallable part. It is refused with 409 `recallable_amount_already_called` while the calls would then exceed the room.
+
+#### Capital account statements
+
+`GET /funds/:id/capital-accounts/statements?asOf=&knowledgeDate=&organizationId=&language=&format=` returns the capital account statement as a PDF (`format=pdf`, one page per investor) or as Excel (`format=xlsx`, one row per investor plus a sheet with the roll-forward). With `organizationId` it covers one investor, otherwise all investors of the fund. Both formats are built from the same data object as `GET /funds/:id/capital-accounts` (`ladeKapitalkonten` and `kontoauszugAus`), so the figures match. Only approved bookings count: drafts live in their own table until the final approval.
+
+The statement lines are a typed list (`type`, `group`, `amount`), not fixed columns. A later account scheme, for example separate capital accounts, adds lines with its own group without changing the outputs.
+
+The investor portal offers `GET /portal/funds/:id/capital-accounts/statement` (PDF). It is registered by the extension and returns only an account of the access's own organizations. With several own accounts in the fund, `organizationId` is required. Each download is logged as `gelesen`.
+
+#### Investor notices
+
+Approving notices creates one PDF per investor (German or English). Before approval, `POST /funds/:id/movements/:movementId/notices/preview` returns the notice of one investor (`organizationId`, default the first) with a draft watermark. It stores nothing and uses the same calculation as the approval.
+
+- **Letterhead and bank details.** The fund data hold the letterhead address and the bank details (account holder, bank, IBAN with checksum, BIC). Only people change them. A call notice requires account holder and IBAN (409 `fund_bank_details_missing`). Distribution notices do not show the fund's account.
+- **Breakdown.** A call can carry `items` (investment, management fee, fund expenses, other) that add up to the amount. Each item is allocated to the investor's booked share by largest remainder, so the investor's lines add up to the share exactly. The breakdown only describes the call. Capital accounts keep using the full amount, and fees reduce them through expense postings.
+- **Set-off.** `includeOutstanding` adds outstanding amounts from earlier calls of the investor at the due date (approved bookings only) to a call, or deducts them from a distribution. `offsetDistributionId` deducts the investor's share of a distribution of the same fund that is not reversed from a call. The notice shows the calculation and the result: amount to transfer, amount paid out, or nothing outstanding. The result is never negative. The set-off is shown in the notice only. Call, distribution and receipts stay booked individually, and the stored notice keeps the investor's booked share. The approval records the chosen options in the change log.
+- **Payment deadline and reference.** The due date of the call is the payment deadline. The reference has the form `fund short name / KA or AS / value date / movement id`.
+
+#### Approval of capital bookings
+
+Capital calls, distributions, LP payments, management fees and fund expenses, and the reversal of each, are booked in two steps. Recording creates a draft in `kapitalbuchung_entwurf`. The draft does not count anywhere: not in capital position, capital accounts, journal, exports, notices or the portal. Recording runs the same checks as the booking (for example subscribed capital, period lock, outstanding amount) without writing.
+
+Approvers other than the author approve the draft. The fund setting `kapitalfreigaben` (API `capitalApprovalsRequired`, 1 or 2, default 2) sets the number of approvals. Two approvals must come from two different people. Whoever recorded or changed a draft cannot approve it. The last approval runs the booking with all checks again, so a period lock or a call that now exceeds subscribed capital stops it. The draft stores what the approvers review (`pruefwerte`: value date, amount and allocation per investor). If the booking would differ, for example after a change of subscriptions, the approval fails with 409 `capital_draft_outdated` and books nothing. Concurrent approvals lock the fund and the draft, so only one of them books. Only one reversal draft can be open per booking.
+
+Bookings that existed before drafts were introduced count as approved. Notices of a movement booked from a draft cannot be approved by the draft's author either. Every step (create, partial approval, approval, change, discard) appears in the change log of the fund.
 
 `ladeKapitalstand(tx, fondsId, stichtag, stand?)` returns fund and LP totals, individual called amounts, due dates, payments and reversal references. DPI, TVPI and RVPI use paid-in capital as their base. XIRR uses the value dates of effective contributions and distributions and the fund NAV at the as-of date.
 

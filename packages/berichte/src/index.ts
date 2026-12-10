@@ -2,7 +2,9 @@ export { erzeugeExitListeExcel, erzeugeFondsberichtExcel, erzeugePaiErklaerungEx
 export * from "./format";
 export * from "./konfiguration";
 export * from "./melde";
-export { erzeugeMitteilung, mitteilungQuelle, type MitteilungsDaten } from "./mitteilung";
+export { erzeugeKontoauszug, erzeugeKontoauszugExcel, kontoauszugQuelle, kontoauszugZeilenText, type Kontoauszug, type KontoauszugDaten, type KontoauszugSchritt, type KontoauszugZeile, type KontoauszugZeilenart } from "./kontoauszug";
+export { erzeugeMitteilung, mitteilungQuelle, type Bankverbindung, type MitteilungsDaten } from "./mitteilung";
+export { alsBetrag, berechneMitteilung, cent, verteileNachRest, type Position, type Rechnung, type RechnungsEingabe } from "./mitteilung-rechnung";
 export {
   erzeugeExitListePdf,
   erzeugeFondsbericht,

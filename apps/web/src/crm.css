@@ -29,8 +29,9 @@
 .app-massen__ergebnis:empty { display: none; }
 
 /* Tabelle (Datengitter) */
-.app-gitter-aussen { border: 1px solid var(--cw-line); border-radius: var(--r-m); overflow: hidden; }
-.app-gitter { --app-schnell-luecke: 2px; --app-gitter-aktion: calc(5 * var(--h-xs) + 4 * var(--app-schnell-luecke) + 2 * var(--s-1)); --app-gitter-schatten: color-mix(in srgb, var(--cw-text) 30%, transparent); position: relative; overflow: auto; overscroll-behavior-x: contain; }
+.app-gitter-aussen { container: datengitter / inline-size; border: 1px solid var(--cw-line); border-radius: var(--r-m); overflow: hidden; }
+.app-gitter { --app-schnell-luecke: 2px; --app-gitter-aktion: calc(5 * var(--h-xs) + 4 * var(--app-schnell-luecke) + 2 * var(--s-1)); --app-gitter-schatten: color-mix(in srgb, var(--cw-text) 30%, transparent); position: relative; overflow: auto; overscroll-behavior-x: contain; scroll-padding-inline-end: var(--app-gitter-aktion); }
+.app-gitter:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: -2px; }
 .app-gitter__scroll { display: flex; flex-direction: column; }
 /* Auch leere Randzellen füllen die Rasterspur bis zur durchgehenden Zeilenlinie. */
 .app-gitter__zeile { display: grid; grid-template-rows: minmax(0, 1fr); align-items: stretch; border-bottom: 1px solid var(--cw-line); background: var(--cw-bg); }
@@ -72,13 +73,22 @@ span.app-gitter__sortieren { cursor: default; }
   .app-gitter__zelle.app-gitter__erste, .app-gitter__kopfzelle.app-gitter__erste { left: 0; }
 }
 .app-gitter__zelle { position: relative; z-index: 0; display: flex; align-items: center; min-width: 0; padding: 0 var(--s-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-text); }
+.app-gitter__zelle[data-email] > a {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-block-size: 2.3em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
 .app-gitter__zelle > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .app-gitter__zelle:focus-visible, .app-gitter__zelle[data-aktiv]:focus-within { outline: 2px solid var(--cw-focus); outline-offset: -2px; }
 .app-gitter__zelle[aria-readonly="true"] { cursor: default; }
 .app-gitter__aktionen { display: flex; align-items: center; justify-content: flex-end; min-width: 0; padding: 0 var(--s-1); overflow: hidden; }
 .app-gitter__aktionen > * { opacity: 0.55; }
 .app-gitter__zeile:hover .app-gitter__aktionen > *, .app-gitter__zeile:focus-within .app-gitter__aktionen > * { opacity: 1; }
-.app-gitter__fuss { padding: var(--s-1) var(--s-2); border-top: 1px solid var(--cw-line); font-size: var(--fs-klein); color: var(--cw-text-muted); }
+.app-gitter__fuss { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-0) var(--s-2); padding: var(--s-1) var(--s-2); border-top: 1px solid var(--cw-line); font-size: var(--fs-klein); color: var(--cw-text-muted); }
 .app-zelle__leer { color: var(--cw-text-subtle); }
 .app-zelle__name { font-weight: 600; }
 .app-zelleneingabe { width: 100%; height: calc(var(--zeile) - 6px); padding: 0 var(--s-1); border: 1px solid var(--cw-focus); border-radius: var(--r-s); background: var(--cw-field); color: var(--cw-text); font: inherit; }
@@ -160,7 +170,7 @@ span.app-gitter__sortieren { cursor: default; }
 /* Feinschliff (19b auf CRM): eine Werkzeugleiste je Ansicht, Tabelle und Board ohne Rahmen um den Rahmen, Beschriftungen neben dem Feld */
 .app-crm.app-karte { padding: 0; background: transparent; gap: var(--s-1h); }
 .app-crm__listenzeile { align-items: center; gap: var(--s-1); }
-.cw-crm-werkzeuge, .cw-crm-werkzeuge__zeile, .cw-crm-ansichten { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+.cw-crm-werkzeuge, .cw-crm-werkzeuge__zeile, .cw-crm-werkzeuge__ansicht, .cw-crm-ansichten { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
 .cw-crm-werkzeuge > .cw-hinweis { flex-basis: 100%; }
 .cw-crm-werkzeuge .cw-feld, .app-crm__listenzeile .cw-feld { flex-direction: row; align-items: center; gap: var(--s-1); }
 .cw-crm-werkzeuge .cw-feld__label, .app-crm__listenzeile .cw-feld__label { flex: none; margin: 0; color: var(--cw-text-muted); white-space: nowrap; }
@@ -186,8 +196,8 @@ span.app-gitter__sortieren { cursor: default; }
 .app-attribute__bearbeiten { position: absolute; right: 0; top: 0; background: var(--cw-surface); }
 .app-attribute__liste { gap: var(--s-1) var(--s-3); }
 @media (max-width: 700px) {
-  .cw-crm-ansichten, .cw-crm-werkzeuge__zeile, .app-crm__listenzeile { width: 100%; }
-  .cw-crm-werkzeuge .cw-feld, .app-crm__listenzeile .cw-feld { flex: 1 1 100%; max-inline-size: none; }
+  .app-crm__listenzeile { width: 100%; }
+  .app-crm__listenzeile .cw-feld { flex: 1 1 100%; max-inline-size: none; }
   .cw-crm-ansichten__wahl .cw-feld__eingabe, .app-crm__listenwahl .cw-feld__eingabe { flex: 1 1 auto; min-inline-size: 0; max-inline-size: none; inline-size: 100%; }
 }
 
@@ -240,10 +250,13 @@ span.app-gitter__sortieren { cursor: default; }
 .app-vorschau__leer { margin: 0; }
 .app-attribute__bearbeiten--zweit { right: var(--h-xs); }
 
-/* Die Bedienelemente decken auf schmalen Geräten keine Datenspalten ab. */
-@media (max-width: 480px) {
-  .app-gitter .app-gitter__rechts, .app-gitter[data-kante-rechts] .app-gitter__rechts { position: static; box-shadow: none; }
-  .app-gitter__aktionen > * { opacity: 1; }
+.app-schnell__menue { display: none; }
+.app-schnell__wert { display: block; white-space: normal; overflow-wrap: anywhere; }
+@container datengitter (max-width: 60rem) {
+  .app-gitter { --app-gitter-aktion: calc(var(--h-xs) + 2 * var(--s-0)); }
+  .app-gitter__aktionen { padding-inline: var(--s-0); }
+  .app-gitter__aktionen > .app-schnell[data-raster] { display: none; }
+  .app-gitter__aktionen > .app-schnell__menue { display: block; opacity: 1; }
 }
 
 .app-gitter__kopfzelle[data-zahl], .app-gitter__zelle[data-zahl] { justify-content: flex-end; text-align: right; }
@@ -344,7 +357,19 @@ span.app-gitter__sortieren { cursor: default; }
 /* Dealflow: eine Werkzeugzeile mit Auswahl, Suche, Filter und Darstellung; aktive Filter als Chips; Detailbereich rechts. */
 .cw-crm-werkzeuge { flex-wrap: wrap; }
 .cw-crm-werkzeuge > .cw-crm-werkzeuge__zeile, .cw-crm-werkzeuge > .cw-crm-ansichten { flex: 0 1 auto; }
-.cw-crm-werkzeuge__hinten { display: flex; align-items: center; margin-left: auto; }
+.cw-crm-werkzeuge__zeile > :not(.cw-crm-werkzeuge__suche) { flex-shrink: 0; }
+.cw-crm-werkzeuge__ansicht { min-width: 0; justify-content: flex-start; }
+@media (max-width: 807px) {
+  .cw-crm-werkzeuge > :is(.cw-crm-werkzeuge__zeile, .cw-crm-werkzeuge__ansicht) { flex: 1 1 100%; }
+  .cw-crm-werkzeuge__zeile .cw-crm-werkzeuge__suche { max-inline-size: none; }
+  .cw-crm-werkzeuge__ansicht .cw-crm-ansichten { flex: 0 1 auto; justify-content: flex-start; }
+  .cw-crm-werkzeuge__ansicht .app-crm__listenwahl { min-inline-size: 0; max-inline-size: min(100%, 12rem); }
+}
+@media (max-width: 480px) {
+  .cw-crm-werkzeuge__kompakt { width: var(--h-xs); padding-inline: var(--s-0); }
+  .cw-crm-werkzeuge__kompakt > span { display: none; }
+  .cw-crm-ansichten__wahl .cw-feld__eingabe { max-inline-size: 9.5rem; }
+}
 .app-dealflow__auswahl .cw-popover__flaeche { width: min(360px, 90vw); }
 .app-dealflow__filter { display: flex; flex-direction: column; gap: var(--s-1h); }
 .app-dealflow__filter:focus { outline: none; }
@@ -355,7 +380,6 @@ span.app-gitter__sortieren { cursor: default; }
 .app-filterchip__weg:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 1px; }
 .app-dealflow__mit-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; gap: var(--s-2); --detail-oben: calc(var(--fest-oben, 0px) + var(--kontextkopf-h, 0px) + var(--h-hauptreiter) + var(--s-1)); }
 .app-dealflow__liste, .app-dealflow__ergebnisse { display: flex; flex-direction: column; gap: var(--s-1h); min-width: 0; }
-@media (max-width: 1100px) { .app-dealflow__mit-detail { grid-template-columns: minmax(0, 1fr); } }
 /* „Zuweisen“ und „+ Deal“ erst beim Überfahren oder Fokus; per Tastatur bleiben sie erreichbar. */
 @media (hover: hover) {
   .app-dealflow__karte-zuweisen, .app-board__neu { opacity: 0; transition: opacity 120ms ease; }
@@ -366,7 +390,16 @@ span.app-gitter__sortieren { cursor: default; }
 /* Kontakte: Detailbereich rechts neben der Tabelle; Zeilensymbole und Unterstreichung erst beim Überfahren oder Fokus. */
 .app-crm__mit-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); align-items: start; gap: var(--s-2); --detail-oben: calc(var(--fest-oben, 0px) + var(--kontextkopf-h, 0px) + var(--h-hauptreiter) + var(--s-1)); }
 .app-crm__mit-detail .app-attribute { padding: 0; background: transparent; }
-@media (max-width: 1100px) { .app-crm__mit-detail { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) {
+  :is(.app-crm__mit-detail, .app-dealflow__mit-detail) { grid-template-columns: minmax(0, 1fr); }
+  .app-crm__mit-detail > .app-ergebnisse, .app-dealflow__mit-detail > .app-dealflow__ergebnisse { display: none; }
+  :is(.app-crm__mit-detail, .app-dealflow__mit-detail) > .cw-detailbereich {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    scroll-margin-top: var(--detail-oben);
+  }
+}
 .app-gitter a, .cw-tabelle a { text-decoration: none; }
 .app-gitter a:is(:hover, :focus-visible), .cw-tabelle a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
 @media (hover: hover) {
@@ -378,4 +411,4 @@ span.app-gitter__sortieren { cursor: default; }
 .app-dealflow > .cw-seitenkopf + .cw-tabs--fest { margin-top: calc(-1 * var(--s-0)); }
 /* Eine Werkzeugzeile auch bei 1440 px: die Beschriftungen von Suche und Ansicht nur für Screenreader (Suche mit Platzhalter, die Ansicht zeigt ihren Namen). */
 .cw-crm-werkzeuge__suche > .cw-feld__label, .cw-crm-ansichten > .cw-feld > .cw-feld__label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (min-width: 1200px) { .cw-crm-werkzeuge > .cw-crm-werkzeuge__zeile { flex-wrap: nowrap; } .cw-crm-werkzeuge > .cw-crm-werkzeuge__zeile > .app-crm__listenwahl { flex: none; } .cw-crm-werkzeuge > .cw-crm-werkzeuge__zeile .cw-crm-werkzeuge__suche { flex: 0 1 11rem; } }
+@media (min-width: 1200px) { .cw-crm-werkzeuge > .cw-crm-werkzeuge__zeile { flex-wrap: nowrap; } .cw-crm-werkzeuge > .cw-crm-werkzeuge__zeile .cw-crm-werkzeuge__suche { flex: 0 1 11rem; } }

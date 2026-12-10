@@ -1,9 +1,10 @@
 import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
-import { beteiligung, bewertung, bewertungsrunde, finanzierungsrunde, fonds, organisation, rundenposition } from "@carraway/db";
+import { beteiligung, bewertung, bewertungsrunde, finanzierungsrunde, organisation, rundenposition } from "@carraway/db";
 import { Decimal } from "@carraway/rechenkern";
 import { Fachfehler } from "../fehler";
 import type { Protokollant } from "../schreiben";
 import type { Tx } from "../zeitlimit";
+import { findeOffeneRunde, sperreRunde, stelleRundeSicher } from "./bewertungsstichtag";
 import { pruefePeriodensperre } from "./zustand";
 import { gibBewertungFrei, legeEntwurfAn, verlangeAnderenAkteur, verwirfEntwurf, type Methode } from "./bewertung";
 
@@ -24,25 +25,19 @@ export interface Uebersprungen {
   grund: "bewertung_vorhanden" | "entwurf_vorhanden" | "keine_vorherige_bewertung";
 }
 
-export async function legeRundeAn(tx: Tx, protokoll: Protokollant, fondsId: string, stichtag: string, vorschlag: Vorschlag) {
+export async function legeRundeAn(tx: Tx, protokoll: Protokollant, fondsId: string, stichtag: string, vorschlag: Vorschlag, auswahl?: string[]) {
   await pruefePeriodensperre(tx, fondsId, stichtag);
-  const [offen] = await tx
-    .select({ id: bewertungsrunde.id })
-    .from(bewertungsrunde)
-    .where(and(eq(bewertungsrunde.fondsId, fondsId), eq(bewertungsrunde.stichtag, stichtag), eq(bewertungsrunde.status, "entwurf")));
-  if (offen) throw new Fachfehler(409, "valuation_round_open", "There is already an open valuation round for this as-of date.", { bewertungsrundeId: offen.id });
-
-  const [f] = await tx.select({ pruefung: fonds.bewertungspruefung }).from(fonds).where(eq(fonds.id, fondsId));
-  const [runde] = await tx.insert(bewertungsrunde).values({ fondsId, stichtag, vorschlag, pruefpflicht: f?.pruefung?.aktiv === true, erstelltVon: protokoll.akteur }).returning();
-  if (!runde) throw new Error("Bewertungsrunde nicht angelegt");
-  await protokoll("anlegen", "bewertungsrunde", runde.id, null, runde);
+  let runde = await findeOffeneRunde(tx, fondsId, stichtag);
+  // Die ältere Sammelaktion behält ihre Bedeutung. Der Arbeitsraum übergibt immer eine explizite Auswahl.
+  if (!auswahl && runde) throw new Fachfehler(409, "valuation_round_open", "There is already an open valuation round for this as-of date.", { bewertungsrundeId: runde.id });
 
   const aktive = await tx
     .select({ b: beteiligung, organisation: organisation.name })
     .from(beteiligung)
     .innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
-    .where(and(eq(beteiligung.fondsId, fondsId), eq(beteiligung.status, "aktiv"), lte(beteiligung.erstinvestment, stichtag)))
-    .orderBy(asc(organisation.name), asc(beteiligung.id));
+    .where(and(eq(beteiligung.fondsId, fondsId), eq(beteiligung.status, "aktiv"), lte(beteiligung.erstinvestment, stichtag),
+      auswahl ? inArray(beteiligung.id, auswahl) : undefined))
+    .orderBy(asc(beteiligung.id)).for("update", { of: beteiligung });
 
   const ids = aktive.map((a) => a.b.id);
   const vorhandene = ids.length
@@ -80,6 +75,7 @@ export async function legeRundeAn(tx: Tx, protokoll: Protokollant, fondsId: stri
         .where(and(inArray(rundenposition.rundeId, runden.map((r) => r.id)), eq(rundenposition.fondsId, fondsId)))
     : [];
 
+  let rundeFuerEntwurf: typeof runde;
   const entwuerfe: (typeof bewertung.$inferSelect)[] = [];
   const uebersprungen: Uebersprungen[] = [];
   for (const { b, organisation: name } of aktive) {
@@ -117,30 +113,27 @@ export async function legeRundeAn(tx: Tx, protokoll: Protokollant, fondsId: stri
           ? `Fortgeschrieben vom ${vorherige.stichtag} (keine Runde mit Anteilen des Fonds)`
           : `Fortgeschrieben vom ${vorherige.stichtag}`;
     }
-    const { bewertung: neu } = await legeEntwurfAn(tx, protokoll, b.id, { stichtag, wert, methode, begruendung, bewertungsrundeId: runde.id });
+    rundeFuerEntwurf ??= await stelleRundeSicher(tx, protokoll, fondsId, stichtag, vorschlag);
+    const { bewertung: neu } = await legeEntwurfAn(tx, protokoll, b.id, { stichtag, wert, methode, begruendung, bewertungsrundeId: rundeFuerEntwurf.id });
     entwuerfe.push(neu);
   }
-  // Die Liste bleibt mit der Runde erhalten (Anzeige auch nach dem Neuladen der Seite).
-  const [mitListe] = await tx.update(bewertungsrunde).set({ uebersprungen }).where(eq(bewertungsrunde.id, runde.id)).returning();
-  return { runde: mitListe ?? runde, bewertungen: entwuerfe, uebersprungen };
+  runde = rundeFuerEntwurf ?? runde;
+  if (!auswahl) runde ??= await stelleRundeSicher(tx, protokoll, fondsId, stichtag, vorschlag);
+  if (runde && uebersprungen.length) {
+    const [mitListe] = await tx.update(bewertungsrunde).set({ uebersprungen: sql`${bewertungsrunde.uebersprungen} || ${JSON.stringify(uebersprungen)}::jsonb` })
+      .where(eq(bewertungsrunde.id, runde.id)).returning();
+    runde = mitListe ?? runde;
+  }
+  return { runde: runde ?? null, bewertungen: entwuerfe, uebersprungen };
 }
 
-/** Prüft, dass eine Runde für Entwürfe angegeben werden darf: offen, gleicher Fonds, gleicher Stichtag. */
-export async function pruefeRundeFuerEntwurf(tx: Tx, rundeId: string, fondsId: string, stichtag: string) {
-  const [runde] = await tx.select().from(bewertungsrunde).where(eq(bewertungsrunde.id, rundeId));
+async function sperreRundeMitBeteiligungen(tx: Tx, id: string) {
+  const [runde] = await tx.select({ fondsId: bewertungsrunde.fondsId }).from(bewertungsrunde).where(eq(bewertungsrunde.id, id));
   if (!runde) throw new Fachfehler(404, "valuation_round_not_found", "Valuation round not found.");
-  if (runde.status !== "entwurf") {
-    throw new Fachfehler(409, "valuation_status_invalid", `The valuation round has the status "${runde.status}".`, { status: runde.status });
-  }
-  if (runde.fondsId !== fondsId || runde.stichtag !== stichtag) {
-    throw new Fachfehler(409, "valuation_round_mismatch", "The round belongs to a different fund or as-of date.");
-  }
-}
-
-export async function sperreRunde(tx: Tx, id: string) {
-  const [runde] = await tx.select().from(bewertungsrunde).where(eq(bewertungsrunde.id, id)).for("update");
-  if (!runde) throw new Fachfehler(404, "valuation_round_not_found", "Valuation round not found.");
-  return runde;
+  // Dieselbe Sperrreihenfolge wie bei Einzelaktionen: Beteiligung, dann Runde.
+  await tx.select({ id: beteiligung.id }).from(beteiligung).where(eq(beteiligung.fondsId, runde.fondsId))
+    .orderBy(asc(beteiligung.id)).for("update");
+  return sperreRunde(tx, id);
 }
 
 function verlangeOffen(runde: typeof bewertungsrunde.$inferSelect) {
@@ -151,33 +144,49 @@ function verlangeOffen(runde: typeof bewertungsrunde.$inferSelect) {
 
 /** Gibt alle noch offenen Entwürfe der Runde in einer Transaktion frei (Vier-Augen: andere Person als der Ersteller der Runde). */
 export async function gibRundeFrei(tx: Tx, protokoll: Protokollant, id: string) {
-  const vorher = await sperreRunde(tx, id);
+  const vorher = await sperreRundeMitBeteiligungen(tx, id);
   verlangeOffen(vorher);
   verlangeAnderenAkteur(vorher.erstelltVon, protokoll.akteur);
   await pruefePeriodensperre(tx, vorher.fondsId, vorher.stichtag);
   const offene = await tx
-    .select({ id: bewertung.id })
+    .select({ id: bewertung.id, beteiligungId: beteiligung.id, organisation: organisation.name })
     .from(bewertung)
+    .innerJoin(beteiligung, eq(beteiligung.id, bewertung.beteiligungId))
+    .innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
     .where(and(eq(bewertung.bewertungsrundeId, id), eq(bewertung.status, "entwurf")))
     .orderBy(asc(bewertung.beteiligungId));
+  const blockiert: { beteiligungId: string; organisation: string; code: string }[] = [];
+  let vierAugenFehler: Fachfehler | undefined;
   let freigegeben = 0;
-  for (const o of offene) {
-    const stand = await gibBewertungFrei(tx, protokoll, o.id, true);
-    if (stand.status === "freigegeben") freigegeben++;
+  let ausstehend = 0;
+  for (const { id: bewertungId, ...position } of offene) {
+    try {
+      const stand = await gibBewertungFrei(tx, protokoll, bewertungId, true);
+      if (stand.status === "freigegeben") freigegeben++;
+      else ausstehend++;
+    } catch (e) {
+      // Diese fachlichen Prüfungen in gibBewertungFrei laufen vor jeder Änderung.
+      if (!(e instanceof Fachfehler) || !["valuation_round_memo_required", "valuation_round_justification_required",
+        "four_eyes_violated", "valuation_event_superseded"].includes(e.code)) throw e;
+      if (e.code === "four_eyes_violated") vierAugenFehler ??= e;
+      blockiert.push({ ...position, code: e.code });
+    }
   }
-  const ausstehend = offene.length - freigegeben;
-  if (ausstehend) return { runde: vorher, freigegeben, ausstehend };
+  if (vierAugenFehler && blockiert.length === offene.length && blockiert.every((p) => p.code === "four_eyes_violated")) {
+    throw vierAugenFehler;
+  }
+  if (ausstehend || blockiert.length) return { runde: vorher, freigegeben, ausstehend, blockiert };
   const [nachher] = await tx
     .update(bewertungsrunde)
     .set({ status: "freigegeben", freigegebenVon: protokoll.akteur, freigegebenAm: new Date() })
     .where(eq(bewertungsrunde.id, id))
     .returning();
   await protokoll("freigeben", "bewertungsrunde", id, vorher, nachher);
-  return { runde: nachher!, freigegeben, ausstehend };
+  return { runde: nachher!, freigegeben, ausstehend, blockiert };
 }
 
 export async function verwirfRunde(tx: Tx, protokoll: Protokollant, id: string) {
-  const vorher = await sperreRunde(tx, id);
+  const vorher = await sperreRundeMitBeteiligungen(tx, id);
   verlangeOffen(vorher);
   const offene = await tx
     .select({ id: bewertung.id })

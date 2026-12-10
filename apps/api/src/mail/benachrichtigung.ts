@@ -1,5 +1,6 @@
+import { aktiverZugang, aktuelleZugaenge } from "../kpi/unternehmen-zugang";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
-import { benutzer, benutzerEinstellung, beteiligung, investorBenutzer, investorZugang, organisation, person, wirksamesBereichsrecht } from "@carraway/db";
+import { benutzer, benutzerEinstellung, beteiligung, investorBenutzer, investorZugang, organisation, person, unternehmenZugang, wirksamesBereichsrecht } from "@carraway/db";
 import { Fachfehler } from "../fehler";
 import type { Bereich } from "../rechte/bereiche";
 import { hatBereichSql } from "../rechte/aufloesung";
@@ -45,11 +46,14 @@ export async function sendeKennzahlLink(
   if (e.art === "esg" && link) {
     return legeMailAn(tx, protokoll, kontext, { an: z.email, sprache: e.sprache, vorlage: "esg_abfrage", parameter: { unternehmen: z.firma, jahr: e.periodeEnde.slice(0, 4), faelligAm: e.faelligAm, link, hinweis: e.hinweis }, bezug });
   }
+  const [portal] = e.art === "esg" ? [] : await aktuelleZugaenge(tx).where(and(
+    eq(unternehmenZugang.beteiligungId, e.beteiligungId), eq(unternehmenZugang.personId, e.personId), aktiverZugang(tx),
+  )).limit(1);
   return legeMailAn(tx, protokoll, kontext, {
     an: z.email,
     sprache: e.sprache,
     vorlage: "kennzahl_abfrage",
-    parameter: { unternehmen: z.firma, periodeBeginn: e.periodeBeginn, periodeEnde: e.periodeEnde, faelligAm: e.faelligAm, link, hinweis: e.hinweis, erinnerung: e.erinnerung ?? false },
+    parameter: { unternehmen: z.firma, periodeBeginn: e.periodeBeginn, periodeEnde: e.periodeEnde, faelligAm: e.faelligAm, link, hinweis: e.hinweis, erinnerung: e.erinnerung ?? false, ...(portal ? { portal: `${kontext.appBasis}/company-portal` } : {}) },
     bezug,
   });
 }
@@ -122,6 +126,31 @@ export async function sendeBerichtFreigegeben(
     n++;
   }
   return n;
+}
+
+/** Meldet einen offenen Bewertungsentwurf mit derselben persönlichen Einstellung wie andere Freigabehinweise. */
+export async function sendeBewertungWartet(
+  tx: Tx,
+  protokoll: Protokollant,
+  kontext: MailKontext | undefined,
+  e: { id: string; fondsId: string; stichtag: string; erstelltVon: string; entwurfUrheber: string[]; freigaben: { von: string }[] },
+) {
+  if (!kontext || !await mandantVerfuegbar(tx, kontext)) return;
+  const empfaenger = await tx.select({ id: benutzer.id, email: benutzer.email, sprache: benutzerEinstellung.sprache })
+    .from(benutzerEinstellung)
+    .innerJoin(benutzer, and(eq(benutzer.id, benutzerEinstellung.benutzerId), eq(benutzer.aktiv, true), eq(benutzer.technisch, false)))
+    .leftJoin(investorBenutzer, eq(investorBenutzer.benutzerId, benutzer.id))
+    .where(and(eq(benutzerEinstellung.mailBerichtFreigegeben, true), isNull(investorBenutzer.benutzerId),
+      hatBereichSql(benutzer.id, "portfolio", { fondsId: e.fondsId, mindest: "freigeber" })));
+  const ausgeschlossen = new Set([e.erstelltVon, ...e.entwurfUrheber, ...e.freigaben.map((f) => f.von)]);
+  for (const z of empfaenger) {
+    if (ausgeschlossen.has(z.id) || !ADRESSE.test(z.email)) continue;
+    await legeMailAn(tx, protokoll, kontext, {
+      an: z.email, sprache: alsSprache(z.sprache), vorlage: "bewertung_wartet",
+      parameter: { link: `${kontext.appBasis}/funds/${e.fondsId}/valuation-round?asOf=${e.stichtag}&freigabe=true` },
+      bezug: { art: "bewertung", id: e.id },
+    });
+  }
 }
 
 /**

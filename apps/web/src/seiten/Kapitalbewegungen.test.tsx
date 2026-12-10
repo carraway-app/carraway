@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { BEWEGUNG_FERTIG_ID, BEWEGUNG_OFFEN_ID, FONDS_ID, alsRolle, bewegungenDaten, fehler, fondsDaten, rendereApp, spieleApi } from "../test/hilfen";
+import { ANDERE_ID, BEWEGUNG_FERTIG_ID, BEWEGUNG_OFFEN_ID, DRITTE_ID, FONDS_ID, ICH_ID, alsRolle, bewegungenDaten, fehler, fondsDaten, rendereApp, spieleApi } from "../test/hilfen";
 
 const url = `/funds?fundId=${FONDS_ID}&tab=capital`;
 const freigabePfad = `/api/v1/fonds/${FONDS_ID}/bewegungen/${BEWEGUNG_OFFEN_ID}/mitteilungen/freigeben`;
@@ -149,7 +149,7 @@ describe("Kapitalbewegungen und Mitteilungen", () => {
     const api = spieleApi({
       "/api/v1/me": alsRolle("bearbeiter"),
       [vorschauPfad]: { koerper: { ...vorschau, art } },
-      [`POST ${buchungPfad}`]: { status: 201, koerper: { typ: "fondsbewegung", bewegung: bewegungenDaten.daten[0] } },
+      [`POST ${buchungPfad}`]: { status: 201, koerper: { kind: "fund_posting", draft: { id: "entwurf-1", art: "fund_movement", status: "draft" } } },
     });
     rendereApp(url);
     const nutzer = userEvent.setup();
@@ -163,11 +163,12 @@ describe("Kapitalbewegungen und Mitteilungen", () => {
     const betrag = dialog.getByRole("textbox", { name: "Betrag (EUR)" });
     await nutzer.clear(betrag);
     await nutzer.type(betrag, "501");
-    expect(dialog.queryByRole("button", { name: `${name} buchen` })).toBeNull();
+    expect(dialog.queryByRole("button", { name: `${name} erfassen` })).toBeNull();
     expect(dialog.queryByText("Investor Am Park")).toBeNull();
     await nutzer.clear(betrag);
     await nutzer.type(betrag, "500,00");
-    await nutzer.click(dialog.getByRole("button", { name: `${name} buchen` }));
+    expect(await dialog.findByText(/wird als Entwurf erfasst/)).toBeTruthy();
+    await nutzer.click(dialog.getByRole("button", { name: `${name} erfassen` }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.anfragen("POST", buchungPfad)[0]!.koerper).toMatchObject({ kind: "fund_posting", type: art === "abruf" ? "capital_call" : "distribution", amount: "500.00" });
     expect(api.anfragen("GET", `/api/v1/fonds/${FONDS_ID}/bewegungen`)).toHaveLength(2);
@@ -183,7 +184,7 @@ describe("Kapitalbewegungen und Mitteilungen", () => {
     await nutzer.click(dialog.getByRole("button", { name: "Aufteilung prüfen" }));
     expect(await dialog.findByText(/keine Zeichnungen hinterlegt/)).toBeTruthy();
     expect(dialog.getByRole("link", { name: "Fondszeichnungen verwalten" }).getAttribute("href")).toContain("tab=investors");
-    expect(dialog.queryByRole("button", { name: "Kapitalabruf buchen" })).toBeNull();
+    expect(dialog.queryByRole("button", { name: "Kapitalabruf erfassen" })).toBeNull();
     expect(api.anfragen("POST", buchungPfad)).toHaveLength(0);
   });
 
@@ -307,3 +308,167 @@ it.each([
     await screen.findByRole("heading", { name: "Kapitalabruf", level: 1 });
   }
 });
+
+describe("Entwürfe von Kapitalbuchungen", () => {
+    const entwurfPfad = `/api/v1/funds/${FONDS_ID}/capital-drafts`;
+    const entwurf = (id: string, erstelltVon: string, freigaben: { from: string; at: string }[] = []) => ({
+      id, fundId: FONDS_ID, type: "fund_movement", status: "draft", referenceId: null, input: { type: "capital_call", valueDate: "2026-10-01", amount: "500.00" },
+      valueDate: "2026-10-01", amount: "500.00", reviewedValues: { valueDate: "2026-10-01", amount: "500.00", allocations: [{ organizationId: "investor-1", amount: "250.00", investor: "Investor Am Park" }, { organizationId: "investor-2", amount: "250.00", investor: "Investor Hafen" }] }, createdBy: erstelltVon, createdByName: erstelltVon === ICH_ID ? "Vera Beispiel" : "Berta Beispiel",
+      draftAuthors: [], approvals: freigaben, approvalsRequired: 2, recordedAt: "2026-10-01T08:00:00.000Z",
+    });
+
+    it("zeigt wartende Buchungen mit Freigabestand; eigene Entwürfe gibt die Person nicht frei", async () => {
+      let freigegeben = false;
+      const api = spieleApi({
+        [entwurfPfad]: () => ({ koerper: { drafts: freigegeben ? [entwurf("e2", ICH_ID)] : [entwurf("e1", ANDERE_ID, [{ from: DRITTE_ID, at: "2026-10-01T09:00:00.000Z" }]), entwurf("e2", ICH_ID)] } }),
+        [`POST ${entwurfPfad}/e1/approve`]: () => { freigegeben = true; return { status: 201, koerper: { draft: {}, posted: true, posting: {} } }; },
+      });
+      rendereApp(url);
+      const tabelle = within(await screen.findByRole("region", { name: "Kapitalbuchungen, die auf Freigabe warten" }));
+      expect(screen.getByText("2 Kapitalbuchungen warten auf Freigabe und sind hier nicht enthalten.")).toBeTruthy();
+      const zeilen = tabelle.getAllByRole("row");
+      expect(zeilen[1]!.textContent).toContain("Kapitalabruf");
+      expect(zeilen[1]!.textContent).toContain("1 von 2");
+      expect(zeilen[1]!.textContent).toContain("Berta Beispiel");
+      expect(zeilen[1]!.textContent).toContain("Auf 2 Investoren aufgeteilt");
+      expect(zeilen[2]!.textContent).toContain("Von Ihnen erfasst oder geändert");
+      expect(within(zeilen[2]!).queryByRole("button", { name: /freigeben/ })).toBeNull();
+      await userEvent.setup().click(within(zeilen[1]!).getByRole("button", { name: "Kapitalabruf vom 01.10.2026 freigeben" }));
+      await waitFor(() => expect(api.anfragen("POST", `${entwurfPfad}/e1/approve`)).toHaveLength(1));
+      expect(await screen.findByText("1 Kapitalbuchung wartet auf Freigabe und ist hier nicht enthalten.")).toBeTruthy();
+    });
+
+    it("bietet Bearbeitern nur das Verwerfen an, mit optionalem Grund", async () => {
+      const api = spieleApi({
+        "/api/v1/me": alsRolle("bearbeiter"),
+        [entwurfPfad]: { koerper: { drafts: [entwurf("e1", ANDERE_ID)] } },
+        [`POST ${entwurfPfad}/e1/discard`]: { status: 201, koerper: { draft: {} } },
+      });
+      rendereApp(url);
+      const nutzer = userEvent.setup();
+      const tabelle = within(await screen.findByRole("region", { name: "Kapitalbuchungen, die auf Freigabe warten" }));
+      expect(tabelle.queryByRole("button", { name: /freigeben/ })).toBeNull();
+      await nutzer.click(tabelle.getByRole("button", { name: "Kapitalabruf vom 01.10.2026 verwerfen" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      await nutzer.type(dialog.getByRole("textbox", { name: "Grund (optional)" }), "Doppelt erfasst");
+      await nutzer.click(dialog.getByRole("button", { name: "Verwerfen" }));
+      await waitFor(() => expect(api.anfragen("POST", `${entwurfPfad}/e1/discard`)[0]?.koerper).toMatchObject({ reason: "Doppelt erfasst" }));
+    });
+
+    it("ist auf Englisch vollständig", async () => {
+      localStorage.setItem("carraway.sprache", "en");
+      spieleApi({ [entwurfPfad]: { koerper: { drafts: [entwurf("e1", ANDERE_ID)] } } });
+      rendereApp(url);
+      const tabelle = within(await screen.findByRole("region", { name: "Capital bookings awaiting approval" }));
+      expect(screen.getByText("1 capital booking is awaiting approval and is not included here.")).toBeTruthy();
+      expect(tabelle.getByText("0 of 2")).toBeTruthy();
+      expect(tabelle.getByRole("button", { name: "Approve Capital call on 01/10/2026" })).toBeTruthy();
+    });
+});
+
+describe("Mitteilungen mit Verrechnung, Vorschau und Aufschlüsselung", () => {
+  const vorschauPfadMitteilung = `/api/v1/fonds/${FONDS_ID}/bewegungen/${BEWEGUNG_OFFEN_ID}/mitteilungen/vorschau`;
+
+  it("öffnet die Vorschau mit der gewählten Verrechnung und gibt mit denselben Angaben frei", async () => {
+    const ausschuettung = { ...bewegungenDaten.daten[1]!, id: "ausschuettung-offen", anzahlMitteilungen: 0 };
+    const api = spieleApi({
+      [`/api/v1/fonds/${FONDS_ID}/bewegungen`]: { koerper: { daten: [bewegungenDaten.daten[0], ausschuettung] } },
+      [`POST ${vorschauPfadMitteilung}`]: { status: 200, koerper: {} },
+      [`POST ${freigabePfad}`]: { status: 201, koerper: { bewegungId: BEWEGUNG_OFFEN_ID, anzahl: 1, mitteilungen: [] } },
+    });
+    rendereApp(url);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: knopf }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await nutzer.click(dialog.getByRole("checkbox", { name: "Offene Beträge früherer Abrufe verrechnen" }));
+    await nutzer.selectOptions(dialog.getByRole("combobox", { name: "Mit Ausschüttung verrechnen" }), "ausschuettung-offen");
+    await nutzer.click(dialog.getByRole("button", { name: "Vorschau öffnen" }));
+    await waitFor(() => expect(api.anfragen("POST", vorschauPfadMitteilung)).toHaveLength(1));
+    expect(api.anfragen("POST", vorschauPfadMitteilung)[0]!.koerper).toEqual({ sprache: "de", offeneVerrechnen: true, gegenbewegungId: "ausschuettung-offen" });
+    await nutzer.click(dialog.getByRole("button", { name: "Jetzt freigeben" }));
+    await waitFor(() => expect(api.anfragen("POST", freigabePfad)).toHaveLength(1));
+    expect(api.anfragen("POST", freigabePfad)[0]!.koerper).toEqual({ sprache: "de", offeneVerrechnen: true, gegenbewegungId: "ausschuettung-offen" });
+  });
+
+  it("zeigt die fehlende Bankverbindung als verständlichen Fehler", async () => {
+    spieleApi({ [`POST ${freigabePfad}`]: fehler(409, "fund_bank_details_missing") });
+    rendereApp(url);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: knopf }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await nutzer.click(dialog.getByRole("button", { name: "Jetzt freigeben" }));
+    expect((await dialog.findByRole("alert")).textContent).toContain("fehlt die Bankverbindung des Fonds");
+  });
+
+  it("schlüsselt einen Abruf nach Vergütung, Kosten und Anlage auf", async () => {
+    const api = spieleApi({
+      "/api/v1/me": alsRolle("bearbeiter"),
+      [vorschauPfad]: { koerper: vorschau },
+      [`POST ${buchungPfad}`]: { status: 201, koerper: { kind: "fund_posting", draft: { id: "entwurf-1", art: "fund_movement", status: "draft" } } },
+    });
+    rendereApp(url);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Kapitalabruf anlegen" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await nutzer.type(dialog.getByRole("textbox", { name: "Betrag (EUR)" }), "500,00");
+    await nutzer.type(dialog.getByRole("textbox", { name: "Davon Verwaltungsvergütung" }), "40");
+    await nutzer.type(dialog.getByRole("textbox", { name: "Davon Fondskosten" }), "10");
+    expect(dialog.getByText(/Davon Anlage: 450,00/)).toBeTruthy();
+    await nutzer.click(dialog.getByRole("button", { name: "Aufteilung prüfen" }));
+    await nutzer.click(await dialog.findByRole("button", { name: "Kapitalabruf erfassen" }));
+    await waitFor(() => expect(api.anfragen("POST", buchungPfad)).toHaveLength(1));
+    expect(api.anfragen("POST", buchungPfad)[0]!.koerper).toMatchObject({
+      items: [{ type: "investment", amount: "450.00" }, { type: "management_fee", amount: "40.00" }, { type: "fund_expense", amount: "10.00" }],
+    });
+  });
+
+  it("ist auf Englisch vollständig", async () => {
+    localStorage.setItem("carraway.sprache", "en");
+    spieleApi();
+    rendereApp(url);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: /Release notices: Capital call/ }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByRole("checkbox", { name: "Set off outstanding amounts from earlier calls" })).toBeTruthy();
+    expect(dialog.getByRole("button", { name: "Open preview" })).toBeTruthy();
+  });
+});
+
+describe("Ausschüttung nach Art und Wiederabruf (Issue #614)", () => {
+  it("teilt die Ausschüttung auf und erfasst den wieder abrufbaren Teil, wenn der Fonds ihn erlaubt", async () => {
+    const api = spieleApi({
+      "/api/v1/me": alsRolle("bearbeiter"),
+      [`/api/v1/fonds/${FONDS_ID}`]: { koerper: { ...fondsDaten.daten[0], wiederabrufErlaubt: true } },
+      [vorschauPfad]: { koerper: { ...vorschau, art: "ausschuettung" } },
+      [`POST ${buchungPfad}`]: { status: 201, koerper: { kind: "fund_posting", draft: { id: "entwurf-1", art: "fund_movement", status: "draft" } } },
+    });
+    rendereApp(url);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Ausschüttung anlegen" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await nutzer.type(dialog.getByRole("textbox", { name: "Betrag (EUR)" }), "500,00");
+    await nutzer.type(dialog.getByRole("textbox", { name: "Davon Gewinn" }), "100");
+    await nutzer.type(dialog.getByRole("textbox", { name: "Davon Erträge" }), "50");
+    expect(dialog.getByText(/Davon Kapitalrückzahlung: 350,00/)).toBeTruthy();
+    await nutzer.type(await dialog.findByRole("textbox", { name: "Davon wieder abrufbar" }), "200");
+    await nutzer.click(dialog.getByRole("button", { name: "Aufteilung prüfen" }));
+    await nutzer.click(await dialog.findByRole("button", { name: "Ausschüttung erfassen" }));
+    await waitFor(() => expect(api.anfragen("POST", buchungPfad)).toHaveLength(1));
+    expect(api.anfragen("POST", buchungPfad)[0]!.koerper).toMatchObject({
+      type: "distribution",
+      items: [{ type: "capital_return", amount: "350.00" }, { type: "gain", amount: "100.00" }, { type: "income", amount: "50.00" }],
+      recallableAmount: "200.00",
+    });
+  });
+
+  it("zeigt die Sperre, wenn der Fonds keinen Wiederabruf erlaubt", async () => {
+    spieleApi({ "/api/v1/me": alsRolle("bearbeiter") });
+    rendereApp(url);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Ausschüttung anlegen" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(await dialog.findByText("Wiederabruf ist für diesen Fonds nicht erlaubt (Einstellung in den Fondsdaten).")).toBeTruthy();
+    expect(dialog.queryByRole("textbox", { name: "Davon wieder abrufbar" })).toBeNull();
+  });
+});
+

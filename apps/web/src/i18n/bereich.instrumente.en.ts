@@ -396,7 +396,7 @@ export const instrumenteBereichEn: typeof instrumenteBereichDe = {
     nennwert: "Nominal value per share in euro",
     runde: "Round",
     rundeBestehend: "Existing round",
-    rundeNeu: "New round",
+    rundeNeu: "New financing round",
     rundeWaehlen: "Choose round",
     rundeBelegt: (name: string) => `${name} (this fund already holds a position there)`,
     keineRunde: "The company has no existing round. Please enter a new round.",

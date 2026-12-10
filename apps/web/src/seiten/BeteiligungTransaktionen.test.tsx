@@ -116,7 +116,7 @@ describe("Transaktionen: Filter, Gruppierung, Summen", () => {
     const nutzer = userEvent.setup();
     const kennzahlen = within(await screen.findByRole("region", { name: "Kennzahlen" }));
     await nutzer.click(kennzahlen.getByRole("button", { name: /^Investiert/ }));
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "finanzierung", unter: "transaktionen", art: "auszahlungen" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "zahlungen", unter: "transaktionen", art: "auszahlungen" }));
     expect((await filterLeiste()).getByRole("button", { name: /^Auszahlungen/ }).getAttribute("aria-pressed")).toBe("true");
 
     await nutzer.click(kennzahlen.getByRole("button", { name: /^Rückflüsse/ }));

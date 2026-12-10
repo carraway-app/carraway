@@ -1,6 +1,6 @@
 # API glossary and conventions
 
-Carraway's public HTTP API uses English for paths, parameters, request and response fields, enum values, error codes and messages, and the documentation at `/api/v1/docs` and `/api/v1/openapi.json`. The MCP server follows the same conventions for tool names, descriptions and parameters. The interface supports German and English and translates errors by code.
+Carraway's public HTTP API uses English for paths, parameters, request and response fields, enum values, error codes and messages, and the documentation at `/api/v1/docs` and `/api/v1/openapi.json`. Both addresses require a session or an API key by default (401 otherwise); operators can make them public with `PUBLIC_API_DOCS=1` (`API_DOKU_OEFFENTLICH=1` in the API process). The MCP server follows the same conventions for tool names, descriptions and parameters. The interface supports German and English and translates errors by code.
 
 During the migration (#182 and #184 through #189), each area used and extended this glossary and removed its own entries from the identifier check's exception list. The tables retain the legacy spellings for reference.
 

@@ -43,28 +43,37 @@ describe("Adressen der Leiste (mitZielen)", () => {
 });
 
 describe("Beteiligung: bisherige Adressen führen auf die neue Gliederung", () => {
+  // Abschnitte der Akte (Lage, Wert, Kennzahlen, Kapital, Zahlungen, Ablage, Stammdaten).
   const orte = [
     { id: "uebersicht", sichten: [{ id: "uebersicht" }] },
-    { id: "finanzierung", sichten: [{ id: "runden" }, { id: "instrumente" }, { id: "transaktionen" }, { id: "zinsen" }] },
-    { id: "kapitaltabelle", sichten: [{ id: "anteile" }, { id: "wasserfall" }] },
     { id: "bewertung", sichten: [{ id: "bewertungen" }, { id: "verlauf" }, { id: "waehrung" }] },
-    { id: "unternehmen", sichten: [{ id: "werte" }, { id: "gremien" }, { id: "esg" }] },
-    { id: "dokumente", sichten: [{ id: "dokumente" }] },
+    { id: "kennzahlen", sichten: [{ id: "werte" }, { id: "esg" }, { id: "early-warnings" }] },
+    { id: "kapitaltabelle", sichten: [{ id: "runden" }, { id: "anteile" }, { id: "wasserfall" }] },
+    { id: "zahlungen", sichten: [{ id: "instrumente" }, { id: "transaktionen" }, { id: "zinsen" }] },
+    { id: "ablage", sichten: [{ id: "dokumente" }, { id: "gremien" }, { id: "board-briefing" }] },
     { id: "stammdaten", sichten: [{ id: "foerderung" }, { id: "felder-beteiligung" }, { id: "felder-instrument" }] },
   ];
   it.each([
     [{}, "uebersicht", "uebersicht"],
-    [{ tab: "finanzierung" }, "finanzierung", "runden"],
-    [{ tab: "finanzierung", unter: "transaktionen" }, "finanzierung", "transaktionen"],
+    [{ tab: "finanzierung" }, "kapitaltabelle", "runden"],
+    [{ tab: "finanzierung", unter: "runden" }, "kapitaltabelle", "runden"],
+    [{ tab: "finanzierung", unter: "instrumente" }, "zahlungen", "instrumente"],
+    [{ tab: "finanzierung", unter: "transaktionen" }, "zahlungen", "transaktionen"],
+    [{ tab: "finanzierung", unter: "zinsen" }, "zahlungen", "zinsen"],
     [{ tab: "finanzierung", unter: "kapitaltabelle" }, "kapitaltabelle", "anteile"],
     [{ tab: "finanzierung", unter: "wasserfall" }, "kapitaltabelle", "wasserfall"],
     [{ tab: "bewertung", unter: "verlauf" }, "bewertung", "verlauf"],
-    [{ tab: "kennzahlen", unter: "werte" }, "unternehmen", "werte"],
-    [{ tab: "kennzahlen", unter: "esg" }, "unternehmen", "esg"],
-    [{ tab: "gremien" }, "unternehmen", "gremien"],
+    [{ tab: "kennzahlen", unter: "werte" }, "kennzahlen", "werte"],
+    [{ tab: "kennzahlen", unter: "esg" }, "kennzahlen", "esg"],
+    [{ tab: "unternehmen" }, "kennzahlen", "werte"],
+    [{ tab: "unternehmen", unter: "gremien" }, "ablage", "gremien"],
+    [{ tab: "unternehmen", unter: "early-warnings" }, "kennzahlen", "early-warnings"],
+    [{ tab: "unternehmen", unter: "board-briefing" }, "ablage", "board-briefing"],
+    [{ tab: "gremien" }, "ablage", "gremien"],
     [{ tab: "foerderung" }, "stammdaten", "foerderung"],
     [{ tab: "felder", unter: "instrument" }, "stammdaten", "felder-instrument"],
-    [{ tab: "dokumente" }, "dokumente", "dokumente"],
+    [{ tab: "dokumente" }, "ablage", "dokumente"],
+    [{ tab: "kapitaltabelle", unter: "transaktionen" }, "zahlungen", "transaktionen"],
     [{ tab: "unbekannt" }, "uebersicht", "uebersicht"],
   ])("%o → %s / %s", (suche, ort, sicht) => {
     const r = ortAusAdresse(suche, orte);

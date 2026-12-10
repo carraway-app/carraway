@@ -911,6 +911,48 @@
       "when": 1796757756857,
       "tag": "0129_mcp_fachverwaltung",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1796833695461,
+      "tag": "0130_quartalsabfrage-runway",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1796833979470,
+      "tag": "0131_standard-bewertungstabelle",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1796834294947,
+      "tag": "0132_offene-bewertungen-zuordnen",
+      "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1796857450705,
+      "tag": "0133_kapitalbuchung-entwurf",
+      "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1796860325463,
+      "tag": "0134_mitteilung-bankverbindung",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1796863335414,
+      "tag": "0135_wiederabruf",
+      "breakpoints": true
     }
   ]
 }

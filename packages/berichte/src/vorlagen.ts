@@ -33,10 +33,18 @@ const GRUNDLAGE = String.raw`
     #grid(
       columns: (1fr, auto),
       align: (left + horizon, right + horizon),
-      grid(columns: (auto, auto), column-gutter: 4pt, align: horizon,
-        image(bytes(${JSON.stringify(ZEICHEN)}), format: "svg", width: 16pt),
-        text(font: anzeige, weight: 650, size: 11pt, tracking: -0.02em)[Carraway],
-      ),
+      if data.at("briefkopf", default: none) != none {
+        // Briefkopf des Fonds (Mitteilungen): Name und Anschrift statt der Produktmarke.
+        stack(spacing: 2pt,
+          text(font: anzeige, weight: 650, size: 11pt, tracking: -0.02em, data.briefkopf.name),
+          ..data.briefkopf.zeilen.map(z => text(size: 7pt, fill: grau, z)),
+        )
+      } else {
+        grid(columns: (auto, auto), column-gutter: 4pt, align: horizon,
+          image(bytes(${JSON.stringify(ZEICHEN)}), format: "svg", width: 16pt),
+          text(font: anzeige, weight: 650, size: 11pt, tracking: -0.02em)[Carraway],
+        )
+      },
       text(font: mono, size: 7pt, fill: grau, tracking: 0.1em, upper(data.kopf)),
     )
     #v(0.5 * u)

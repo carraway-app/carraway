@@ -25,6 +25,27 @@ export function aktuellesQuartal(heute = new Date()): { jahr: number; nummer: nu
   return { jahr: heute.getFullYear(), nummer: Math.floor(heute.getMonth() / 3) + 1 };
 }
 
+/** Das letzte vollständig abgeschlossene Kalenderquartal. */
+export function letztesQuartal(heute = new Date()): { jahr: number; nummer: number } {
+  const { jahr, nummer } = aktuellesQuartal(heute);
+  return nummer === 1 ? { jahr: jahr - 1, nummer: 4 } : { jahr, nummer: nummer - 1 };
+}
+
+/** Ende des letzten abgeschlossenen Quartals (Stichtag des Bewertungsarbeitsraums ohne eigene Wahl). */
+export function letztesQuartalsende(heute = new Date()): string {
+  const q = letztesQuartal(heute);
+  return zeitraum("quartal", q.jahr, q.nummer).ende;
+}
+
+/** Quartalsende zu einem Stichtag: der Stichtag selbst, wenn er ein Quartalsende ist, sonst das letzte Quartalsende davor. */
+export function quartalsendeBis(datum: string): string {
+  const jahr = Number(datum.slice(0, 4));
+  const q = Math.ceil(Number(datum.slice(5, 7)) / 3);
+  const ende = zeitraum("quartal", jahr, q).ende;
+  if (ende === datum) return ende;
+  return q === 1 ? zeitraum("quartal", jahr - 1, 4).ende : zeitraum("quartal", jahr, q - 1).ende;
+}
+
 /** Kurzform eines Zeitraums: `2026`, `Q3 2026` oder `07/2026`. */
 export function periodeKurz(beginn: string, ende: string): string {
   const monate = Number(ende.slice(5, 7)) - Number(beginn.slice(5, 7)) + 1;
@@ -70,3 +91,57 @@ export const ABWEICHUNG_SCHWELLE = 10;
 
 /** Kurzform der Kennzahlenbezeichnung in der Sprache der Oberfläche. */
 export const kennzahlName = (k: { bezeichnungDe: string; bezeichnungEn: string }, sprache: Sprache) => (sprache === "de" ? k.bezeichnungDe : k.bezeichnungEn);
+
+/** Kurzer Achsenwert: Beträge kompakt mit Währung, Zahlen kompakt (z. B. `1,2 Mio. €`, `12 Tsd.`). */
+export function formatAchsenwert(typ: string, wert: number, einheit: string, sprache: Sprache): string {
+  const optionen: Intl.NumberFormatOptions = typ === "betrag" ? { style: "currency", currency: waehrung(einheit), notation: "compact", maximumFractionDigits: 1 } : { notation: "compact", maximumFractionDigits: 1 };
+  const text = new Intl.NumberFormat(LOCALE[sprache], optionen).format(wert);
+  return typ === "prozent" ? (sprache === "de" ? `${text} %` : `${text}%`) : text;
+}
+
+/** Art eines Zeitraums aus Beginn und Ende (ein, drei oder zwölf Monate). */
+export function periodenartVon(beginn: string, ende: string): Periodenart | null {
+  const monate = (Number(ende.slice(0, 4)) - Number(beginn.slice(0, 4))) * 12 + Number(ende.slice(5, 7)) - Number(beginn.slice(5, 7)) + 1;
+  return monate === 1 ? "monat" : monate === 3 ? "quartal" : monate === 12 ? "jahr" : null;
+}
+
+export interface Schwellenregel {
+  referencePeriod?: "month" | "quarter" | "year" | undefined;
+  direction: "higher" | "lower";
+  warning: string | null;
+  critical: string | null;
+}
+
+export interface Schwellenband {
+  richtung: "higher" | "lower";
+  /** Bereiche als [von, bis]; `null` heißt offen bis zum Rand des Diagramms. */
+  warnung: [number | null, number | null] | null;
+  kritisch: [number | null, number | null] | null;
+  linien: { art: "warnung" | "kritisch"; wert: number }[];
+}
+
+const BEZUG: Record<NonNullable<Schwellenregel["referencePeriod"]>, Periodenart> = { month: "monat", quarter: "quartal", year: "jahr" };
+
+/**
+ * Schwellen einer Kennzahl als Band für ein Diagramm: eigene Schwellen der Beteiligung vor dem Katalog, „ohne Schwellen“ (eigene Regel `null`)
+ * zeichnet nichts. Wie bei der Prüfung der API gilt das Band nur für Zeiträume der Bezugsperiode.
+ */
+export function schwellenband(
+  reihe: { thresholds?: Schwellenregel | null | undefined; thresholdOverride?: { configuration: Schwellenregel | null } | null | undefined; periodizitaet: string },
+  art: Periodenart | null,
+): Schwellenband | null {
+  const regel = reihe.thresholdOverride ? reihe.thresholdOverride.configuration : (reihe.thresholds ?? null);
+  if (!regel || (regel.warning === null && regel.critical === null)) return null;
+  const bezug = regel.referencePeriod ? BEZUG[regel.referencePeriod] : reihe.periodizitaet;
+  if (!art || art !== bezug) return null;
+  const w = regel.warning === null ? null : Number(regel.warning);
+  const k = regel.critical === null ? null : Number(regel.critical);
+  const linien = [...(w === null ? [] : [{ art: "warnung" as const, wert: w }]), ...(k === null ? [] : [{ art: "kritisch" as const, wert: k }])];
+  if (regel.direction === "higher") return { richtung: "higher", kritisch: k === null ? null : [null, k], warnung: w === null ? null : [k, w], linien };
+  return { richtung: "lower", warnung: w === null ? null : [w, k], kritisch: k === null ? null : [k, null], linien };
+}
+
+/** Zone des Runways: unter 6 Monaten kritisch, 6 bis unter 12 Monate Warnung. */
+export function runwayZone(monate: number): "kritisch" | "warnung" | "ruhig" {
+  return monate < 6 ? "kritisch" : monate < 12 ? "warnung" : "ruhig";
+}

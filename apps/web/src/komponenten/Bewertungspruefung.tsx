@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Button, Seitenpanel, Textbereich, formatDatum } from "@carraway/ui";
-import { type RundeDetail, rundeDetail } from "../api/abfragen";
+import { type RundeDetail, schluessel } from "../api/abfragen";
 import { api } from "../api/client";
 import { auspackenPortfolio } from "../api/abbildung-portfolio";
 import { useSprache, useT } from "../i18n";
@@ -14,14 +14,14 @@ import { betragFuerFeld, betragOderNichts, useFormular } from "./formular";
 
 const WertberichtigungDialog = lazy(() => import("./WertberichtigungDialog").then((m) => ({ default: m.WertberichtigungDialog })));
 type Pruefung = NonNullable<RundeDetail["pruefung"]>;
-type Position = Pruefung["positionen"][number];
+export type Pruefposition = Pruefung["positionen"][number];
 
 export function Bewertungspruefung({ pruefung, rundeId, stichtag, darfBearbeiten }: {
   pruefung: Pruefung; rundeId: string; stichtag: string; darfBearbeiten: boolean;
 }) {
   const sprache = useSprache();
   const w = useT().bewertungen.pruefung;
-  const [dialog, setDialog] = useState<{ art: "memo" | "hgb"; position: Position } | null>(null);
+  const [dialog, setDialog] = useState<{ art: "memo" | "hgb"; position: Pruefposition } | null>(null);
   const betrag = (wert: string | null) => wert === null ? "—" : formatBetragCent(wert, sprache, pruefung.waehrung);
   const navHinweis = pruefung.navFehlt ? w.navFehlt : pruefung.navNichtPositiv ? w.navNichtPositiv : w.fairValueFehlt;
   const datum = (wert: string) => formatDatum(wert, sprache);
@@ -95,7 +95,7 @@ export function Bewertungspruefung({ pruefung, rundeId, stichtag, darfBearbeiten
   );
 }
 
-function Memo({ rundeId, x, jahresende, pruefpflicht, onSchliessen }: { rundeId: string; x: Position; jahresende: boolean; pruefpflicht: boolean; onSchliessen: () => void }) {
+export function Memo({ rundeId, x, jahresende, pruefpflicht, onSchliessen }: { rundeId: string; x: Pruefposition; jahresende: boolean; pruefpflicht: boolean; onSchliessen: () => void }) {
   const sprache = useSprache();
   const w = useT().bewertungen.pruefung;
   const client = useQueryClient();
@@ -108,7 +108,8 @@ function Memo({ rundeId, x, jahresende, pruefpflicht, onSchliessen }: { rundeId:
       json: { notiz: werte.notiz, begruendung: werte.begruendung, nebenkosten: betragOderNichts(werte.nebenkosten, sprache) ?? null },
     }),
     onSuccess: async () => {
-      await client.invalidateQueries(rundeDetail(rundeId));
+      await client.invalidateQueries({ queryKey: schluessel.runden });
+      await client.invalidateQueries({ queryKey: ["portfolio"] });
       onSchliessen();
     },
   });

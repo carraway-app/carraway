@@ -301,7 +301,7 @@ export const instrumenteBereichDe = {
     },
     form: {
       titel: "Optionsscheine ausüben",
-      beschreibung: "Der Fonds zahlt Anzahl mal Ausübungspreis (Zusage und Auszahlung auf diesem Instrument). Die Anteile stehen ab dem Datum in der Captable.",
+      beschreibung: "Der Fonds zahlt Anzahl mal Ausübungspreis (Zusage und Auszahlung auf diesem Instrument). Die Anteile stehen ab dem Datum in der Kapitaltabelle.",
       datum: "Datum der Ausübung",
       anzahl: "Anzahl Anteile",
       anzahlHilfe: (offen: string) => `Noch offen: ${offen}.`,
@@ -312,7 +312,7 @@ export const instrumenteBereichDe = {
     },
     storno: {
       titel: "Ausübung stornieren",
-      beschreibung: (datum: string, anzahl: string) => `Nimmt die Ausübung vom ${datum} über ${anzahl} Anteile als Ganzes zurück: Zusage und Auszahlung werden per Storno-Vorgang aufgehoben, die Anteile verschwinden aus der Captable, die Optionsscheine sind wieder offen. Eine Übertragung aus diesen Anteilen und eine gesperrte Periode verhindern das.`,
+      beschreibung: (datum: string, anzahl: string) => `Nimmt die Ausübung vom ${datum} über ${anzahl} Anteile als Ganzes zurück: Zusage und Auszahlung werden per Storno-Vorgang aufgehoben, die Anteile verschwinden aus der Kapitaltabelle, die Optionsscheine sind wieder offen. Eine Übertragung aus diesen Anteilen und eine gesperrte Periode verhindern das.`,
       grund: "Grund",
       stornieren: "Ausübung stornieren",
     },
@@ -395,7 +395,7 @@ export const instrumenteBereichDe = {
     nennwert: "Nennwert je Anteil in Euro",
     runde: "Runde",
     rundeBestehend: "Bestehende Runde",
-    rundeNeu: "Neue Runde",
+    rundeNeu: "Neue Finanzierungsrunde",
     rundeWaehlen: "Runde wählen",
     rundeBelegt: (name: string) => `${name} (dieser Fonds hält dort schon eine Position)`,
     keineRunde: "Es gibt keine bestehende Runde des Unternehmens. Bitte eine neue Runde angeben.",

@@ -169,6 +169,12 @@ Separate migration sequences would need a second journal, a fixed order between 
 - **Full.** Regular CI includes type checks, builds, the bundle budget (`node scripts/ci/bundle-budget.mjs --voll`) and `ee/` tests.
 - Both builds test the full permission table in `apps/api/src/__tests__/rechte.test.ts` (core) and `ee/api/src/__tests__/rechte-voll.test.ts` (full).
 
+### Frontend secret check
+
+On code changes, CI scans the existing `apps/web/dist` and `ee/web/dist` outputs. These cover the internal application, public requests and, in Full, the LP portal and Excel add-in. After a local build, run `node scripts/ci/frontend-geheimnisse.mjs --kern` or `node scripts/ci/frontend-geheimnisse.mjs --voll` from the repository root.
+
+The check looks for secret patterns, secret variable names from the deployment example and API configuration, and source maps in the build. It also checks browser source for `import.meta.env` and `process.env` access outside tests. Both source and build reject `VITE_` and `NEXT_PUBLIC_` variables by default. For intentionally public variables, add an exact `name` and a nonempty `grund` (reason) to `scripts/ci/frontend-geheimnisse-ausnahmen.json`. Findings report the file and pattern without printing matched values.
+
 ## Public repository
 
 Each release publishes the core as **one snapshot commit** (“Release vX.Y.Z”) in a public repository, without history or `ee/`. The full hosting image is still built only from the private repository.

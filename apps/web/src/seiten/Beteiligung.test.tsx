@@ -73,8 +73,8 @@ describe("Beteiligung", () => {
     expect(text).toContain("2,0 Mio. €");
     expect(text).toContain("2,25x");
     expect(text).toContain("12,3 %"); // IRR kommt als Bruch 0.1234
-    // Das Inhaltsverzeichnis gliedert die Bereiche; die Übersicht ist der Standard
-    expect(aktiv()).toEqual(["Übersicht"]);
+    // Die Akte gliedert die Abschnitte; die Lage ist der Standard
+    expect(aktiv()).toEqual(["Lage"]);
     // Ohne Angaben im Pfad fragt die Seite ohne Parameter
     expect(api.anfragen("GET", `/api/v1/beteiligungen/${BET_ID}`)[0]?.query.toString()).toBe("");
   });
@@ -250,10 +250,10 @@ describe("Beteiligung", () => {
     const { router } = rendereApp(url);
     const nutzer = userEvent.setup();
     const kennzahlen = within(await screen.findByRole("region", { name: "Kennzahlen" }));
-    expect(aktiv()).toEqual(["Übersicht"]);
+    expect(aktiv()).toEqual(["Lage"]);
 
     await nutzer.click(kennzahlen.getByRole("button", { name: /^Investiert/ }));
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "finanzierung", unter: "transaktionen" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "zahlungen", unter: "transaktionen" }));
     expect(aktiv()).toEqual(["Transaktionen"]);
     expect(await screen.findByRole("region", { name: "Vorgänge" })).toBeTruthy();
 
@@ -310,20 +310,21 @@ describe("Beteiligung", () => {
     rendereApp(url);
     const nutzer = userEvent.setup();
     expect(await screen.findByRole("navigation", { name: "Main navigation" })).toBeTruthy();
-    for (const name of ["Overview", "Financing", "Cap table", "Valuation", "Company", "Documents", "Master data"]) expect(verzeichnis().getByRole("link", { name: new RegExp(`^${name}`) })).toBeTruthy();
+    for (const name of ["Situation", "Value", "KPIs", "Capital", "Payments", "Files", "Master data"]) expect(verzeichnis().getByRole("link", { name: new RegExp(`^${name}`) })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Deal" })).toBeTruthy();
     expect(schmal(screen.getByRole("region", { name: "Key figures" }).textContent)).toContain("2.25x");
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.getByRole("menuitem", { name: "Quarterly report (PDF, draft)" })).toBeTruthy();
 
-    await nutzer.click(eintrag(/^Financing/));
+    await nutzer.click(eintrag(/^Capital/));
     await nutzer.click(await screen.findByRole("tab", { name: /^Financing rounds/ }));
     expect(await screen.findByRole("region", { name: "Record and close rounds" })).toBeTruthy();
-    await nutzer.click(screen.getByRole("tab", { name: "Transactions" }));
+    await nutzer.click(eintrag(/^Payments/));
+    await nutzer.click(await screen.findByRole("tab", { name: "Transactions" }));
     const vorgaenge = within((await screen.findAllByRole("region", { name: "Transactions" })).at(-1)!).getByRole("table");
     expect(vorgaenge.textContent).toContain("Disbursement");
     expect(vorgaenge.textContent).toContain("Reversed");
-    await nutzer.click(eintrag("Valuation"));
+    await nutzer.click(eintrag(/^Value/));
     await nutzer.click(await screen.findByRole("tab", { name: "Valuation history" }));
     expect(await screen.findByRole("heading", { level: 2, name: "Valuation history" })).toBeTruthy();
     expect(screen.getByRole("img", { name: /3 valuations, from €1,500,000 on 30\/09\/2024 to €2,000,000 on 30\/09\/2026/ })).toBeTruthy();
@@ -344,7 +345,7 @@ describe("Beteiligung", () => {
     expect(mit.searchParams.get("language")).toBe("en");
   });
 
-  it("sieben Orte in der Leiste, Sichten als Reiter; bei Anteilen aus Runden gibt es den Captable", async () => {
+  it("Abschnitte der Akte in der Leiste, Sichten als Reiter; bei Anteilen aus Runden gibt es die Kapitaltabelle", async () => {
     spieleApi();
     const nutzer = userEvent.setup();
     rendereApp(url);
@@ -353,18 +354,26 @@ describe("Beteiligung", () => {
       const kopf = verzeichnis().getAllByRole("link").filter((l) => !l.closest('[id$="verknuepft"]'));
       return kopf.map((l) => l.textContent?.replace(/\d+$/, "")).filter((n) => n && n !== "Alpha, Wachstum" && n !== "Alpha Energie");
     };
-    expect(orte()).toEqual(["Übersicht", "Finanzierung", "Captable", "Bewertung", "Unternehmen", "Dokumente", "Stammdaten"]);
+    expect(orte()).toEqual(["Lage", "Wert", "Kennzahlen", "Kapital", "Zahlungen", "Ablage", "Stammdaten"]);
     // Rückweg zum Fonds oben in der Leiste
     expect(within(screen.getByRole("complementary", { name: "Seitenleiste" })).getByRole("link", { name: "Beispielfonds I" }).getAttribute("href")).toBe(`/funds/${FONDS_ID}`);
     const reiterVon = async (ort: string) => {
       await nutzer.click(eintrag(new RegExp(`^${ort}`)));
       return within(await screen.findByRole("tablist", { name: ort })).getAllByRole("tab").map((r) => r.textContent?.replace(/\s*\d+$/, ""));
     };
-    expect(await reiterVon("Finanzierung")).toEqual(["Finanzierungsrunden", "Instrumente", "Transaktionen", "Zinsen"]);
-    expect(await reiterVon("Captable")).toEqual(["Anteile", "Exit-Szenario"]);
-    expect(await reiterVon("Bewertung")).toEqual(["Bewertungen", "Bewertungsverlauf", "Währung"]);
-    // ESG ist ein Reiter der Erweiterung (ee/web); der Kern allein hat Kennzahlen und Gremien.
-    expect(await reiterVon("Unternehmen")).toEqual(["Kennzahlen", "Gremien"]);
+    expect(await reiterVon("Wert")).toEqual(["Bewertungen", "Bewertungsverlauf", "Währung"]);
+    expect(await reiterVon("Kapital")).toEqual(["Finanzierungsrunden", "Anteile", "Exit-Szenario"]);
+    // Anteile je Runde: Seed mit 81.000 von 810.000 Anteilen beim Fonds und 40.500 bei Beta Medizin
+    const balken = within(await screen.findByRole("region", { name: "Anteile je Runde" }));
+    const seed = balken.getAllByRole("listitem")[0]!;
+    expect(seed.textContent).toContain("Seed");
+    expect(seed.textContent).toContain("Dieser Fonds 10,0 %");
+    expect(seed.textContent).toContain("Neue Investoren 5,0 %, frühere Investoren 0,0 %, übrige Anteile 85,0 %.");
+    expect(await reiterVon("Zahlungen")).toEqual(["Instrumente", "Transaktionen", "Zinsen"]);
+    // ESG, Zugang und Hinweise sind Reiter der Erweiterung (ee/web); im Kern hat der Abschnitt Kennzahlen keine Reiter.
+    expect(await reiterVon("Ablage")).toEqual(["Dokumente", "Gremien"]);
+    // Am Ende jedes Abschnitts führt ein Link zum nächsten
+    expect(screen.getByRole("link", { name: "Weiter in der Akte: Stammdaten ↓" })).toBeTruthy();
     // Keine Reiter in Reitern
     expect(document.querySelectorAll(".cw-tabs--fest")).toHaveLength(1);
     await nutzer.click(eintrag("Stammdaten"));
@@ -372,14 +381,14 @@ describe("Beteiligung", () => {
     expect(marken.getAllByRole("link").map((m) => m.textContent)).toEqual(["Förderung und Buchhaltung", "Zusatzfelder Beteiligung", "Zusatzfelder Instrument"]);
   });
 
-  it("zeigt bei einem Darlehen (keine Anteile des Fonds aus Runden) keinen Captable; dessen Adresse fällt auf die Übersicht zurück", async () => {
+  it("zeigt bei einem Darlehen (keine Anteile des Fonds aus Runden) keine Kapitaltabelle; deren Adresse führt zu den Runden im Kapital", async () => {
     const ohneAnteile = { ...beteiligungDaten, runden: beteiligungDaten.runden.map((r) => ({ ...r, positionen: r.positionen.map((p) => ({ ...p, diesesFonds: false })) })) };
     spieleApi({ [`/api/v1/beteiligungen/${BET_ID}`]: { koerper: ohneAnteile } });
     rendereApp(`${url}?tab=financing&subtab=waterfall`);
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
-    expect(verzeichnis().queryByRole("link", { name: "Captable" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Anteile" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Exit-Szenario" })).toBeNull();
-    expect(aktiv()).toEqual(["Übersicht"]);
+    expect(aktiv()).toEqual(["Kapital"]);
   });
 
   it("zeigt ohne Bewertung, Vorgang, Runde und Deal die Leerzustände", async () => {
@@ -389,21 +398,22 @@ describe("Beteiligung", () => {
     rendereApp(url);
     const nutzer = userEvent.setup();
     expect(await screen.findByText("Zu dieser Beteiligung gibt es keinen Deal.")).toBeTruthy();
-    await nutzer.click(eintrag(/^Finanzierung/));
+    await nutzer.click(eintrag(/^Kapital/));
     expect(await screen.findByText(/Noch keine Runde erfasst/)).toBeTruthy();
-    await nutzer.click(screen.getByRole("tab", { name: "Transaktionen" }));
+    await nutzer.click(eintrag(/^Zahlungen/));
+    await nutzer.click(await screen.findByRole("tab", { name: "Transaktionen" }));
     expect(await screen.findByText("Bis zu diesem Stichtag gibt es keine Vorgänge.")).toBeTruthy();
-    await nutzer.click(eintrag("Bewertung"));
+    await nutzer.click(eintrag(/^Wert/));
     await nutzer.click(await screen.findByRole("tab", { name: "Bewertungsverlauf" }));
     expect(await screen.findByText("Zu diesem Stichtag gibt es noch keine Bewertung.")).toBeTruthy();
   });
 
-  it("Leiste: Links mit aria-current, Standard Übersicht, nie mehrere Orte gleichzeitig", async () => {
+  it("Leiste: Links mit aria-current, Standard Lage, nie mehrere Abschnitte gleichzeitig", async () => {
     spieleApi();
     rendereApp(url);
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
-    expect(verzeichnis().getByRole("link", { name: "Übersicht" }).getAttribute("aria-current")).toBe("page");
-    expect(aktiv()).toEqual(["Übersicht"]);
+    expect(verzeichnis().getByRole("link", { name: "Lage" }).getAttribute("aria-current")).toBe("page");
+    expect(aktiv()).toEqual(["Lage"]);
     expect(screen.queryByRole("tablist")).toBeNull();
     // Genau ein Bereich steht da
     expect(document.querySelectorAll(".app-bereich")).toHaveLength(1);
@@ -418,23 +428,23 @@ describe("Beteiligung", () => {
     const { router } = rendereApp(url);
     const nutzer = userEvent.setup();
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
-    await nutzer.click(eintrag(/^Finanzierung/));
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "finanzierung" }));
-    await nutzer.click(eintrag("Captable"));
+    await nutzer.click(eintrag(/^Zahlungen/));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "zahlungen" }));
+    await nutzer.click(eintrag(/^Kapital/));
     await nutzer.click(await screen.findByRole("tab", { name: "Exit-Szenario" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "kapitaltabelle", unter: "wasserfall" }));
-    await nutzer.click(eintrag("Dokumente"));
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "dokumente" }));
+    await nutzer.click(eintrag("Ablage"));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "ablage" }));
     expect((router.state.location.search as Record<string, unknown>).unter).toBeUndefined();
     router.history.back();
     await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "kapitaltabelle", unter: "wasserfall" }));
     await waitFor(() => expect(aktiv()).toEqual(["Exit-Szenario"]));
-    // Der erste Ort ist der Standard und steht nicht in der Adresse
-    await nutzer.click(eintrag("Übersicht"));
+    // Der erste Abschnitt ist der Standard und steht nicht in der Adresse
+    await nutzer.click(eintrag("Lage"));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
-  it("nimmt alte Adressen an: ?tab=financing öffnet die Runden, subtab=cap-table den Captable", async () => {
+  it("nimmt alte Adressen an: ?tab=financing öffnet die Runden, subtab=cap-table die Kapitaltabelle", async () => {
     spieleApi();
     const { unmount } = rendereApp(`${url}?tab=financing`);
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
@@ -444,7 +454,7 @@ describe("Beteiligung", () => {
     rendereApp(`${url}?tab=financing&subtab=cap-table`);
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
     await waitFor(() => expect(aktiv()).toEqual(["Anteile"]));
-    expect(verzeichnis().getByRole("link", { name: "Captable" }).getAttribute("aria-current")).toBe("page");
+    expect(verzeichnis().getByRole("link", { name: /^Kapital/ }).getAttribute("aria-current")).toBe("page");
     for (const name of ["Anteilsübertragungen", "Anteilsklassen", "Mitarbeiterbeteiligung"]) {
       await screen.findByRole("heading", { name, level: 2 });
       expect(screen.getByRole("region", { name })).toBeTruthy();
@@ -457,15 +467,36 @@ describe("Beteiligung", () => {
     const nutzer = userEvent.setup();
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
     expect(api.anfragen("GET", `/api/v1/beteiligungen/${BET_ID}/kennzahlen`)).toHaveLength(0);
-    await nutzer.click(eintrag("Unternehmen"));
+    await nutzer.click(eintrag("Kennzahlen"));
     await waitFor(() => expect(api.anfragen("GET", `/api/v1/beteiligungen/${BET_ID}/kennzahlen`).length).toBeGreaterThan(0));
   });
 
-  it("fällt bei einem unbekannten Ort auf die Übersicht zurück", async () => {
+  it.each([
+    ["tab=financing", "Kapital", "Finanzierungsrunden"],
+    ["tab=financing&subtab=instruments", "Zahlungen", "Instrumente"],
+    ["tab=financing&subtab=transactions", "Zahlungen", "Transaktionen"],
+    ["tab=financing&subtab=interest", "Zahlungen", "Zinsen"],
+    ["tab=financing&subtab=waterfall", "Kapital", "Exit-Szenario"],
+    ["tab=cap-table&subtab=shares", "Kapital", "Anteile"],
+    ["tab=company", "Kennzahlen", null],
+    ["tab=company&subtab=boards", "Ablage", "Gremien"],
+    ["tab=metrics", "Kennzahlen", null],
+    ["tab=boards", "Ablage", "Gremien"],
+    ["tab=documents", "Ablage", "Dokumente"],
+    ["tab=funding", "Stammdaten", null],
+  ])("führt die alte Adresse %s zum Abschnitt %s", async (adresse, abschnitt, reiter) => {
+    spieleApi();
+    rendereApp(`${url}?${adresse}`);
+    await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
+    await waitFor(() => expect(verzeichnis().getByRole("link", { name: new RegExp(`^${abschnitt}`) }).getAttribute("aria-current")).toBe("page"));
+    if (reiter) expect(screen.getByRole("tab", { name: new RegExp(`^${reiter}`) }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("fällt bei einem unbekannten Ort auf die Lage zurück", async () => {
     spieleApi();
     rendereApp(`${url}?tab=gibtesnicht`);
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
-    expect(aktiv()).toEqual(["Übersicht"]);
+    expect(aktiv()).toEqual(["Lage"]);
   });
 
   it("zeigt einen übersetzten Fehler, wenn es die Beteiligung nicht gibt", async () => {

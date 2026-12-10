@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
-import { Kontrollfeld, Auswahl, Button, ButtonLink, DotsThreeIcon, Feld, Hinweis, Leer, Menue, Seitenkopf, Seitenpanel, Status, Tabelle, formatBetrag, formatDatum, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, ButtonLink, Dialog, DotsThreeIcon, Feld, Hinweis, Leer, Menue, Seitenkopf, Seitenpanel, Status, Tabelle, formatBetrag, formatDatum, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
 import { fondsListe, fondsUebersicht, instrumentdaten, journal, journalExportUrl, type JournalFilter, type JournalZeile } from "../api/abfragen";
 import { belegvorlagen } from "../api/buchhaltung";
 import { heuteIso } from "../api/datum";
@@ -61,6 +61,7 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
   const uebersicht = useQuery(fondsUebersicht(fondsId, undefined, suche.stand));
   const { darf } = useRechte();
   const [zeilenDialog, setZeilenDialog] = useState<{ art: "storno" | "beleg"; zeile: JournalZeile } | null>(null);
+  const [instrumentText, setInstrumentText] = useState<string | null>(null);
   const fokusNachDialog = useRef<HTMLElement | null>(null);
   const fokusRueckgabe = useRef<{ buchungGeaendert: boolean } | null>(null);
   const listenKopf = useRef<HTMLHeadingElement>(null);
@@ -289,7 +290,13 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
                         <div role="cell" className="app-journal__unternehmen">{z.beteiligung ? <Link to="/investments/$id" params={{ id: z.beteiligung.id }} search={detailSuche} title={z.beteiligung.organisationName}>{z.beteiligung.organisationName}</Link> : t.gemeinsam.keinWert}</div>
                       ),
                       instrument: (
-                        <div role="cell" title={z.instrumentBezeichnung ?? undefined}>{z.instrumentBezeichnung ?? t.gemeinsam.keinWert}</div>
+                        <div role="cell">
+                          {z.instrumentBezeichnung ? (
+                            <Button variante="ruhig" groesse="s" className="app-journal__instrument-knopf" onClick={() => setInstrumentText(z.instrumentBezeichnung)}>
+                              {z.instrumentBezeichnung}
+                            </Button>
+                          ) : t.gemeinsam.keinWert}
+                        </div>
                       ),
                       betrag: (
                         <div role="cell" className="app-zahl app-journal__betrag">
@@ -377,6 +384,11 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
         </section>
       ) : null}
 
+      {instrumentText ? (
+        <Dialog titel={j.spalten.instrument} onSchliessen={() => setInstrumentText(null)}>
+          <div className="app-journal__instrument-text">{instrumentText}</div>
+        </Dialog>
+      ) : null}
       {neu ? <BuchungDialog fondsId={fondsId} waehrung={waehrung} onSchliessen={() => setNeu(false)} /> : null}
       {zeilenDialog?.art === "storno" ? <BuchungsStornoDialog zeile={zeilenDialog.zeile} waehrung={waehrung} onSchliessen={zeilenDialogSchliessen} onErfolg={() => zeilenDialogSchliessen(true)} /> : null}
       {zeilenDialog?.art === "beleg" ? (

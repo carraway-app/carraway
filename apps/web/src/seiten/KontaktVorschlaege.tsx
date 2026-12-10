@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Button, Dialog, Hinweis, Leer, Seitenkopf, Tabelle, type TabelleSpalte } from "@carraway/ui";
 import { kontaktvorschlaege, useVorschlagUebernehmen, useVorschlagVerwerfen, useVorschlagZusammenfuehren, type Kontaktvorschlag } from "../api/kontaktvorschlaege";
+import { Skelettzeilen } from "../komponenten/Skelett";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { VerknuepfungsFeld, type SuchfeldTreffer } from "../komponenten/Suchfeld";
 import { useT } from "../i18n";
@@ -74,10 +75,12 @@ export function KontaktVorschlaegeSeite() {
       <p className="app-leer-text">{k.listeEinleitung}</p>
       <FehlerHinweis fehler={abfrage.error ?? uebernehmen.error ?? verwerfen.error} />
       {meldung ? <Hinweis>{meldung}</Hinweis> : null}
-      {abfrage.data && abfrage.data.modus !== "vorschlag" && abfrage.data.daten.length === 0 ? <p className="app-leer-text">{k.listeAus}</p> : null}
       {erlaubt ? (
         <section className="app-karte">
-          <Tabelle beschriftung={k.listeTitel} spalten={spalten} zeilen={abfrage.data?.daten ?? []} zeilenSchluessel={(v) => v.id} laedt={abfrage.isPending} leer={<Leer titel={k.leer} />} />
+          {abfrage.isPending ? <Skelettzeilen /> : null}
+          {abfrage.data && (abfrage.data.daten.length > 0
+            ? <Tabelle beschriftung={k.listeTitel} spalten={spalten} zeilen={abfrage.data.daten} zeilenSchluessel={(v) => v.id} />
+            : <Leer titel={k.leer} beschreibung={abfrage.data.modus === "vorschlag" ? k.leerBeschreibung : k.listeAus} />)}
         </section>
       ) : null}
       {zusammen ? (

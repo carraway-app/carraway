@@ -1,3 +1,4 @@
+import { useDetailAusloeser } from "../komponenten/crm/useDetailAusloeser";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
@@ -60,15 +61,17 @@ export function DealflowSeite() {
   // Detailbereich: Ein Klick auf eine Karte oder Zeile öffnet den Deal rechts (nicht modal, Adresse `?deal=…`); mit Strg/Cmd oder mittlerer
   // Maustaste öffnet der Link wie gewohnt die volle Seite.
   const dealId = route.useSearch().deal;
+  const merkeAusloeser = useDetailAusloeser(dealId);
   const oeffneImDetail = (e: MouseEvent<HTMLDivElement>) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const link = (e.target as HTMLElement).closest?.("a[href]");
+    const link = (e.target as HTMLElement).closest?.<HTMLAnchorElement>("a[href]");
     const treffer = link?.getAttribute("href")?.match(/^\/deals\/([^/?#]+)$/);
     if (!treffer || link?.closest(".cw-detailbereich")) return;
     e.preventDefault();
-    void navigate({ search: (alt) => ({ ...alt, deal: treffer[1] }) });
+    merkeAusloeser(link ?? null);
+    void navigate({ search: (alt) => ({ ...alt, deal: treffer[1] }), resetScroll: false });
   };
-  const schliesseDetail = () => void navigate({ search: (alt) => ({ ...alt, deal: undefined }) });
+  const schliesseDetail = () => void navigate({ search: (alt) => ({ ...alt, deal: undefined }), resetScroll: false });
 
   return (
     <div className="app-seite app-dealflow">

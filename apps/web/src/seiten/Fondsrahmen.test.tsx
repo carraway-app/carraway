@@ -75,7 +75,7 @@ describe("Fondsrahmen", () => {
     rendereApp(`/funds/${FONDS_ID}`);
     const nutzer = userEvent.setup();
     await screen.findByRole("table");
-    for (const name of ["Planung", "Kennzahlen", "Bewertungsrunde", "Übersicht"]) {
+    for (const name of ["Planung", "Kennzahlen", "Bewertungsarbeitsraum", "Übersicht"]) {
       await nutzer.click(within(screen.getByRole("navigation", { name: "Hauptnavigation" })).getByRole("link", { name }));
       await waitFor(() => expect(within(screen.getByRole("navigation", { name: "Hauptnavigation" })).getByRole("link", { name }).getAttribute("aria-current")).toBe("page"));
       // Die Kennzahlen bleiben beim Wechsel stehen.

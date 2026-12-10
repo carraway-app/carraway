@@ -1,3 +1,5 @@
+import { bewertungIstFreigabebereit } from "../instrumente/bewertungspruefung";
+import { sendeBewertungWartet } from "../mail/benachrichtigung";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -6,7 +8,7 @@ import { Decimal, faktorAlsZahl, niedrigererAnteilspreis, rundenreferenz } from 
 import { darfFondsSehen } from "../rechte/sichtbarkeit";
 import { pruefe } from "../pruefung";
 import { Fachfehler } from "../fehler";
-import { legeEntwurfAn } from "../instrumente/bewertung";
+import { aendereEntwurf, legeEntwurfAn } from "../instrumente/bewertung";
 import { pruefeStichtag } from "../instrumente/stichtag";
 import { sperreBeteiligung, type BeteiligungZeile } from "../instrumente/zustand";
 import { portfolioAnApi, portfolioMetrikVonApi } from "../portfolio-vertrag";
@@ -49,6 +51,7 @@ const referenceSchema = z.object({
 const referencePreviewSchema = z.object({ asOfDate: z.iso.date(), roundId: z.uuid(), policyVersion: z.coerce.number().int().positive() });
 
 const sheetSchema = z.object({
+  draftId: z.uuid().optional(),
   asOfDate: z.iso.date(),
   policyVersion: version,
   referenceId: z.uuid(),
@@ -121,6 +124,9 @@ async function rundenentwurf(tx: Tx, b: BeteiligungZeile, stichtag: string, rund
   const anteile = kapital.uebertragungFehler.length ? [] : kapital.zeilen.filter((z) => z.ausgegeben && z.diesesFonds).map((z) => z.anteile);
   const rechnung = rundenreferenz(anteile, runde.preisJeAnteil, kurs.ok ? kurs.faktor : null);
   return {
+    previousSharePrice: alt?.preis ?? null,
+    referenceSharePrice: vergleichspreis,
+    referenceValue: referenz?.wert ?? null,
     lowerPrice: niedrigererAnteilspreis(runde.preisJeAnteil, alt?.preis ?? null),
     lowerThanReference,
     eligibleWithoutQualification: regel.niedrigereRundenreferenz && lowerThanReference === true,
@@ -136,7 +142,7 @@ async function pruefeRunde(tx: Tx, b: BeteiligungZeile, stichtag: string, e: Non
   if (regel.rundenpruefpunkte.length !== e.checks.length || (e.qualified && e.checks.some((antwort) => !antwort))) {
     throw new Fachfehler(400, "valuation_round_checks_invalid", "Complete the policy checks before marking a round as qualified.");
   }
-  const { eligibleWithoutQualification, ...vorschau } = await rundenentwurf(tx, b, stichtag, e.id, regel, true);
+  const { eligibleWithoutQualification, previousSharePrice: _vorpreis, referenceSharePrice: _referenzpreis, referenceValue: _referenzwert, ...vorschau } = await rundenentwurf(tx, b, stichtag, e.id, regel, true);
   return {
     ...vorschau,
     roundId: e.id,
@@ -148,15 +154,19 @@ async function pruefeRunde(tx: Tx, b: BeteiligungZeile, stichtag: string, e: Non
 }
 
 async function datenpunkte(tx: Tx, id: string, stichtag: string, schluessel: string[]): Promise<Bewertungsbogen["metrics"]> {
+  const jahr = Number(stichtag.slice(0, 4));
+  const quartalsbeginn = Math.floor((Number(stichtag.slice(5, 7)) - 1) / 3) * 3;
+  const vorquartal = new Date(Date.UTC(jahr, quartalsbeginn, 0)).toISOString().slice(0, 10);
   const werte = schluessel.length ? await tx.select({ key: kennzahlDefinition.schluessel, wert: kennzahlWert })
     .from(kennzahlWert).innerJoin(kennzahlDefinition, eq(kennzahlDefinition.id, kennzahlWert.definitionId))
-    .where(and(eq(kennzahlWert.beteiligungId, id), eq(kennzahlWert.periodeEnde, stichtag), eq(kennzahlWert.szenario, "ist"),
+    .where(and(eq(kennzahlWert.beteiligungId, id), inArray(kennzahlWert.periodeEnde, [stichtag, vorquartal]), eq(kennzahlWert.szenario, "ist"),
       eq(kennzahlWert.status, "bestaetigt"), isNull(kennzahlWert.verworfenAm), inArray(kennzahlDefinition.schluessel, schluessel.map(portfolioMetrikVonApi))))
     .orderBy(desc(kennzahlWert.bestaetigtAm), desc(kennzahlWert.folge)) : [];
-  return schluessel.map((key) => {
-    const w = werte.find((z) => z.key === portfolioMetrikVonApi(key))?.wert;
-    return { key, id: w?.id ?? null, value: w?.wert ?? null, periodStart: w?.periodeBeginn ?? null, periodEnd: w?.periodeEnde ?? null };
-  });
+  const punkt = (key: string, ende: string) => {
+    const w = werte.find((z) => z.key === portfolioMetrikVonApi(key) && z.wert.periodeEnde === ende)?.wert;
+    return { id: w?.id ?? null, value: w?.wert ?? null, periodStart: w?.periodeBeginn ?? null, periodEnd: w?.periodeEnde ?? null };
+  };
+  return schluessel.map((key) => ({ key, ...punkt(key, stichtag), previous: punkt(key, vorquartal) }));
 }
 
 export function berechneBogen(
@@ -238,11 +248,15 @@ export function beteiligungRichtlinieRouten(db: Db) {
           policyVersion: regel.version, referenceId: r.id, referenceValue: r.wert, ...berechnung, metrics,
           missing: [...metrics.filter((m) => m.value === null).map((m) => m.key), ...missingCriteria],
         };
-        const { bewertung } = await legeEntwurfAn(tx, protokoll, id, {
-          stichtag: e.asOfDate, wert, methode: "sonstige", begruendung: e.justification || `Valuation policy v${regel.version}`, bogen,
-        });
+        const werte = { wert, methode: "sonstige" as const, begruendung: e.justification || `Bewertungsrichtlinie v${regel.version}` };
+        const bewertung = e.draftId
+          ? await aendereEntwurf(tx, protokoll, e.draftId, { ...werte, bogen: { beteiligungId: id, stichtag: e.asOfDate, inhalt: bogen } })
+          : (await legeEntwurfAn(tx, protokoll, id, { ...werte, stichtag: e.asOfDate, bogen })).bewertung;
+        if (c.get("mail") && await bewertungIstFreigabebereit(tx, b, bewertung)) {
+          await sendeBewertungWartet(tx, protokoll, c.get("mail"), { ...bewertung, fondsId: b.fondsId });
+        }
         return bewertung;
       });
-      return c.json(portfolioAnApi(entwurf), 201);
+      return e.draftId ? c.json(portfolioAnApi(entwurf), 200) : c.json(portfolioAnApi(entwurf), 201);
     });
 }

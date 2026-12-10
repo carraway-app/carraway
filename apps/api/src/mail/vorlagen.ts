@@ -14,11 +14,12 @@ export interface VorlagenParameter {
   betreiber_testmail: VorlagenParameter["testmail"];
   betreiber_mitteilung: { betreff: string; text: string };
   testmail: Record<string, never>;
-  kennzahl_abfrage: { unternehmen: string; periodeBeginn: string; periodeEnde: string; faelligAm: string; link: string | null; hinweis?: string | null; erinnerung?: boolean };
+  kennzahl_abfrage: { unternehmen: string; periodeBeginn: string; periodeEnde: string; faelligAm: string; link: string | null; hinweis?: string | null; erinnerung?: boolean; portal?: string };
   esg_abfrage: { unternehmen: string; jahr: string; faelligAm: string; link: string; hinweis?: string | null };
   /** Bitte um den Quartalsbericht oder Abschluss eines Zeitraums (Antwort per Mail); `erinnerung` ist 0 bei der ersten Anforderung, sonst die Nummer der Erinnerung. Kein Link, keine Beträge. */
   bericht_anforderung: { unternehmen: string; art: "kpi_bericht" | "abschluss"; periodeBeginn: string; periodeEnde: string; faelligAm: string; erinnerung: number; hinweis?: string | null };
   lp_mitteilung: { fonds: string; art: "abruf" | "ausschuettung"; link: string };
+  bewertung_wartet: { link: string };
   bericht_freigegeben: { bericht: string; fonds: string | null; link: string };
   /** Nur Unternehmensname, Art des Ereignisses und Link; kein Registerinhalt. */
   register_ereignis: { unternehmen: string; art: string; link: string };
@@ -29,7 +30,7 @@ export interface VorlagenParameter {
   einladung: { name: string; link: string; gueltigStunden: number };
 }
 export type Vorlage = keyof VorlagenParameter;
-export const VORLAGEN: readonly Vorlage[] = ["administrator_einladung", "betreiber_testmail", "betreiber_mitteilung", "testmail", "kennzahl_abfrage", "esg_abfrage", "bericht_anforderung", "lp_mitteilung", "bericht_freigegeben", "register_ereignis", "passwort_zuruecksetzen", "einladung", "unternehmen_anmeldecode"];
+export const VORLAGEN: readonly Vorlage[] = ["administrator_einladung", "betreiber_testmail", "betreiber_mitteilung", "testmail", "kennzahl_abfrage", "esg_abfrage", "bericht_anforderung", "lp_mitteilung", "bericht_freigegeben", "bewertung_wartet", "register_ereignis", "passwort_zuruecksetzen", "einladung", "unternehmen_anmeldecode"];
 
 export interface Gerendert {
   betreff: string;
@@ -172,6 +173,7 @@ const TEXTE: { [V in Vorlage]: Bauer<V> } = {
               ...(p.erinnerung ? ["Ihre Kennzahlen-Abfrage ist überfällig."] : []),
               `für ${p.unternehmen} bitten wir um Kennzahlen für den Zeitraum ${datum(p.periodeBeginn, s)} bis ${datum(p.periodeEnde, s)}, bis zum ${datum(p.faelligAm, s)}.`,
               ...(p.hinweis ? [`Hinweis: ${p.hinweis}`] : []),
+              ...(p.portal ? [`Sie finden die Abfrage auch im Unternehmensportal: ${p.portal}`] : []),
               p.link ? "Der Link führt zu einem Formular, für das keine Anmeldung nötig ist." : "Bitte verwenden Sie den Link aus der ursprünglichen E-Mail.",
             ]
           : [
@@ -179,6 +181,7 @@ const TEXTE: { [V in Vorlage]: Bauer<V> } = {
               ...(p.erinnerung ? ["Your request for key figures is overdue."] : []),
               `we kindly ask for key figures for ${p.unternehmen} for the period ${datum(p.periodeBeginn, s)} to ${datum(p.periodeEnde, s)}, due by ${datum(p.faelligAm, s)}.`,
               ...(p.hinweis ? [`Note: ${p.hinweis}`] : []),
+              ...(p.portal ? [`You can also find the request in the company portal: ${p.portal}`] : []),
               p.link ? "The link opens a form that needs no sign-in." : "Please use the link in the original email.",
             ],
       ...(p.link ? { link: { adresse: p.link, beschriftung: s === "de" ? "Zum Formular" : "Open the form" } } : {}),
@@ -256,6 +259,14 @@ const TEXTE: { [V in Vorlage]: Bauer<V> } = {
       link: { adresse: p.link, beschriftung: s === "de" ? "Zum Portal" : "Open the portal" },
       unerwartet: UNERWARTET[s],
     }),
+  bewertung_wartet: (p, s, r) => {
+    const titel = s === "de" ? "Bewertung wartet auf Freigabe" : "Valuation awaiting approval";
+    return baue(r, s, {
+      betreff: titel, vorschau: titel, ueberschrift: titel,
+      absaetze: [s === "de" ? "Im Bewertungsarbeitsraum wartet ein Entwurf auf Ihre Freigabe." : "A draft is awaiting your approval in the valuation workspace."],
+      link: { adresse: p.link, beschriftung: s === "de" ? "Zur Bewertung" : "Review the valuation" },
+    });
+  },
   bericht_freigegeben: (p, s, r) => {
     const name = BERICHT_NAMEN[p.bericht]?.[s === "de" ? 0 : 1] ?? p.bericht;
     // Belege heißen im Text Beleg, nicht Bericht; der Betreff und der Rest bleiben bei allen Arten gleich.

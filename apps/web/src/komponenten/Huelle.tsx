@@ -22,8 +22,10 @@ export function Huelle() {
   // Während der Zielpfad lädt, gehört der Rahmen noch zu der Route, die der Outlet zeichnet.
   // Die Adresse kann schon weiter sein, bevor der Wächter die Anwendungshülle geladen hat.
   const pfad = useRouterState({ select: (s) => s.matches.at(-1)?.pathname.replace(/\/$/, "") || "/" });
-  const unbekannt = useRouterState({ select: (s) => s.matches.some((match) => match.routeId === "/$") });
-  if (unbekannt) return <Outlet />;
+  const ohneHuelle = useRouterState({
+    select: (s) => s.matches.some((match) => match.routeId === "/$") && !s.matches[0]?.context.mitHuelle,
+  });
+  if (ohneHuelle) return <Outlet />;
   const Anwendung = anwendungsHuelle;
   // Die Weiche ins Portal braucht keinen Rahmen der Anwendung (der würde Fonds laden, die ein Investor-Benutzer nicht sehen darf).
   return AUTH_SEITEN.includes(pfad) || alle("einstiege").some((e) => e.passt(pfad)) ? <AuthHuelle /> : Anwendung ? <Anwendung /> : null;

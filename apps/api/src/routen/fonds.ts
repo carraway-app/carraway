@@ -52,7 +52,28 @@ const stammDetails = {
   ...stammFelder,
   bewertungsfreigaben: fonds.bewertungsfreigaben,
   bewertungspruefung: fonds.bewertungspruefung,
+  kapitalfreigaben: fonds.kapitalfreigaben,
+  wiederabrufErlaubt: fonds.wiederabrufErlaubt,
+  anschrift: fonds.anschrift,
+  bankKontoinhaber: fonds.bankKontoinhaber,
+  bankName: fonds.bankName,
+  bankIban: fonds.bankIban,
+  bankBic: fonds.bankBic,
 };
+
+/** IBAN mit Prüfziffer nach ISO 13616 (Modulo 97); Leerzeichen sind erlaubt und werden entfernt. */
+export function istIban(wert: string) {
+  const iban = wert.replace(/\s+/g, "").toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
+  const ziffern = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, (b) => String(b.charCodeAt(0) - 55));
+  let rest = 0;
+  for (const z of ziffern) rest = (rest * 10 + Number(z)) % 97;
+  return rest === 1;
+}
+const leerAlsNull = (w: string | null) => (w === null || w.trim() === "" ? null : w.trim());
+const optionalesFeld = (max: number) => z.string().max(max).nullable().transform(leerAlsNull);
+/** Felder für Briefkopf und Bankverbindung der Mitteilungen (Issue #612). */
+const BANKFELDER = ["anschrift", "bankKontoinhaber", "bankName", "bankIban", "bankBic"] as const;
 const fondsAnlage = z.strictObject({
   name: textEingabe(200),
   kurzname: textEingabe(80),
@@ -63,6 +84,18 @@ const fondsAnlage = z.strictObject({
 // Bestehende Buchungen und Bewertungen sind in der ursprünglichen Fondswährung erfasst.
 const fondsAenderung = fondsAnlage.omit({ waehrung: true }).extend({
   bewertungsfreigaben: z.union([z.literal(1), z.literal(2)]),
+  kapitalfreigaben: z.union([z.literal(1), z.literal(2)]),
+  /** Wiederabruf von Ausschüttungen nach dem Gesellschaftsvertrag erlaubt (Issue #614). */
+  wiederabrufErlaubt: z.boolean(),
+  anschrift: optionalesFeld(500),
+  bankKontoinhaber: optionalesFeld(200),
+  bankName: optionalesFeld(200),
+  bankIban: z.string().max(50).nullable().transform(leerAlsNull)
+    .refine((w) => w === null || istIban(w), "Expected a valid IBAN")
+    .transform((w) => (w === null ? null : w.replace(/\s+/g, "").toUpperCase())),
+  bankBic: z.string().max(20).nullable().transform(leerAlsNull)
+    .refine((w) => w === null || /^[A-Za-z]{6}[A-Za-z0-9]{2}([A-Za-z0-9]{3})?$/.test(w), "Expected a valid BIC")
+    .transform((w) => (w === null ? null : w.toUpperCase())),
   bewertungspruefung: z.strictObject({
     aktiv: z.boolean().optional(),
     begruendungMonate: z.int().min(1).max(120),
@@ -71,8 +104,8 @@ const fondsAenderung = fondsAnlage.omit({ waehrung: true }).extend({
   }).nullable(),
 }).partial().refine(mindestensEins, MINDESTENS_EIN_FELD);
 
-const stammAuszug = ({ id, name, kurzname, vintage, zeichnungskapital, waehrung, bewertungsfreigaben, bewertungspruefung }: typeof fonds.$inferSelect) =>
-  ({ id, name, kurzname, vintage, zeichnungskapital, waehrung, bewertungsfreigaben, bewertungspruefung });
+const stammAuszug = ({ id, name, kurzname, vintage, zeichnungskapital, waehrung, bewertungsfreigaben, bewertungspruefung, kapitalfreigaben, wiederabrufErlaubt, anschrift, bankKontoinhaber, bankName, bankIban, bankBic }: typeof fonds.$inferSelect) =>
+  ({ id, name, kurzname, vintage, zeichnungskapital, waehrung, bewertungsfreigaben, bewertungspruefung, kapitalfreigaben, wiederabrufErlaubt, anschrift, bankKontoinhaber, bankName, bankIban, bankBic });
 
 const kurznameVergeben = () => new Fachfehler(409, "fund_short_name_taken", "This fund short name is already taken.");
 
@@ -117,7 +150,10 @@ export function fondsRouten(db: Db) {
     .patch("/:id", pruefeFonds("param", idSchema), pruefeFonds("json", fondsAenderung), async (c) => {
       const { id } = c.req.valid("param");
       const eingabe = c.req.valid("json");
-      if ((eingabe.bewertungsfreigaben !== undefined || eingabe.bewertungspruefung !== undefined) && !handeltPerson(aktuellerAkteur(c))) {
+      // Freigaberegeln und Bankverbindung (Ziel der Zahlungen) ändern nur angemeldete Personen.
+      const nurPerson = eingabe.bewertungsfreigaben !== undefined || eingabe.bewertungspruefung !== undefined || eingabe.kapitalfreigaben !== undefined
+        || eingabe.wiederabrufErlaubt !== undefined || BANKFELDER.some((feld) => eingabe[feld] !== undefined);
+      if (nurPerson && !handeltPerson(aktuellerAkteur(c))) {
         throw new Fachfehler(403, "technical_user", "This action requires a signed-in person.");
       }
       try {

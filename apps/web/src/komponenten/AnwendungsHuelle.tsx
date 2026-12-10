@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Outlet, useParams, useRouter, useRouterState, useSearch, type NavigateOptions } from "@tanstack/react-router";
 import { ListIcon, MagnifyingGlassIcon, type NavGruppe } from "@carraway/ui";
 import { KontextLeisteKontext, type ObjektKontext } from "./kontextLeiste";
+import { rundenListe } from "../api/abfragen";
 import { fondsListe } from "../api/abfragen-kern";
 import { Seitenleiste } from "./Seitenleiste";
 import { brotkruemel, fondsNavigation, globaleNavigation, leistenZiele, type Kontext, type NavGruppeDefinition } from "./navigation";
@@ -151,6 +152,9 @@ export function AnwendungsHuelle() {
   const ort = { pfad, tab: roh.tab };
   const fondsImKontext = fondsAusPfad ?? fondsAusDetail ?? (fondsSeite && (fondsSeite !== "/funds" || fondsAusSuche) && fondsSeite !== "/decision-proposals" ? aktuellerFonds : undefined);
   const kontextFonds = (fonds.data ?? []).find((f) => f.id === fondsImKontext);
+  const freigaben = useQuery({ ...rundenListe(kontextFonds?.id ?? ""),
+    enabled: Boolean(!objekt && kontextFonds && darf("freigeber", kontextFonds.id, "portfolio")), refetchInterval: 60_000 });
+  const wartend = freigaben.data?.pendingValuations ?? [];
   const kontext: Kontext = objekt
     ? { art: "objekt", ...objekt, gruppen: objekt.aktivId === undefined ? objekt.gruppen : objekt.gruppen.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, aktiv: () => i.id === objekt.aktivId })) })) }
     : kontextFonds
@@ -162,7 +166,7 @@ export function AnwendungsHuelle() {
             untertitel: [t.nav.fonds, kontextFonds.vintage, kontextFonds.waehrung].filter(Boolean).join(" · "),
             umschalter: { label: t.nav.fondsWaehlen, aktuell: kontextFonds.id, optionen: (fonds.data ?? []).map((f) => ({ id: f.id, label: f.name, ziel: fondsZiel(f.id) })) },
           },
-          gruppen: fondsNavigation(t, ich, kontextFonds.id, darf("betrachter", kontextFonds.id, "portfolio")),
+          gruppen: fondsNavigation(t, ich, kontextFonds.id, darf("betrachter", kontextFonds.id, "portfolio"), wartend.length, wartend[0]?.asOfDate),
           pfad: [{ label: t.nav.fonds, ziel: { to: "/funds", search: {} } }, { label: kontextFonds.name, ziel: darf("betrachter", kontextFonds.id, "portfolio") ? { to: "/funds/$fundId", params: { fundId: kontextFonds.id }, search: {} } : { to: "/funds", search: { fondsId: kontextFonds.id } } }],
         }
       : { art: "global", gruppen: globaleNavigation(t, ich), pfad: [] };
@@ -170,7 +174,7 @@ export function AnwendungsHuelle() {
     definitionen.map((g) => ({
       id: g.id,
       label: g.label,
-      items: g.items.map((i) => ({ id: i.id, label: i.label, icon: i.icon, aktiv: i.aktiv(ort), zaehler: i.zaehler, ...linkAn(i.ziel) })),
+      items: g.items.map((i) => ({ id: i.id, label: i.label, icon: i.icon, aktiv: i.aktiv(ort), zaehler: i.zaehler, status: i.status, ...linkAn(i.ziel) })),
     }));
   const gruppen = zuNav(kontext.gruppen);
   const krumen = brotkruemel(t, ort, kontext);

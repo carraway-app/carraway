@@ -11,7 +11,7 @@ describe("Rahmen: Seitenleiste", () => {
   it.each([
     ["/administration", "Benutzer und Rechte", "Users"],
     [`/deals/${DEAL_ID}`, "Übersicht", "House"],
-    [`/investments/${BET_ID}`, "Übersicht", "House"],
+    [`/investments/${BET_ID}`, "Lage", "House"],
     [`/organizations/${ORG_A}`, "Kontakte", "Users"],
     ["/people/p1", "Unternehmen", "Buildings"],
   ])("zeigt in %s Symbole an allen Zielen und Chevrons an Gruppenköpfen", async (pfad, name, glyph) => {
@@ -39,7 +39,7 @@ describe("Rahmen: Seitenleiste", () => {
     expect(leiste.getByText("Beispielfonds I", { selector: ".app-kontext__titel" })).toBeTruthy();
     expect(leiste.queryByRole("button", { name: /Fonds auswählen$/ })).toBeNull();
     for (const gruppe of ["Portfolio", "Kapital", "Finanzen", "Fonds"]) expect(nav.getByRole("button", { name: gruppe })).toBeTruthy();
-    for (const eintrag of ["Übersicht", "Kennzahlen", "Planung", "Bewertungsrunde", "Zielfonds", "Investoren", "Journal", "Belege", "Zinsen", "Buchhaltung", "Meldungen", "Berichte", "Stammdaten", "Dokumente"]) {
+    for (const eintrag of ["Übersicht", "Kennzahlen", "Planung", "Bewertungsarbeitsraum", "Zielfonds", "Investoren", "Journal", "Belege", "Zinsen", "Buchhaltung", "Meldungen", "Berichte", "Stammdaten", "Dokumente"]) {
       expect(nav.getByRole("link", { name: eintrag }).querySelector("svg[data-glyph]")).not.toBeNull();
     }
     expect(nav.getByRole("link", { name: "Übersicht" }).getAttribute("aria-current")).toBe("page");
@@ -287,7 +287,7 @@ describe("Rahmen: Bereiche des Fonds in der Seitenleiste", () => {
     expect(nav.getByRole("link", { name: "Übersicht" }).getAttribute("aria-current")).toBe("page");
     // Bereiche der Erweiterungen (ESG) gibt es nur im Build „Voll“ (ee/web/src/kern-tests/Rahmen.test.tsx).
     expect(nav.queryByRole("link", { name: "ESG" })).toBeNull();
-    for (const [name, pfad] of [["Kennzahlen", `${url}/metrics`], ["Planung", `${url}/scenarios`], ["Bewertungsrunde", `${url}/valuation-round`], ["Zielfonds", `${url}/target-funds`], ["Übersicht", url]] as const) {
+    for (const [name, pfad] of [["Kennzahlen", `${url}/metrics`], ["Planung", `${url}/scenarios`], ["Bewertungsarbeitsraum", `${url}/valuation-round`], ["Zielfonds", `${url}/target-funds`], ["Übersicht", url]] as const) {
       await nutzer.click(nav.getByRole("link", { name }));
       await waitFor(() => expect(router.state.location.pathname).toBe(pfad));
       await waitFor(() => expect(nav.getByRole("link", { name }).getAttribute("aria-current")).toBe("page"));

@@ -5,7 +5,6 @@ import {
   bezeichnung,
   einheitAnzeige,
   ladeAbfrage,
-  parseWert,
   reicheEin,
   speichereEntwurf,
   wertFuerFeld,
@@ -15,8 +14,8 @@ import {
   type ExterneAbfrage,
   type ExterneKennzahl,
   type ExternerFehler,
-  type WertFehler,
 } from "./abfrage";
+import type { parseWert, WertFehler } from "./wert-eingabe";
 import { EXTERN_TEXTE, type ExterneSprache } from "./texte";
 
 /**
@@ -95,25 +94,36 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
     };
   }, [abrufer, token, startSprache, uebernehme]);
 
-  function wechsleSprache(neu: ExterneSprache) {
-    if (!abfrage || neu === sprache) return setSprache(neu);
-    // Zahlen in den Feldern werden in die Schreibweise der neuen Sprache umgeschrieben, soweit sie gültig sind.
-    setWerte((alt) =>
-      Object.fromEntries(
-        abfrage.kennzahlen.map((k) => {
-          const roh = alt[k.schluessel] ?? "";
-          if (k.typ === "ja_nein" || k.typ === "text" || roh.trim() === "") return [k.schluessel, roh];
-          const geparst = parseWert(k.typ, roh, sprache);
-          return [k.schluessel, "wert" in geparst ? wertFuerFeld(k.typ, geparst.wert, neu) : roh];
-        }),
-      ),
-    );
-    setFehler({});
-    setSprache(neu);
+  async function wechsleSprache(neu: ExterneSprache) {
+    if (neu === sprache || arbeitet) return;
+    if (!abfrage) {
+      setSprache(neu);
+      return;
+    }
+    setArbeitet(true);
+    try {
+      const { parseWert } = await import("./wert-eingabe");
+      setWerte((alt) =>
+        Object.fromEntries(
+          abfrage.kennzahlen.map((k) => {
+            const roh = alt[k.schluessel] ?? "";
+            if (roh.trim() === "") return [k.schluessel, roh];
+            const geparst = parseWert(k.typ, roh, sprache);
+            return [k.schluessel, "wert" in geparst ? wertFuerFeld(k.typ, geparst.wert, neu) : roh];
+          }),
+        ),
+      );
+      setFehler({});
+      setSprache(neu);
+    } catch {
+      setMeldung({ art: "fehler", text: t.fehlerAllgemein });
+    } finally {
+      setArbeitet(false);
+    }
   }
 
   /** Prüft alle Felder; gibt die Werte für die API zurück oder `null` bei Fehlern (Fokus auf das erste). */
-  function pruefe(pflichtVerlangen: boolean): EntwurfsWert[] | null {
+  function pruefe(pflichtVerlangen: boolean, parse: typeof parseWert): EntwurfsWert[] | null {
     if (!abfrage) return null;
     const neu: Record<string, WertFehler | "pflicht"> = {};
     const aus: EntwurfsWert[] = [];
@@ -125,7 +135,7 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
         aus.push({ schluessel: k.schluessel, wert: null, kommentar: null });
         continue;
       }
-      const g = parseWert(k.typ, roh, sprache);
+      const g = parse(k.typ, roh, sprache);
       if ("fehler" in g) neu[k.schluessel] = g.fehler;
       else {
         const quelle = (quellen[k.schluessel] ?? "").trim();
@@ -151,10 +161,11 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
 
   async function aktion(einreichen: boolean) {
     setMeldung(null);
-    const eintraege = pruefe(einreichen);
-    if (!eintraege) return;
     setArbeitet(true);
     try {
+      const { parseWert } = await import("./wert-eingabe");
+      const eintraege = pruefe(einreichen, parseWert);
+      if (!eintraege) return;
       let a = await speichereEntwurf(abrufer, token, eintraege);
       if (einreichen) {
         a = await reicheEin(abrufer, token);
@@ -187,7 +198,7 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
         <Logo />
         <div role="group" aria-label={t.sprache} className="extern__sprache">
           {(["de", "en"] as const).map((s) => (
-            <button key={s} type="button" className="extern__sprache-knopf" aria-pressed={sprache === s} lang={s} onClick={() => wechsleSprache(s)}>
+            <button key={s} type="button" className="extern__sprache-knopf" aria-pressed={sprache === s} lang={s} disabled={arbeitet} onClick={() => void wechsleSprache(s)}>
               {s === "de" ? t.deutsch : t.englisch}
             </button>
           ))}
@@ -322,7 +333,7 @@ function Feldgruppe({ k, sprache, esg, wert, anmerkung, geschaetzt, quelle, fehl
   const hilfe = k.typ === "text" ? t.eingabeHilfeText : k.typ === "ja_nein" ? undefined : t.eingabeHilfeZahl;
   const meldung = fehler ? fehlerText(fehler, t) : hilfe;
   const klasse = `extern__feld${fehler ? " extern__feld--fehler" : ""}`;
-  const erklaerung = esg ? erlaeuterung(k, sprache) : null;
+  const erklaerung = erlaeuterung(k, sprache);
   const erklaerungId = `${id}-erlaeuterung`;
   const beschreibung = [erklaerung || k.regelwerk ? erklaerungId : null, meldung ? meldungId : null].filter(Boolean).join(" ") || undefined;
   return (

@@ -52,7 +52,7 @@ describe("Option Pool Shuffle im Dialog „Neue Finanzierungsrunde“", () => {
     });
     rendereApp(`/investments/${BET_ID}?tab=financing`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Neue Runde" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Neue Finanzierungsrunde" }));
     const d = within(screen.getByRole("dialog"));
     await nutzer.type(d.getByLabelText("Bezeichnung"), "Serie B");
     await nutzer.type(d.getByLabelText("Pre-Money"), "13500000");
@@ -85,7 +85,7 @@ describe("Option Pool Shuffle im Dialog „Neue Finanzierungsrunde“", () => {
     });
     rendereApp(`/investments/${BET_ID}?tab=financing`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Neue Runde" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Neue Finanzierungsrunde" }));
     const d = within(screen.getByRole("dialog"));
     await nutzer.type(d.getByLabelText("Bezeichnung"), "Serie B");
     await nutzer.type(d.getByLabelText("Pre-Money"), "13500000");

@@ -138,7 +138,7 @@ const uebertragungen = [
 ];
 const SHARE = `/api/v1/organisationen/${ORG_A}/share-transfers`;
 
-describe("Optionsschein bearbeiten und Captable-Zeilen", () => {
+describe("Optionsschein bearbeiten und Kapitaltabelle-Zeilen", () => {
   it("Bearbeiten übernimmt den Ausübungspreis ohne Nullen am Ende und sendet ihn unverändert", async () => {
     const api = spieleApi({ ...instrumente, [`PATCH /api/v1/instrumente/${OS_ID}`]: { status: 200, koerper: {} } });
     rendereApp(instrumenteUrl);
@@ -153,7 +153,7 @@ describe("Optionsschein bearbeiten und Captable-Zeilen", () => {
     expect(api.anfragen("PATCH", `/api/v1/instrumente/${OS_ID}`)[0]!.koerper).toMatchObject({ optionsscheinAnzahl: "20000", ausuebungspreis: "1.25" });
   });
 
-  it("Captable: Zeilen aus Ausübung, Übertragung und Sammelzeilen anderer Fonds haben keine Klassenwahl und tragen die richtigen Namen", async () => {
+  it("Kapitaltabelle: Zeilen aus Ausübung, Übertragung und Sammelzeilen anderer Fonds haben keine Klassenwahl und tragen die richtigen Namen", async () => {
     const z = kapitalDaten.zeilen[1]!;
     const sammel = (id: string, halter: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({ ...z, id, halter, diesesFonds: false, anteile: "100", ausgegeben: true, ...extra });
     spieleApi({
@@ -172,7 +172,7 @@ describe("Optionsschein bearbeiten und Captable-Zeilen", () => {
     });
     rendereApp(kapitalUrl);
     const abschnitt = within(await screen.findByRole("region", { name: "Beteiligungsverhältnisse" }));
-    const tabelle = within(await abschnitt.findByRole("region", { name: "Captable nach Inhaber und Klasse" }));
+    const tabelle = within(await abschnitt.findByRole("region", { name: "Kapitaltabelle nach Inhaber und Klasse" }));
     const zeilen = tabelle.getAllByRole("row");
     const verdeckt = zeilen.find((r) => r.textContent?.includes("Andere Fonds"))!;
     expect(verdeckt).toBeTruthy();
@@ -183,7 +183,7 @@ describe("Optionsschein bearbeiten und Captable-Zeilen", () => {
   });
 });
 
-describe("Anteilsübertragungen in der Captable", () => {
+describe("Anteilsübertragungen in der Kapitaltabelle", () => {
   it("listet Übertragungen mit Stand; verdeckte Fonds als „Andere Fonds“ ohne Preis, stornierte markiert ohne Storno-Knopf", async () => {
     spieleApi({ [SHARE]: { koerper: { data: uebertragungen } }, "/api/v1/ich": { koerper: { ...ichDaten, globalVerwalter: true } } });
     rendereApp(kapitalUrl);
@@ -212,7 +212,7 @@ describe("Anteilsübertragungen in der Captable", () => {
     expect(api.anfragen("POST", `${SHARE}/${UE_ID}/reverse`)[0]!.koerper).toEqual({ reason: "Falscher Käufer" });
   });
 
-  it("Erfassen: Quelle aus der Captable zum Datum, Käufer ein Fonds; ausgeübte Optionsscheine sind wählbar", async () => {
+  it("Erfassen: Quelle aus der Kapitaltabelle zum Datum, Käufer ein Fonds; ausgeübte Optionsscheine sind wählbar", async () => {
     const quelle = `ausuebung:${AUS_ID}`;
     const api = spieleApi({
       [SHARE]: { koerper: { data: [] } },

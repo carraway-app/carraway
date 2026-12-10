@@ -9,7 +9,7 @@ import { buchhaltungAufsetzen, uebernehmeSalden } from "./hilfen-buchhaltung";
 import { aufrufe, ID, json } from "./hilfen-instrumente";
 
 const { db, pool } = oeffneTestdb();
-const { post, get } = aufrufe(erstelleTestApp(db));
+const { post, get } = aufrufe(erstelleTestApp(db), { kapitalSofortFreigeben: true });
 const kosten = `/fonds/${ID.fonds}/kosten`;
 const buchungen = `/funds/${ID.fonds}/postings`;
 const buche = (eingabe: Record<string, unknown>) => post(kosten, eingabe);

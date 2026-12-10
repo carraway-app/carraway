@@ -34,7 +34,7 @@ export type { HerkunftProps, HerkunftQuelle } from "./komponenten/Herkunft";
 export { Tabelle } from "./komponenten/Tabelle";
 export type { TabelleProps, TabelleSpalte, Sortierrichtung } from "./komponenten/Tabelle";
 export { NavLeiste } from "./komponenten/NavLeiste";
-export type { NavLeisteProps, NavEintrag, NavGruppe } from "./komponenten/NavLeiste";
+export type { NavLeisteProps, NavEintrag, NavGruppe, NavStatus } from "./komponenten/NavLeiste";
 export { Tabs, UnterTabs, TabLaedt, reiterImUeberlauf } from "./komponenten/Tabs";
 export { FilterChips } from "./komponenten/FilterChips";
 export type { FilterChip, FilterChipsProps } from "./komponenten/FilterChips";

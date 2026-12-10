@@ -416,6 +416,7 @@ const FELDER = {
   rundeId: "roundId",
   runden: "rounds",
   rundenpreisJeAnteil: "roundPricePerShare",
+  runwayVorquartal: "runwayPrevious",
   satz: "rate",
   satzFix: "fixedRate",
   schliessbar: "canClose",

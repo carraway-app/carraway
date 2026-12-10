@@ -39,14 +39,14 @@ export function MeldewesenBereich() {
   const name = (d: MeldeDefinition) => (sprache === "de" ? d.bezeichnungDe : d.bezeichnungEn);
 
   const spalten: TabelleSpalte<MeldeDefinition>[] = [
-    { schluessel: "schluessel", kopf: v.spalten.schluessel, zelle: (d) => <code>{d.schluessel}</code> },
     {
       schluessel: "bezeichnung",
       kopf: v.spalten.bezeichnung,
+      className: "app-tabelle-passend__definition",
       zelle: (d) => (
         <>
-          {name(d)}
-          {d.hinweis ? <span className="app-leer-text"> · {t.melde.vorlage}</span> : null}
+          <span>{name(d)}{d.hinweis ? ` · ${t.melde.vorlage}` : null}</span>
+          <code className="app-tabelle-passend__zusatz">{d.schluessel}</code>
         </>
       ),
     },
@@ -54,22 +54,6 @@ export function MeldewesenBereich() {
     { schluessel: "format", kopf: v.spalten.format, zelle: (d) => aufzaehlung(t.melde.format, d.format) },
     { schluessel: "version", kopf: v.spalten.version, zahl: true, zelle: (d) => d.version },
     { schluessel: "gueltig", kopf: v.spalten.gueltig, zelle: (d) => v.gueltig(formatDatum(d.gueltigAb, sprache), d.gueltigBis ? formatDatum(d.gueltigBis, sprache) : null) },
-    {
-      schluessel: "aktion",
-      kopf: v.spalten.aktion,
-      zelle: (d) => (
-        <span className="app-zusammenhang">
-          <Button variante="sekundaer" aria-label={v.oeffnenFuer(name(d))} onClick={() => setAnsicht(d)}>
-            {v.oeffnen}
-          </Button>
-          {kannAendern ? (
-            <Button variante="sekundaer" aria-label={v.neueVersionFuer(name(d))} onClick={() => setEditor({ version: d })}>
-              {v.neueVersion}
-            </Button>
-          ) : null}
-        </span>
-      ),
-    },
   ];
 
   return (
@@ -81,7 +65,12 @@ export function MeldewesenBereich() {
       </div>
       <p className="app-leer-text">{v.einleitung}</p>
       {error ? <FehlerHinweis fehler={error} /> : null}
-      {data ? <Tabelle beschriftung={v.beschriftung} spalten={spalten} zeilen={data} zeilenSchluessel={(d) => d.schluessel} /> : null}
+      {data ? <Tabelle className="app-tabelle-passend app-tabelle-passend--definitionen" beschriftung={v.beschriftung} spalten={spalten} zeilen={data} zeilenSchluessel={(d) => d.schluessel}
+        aktionen={(d) => [
+          { id: "oeffnen", label: v.oeffnenFuer(name(d)), onClick: () => setAnsicht(d) },
+          ...(kannAendern ? [{ id: "version", label: v.neueVersionFuer(name(d)), onClick: () => setEditor({ version: d }) }] : []),
+        ]}
+      /> : null}
       </section>
       <ProgrammeBereich kannAendern={kannAendern} />
       {ansicht ? <VersionAnsicht definition={ansicht} onSchliessen={() => setAnsicht(null)} /> : null}

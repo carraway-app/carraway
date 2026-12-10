@@ -84,6 +84,8 @@ export interface SeitenpanelProps {
   titel: string;
   onSchliessen: () => void;
   breit?: boolean;
+  /** Schaltflächen im Fuß; ohne Angabe nur „Schließen“. */
+  aktionen?: ReactNode;
   children: ReactNode;
 }
 
@@ -93,15 +95,15 @@ export function Seitenpanel(props: SeitenpanelProps) {
 }
 
 export interface DialogProps extends SeitenpanelProps {
-  /** Schaltflächen im Fuß; ohne Angabe nur „Schließen“. */
-  aktionen?: ReactNode;
+  /** Nur der Inhalt scrollt. Titel und Fuß bleiben sichtbar. */
+  scrollbarerInhalt?: boolean;
 }
 
 export function Dialog(props: DialogProps) {
   return <Dialogfenster {...props} />;
 }
 
-function Dialogfenster({ titel, onSchliessen, breit, aktionen, children, titelImInhalt }: DialogProps & { titelImInhalt?: boolean }) {
+function Dialogfenster({ titel, onSchliessen, breit, aktionen, scrollbarerInhalt, children, titelImInhalt }: DialogProps & { titelImInhalt?: boolean }) {
   const t = useUiTexte();
   const { panel, haltFokus } = useUeberlagerung(onSchliessen);
   const titelId = useId();
@@ -116,7 +118,7 @@ function Dialogfenster({ titel, onSchliessen, breit, aktionen, children, titelIm
     >
       <div
         ref={panel}
-        className={klassen("cw-dialog", breit && "cw-dialog--breit", titelImInhalt && "cw-dialog--inhalt")}
+        className={klassen("cw-dialog", breit && "cw-dialog--breit", (titelImInhalt || scrollbarerInhalt) && "cw-dialog--inhalt", scrollbarerInhalt && "cw-dialog--fester-titel")}
         role="dialog"
         tabIndex={-1}
         aria-modal="true"
@@ -129,7 +131,7 @@ function Dialogfenster({ titel, onSchliessen, breit, aktionen, children, titelIm
         ) : (
           <>
             <h2 id={titelId} className="cw-dialog__titel">{titel}</h2>
-            {children}
+            {scrollbarerInhalt ? <div className="cw-dialog__inhalt">{children}</div> : children}
           </>
         )}
         <div className="cw-dialog__fuss">

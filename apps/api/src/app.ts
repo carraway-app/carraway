@@ -21,6 +21,7 @@ import { kontoSicherheitRouten } from "./routen/konto-sicherheit";
 import { fondsInvestorRouten } from "./routen/investoren";
 import { bewegungRouten } from "./routen/bewegungen";
 import { fondsKostenRouten } from "./routen/fondskosten";
+import { kapitalentwurfRouten } from "./routen/kapitalentwuerfe";
 import { berichteFuerFonds, berichteRouten } from "./routen/berichte";
 import { berichtFreigabeRouten } from "./routen/berichtsfreigabe";
 import { foerderprogrammRouten, fondsMeldewesenRouten, meldedefinitionRouten, organisationMeldedatenRouten } from "./routen/meldewesen";
@@ -271,6 +272,7 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
     .route("/funds", fondsRouten(db))
     .route("/funds", bewegungRouten(db, dateiSpeicher))
     .route("/funds", fondsKostenRouten(db))
+    .route("/funds", kapitalentwurfRouten(db))
     .route("/funds", fondsBuchungRouten(db))
     .route("/funds/:id", freigabestufenRouten(db))
     .route("/funds/:id", berichtsvorlagenRouten(db))

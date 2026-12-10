@@ -414,7 +414,8 @@ describe("Verwaltung der Meldedefinitionen", () => {
     const tabelle = within(await screen.findByRole("region", { name: "Meldedefinitionen" }));
     expect(tabelle.getAllByRole("row")[1]!.textContent).toContain("Vorlage, fachlich zu prüfen");
     const nutzer = userEvent.setup();
-    await nutzer.click(screen.getByRole("button", { name: "Definition ansehen: Förderbericht je Quartal (Vorlage)" }));
+    await nutzer.click(await tabelle.findByRole("button", { name: "Weitere Aktionen" }));
+    await nutzer.click(screen.getByRole("menuitem", { name: "Definition ansehen: Förderbericht je Quartal (Vorlage)" }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(await dialog.findByText(/Mittelverwendung \(Felder, 3 Felder\)/)).toBeTruthy();
     expect(dialog.getByLabelText("Inhalt (JSON, nur lesen)").textContent).toContain('"schema": 1');
@@ -432,7 +433,9 @@ describe("Verwaltung der Meldedefinitionen", () => {
     });
     rendereApp("/administration?section=reporting");
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Neue Version von Förderbericht je Quartal (Vorlage)" }));
+    const tabelle = within(await screen.findByRole("region", { name: "Meldedefinitionen" }));
+    await nutzer.click(await tabelle.findByRole("button", { name: "Weitere Aktionen" }));
+    await nutzer.click(await screen.findByRole("menuitem", { name: "Neue Version von Förderbericht je Quartal (Vorlage)" }));
     const dialog = within(screen.getByRole("dialog"));
     const json = dialog.getByLabelText("Inhalt der Definition (JSON)");
     fireEvent.change(json, { target: { value: "{kaputt" } });

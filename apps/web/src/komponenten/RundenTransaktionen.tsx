@@ -61,7 +61,7 @@ export function TransaktionenKarte({
       zelle: (z) =>
         durchgestrichen(
           z,
-          <Link to="/investments/$id" params={{ id: z.beteiligungId }} search={{ tab: "finanzierung", unter: "instrumente" }} aria-label={f.zumInstrument(z.instrument.bezeichnung)}>
+          <Link to="/investments/$id" params={{ id: z.beteiligungId }} search={{ tab: "zahlungen", unter: "instrumente" }} aria-label={f.zumInstrument(z.instrument.bezeichnung)}>
             {z.instrument.bezeichnung}
           </Link>,
         ),

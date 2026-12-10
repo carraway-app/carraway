@@ -119,6 +119,7 @@ export interface WebErweiterung {
   /** Hinweis im Dialog zur Erfassung der LP-Zusagen (z. B. auf die Wirkung für Konten im LP-Portal). */
   zeichnungHinweis?: ComponentType;
   /** Auswahl „per Mail hinweisen“ im Dialog zur Freigabe der Mitteilungen (z. B. für Konten im LP-Portal); `wert` geht als `perMail` an die API. */
+  abfrageZugang?: ComponentType<{ id: string; personId: string }>;
   mitteilungMail?: ComponentType<{ wert: boolean; onChange: (wert: boolean) => void }>;
   /** Aktion je Dokument in der Dokumentliste (z. B. KI-Auslesung); bekommt das Dokument und ob die Person schreiben darf. */
   dokumentAktion?: ComponentType<{ dokument: { id: string; dateiname: string; textStatus: string; vertraulich: boolean; mime: string }; darfSchreiben: boolean }>;

@@ -61,7 +61,7 @@ Example, “Fund A: edit portfolio, read finance. Fund B: contacts only.” Defi
 
 ## Incoming payments for capital calls
 
-In finance, a viewer reads calls, capital position and allocated incoming payments for their fund, along with management fees, fund expenses and capital accounts. Editors post and reverse expenses and incoming payments. The movement's fund determines the required permission. The same read permission applies to capital provenance components, approved call notices and voucher files, including direct downloads. Investors see figures for their own subscriptions in the portal.
+In finance, a viewer reads calls, capital position and allocated incoming payments for their fund, along with management fees, fund expenses, capital accounts and open drafts of capital bookings. Editors record calls, distributions, expenses and incoming payments and their reversals as drafts, change call and distribution drafts and discard drafts. Approvers in finance approve drafts of other people. Only people can approve, not API keys. The fund sets whether one or two approvals are needed (default two). The movement's fund determines the required permission. The same read permission applies to capital provenance components, approved call notices and voucher files, including direct downloads. Investors see figures for their own subscriptions in the portal.
 
 ## Areas
 

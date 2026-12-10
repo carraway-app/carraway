@@ -88,6 +88,7 @@ describe("Bewertungen an der Beteiligung", () => {
     rendereApp(`/investments/${BET_ID}?tab=valuation`);
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Bewertung erfassen" }));
+    await nutzer.click(screen.getByRole("button", { name: "Freier Wert" }));
     const dialog = within(screen.getByRole("dialog"));
     fireEvent.change(dialog.getByLabelText("Wert in Euro"), { target: { value: "3000000" } });
     await nutzer.selectOptions(dialog.getByLabelText("Methode"), "multiplikator");

@@ -1,14 +1,25 @@
 import { useT } from "../i18n";
 
+export function ZustandSeitenkopf({ titel, status }: { titel: string; status?: string }) {
+  return (
+    <header className="cw-seitenkopf">
+      <h1 className="cw-seitenkopf__titel">{titel}</h1>
+      {status ? <span className="cw-seitenkopf__meta" role="status">{status}</span> : null}
+    </header>
+  );
+}
+
 /** Platzhalter in der Größe der echten Seite, damit beim Laden nichts springt. */
-export function Seitenskelett({ kacheln = 0, zeilen = 6 }: { kacheln?: number; zeilen?: number }) {
+export function Seitenskelett({ kacheln = 0, zeilen = 6, titel }: { kacheln?: number; zeilen?: number; titel?: string }) {
   const t = useT();
   return (
     <div className="app-seite" aria-busy="true">
-      <span className="cw-nur-lesen" role="status">
-        {t.gemeinsam.laedt}
-      </span>
-      <div className="app-skelett app-skelett--kopf" aria-hidden="true" />
+      {titel ? <ZustandSeitenkopf titel={titel} status={t.gemeinsam.laedt} /> : (
+        <>
+          <span className="cw-nur-lesen" role="status">{t.gemeinsam.laedt}</span>
+          <div className="app-skelett app-skelett--kopf" aria-hidden="true" />
+        </>
+      )}
       {kacheln > 0 ? (
         <div className="app-kennzahlen" aria-hidden="true">
           {Array.from({ length: kacheln }, (_, i) => (
@@ -23,6 +34,11 @@ export function Seitenskelett({ kacheln = 0, zeilen = 6 }: { kacheln?: number; z
       </div>
     </div>
   );
+}
+
+export function FondsSeitenskelett() {
+  const t = useT();
+  return <Seitenskelett titel={t.nav.fonds} kacheln={5} zeilen={8} />;
 }
 
 /** Einige Platzhalterzeilen innerhalb einer Kachel, solange Daten eines Abschnitts laden. */

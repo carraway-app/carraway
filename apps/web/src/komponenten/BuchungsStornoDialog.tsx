@@ -1,8 +1,9 @@
-import { Button, Feld, Seitenpanel, formatDatum } from "@carraway/ui";
+import { Button, Feld, Hinweis, Seitenpanel, formatDatum } from "@carraway/ui";
 import type { JournalZeile } from "../api/abfragen";
 import { useBewegungStorno, useStorno } from "../api/mutationen";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { feldText } from "../i18n/fehler";
+import { kapitalTexte } from "../i18n/kapitalbewegung";
 import { formatBetragCent } from "../lib/zahl";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { textOderNichts, useFormular } from "./formular";
@@ -33,6 +34,7 @@ export function BuchungsStornoDialog({ zeile, waehrung, onSchliessen, onErfolg }
         <FehlerHinweis fehler={mutation.error} bekannt={["grund", "valuta"]} />
         <Feld label={f.grund} {...feld("grund")} fehler={feldText(t, mutation.error, "grund")} />
         <Feld label={f.valuta} type="date" min={zeile.valuta} hilfe={f.valutaHilfe} {...feld("valuta")} fehler={feldText(t, mutation.error, "valuta")} />
+        {zeile.quelle === "fondsbewegung" ? <Hinweis>{kapitalTexte[sprache].entwuerfe.alsEntwurf}</Hinweis> : null}
         <div>
           <Button type="submit" variante="gefahr" disabled={mutation.isPending}>
             {f.stornieren}

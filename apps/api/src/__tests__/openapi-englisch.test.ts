@@ -9,7 +9,7 @@ const t = erstelleTestApp(db, { erweiterungen: [] });
 
 let doc: OpenApiDokument;
 beforeAll(async () => {
-  doc = await json(await t.request("/openapi.json", { als: null }));
+  doc = await json(await t.request("/openapi.json"));
 });
 afterAll(async () => {
   await pool.end();

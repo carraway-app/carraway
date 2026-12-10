@@ -141,7 +141,7 @@ describe("Wandlung", () => {
     await inst.findByRole("heading", { name: "Wandlung" });
     expect(inst.queryByRole("link", { name: "Zur Zielbeteiligung" })).toBeNull();
     const link = inst.getByRole("link", { name: "Zum Instrument" });
-    expect(link.getAttribute("href")).toBe(`/investments/${BET_ID}?tab=financing&subtab=instruments#instrument-i-ziel`);
+    expect(link.getAttribute("href")).toBe(`/investments/${BET_ID}?tab=payments&subtab=instruments#instrument-i-ziel`);
   });
 });
 

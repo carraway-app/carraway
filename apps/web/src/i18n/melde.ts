@@ -71,6 +71,9 @@ export const meldeDe = {
     standText: (wann: string) => `Gerechnet zum Wissensstand ${wann}. Eine Neuberechnung ist ein neuer Lauf.`,
     neueFassung: "Neue Fassung rechnen",
     neueFassungHinweis: "Rechnet den Zeitraum neu zum jetzigen Wissensstand; Eingaben von Hand werden übernommen, die bisherige Fassung bleibt.",
+    interneTabelle: "Interne Bewertungstabelle ohne eigene Freigabestufen. Bei offenen Befunden wird die Datei als Entwurf gekennzeichnet.",
+    dateiFertig: "Datei fertig",
+    interneDateiFertig: "Die Datei enthält die freigegebenen Bewertungen zum Stichtag.",
     stufen: {
       titel: "Freigabe in Stufen",
       ausstehend: "ausstehend",
@@ -98,6 +101,8 @@ export const meldeDe = {
       kommentarVon: (person: string) => `Kommentiert von ${person}`,
       einleitung: "Fehler blockieren die Freigabe. Eine Warnung lässt sich mit Kommentar freigeben.",
       codes: {
+        BEWERTUNG_FEHLT: "Erfassen Sie eine Bewertung zum Periodenende und geben Sie sie frei. Erstellen Sie danach eine neue Fassung.",
+        BEWERTUNG_ENTWURF: "Geben Sie die Bewertung frei oder verwerfen Sie den Entwurf. Erstellen Sie danach eine neue Fassung.",
         PFLICHT_FEHLT: "Ein Pflichtwert fehlt.",
         WERT_UNTER_MINIMUM: (wert: string, grenze: string) => `Der Wert ${wert} liegt unter ${grenze}.`,
         WERT_UEBER_MAXIMUM: (wert: string, grenze: string) => `Der Wert ${wert} liegt über ${grenze}.`,

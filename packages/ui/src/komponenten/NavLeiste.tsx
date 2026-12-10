@@ -12,9 +12,16 @@ export interface NavEintrag {
   aktiv?: boolean;
   /** Anzahl hinter dem Namen (zum Beispiel Dokumente); im schmalen Modus ausgeblendet. */
   zaehler?: number | undefined;
+  /** Stand als Punkt hinter dem Namen (offen, Warnung, kritisch); `label` nennt ihn für Screenreader und als Tooltip. */
+  status?: NavStatus | undefined;
   onClick?: MouseEventHandler<HTMLAnchorElement>;
   /** Wird beim Überfahren und bei Fokus aufgerufen, z. B. um die Zielseite vorzuladen. */
   onVorladen?: () => void;
+}
+
+export interface NavStatus {
+  art: "offen" | "warnung" | "kritisch";
+  label: string;
 }
 
 export interface NavGruppe {
@@ -83,6 +90,7 @@ export function NavLeiste({ gruppen, eingeklappt = [], onGruppe, schmal, zeilenu
                   >
                     {i.icon}
                     <span className="cw-nav__text">{i.label}</span>
+                    {i.status ? <span className={`cw-nav__status cw-nav__status--${i.status.art}`} title={i.status.label}><span className="cw-nur-lesen">, {i.status.label}</span></span> : null}
                     {i.zaehler !== undefined && !schmal ? <span className="cw-nav__zaehler">{i.zaehler}</span> : null}
                   </a>
                 </li>
