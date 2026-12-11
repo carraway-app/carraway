@@ -2,16 +2,19 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEve
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Outlet, useParams, useRouter, useRouterState, useSearch, type NavigateOptions } from "@tanstack/react-router";
 import { ListIcon, MagnifyingGlassIcon, type NavGruppe } from "@carraway/ui";
-import { KontextLeisteKontext, type ObjektKontext } from "./kontextLeiste";
+import { KontextLeisteKontext, KruemelKontext, type ObjektKontext, type SeitenKruemel } from "./kontextLeiste";
+import { sicheresZiel } from "../api/anmeldung";
 import { rundenListe } from "../api/abfragen";
 import { fondsListe } from "../api/abfragen-kern";
+import { dokumentDetail, kontextDesDokuments } from "../api/dokumente";
 import { Seitenleiste } from "./Seitenleiste";
-import { brotkruemel, fondsNavigation, globaleNavigation, leistenZiele, type Kontext, type NavGruppeDefinition } from "./navigation";
-import { WiedervorlagenZaehler } from "./WiedervorlagenZaehler";
+import { brotkruemel, type Brotkrume, hauptNavigation, leistenZiele, type Kontext, type NavGruppeDefinition } from "./navigation";
+import { HeuteZaehler } from "./HeuteZaehler";
 import { useRechte } from "../lib/rechte";
 import { Umgebungsbanner } from "./Umgebungsbanner";
 import { useT } from "../i18n";
-import { wirksamerFonds } from "../lib/fonds";
+import { umschalterZiel } from "../lib/fondsumschalter";
+import { folgeSchritt, tasteFuer, tastenfolgenAn, zaehltFuerFolge } from "../lib/tastenfolgen";
 import { ladeNavZustand, speichereNavZustand, type NavZustand } from "../zustand";
 import { SuchDialogRahmen, bereiteSuchDialogVor } from "./SuchDialogRahmen";
 
@@ -46,26 +49,29 @@ export function AnwendungsHuelle() {
     select: (s) => {
       const match = s.matches.at(-1);
       switch (match?.routeId) {
-        case "/investments/$id":
+        case "/companies/$organisationId":
         case "/reports/$id":
         case "/vouchers/$id":
         case "/interest-runs/$id":
         case "/filings/$id":
-          return match.loaderData?.fondsId;
+          return match.loaderData?.fondsId ?? undefined;
         default:
           return undefined;
       }
     },
   });
   const { fundId: fondsAusPfad } = useParams({ strict: false }) as { fundId?: string };
-  const roh = useSearch({ strict: false }) as { fondsId?: unknown; tab?: string };
+  const roh = useSearch({ strict: false }) as { fondsId?: unknown; tab?: string; herkunft?: unknown; stand?: string; seite?: unknown };
+  // Ein Fondsdokument steht im Kontext seines Fonds: dieselbe Abfrage wie die Seite (geteilter Cache), der Fonds aus ihrer Verknüpfung.
+  const dokumentId = useRouterState({ select: (s) => { const m = s.matches.at(-1); return m?.routeId === "/documents/$id" ? (m.params as { id: string }).id : undefined; } });
+  const dokument = useQuery({ ...dokumentDetail(dokumentId ?? "", roh.stand), enabled: Boolean(dokumentId) });
+  const dokumentKontext = dokumentId ? kontextDesDokuments(dokument.data) : undefined;
+  const fondsDesDokuments = dokumentKontext?.typ === "fonds" ? dokumentKontext.id : undefined;
   const [objekt, setObjekt] = useState<ObjektKontext | null>(null);
+  const [seitenKruemel, setSeitenKruemel] = useState<SeitenKruemel | null>(null);
   const fondsAusSuche = typeof roh.fondsId === "string" ? roh.fondsId : undefined;
-  // Listen halten die Fondswahl in der URL. Von einem Detail führt der Wechsel zur zugehörigen Liste.
-  const fondsSeite = fondsRoute === "/reports/$id" ? "/reports"
-    : fondsRoute === "/interest-runs/$id" ? "/interest-runs"
-    : fondsRoute === "/vouchers/$id" ? "/vouchers"
-    : (["/funds", "/reports", "/reports/templates", "/interest-runs", "/vouchers", "/accounting", "/decision-proposals"] as const).find((seite) => seite === fondsRoute);
+  // Listen, die den Fonds als Filter in der Adresse halten (Unternehmen, Beschlussvorlagen), stehen mit ihm im Zustand dieses Fonds.
+  const fondsDerListe = fondsRoute === "/companies" || fondsRoute === "/decision-proposals" ? fondsAusSuche : undefined;
 
   const menueAusloeser = useRef<HTMLButtonElement>(null);
   const [mobilOffen, setMobilOffen] = useState(false);
@@ -101,25 +107,6 @@ export function AnwendungsHuelle() {
   }, []);
 
   const fonds = useQuery(fondsListe());
-  // Im Fondsbereich steht die ID im Pfad, bei Listen in der Suche.
-  const aktuellerFonds = fondsAusPfad ?? fondsAusDetail ?? wirksamerFonds(fonds.data ?? [], fondsSeite ? fondsAusSuche : undefined)?.id;
-
-  function fondsZiel(id: string | undefined): NavigateOptions {
-    if (fondsSeite) return { to: fondsSeite, search: { fondsId: id, ...(fondsSeite === "/funds" ? { tab: roh.tab } : {}) } };
-    if (!id) return { to: "/" };
-    const stammdaten: NavigateOptions = { to: "/funds", search: { fondsId: id } };
-    if (fondsRoute === "/filings/$id" || fondsRoute === "/funds/$fundId/filings") {
-      return darf("betrachter", id, "meldewesen") ? { to: "/funds/$fundId/filings", params: { fundId: id }, search: {} } : stammdaten;
-    }
-    if (fondsRoute === "/funds/$fundId/journal") {
-      return darf("betrachter", id, "finanzen") ? { to: fondsRoute, params: { fundId: id }, search: {} } : stammdaten;
-    }
-    if (!darf("betrachter", id, "portfolio")) return stammdaten;
-    if (fondsAusPfad && fondsRoute !== "__root__" && fondsRoute?.startsWith("/funds/$fundId")) {
-      return { to: fondsRoute === "/funds/$fundId/" ? "/funds/$fundId" : fondsRoute, params: { fundId: id }, search: {} };
-    }
-    return { to: "/funds/$fundId", params: { fundId: id }, search: {} };
-  }
 
   function linkAn(ziel: NavigateOptions) {
     return {
@@ -149,35 +136,56 @@ export function AnwendungsHuelle() {
 
   // Kontext der Leiste: eine Detailseite meldet ihr Objekt an; sonst der Fonds, solange einer im Kontext ist (Fondsseiten, Finanzbereiche,
   // Fondsverwaltung mit gewähltem Fonds); sonst global.
-  const ort = { pfad, tab: roh.tab };
-  const fondsImKontext = fondsAusPfad ?? fondsAusDetail ?? (fondsSeite && (fondsSeite !== "/funds" || fondsAusSuche) && fondsSeite !== "/decision-proposals" ? aktuellerFonds : undefined);
+  const ort = { pfad, tab: roh.tab, seite: pfad === "/funds" && typeof roh.seite === "string" ? roh.seite : undefined };
+  const fondsImKontext = fondsAusPfad ?? fondsAusDetail ?? fondsDesDokuments ?? fondsDerListe;
   const kontextFonds = (fonds.data ?? []).find((f) => f.id === fondsImKontext);
   const freigaben = useQuery({ ...rundenListe(kontextFonds?.id ?? ""),
     enabled: Boolean(!objekt && kontextFonds && darf("freigeber", kontextFonds.id, "portfolio")), refetchInterval: 60_000 });
   const wartend = freigaben.data?.pendingValuations ?? [];
   const kontext: Kontext = objekt
     ? { art: "objekt", ...objekt, gruppen: objekt.aktivId === undefined ? objekt.gruppen : objekt.gruppen.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, aktiv: () => i.id === objekt.aktivId })) })) }
-    : kontextFonds
-      ? {
-          art: "fonds",
-          zurueck: { label: t.nav.alleBereiche, ziel: { to: "/funds", search: {} } },
-          kopf: {
-            titel: kontextFonds.name,
-            untertitel: [t.nav.fonds, kontextFonds.vintage, kontextFonds.waehrung].filter(Boolean).join(" · "),
-            umschalter: { label: t.nav.fondsWaehlen, aktuell: kontextFonds.id, optionen: (fonds.data ?? []).map((f) => ({ id: f.id, label: f.name, ziel: fondsZiel(f.id) })) },
-          },
-          gruppen: fondsNavigation(t, ich, kontextFonds.id, darf("betrachter", kontextFonds.id, "portfolio"), wartend.length, wartend[0]?.asOfDate),
-          pfad: [{ label: t.nav.fonds, ziel: { to: "/funds", search: {} } }, { label: kontextFonds.name, ziel: darf("betrachter", kontextFonds.id, "portfolio") ? { to: "/funds/$fundId", params: { fundId: kontextFonds.id }, search: {} } : { to: "/funds", search: { fondsId: kontextFonds.id } } }],
-        }
-      : { art: "global", gruppen: globaleNavigation(t, ich), pfad: [] };
+    : { art: kontextFonds ? "fonds" : "global", gruppen: hauptNavigation(t, ich, kontextFonds?.id ?? null, wartend.length, wartend[0]?.asOfDate), pfad: [], suchVorsilbe: kontextFonds?.name };
+  // Fonds-Umschalter oben in der Leiste (Entscheidung 530): „Alle Fonds“ oder ein Fonds; das Ziel ist dieselbe Sache im anderen Zustand.
+  const umschalterOrt = { routeId: fondsRoute, search: roh as Record<string, unknown> };
+  const fondsUmschalter = kontext.art === "objekt" ? undefined : {
+    label: t.nav.fondsWaehlen,
+    aktuell: kontextFonds?.name ?? t.nav.alleFonds,
+    optionen: [
+      { id: "", label: t.nav.alleFonds, aktiv: !kontextFonds, ...linkAn(umschalterZiel(umschalterOrt, null, darf)) },
+      ...(fonds.data ?? []).map((f) => ({ id: f.id, label: f.name, aktiv: f.id === kontextFonds?.id, ...linkAn(umschalterZiel(umschalterOrt, f.id, darf)) })),
+    ],
+  };
+  // Tastenfolgen „g“ und Buchstabe (lib/tastenfolgen.ts): Ziele der Hauptnavigation im aktuellen Zustand, auch aus einem Objekt heraus.
+  const sprungZiele = useRef<Map<string, NavigateOptions>>(new Map());
+  sprungZiele.current = new Map((kontext.art === "objekt" ? hauptNavigation(t, ich, kontextFonds?.id ?? null) : kontext.gruppen).flatMap((g) => g.items.map((i) => [i.id, i.ziel] as const)));
+  useEffect(() => {
+    const zustand: { gSeit: number | null } = { gSeit: null };
+    const beiTaste = (e: KeyboardEvent) => {
+      // Die Einstellung gilt sofort, ohne Neuladen.
+      if (!tastenfolgenAn(nutzerId) || !zaehltFuerFolge(e)) {
+        zustand.gSeit = null;
+        return;
+      }
+      const id = folgeSchritt(zustand, e.key, Date.now());
+      const ziel = id ? sprungZiele.current.get(id) : undefined;
+      if (!ziel) return;
+      e.preventDefault();
+      setMobilOffen(false);
+      void router.navigate(ziel);
+    };
+    document.addEventListener("keydown", beiTaste);
+    return () => document.removeEventListener("keydown", beiTaste);
+  }, [nutzerId, router]);
+  // Tastenfolgen in der Leiste kennzeichnen (nur, wenn sie für die Person auf diesem Gerät gelten).
+  const folgenAn = tastenfolgenAn(nutzerId);
   const zuNav = (definitionen: NavGruppeDefinition[]): NavGruppe[] =>
     definitionen.map((g) => ({
       id: g.id,
       label: g.label,
-      items: g.items.map((i) => ({ id: i.id, label: i.label, icon: i.icon, aktiv: i.aktiv(ort), zaehler: i.zaehler, status: i.status, ...linkAn(i.ziel) })),
+      items: g.items.map((i) => ({ id: i.id, label: i.label, icon: i.icon, aktiv: i.aktiv(ort), zaehler: i.zaehler, status: i.status, taste: folgenAn && kontext.art !== "objekt" ? tasteFuer(i.id) : undefined, ...linkAn(i.ziel) })),
     }));
   const gruppen = zuNav(kontext.gruppen);
-  const krumen = brotkruemel(t, ort, kontext);
+  const krumen: Brotkrume[] = seitenKruemel?.krumen ?? brotkruemel(t, ort, kontext);
   const kopfDerLeiste = kontext.kopf
     ? {
         titel: kontext.kopf.titel,
@@ -188,10 +196,26 @@ export function AnwendungsHuelle() {
           : undefined,
       }
     : undefined;
-  const zurueck = kontext.zurueck ? { label: kontext.zurueck.label, ...linkAn(kontext.zurueck.ziel) } : undefined;
+  // Zurück folgt der Herkunft (`back=<pfad>`), wenn die Adresse eine trägt; sonst dem Rückweg des Kontexts.
+  const herkunft = sicheresZiel(roh.herkunft);
+  const zurueck = herkunft
+    ? {
+        label: t.nav.zurueck,
+        href: herkunft,
+        onClick: (e: MouseEvent<HTMLAnchorElement>) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          setMobilOffen(false);
+          router.history.push(herkunft);
+        },
+        onVorladen: () => undefined,
+      }
+    : seitenKruemel?.zurueck ? { label: seitenKruemel.zurueck.label, ...linkAn(seitenKruemel.zurueck.ziel) }
+    : kontext.zurueck ? { label: kontext.zurueck.label, ...linkAn(kontext.zurueck.ziel) } : undefined;
 
   return (
     <KontextLeisteKontext.Provider value={setObjekt}>
+    <KruemelKontext.Provider value={setSeitenKruemel}>
     <Umgebungsbanner />
     <div className="app">
       <a className="app-sprung" href="#inhalt" inert={mobilOffen}>
@@ -205,6 +229,7 @@ export function AnwendungsHuelle() {
         onGruppe={(id, zu) => aendereNav({ ...nav, eingeklappt: zu ? [...nav.eingeklappt.filter((g) => g !== id), id] : nav.eingeklappt.filter((g) => g !== id) })}
         kontextArt={kontext.art}
         kopf={kopfDerLeiste}
+        fondsUmschalter={fondsUmschalter}
         zurueck={zurueck}
         mobilAusloeser={menueAusloeser}
         mobilOffen={mobilOffen}
@@ -261,7 +286,7 @@ export function AnwendungsHuelle() {
             <kbd>{/Mac|iPhone|iPad/i.test(navigator.platform) ? "⌘ K" : t.suche.kuerzel}</kbd>
           </button>
           <div className="app-kopf__gruppe">
-            {darf("betrachter", null, "kontakte") && <WiedervorlagenZaehler />}
+            <HeuteZaehler />
           </div>
         </header>
         <main id="inhalt" tabIndex={-1}>
@@ -270,13 +295,22 @@ export function AnwendungsHuelle() {
       </div>
     </div>
     {sucheOffen ? (
-      <SuchDialogRahmen onSchliessen={schliesseSuche} orte={[...leistenZiele(kontext), ...(kontext.art === "global" ? [] : leistenZiele({ art: "global", gruppen: globaleNavigation(t, ich), pfad: [] }))]} />
+      <SuchDialogRahmen onSchliessen={schliesseSuche} orte={suchOrte(kontext, kontext.art === "global" ? [] : leistenZiele({ art: "global", gruppen: hauptNavigation(t, ich, null), pfad: [] }))} />
     ) : null}
     {ich ? (
       <Suspense fallback={null}>
         <ThemaAbgleich />
       </Suspense>
     ) : null}
+    </KruemelKontext.Provider>
     </KontextLeisteKontext.Provider>
   );
+}
+
+/** Befehle der Suche: die Ziele der aktuellen Leiste und die über alle Fonds, ohne doppelte Ziele (Einträge ohne Fonds stehen in beiden Zuständen gleich da). */
+function suchOrte(kontext: Kontext, global: ReturnType<typeof leistenZiele>): ReturnType<typeof leistenZiele> {
+  const eigene = leistenZiele(kontext);
+  const schluessel = (z: ReturnType<typeof leistenZiele>[number]) => JSON.stringify(z.ziel);
+  const globaleZiele = new Set(global.map(schluessel));
+  return [...eigene.filter((z) => !globaleZiele.has(schluessel(z))), ...global];
 }

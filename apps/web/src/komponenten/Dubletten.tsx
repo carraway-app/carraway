@@ -5,6 +5,7 @@ import { dublettenSuche, type Dublette } from "../api/abfragen";
 import { ApiFehler } from "../api/client";
 import { aufzaehlung, useT } from "../i18n";
 import { useEntprellt } from "./formular";
+import { firmaZiel } from "../lib/firma";
 
 /** Kandidaten aus einem 409 `possible_duplicate`; sonst `null`. */
 export function kandidatenAus(fehler: unknown): Dublette[] | null {
@@ -18,7 +19,7 @@ function Kandidaten({ kandidaten, onVerwenden }: { kandidaten: Dublette[]; onVer
     <ul className="app-dubletten">
       {kandidaten.map((k) => (
         <li key={k.id}>
-          <Link to="/organizations/$id" params={{ id: k.id }} target="_blank" rel="noreferrer">
+          <Link {...firmaZiel({ organisationId: k.id, art: k.art })} target="_blank" rel="noreferrer">
             {k.name}
           </Link>
           <span className="app-dubletten__info">{[aufzaehlung(t.organisationArt, k.art), k.ort].filter(Boolean).join(" · ")}</span>

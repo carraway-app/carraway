@@ -10,6 +10,7 @@ import { Skelettzeilen } from "../komponenten/Skelett";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { useRechte } from "../lib/rechte";
 import { formatZeitpunkt } from "../lib/zeit";
+import { firmaZiel } from "../lib/firma";
 
 /**
  * Register über alle Unternehmen (Etappe 18): Meldungen mit „gelesen“, Sammelaktualisierung aus einer Datei (mit „Nur prüfen“) und die
@@ -51,7 +52,7 @@ function MeldungenKarte() {
       schluessel: "org",
       kopf: m.spalten.unternehmen,
       zelle: (x) => (
-        <Link to="/organizations/$id" params={{ id: x.organisationId }}>
+        <Link {...firmaZiel({ organisationId: x.organisationId, art: "unternehmen" })}>
           {x.organisation}
         </Link>
       ),

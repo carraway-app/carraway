@@ -10,7 +10,7 @@ The Microsoft Graph, Gmail and Google Calendar clients use plain HTTP calls with
 
 ## Outgoing mail
 
-Deployment settings configure operator SMTP. A tenant administrator can configure a separate server under **Administration → Mail**. [Outgoing mail channels](../operations/README.md#outgoing-mail-channels)
+Deployment settings configure operator SMTP. A tenant administrator can configure a separate server under **Administration → Sign-in and email**. [Outgoing mail channels](../operations/README.md#outgoing-mail-channels)
 
 | Variable | Meaning |
 |---|---|

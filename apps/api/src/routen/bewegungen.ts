@@ -102,7 +102,8 @@ async function baueMitteilungen(tx: Tx, fonds: Fonds, bewegung: Bewegung, option
 
   return verteilung.zeichnungen.map((z, i) => {
     const summe = (art: "abruf" | "ausschuettung") => bisDahin.filter((b) => b.art === art).reduce((s, b) => s.plus(b.teile[i]!), new Decimal(0));
-    const abgerufen = summe("abruf");
+    // Gebuchte Ausgleiche bis zur Valuta (Issue #615) gehören zum Abgerufenen wie im Kapitalkonto.
+    const abgerufen = summe("abruf").plus(verteilung.ausgleich.jeInvestor.get(z.organisationId)?.kapital ?? 0);
     const zurueck = bisDahin.reduce((s, b) => s.plus(b.ausschuettungsteile?.[i]?.wiederabrufbar ?? 0), new Decimal(0));
     const betrag = bisDahin[stelle]!.teile[i]!;
     const offen = offenJe.get(z.organisationId);

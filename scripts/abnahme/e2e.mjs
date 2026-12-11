@@ -90,17 +90,19 @@ export async function pruefeBrowser(basis, ausgabe, pruefeErweiterungen) {
     await beteiligung.waitFor();
     await pruefe(page, "fondsuebersicht");
 
+    // Die Beteiligung öffnet die Unternehmensakte ihrer Firma mit der Position im gewählten Fonds.
     schritt = "beteiligung";
     await beteiligung.click();
-    await page.waitForURL(/\/investments\/[^/]+/);
-    const beteiligungPfad = new URL(page.url()).pathname;
+    await page.waitForURL((u) => /^\/companies\/[^/]+$/.test(u.pathname) && u.searchParams.get("fund") === fonds.id);
+    const aktePfad = new URL(page.url()).pathname;
+    const akte = (suche) => `${aktePfad}?${new URLSearchParams({ fund: fonds.id, ...suche })}`;
     schritt = "bewertungstabelle";
-    await pruefeBewertungstabelle(page, new URL(beteiligungPfad, basis), pruefe);
-    await oeffne(page, `${beteiligungPfad}?tab=financing&subtab=cap-table`, "captable");
-    await region("Kapitaltabelle nach Inhaber und Klasse").getByRole("cell").first().waitFor();
+    await pruefeBewertungstabelle(page, new URL(akte({ tab: "valuation" }), basis), pruefe);
+    await oeffne(page, akte({ tab: "cap-table", subtab: "shares" }), "captable");
+    await region("Captable nach Inhaber und Klasse").getByRole("cell").first().waitFor();
     await pruefe(page, "captable");
 
-    await oeffne(page, `/funds?fundId=${fonds.id}&tab=capital`, "kapital");
+    await oeffne(page, `/funds/${fonds.id}/capital`, "kapital");
     await region("Kapitalbewegungen des Fonds").getByRole("cell", { name: "Kapitalabruf", exact: true }).first().waitFor();
     await pruefe(page, "kapital");
 
@@ -122,7 +124,7 @@ export async function pruefeBrowser(basis, ausgabe, pruefeErweiterungen) {
 
   async function pruefeBericht(fonds) {
     const berta = await anmelden("berta");
-    await oeffne(berta, `/reports?fundId=${fonds.id}`, "bericht-anlegen");
+    await oeffne(berta, `/funds/${fonds.id}/reports`, "bericht-anlegen");
     await berta.getByRole("button", { name: "Bericht anlegen", exact: true }).click();
     const dialog = berta.getByRole("dialog", { name: "Bericht anlegen" });
     await dialog.getByLabel("Stichtag (optional)").fill("2026-09-30");

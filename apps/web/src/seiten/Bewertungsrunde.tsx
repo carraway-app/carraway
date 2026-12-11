@@ -14,9 +14,10 @@ import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { Skelettzeilen } from "../komponenten/Skelett";
 import { feldText } from "../i18n/fehler";
 import { aufzaehlung, useSprache, useT } from "../i18n";
-import { useNamen } from "../lib/namen";
+import { useNamen, useSichtbarerName } from "../lib/namen";
 import { useRechte } from "../lib/rechte";
 import { formatZeitpunkt } from "../lib/zeit";
+import { firmaZiel } from "../lib/firma";
 
 type Entwurf = RundeDetail["bewertungen"][number];
 const METHODEN = ["anschaffungskosten", "letzte_runde", "multiplikator", "dcf", "sonstige"] as const;
@@ -40,6 +41,7 @@ export function OffeneRunde({ runde, fondsId, onSchliessen }: { runde: RundeZeil
   const { data, error, isPending } = useQuery(rundeDetail(runde.id));
   const aktion = useRundeAktion();
   const person = useNamen([runde.erstelltVon, ...(data?.bewertungen ?? []).flatMap((x) => (x.freigaben ?? []).map((f) => f.von))]);
+  const sichtbar = useSichtbarerName();
   const [aendern, setAendern] = useState<Entwurf | null>(null);
   const darfFreigeben = darf("freigeber", fondsId, "portfolio");
   const darfAendern = darf("bearbeiter", fondsId, "portfolio");
@@ -54,7 +56,7 @@ export function OffeneRunde({ runde, fondsId, onSchliessen }: { runde: RundeZeil
       schluessel: "unternehmen",
       kopf: r.spalten.unternehmen,
       zelle: (x) => (
-        <Link to="/investments/$id" params={{ id: x.beteiligungId }} search={{ stichtag: runde.stichtag }} aria-label={r.zurBeteiligung(x.organisation)}>
+        <Link {...firmaZiel({ beteiligungId: x.beteiligungId, organisationId: x.organisationId, fondsId }, { stichtag: runde.stichtag })} aria-label={r.zurBeteiligung(x.organisation)}>
           {x.organisation}
         </Link>
       ),
@@ -66,7 +68,7 @@ export function OffeneRunde({ runde, fondsId, onSchliessen }: { runde: RundeZeil
       <Status variante={x.status === "freigegeben" ? "freigegeben" : x.status === "verworfen" ? "fehlt" : "pruefung"}>{aufzaehlung(t.bewertungen.status, x.status)}</Status>
       {x.freigaben?.length || (x.status === "entwurf" && x.bewertungsfreigaben === 2) ? <div>
         <span>{t.bewertungen.freigabestand(x.freigaben?.length ?? 0, x.status === "entwurf" ? x.bewertungsfreigaben : x.freigaben.length)}</span>
-        <ul className="app-liste-klein">{(x.freigaben ?? []).map((f) => <li key={f.von}>{t.bewertungen.freigegebenVon(person(f.von) ?? f.von, formatZeitpunkt(f.am, sprache))}</li>)}</ul>
+        <ul className="app-liste-klein">{(x.freigaben ?? []).map((f) => <li key={f.von}>{sichtbar(person(f.von)) ? t.bewertungen.freigegebenVon(sichtbar(person(f.von))!, formatZeitpunkt(f.am, sprache)) : t.bewertungen.freigegebenAm(formatZeitpunkt(f.am, sprache))}</li>)}</ul>
       </div> : null}
     </> },
     ...(darfAendern
@@ -122,7 +124,7 @@ export function OffeneRunde({ runde, fondsId, onSchliessen }: { runde: RundeZeil
         </h2>
         <Status variante="pruefung">{aufzaehlung(r.vorschlaege, runde.vorschlag)}</Status>
       </div>
-      <p className="app-leer-text">{r.erstelltVon(person(runde.erstelltVon) ?? "", formatZeitpunkt(runde.erstelltAm, sprache))}</p>
+      <p className="app-leer-text">{r.erstelltVon(sichtbar(person(runde.erstelltVon)), formatZeitpunkt(runde.erstelltAm, sprache))}</p>
       <h3 className="app-gruppen-titel">{r.entwuerfe}</h3>
       {isPending ? <Skelettzeilen anzahl={3} /> : null}
       {error ? <FehlerHinweis fehler={error} /> : null}
@@ -136,7 +138,7 @@ export function OffeneRunde({ runde, fondsId, onSchliessen }: { runde: RundeZeil
           <ul className="app-liste-klein" aria-label={r.uebersprungen}>
             {uebersprungen.map((u) => (
               <li key={u.beteiligungId}>
-                <Link to="/investments/$id" params={{ id: u.beteiligungId }} search={{ stichtag: runde.stichtag }}>
+                <Link {...firmaZiel({ beteiligungId: u.beteiligungId, organisationId: u.organisationId, fondsId }, { stichtag: runde.stichtag })}>
                   {u.organisation}
                 </Link>
                 : {aufzaehlung(r.gruende, u.grund)}
@@ -180,10 +182,15 @@ export function EntwurfAendernDialog({ entwurf, onSchliessen }: { entwurf: Entwu
   );
   const fehler = (name: string) => feldText(t, aendern.error, name);
   return (
-    <Seitenpanel titel={r.aendernForm.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={r.aendernForm.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-seiten-bewertungsrunde-1" disabled={aendern.isPending}>
+            {r.aendernForm.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{r.aendernForm.titel}</h2>
       <p className="app-leer-text">{r.aendernForm.beschreibung(entwurf.organisation)}</p>
-      <form
+      <form id="panel-seiten-bewertungsrunde-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -205,11 +212,6 @@ export function EntwurfAendernDialog({ entwurf, onSchliessen }: { entwurf: Entwu
           ))}
         </Auswahl>
         <Textbereich markdown label={f.begruendung} hilfe={pflicht ? f.begruendungHilfePflicht : f.begruendungHilfeFrei} {...feld("begruendung", fehler("begruendung"))} required={pflicht} />
-        <div>
-          <Button type="submit" disabled={aendern.isPending}>
-            {r.aendernForm.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

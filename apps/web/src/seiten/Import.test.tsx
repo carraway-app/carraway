@@ -69,7 +69,7 @@ describe("Datenübernahme: Zugang und Navigation", () => {
   it("zeigt ihn Betrachtern nicht und führt sie von /import zurück zur Startseite", async () => {
     importApi({ "/api/v1/me": alsRolle("betrachter") });
     const { router } = rendereApp("/import");
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/funds/${FONDS_ID}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/today"));
     expect(screen.queryByRole("link", { name: "Datenübernahme" })).toBeNull();
   });
 

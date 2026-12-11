@@ -33,20 +33,20 @@ describe("Schriften ohne Drittanbieter", () => {
   it("jede @font-face-Regel zeigt auf eine vorhandene woff2-Datei im Paket und tauscht mit font-display: swap", () => {
     const css = readFileSync(join(WURZEL, "packages/ui/src/styles/schriften.css"), "utf8");
     const regeln = css.match(/@font-face\s*\{[^}]*\}/g) ?? [];
-    expect(regeln.length).toBe(3);
+    expect(regeln.length).toBe(4);
     for (const regel of regeln) {
       const url = /url\("([^"]+)"\)/.exec(regel)?.[1];
       expect(url, regel).toMatch(/^\.\.\/schriften\/[\w-]+\.woff2$/);
       expect(existsSync(join(WURZEL, "packages/ui/src/styles", url!)), url).toBe(true);
       expect(regel).toContain("font-display: swap");
     }
-    const instrument = regeln.find((regel) => regel.includes('"Instrument Sans"'));
-    expect(instrument).toContain("font-weight: 400 700");
-    expect(instrument).toContain("font-stretch: 75% 100%");
-    for (const familie of ["Instrument Sans", "IBM Plex Mono"]) expect(css).toContain(`font-family: "${familie}"`);
+    // Variable Schnitte: ein Abschnitt je Familie deckt alle Gewichte ab.
+    expect(regeln.find((regel) => regel.includes('"Newsreader"'))).toContain("font-weight: 200 800");
+    expect(regeln.find((regel) => regel.includes('"Inter Tight"'))).toContain("font-weight: 100 900");
+    for (const familie of ["Newsreader", "Inter Tight", "IBM Plex Mono"]) expect(css).toContain(`font-family: "${familie}"`);
   });
 
   it("die Lizenztexte liegen bei den Schriften", () => {
-    for (const datei of ["OFL-IBM-Plex.txt", "OFL-InstrumentSans.txt"]) expect(existsSync(join(WURZEL, "packages/ui/src/schriften", datei))).toBe(true);
+    for (const datei of ["OFL-IBM-Plex.txt", "OFL-InterTight.txt", "OFL-Newsreader.txt"]) expect(existsSync(join(WURZEL, "packages/ui/src/schriften", datei))).toBe(true);
   });
 });

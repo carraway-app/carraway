@@ -4,7 +4,7 @@ export const verwaltungDe = {
   etikett: "Verwaltung",
   titel: "Benutzer, Rechte und Sperren",
   bereiche: "Bereiche der Verwaltung",
-  reiter: { datenanbieter: "Datenanbieter", integrationen: "CRM-Anbindungen", benutzer: "Benutzer", rollen: "Rollen je Fonds", rechte: "Rollen und Gruppen", schluessel: "API-Schlüssel", sperre: "Periodensperre", kennzahlen: "Kennzahlen", daten: "Export und API", meldewesen: "Meldewesen", profil: "Manager-Profil", kurse: "Wechselkurse", kontaktabgleich: "Kontakte aus Postfach", betrieb: "Betrieb", mail: "Mailversand" },
+  reiter: { datenanbieter: "Datenanbieter", integrationen: "CRM-Anbindungen", benutzer: "Benutzer", rollen: "Rollen je Fonds", rechte: "Rollen und Gruppen", schluessel: "API-Schlüssel", sperre: "Periodensperre", kennzahlen: "Kennzahlenkatalog und Bewertungsrichtlinien", daten: "Export und API", meldewesen: "Meldewesen", profil: "Manager-Profil", kurse: "Wechselkurse", kontaktabgleich: "Kontakte aus Postfach", betrieb: "Betrieb", mail: "Mailversand" },
   orte: { benutzerrechte: "Benutzer und Rechte", zugangswege: "Zugangswege", anmeldung: "Anmeldung und Mail", kennzahlen: "Kennzahlen und Meldewesen", kontakte: "Kontakte und Anbindungen", stammdaten: "Stammdaten", betrieb: "Betrieb" },
   fonds: "Fonds",
   einladung: {
@@ -91,7 +91,7 @@ export const verwaltungDe = {
         beitritt: "Beitritt: neuer Investor im Fonds",
         aufstockung: "Aufstockung: bestehende Zusage wird erhöht",
         ausgleich: "Vereinbarter Ausgleich",
-        ausgleichHilfe: "Optional. Wird nur dokumentiert und fließt in keine Verteilung ein.",
+        ausgleichHilfe: "Optional. Der vertraglich vereinbarte Betrag dient als Vergleich. Gebucht wird der Ausgleich unter Kapitalbewegungen (mit Rechenweg und Freigabe).",
         ausgleichDatum: "Datum des Ausgleichs",
         speichern: "Closing speichern",
         anlegen: "Weiteres Closing",

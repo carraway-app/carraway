@@ -24,6 +24,7 @@ import { formatZeitpunkt } from "../lib/zeit";
 import { formatBetragCent } from "../lib/zahl";
 import { DATENSPRACHE } from "../lib/datensprache";
 import { merkeFonds } from "../zustand";
+import { firmaZiel } from "../lib/firma";
 
 const route = getRouteApi("/funds/$fundId/journal");
 
@@ -177,7 +178,7 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
     const text = aufzaehlung(j.herkunft, h.art);
     if (h.art === "zinslauf" && h.id) return <Link to="/interest-runs/$id" params={{ id: h.id }}>{text}</Link>;
     if (h.art === "import" && h.id) return <Link to="/import/$id" params={{ id: h.id }}>{text}</Link>;
-    if ((h.art === "runde" || h.art === "wandlung" || h.art === "verkauf") && z.beteiligung) return <Link to="/investments/$id" params={{ id: z.beteiligung.id }} search={detailSuche}>{text}</Link>;
+    if ((h.art === "runde" || h.art === "wandlung" || h.art === "verkauf") && z.beteiligung) return <Link {...firmaZiel({ beteiligungId: z.beteiligung.id, organisationId: z.beteiligung.organisationId, fondsId }, detailSuche)}>{text}</Link>;
     return text;
   }
 
@@ -280,14 +281,14 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
                       typ: (
                         <div role="cell" className="app-journal__typ" title={typ}>
                           {z.quelle === "fondsbewegung" ? (
-                            <Link to="/funds" search={{ fondsId, tab: "kapital", bewegungId: z.id, ...detailSuche }} aria-label={j.kapitalbewegungOeffnen(typ)}>
+                            <Link to="/funds/$fundId/capital" params={{ fundId: fondsId }} search={{ bewegungId: z.id, ...detailSuche }} aria-label={j.kapitalbewegungOeffnen(typ)}>
                               {typ}
                             </Link>
                           ) : typ}
                         </div>
                       ),
                       unternehmen: (
-                        <div role="cell" className="app-journal__unternehmen">{z.beteiligung ? <Link to="/investments/$id" params={{ id: z.beteiligung.id }} search={detailSuche} title={z.beteiligung.organisationName}>{z.beteiligung.organisationName}</Link> : t.gemeinsam.keinWert}</div>
+                        <div role="cell" className="app-journal__unternehmen">{z.beteiligung ? <Link {...firmaZiel({ beteiligungId: z.beteiligung.id, organisationId: z.beteiligung.organisationId, fondsId }, detailSuche)} title={z.beteiligung.organisationName}>{z.beteiligung.organisationName}</Link> : t.gemeinsam.keinWert}</div>
                       ),
                       instrument: (
                         <div role="cell">
@@ -443,12 +444,13 @@ function BuchungDialog({ fondsId, waehrung, onSchliessen }: { fondsId: string; w
   }
 
   return (
-    <Seitenpanel titel={b.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={b.titel} onSchliessen={onSchliessen} hauptaktion={fertig ? undefined : <Button type="submit" form="panel-journal-buchen" disabled={anlegen.isPending || gesperrt || (werte.beteiligungId !== "" && instrumentId === "")} aria-describedby={gesperrt ? "tranche-gesperrt" : undefined}>{b.buchen}</Button>}>
       <h2 className="cw-t-untertitel">{b.titel}</h2>
       {fertig ? (
         <Hinweis>{fertig}</Hinweis>
       ) : (
         <form
+          id="panel-journal-buchen"
           className="app-formular"
           noValidate
           onSubmit={(e) => {
@@ -505,11 +507,6 @@ function BuchungDialog({ fondsId, waehrung, onSchliessen }: { fondsId: string; w
           <Feld label={b.valuta} type="date" {...feld("valuta", fehler("valuta"))} />
           <BetragFeld label={b.betrag} {...feld("betrag", fehler("betrag"))} />
           <Feld label={b.bemerkung} {...feld("bemerkung")} fehler={fehler("bemerkung")} />
-          <div>
-            <Button type="submit" disabled={anlegen.isPending || gesperrt || (werte.beteiligungId !== "" && instrumentId === "")} aria-describedby={gesperrt ? "tranche-gesperrt" : undefined}>
-              {b.buchen}
-            </Button>
-          </div>
         </form>
       )}
     </Seitenpanel>

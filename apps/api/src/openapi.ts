@@ -259,15 +259,15 @@ const maske = (t: unknown) => String(t).replace(/[&<>"']/g, (z) => ({ "&": "&amp
 /**
  * Farben der Hilfeseite: die Werte der semantischen Tokens des Designsystems (`design/tokens.json`, gleiche Namen), in beiden Themen. Die Seite hat
  * keine Skripte und keine Datei dazu, sie folgt dem Betriebssystem (`prefers-color-scheme`); ohne Angabe gilt wie in der Anwendung Dunkel. Ein Test
- * hält die Werte gleich mit den Tokens und prüft den Kontrast. Petrol und Jade kennzeichnen Fokus, Links und die Striche an Titel und Rubriken.
+ * hält die Werte gleich mit den Tokens und prüft den Kontrast. Petrol kennzeichnet Fokus, Links und die Striche an Titel und Rubriken.
  */
 export const DOCS_PALETTE = {
-  dunkel: { bg: "#0E2621", surface: "#102922", text: "#EEF3EE", "text-muted": "#B9CFC4", line: "#3D5C53", "line-strong": "#536A60", accent: "#7CCFC2" },
-  hell: { bg: "#FAF9F6", surface: "#FFFFFF", text: "#18211D", "text-muted": "#505E56", line: "#D3D9D3", "line-strong": "#8A9A91", accent: "#096D69" },
+  dunkel: { bg: "#121212", text: "#EDEDED", "text-muted": "#ABABAB", line: "#2E2E2E", "line-strong": "#4A4A4A", accent: "#70CCD2" },
+  hell: { bg: "#FFFFFF", text: "#151515", "text-muted": "#545453", line: "#E3E3E2", "line-strong": "#A6A6A5", accent: "#0B6670" },
 } as const;
 
 const docsVariablen = (p: Record<keyof (typeof DOCS_PALETTE)["dunkel"], string>) =>
-  `--bg:${p.bg};--surface:${p.surface};--text:${p.text};--muted:${p["text-muted"]};--line:${p.line};--line-strong:${p["line-strong"]};--accent:${p.accent}`;
+  `--bg:${p.bg};--surface:${p.bg};--text:${p.text};--muted:${p["text-muted"]};--line:${p.line};--line-strong:${p["line-strong"]};--accent:${p.accent}`;
 
 /** Dokumentationsseite ohne Skripte und ohne externe Dateien, aus dem Dokument gerendert. */
 export function erzeugeDocsHtml(doc: OpenApiDokument): string {
@@ -296,7 +296,7 @@ ${koerper ? Object.entries(koerper).map(([typ, c]) => `<p>Body <code>${maske(typ
 <style>
 :root{color-scheme:dark;${docsVariablen(DOCS_PALETTE.dunkel)}}
 @media (prefers-color-scheme:light){:root{color-scheme:light;${docsVariablen(DOCS_PALETTE.hell)}}}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Instrument Sans",system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Inter Tight",system-ui,sans-serif}
 main{max-width:60rem;margin:0 auto;padding:1.5rem 1rem 4rem}
 h1{font-weight:650;letter-spacing:-.02em;font-size:1.6rem;margin:0 0 .25rem}h1::after{content:"";display:block;width:2.5rem;height:2px;margin-top:.5rem;background:var(--accent)}
 h2{display:flex;align-items:center;gap:.5rem;font-size:.8rem;margin:2rem 0 .5rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}h2::before{content:"";width:.75rem;height:2px;background:var(--accent)}

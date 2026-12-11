@@ -5,9 +5,9 @@ export const waehrungBereichEn: typeof waehrungBereichDe = {
   waehrung: {
     sicht: "Currency view",
     dashboard: {
-      ausstehendeBewertungen: "Valuations awaiting approval",
+      freigabenAufHeute: (anzahl: number) => (anzahl === 1 ? "1 valuation awaits your approval: go to Today" : `${anzahl} valuations await your approval: go to Today`),
       etikett: "Overview",
-      titel: "Portfolio dashboard",
+      titel: "All funds",
       beschreibung: (waehrung: string) => `All funds you may see, in the home currency ${waehrung}. Interests of one fund in another visible fund count only once.`,
       kennzahlen: "Metrics across all funds",
       nav: "NAV",

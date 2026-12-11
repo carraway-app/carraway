@@ -59,8 +59,12 @@ export function DealZuordnungDialog({ deal, onSchliessen, onGespeichert }: {
   }
 
   return (
-    <Seitenpanel titel={f.zuordnen} onSchliessen={onSchliessen}>
-      <form className="app-formular" onSubmit={(e) => {
+    <Seitenpanel titel={f.zuordnen} onSchliessen={onSchliessen} hauptaktion={konflikt && !nichtVerfuegbar ? (
+      <Button disabled={laedtNeu} onClick={() => void neuLaden()}>{f.neuLaden}</Button>
+    ) : (
+      <Button type="submit" form="panel-dealzuordnungdialog-1" disabled={!hatAenderung || !zustaendige.isSuccess || speichern.isPending || nichtVerfuegbar}>{t.crm.speichern}</Button>
+    )}>
+      <form id="panel-dealzuordnungdialog-1" className="app-formular" onSubmit={(e) => {
         e.preventDefault();
         if (speichern.isPending || konflikt || nichtVerfuegbar || !hatAenderung || !zustaendige.isSuccess) return;
         speichern.mutate({ deal: basis, ...entwurf }, { onSuccess: onGespeichert });
@@ -109,13 +113,6 @@ export function DealZuordnungDialog({ deal, onSchliessen, onGespeichert }: {
             </Auswahl>
           );
         })}
-        <div>
-          {konflikt && !nichtVerfuegbar ? (
-            <Button disabled={laedtNeu} onClick={() => void neuLaden()}>{f.neuLaden}</Button>
-          ) : (
-            <Button type="submit" disabled={!hatAenderung || !zustaendige.isSuccess || speichern.isPending || nichtVerfuegbar}>{t.crm.speichern}</Button>
-          )}
-        </div>
       </form>
     </Seitenpanel>
   );

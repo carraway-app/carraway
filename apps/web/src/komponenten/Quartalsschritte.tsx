@@ -114,7 +114,7 @@ function ArbeitsraumDialog({ dialog, z, daten, fondsId, datum, schreiben, kennza
     case "lesen": return bewertung?.bogen ? <BewertungsbogenPanel organisation={z.organisation} zeile={bewertung} bogen={bewertung.bogen} waehrung={daten.waehrung} fondsId={fondsId} onAendern={onBogenAendern} onSchliessen={schliessen} /> : null;
     case "abfrage": return z.abfrage ? <PruefDialog name={z.organisation} abfrageId={z.abfrage.id} schreiben={kennzahlen} onSchliessen={schliessen} /> : null;
     case "plan": return <AbfragePlanDialog zeile={z} schliessen={schliessen} />;
-    case "aendern": return z.entwurf ? <EntwurfAendernDialog entwurf={{ ...z.entwurf, organisation: z.organisation }} onSchliessen={schliessen} /> : null;
+    case "aendern": return z.entwurf ? <EntwurfAendernDialog entwurf={{ ...z.entwurf, organisation: z.organisation, organisationId: z.organisationId }} onSchliessen={schliessen} /> : null;
     case "memo": return daten.pruefung && p && z.entwurf?.bewertungsrundeId
       ? <Memo rundeId={z.entwurf.bewertungsrundeId} x={p} jahresende={daten.pruefung.jahresende} pruefpflicht={daten.pruefung.pruefpflicht} onSchliessen={schliessen} /> : null;
     case "pruefung": return daten.pruefung && p && daten.pruefRundeId ? <Seitenpanel titel={t.runde.pruefungen} onSchliessen={schliessen}>

@@ -24,10 +24,14 @@ import { meldeSitzungsFehler, setzeSitzungsHandler } from "./api/sitzung";
 import { Huelle, ladeAnwendungsHuelle } from "./komponenten/Huelle";
 import { FondsSeitenskelett, Seitenskelett } from "./komponenten/Skelett";
 import { wirksamerFonds } from "./lib/fonds";
+import { fachseiteAusPfad } from "./lib/fondsseiten";
 import { standAusUrl } from "./lib/zeit";
 import { ladeSeitentexte } from "./i18n";
 import { letzterFonds } from "./zustand";
+import { startseite } from "./lib/startseite";
 import { alle, erweiterungen } from "./erweiterung";
+import type { Eingabe } from "./weiterleitungen";
+import { kannWeiterleiten, suchAlias } from "./weiterleitungen.sofort";
 
 const rechte = () => import("./lib/rechte");
 
@@ -145,35 +149,79 @@ function stichtagUndStand(suche: Record<string, unknown>): { stichtag?: string; 
   };
 }
 
+/**
+ * Leitet auf das Ziel der Weiterleitungstabelle (`weiterleitungen.ts`), wenn für die Route und die Suche eine gilt. Die Tabelle lädt erst, wenn eine
+ * Weiterleitung gelten kann (`kannWeiterleiten`); Adressen von heute warten nicht auf sie.
+ */
+async function leiteWeiter(route: string, params: Record<string, string>, search: Record<string, unknown>, zusatz: Pick<Eingabe, "eigeneSeiten" | "fonds" | "firma"> = {}): Promise<void> {
+  // Mit aufgelöster Firma (frühere Adressen von Beteiligung und Organisation) fragt der Router die Tabelle immer.
+  if (!zusatz.firma && !kannWeiterleiten(route, search)) return;
+  const { weiterleitungVon } = await import("./weiterleitungen");
+  const ziel = weiterleitungVon(route, { params, search, zeit: stichtagUndStand(search), ...zusatz });
+  if (ziel) throw redirect({ to: ziel.to as never, ...(ziel.params ? { params: ziel.params as never } : {}), search: ziel.search as never, replace: true });
+}
+
+/** Frühere Liste mit dem Fonds in der Suche: leitet in den Fonds aus `fondsId` oder den zuletzt gewählten (Weiterleitungstabelle). */
+async function leiteInDenFonds(route: string, queryClient: QueryClient, search: Record<string, unknown>): Promise<void> {
+  const liste = await queryClient.ensureQueryData(fondsListe());
+  const fonds = wirksamerFonds(liste, typeof search.fondsId === "string" ? search.fondsId : undefined)?.id;
+  await leiteWeiter(route, {}, search, fonds ? { fonds } : {});
+}
+
+/** `fondsId` aus der Suche früherer Listenadressen. */
+const fondsIdSuche = (suche: Record<string, unknown>): { fondsId?: string } => (typeof suche.fondsId === "string" && suche.fondsId !== "" ? { fondsId: suche.fondsId } : {});
+const KeinFondsSeite = lazyRouteComponent(() => import("./seiten/Platzhalter"), "KeinFonds");
+
+/** Frühere Liste mit dem Fonds in der Suche: Route, die in den Fonds weiterleitet; ohne sichtbaren Fonds bleibt sie mit dem Hinweis stehen. */
+const alteFondsListe = <S extends object>(path: "/reports/templates" | "/interest-runs" | "/vouchers" | "/accounting", validateSearch: (suche: Record<string, unknown>) => S) =>
+  createRoute({
+    getParentRoute: () => wurzel,
+    path,
+    validateSearch,
+    beforeLoad: ({ context, search }) => leiteInDenFonds(path, context.queryClient, search as Record<string, unknown>),
+    component: KeinFondsSeite,
+  });
+
 const start = createRoute({
   getParentRoute: () => wurzel,
   path: "/",
+  // Startseite (Entscheidung 532): Vorgabe Heute; je Person und Gerät wählbar die Portfolioübersicht oder der zuletzt gewählte Fonds. Ist die Wahl
+  // nicht nutzbar (kein Bereich Portfolio, kein gemerkter sichtbarer Fonds), führt der Start auf Heute.
   beforeLoad: async ({ context }) => {
     const { darf, hatBereich } = await rechte();
-    // Ohne Bereich Portfolio (Rollen der Nutzergruppen) führt der Start zu den Kontakten statt auf die Fondsübersicht.
     const ich = await context.queryClient.fetchQuery(ichAbfrage());
-    if (!hatBereich(ich, "portfolio") && hatBereich(ich, "kontakte")) throw redirect({ to: "/contacts", replace: true });
-    const fonds = await context.queryClient.ensureQueryData(fondsListe());
-    const ziel = fonds.find((f) => f.id === letzterFonds()) ?? fonds[0];
-    if (ziel && !darf(ich, "betrachter", ziel.id, "portfolio")) throw redirect({ to: "/funds", search: { fondsId: ziel.id }, replace: true });
-    if (ziel) throw redirect({ to: "/funds/$fundId", params: { fundId: ziel.id }, search: {}, replace: true });
+    const wahl = startseite(ich.id);
+    if (wahl === "portfolio" && hatBereich(ich, "portfolio")) throw redirect({ to: "/portfolio", search: {}, replace: true });
+    if (wahl === "fonds") {
+      const fonds = await context.queryClient.ensureQueryData(fondsListe());
+      const gemerkt = fonds.find((f) => f.id === letzterFonds());
+      if (gemerkt && darf(ich, "betrachter", gemerkt.id, "portfolio")) throw redirect({ to: "/funds/$fundId", params: { fundId: gemerkt.id }, search: {}, replace: true });
+    }
+    throw redirect({ to: "/today", replace: true });
   },
-  component: lazyRouteComponent(() => import("./seiten/Platzhalter"), "KeinFonds"),
 });
 
+/** Geöffnete Kapitalbewegung in den Kapitalkonten (UUID). */
+const bewegungSuche = (wert: unknown): { bewegungId?: string } => (typeof wert === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(wert) ? { bewegungId: wert } : {});
+
+/**
+ * Fondsliste. Früher trug die Adresse auch den Fonds und den Bereich der Fondsverwaltung (`/funds?fundId=…&tab=…`); solche Adressen
+ * führen über die Weiterleitungstabelle auf die Bereiche im Fonds.
+ */
 const fondsVerwaltung = createRoute({
   getParentRoute: () => wurzel,
   path: "/funds",
-  validateSearch: (suche: Record<string, unknown>): { fondsId?: string; stichtag?: string; stand?: string; bewegungId?: string } & TabSuche => ({
-    ...(typeof suche.fondsId === "string" && suche.fondsId !== "" ? { fondsId: suche.fondsId } : {}),
+  validateSearch: (suche: Record<string, unknown>): { fondsId?: string; stichtag?: string; stand?: string; bewegungId?: string; seite?: string } & TabSuche => ({
+    // Fondswahl für Seiten, die es nur je Fonds gibt (Entscheidung 530); die Seite prüft den Eintrag gegen ihre Liste.
+    ...(typeof suche.seite === "string" && /^[a-z][a-z-]{0,39}$/.test(suche.seite) ? { seite: suche.seite } : {}),
+    ...fondsIdSuche(suche),
     ...tabSuche(suche),
     ...stichtagUndStand(suche),
-    ...(suche.tab === "kapital" && typeof suche.bewegungId === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(suche.bewegungId) ? { bewegungId: suche.bewegungId } : {}),
+    ...(suche.tab === "kapital" ? bewegungSuche(suche.bewegungId) : {}),
   }),
-  loaderDeps: ({ search }) => ({ fondsId: search.fondsId }),
-  loader: async ({ context, deps }) => {
-    const liste = await context.queryClient.ensureQueryData(fondsListe());
-    if (deps.fondsId && !liste.some((f) => f.id === deps.fondsId)) throw new ApiFehler("fund_not_found", 404);
+  beforeLoad: ({ search }) => leiteWeiter("/funds", {}, search),
+  loader: async ({ context }) => {
+    await context.queryClient.ensureQueryData(fondsListe());
   },
   pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Fondsverwaltung"), "FondsverwaltungSeite"),
@@ -194,6 +242,12 @@ const fondsRahmen = createRoute({
   shouldReload: true,
   loader: {
     handler: async ({ context, params, location }) => {
+      // Fachseiten (Finanzen, Meldewesen, Berichte, Fondsverwaltung) zeigen den Kopf mit den Kennzahlen nicht und brauchen die Übersicht nicht (Bereich Portfolio).
+      if (fachseiteAusPfad(location.pathname)) {
+        const liste = await context.queryClient.ensureQueryData(fondsListe());
+        if (!liste.some((f) => f.id === params.fundId)) throw new ApiFehler("fund_not_found", 404);
+        return;
+      }
       const { stichtag, stand } = FONDS_UEBERSICHT_PFAD.test(location.pathname) ? stichtagUndStand(location.search) : ({} as { stichtag?: string; stand?: string });
       await Promise.all([context.queryClient.ensureQueryData(fondsListe()), context.queryClient.ensureQueryData(fondsUebersicht(params.fundId, stichtag, stand))]);
     },
@@ -215,12 +269,7 @@ const portfolio = createRoute({
     ...waehrungSuche(suche),
     ...(typeof suche.hervorgehoben === "string" && suche.hervorgehoben !== "" ? { hervorgehoben: suche.hervorgehoben } : {}),
   }),
-  beforeLoad: ({ params, search }) => {
-    if (search.tab === "termine") throw redirect({ to: "/contacts", search: { objekt: "heute" }, replace: true });
-    if (search.tab && ["kapital", "abgrenzung", "dokumente", "felder"].includes(search.tab)) {
-      throw redirect({ to: "/funds", search: { fondsId: params.fundId, tab: search.tab, ...stichtagUndStand(search) }, replace: true });
-    }
-  },
+  beforeLoad: ({ params, search }) => leiteWeiter("/funds/$fundId/", params, search),
   component: lazyRouteComponent(() => import("./seiten/Portfolio"), "PortfolioSeite"),
 });
 
@@ -236,12 +285,9 @@ const kennzahlenabfragen = createRoute({
 });
 
 const meldungen = createRoute({
-  getParentRoute: () => wurzel,
-  path: "/funds/$fundId/filings",
+  getParentRoute: () => fondsRahmen,
+  path: "filings",
   validateSearch: (suche: Record<string, unknown>): TabSuche => tabSuche(suche),
-  loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(fondsListe());
-  },
   pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Meldungen"), "MeldungenSeite"),
 });
@@ -308,6 +354,40 @@ const bewertungsrunde = createRoute({
   component: lazyRouteComponent(() => import("./seiten/Bewertungsarbeitsraum"), "BewertungsarbeitsraumSeite"),
 });
 
+/** Stammdaten des Fonds: Abschnitte untereinander, `tab` springt zu einem Abschnitt (Gremien, Zinsabgrenzung, Periodensperre, Felder). */
+const fondsEinstellungen = createRoute({
+  getParentRoute: () => fondsRahmen,
+  path: "settings",
+  validateSearch: (suche: Record<string, unknown>): { stichtag?: string; stand?: string } & TabSuche => ({ ...tabSuche(suche), ...stichtagUndStand(suche) }),
+  pendingComponent: ListenSkelett,
+  component: lazyRouteComponent(() => import("./seiten/Fondsverwaltung"), "FondsEinstellungenSeite"),
+});
+
+/** Kapitalkonten des Fonds: Abrufe, Ausschüttungen, Entwürfe und Freigabe; `bewegungId` öffnet eine Bewegung. */
+const fondsKapital = createRoute({
+  getParentRoute: () => fondsRahmen,
+  path: "capital",
+  validateSearch: (suche: Record<string, unknown>): { stichtag?: string; stand?: string; bewegungId?: string } => ({ ...stichtagUndStand(suche), ...bewegungSuche(suche.bewegungId) }),
+  pendingComponent: ListenSkelett,
+  component: lazyRouteComponent(() => import("./seiten/Fondsverwaltung"), "FondsKapitalSeite"),
+});
+
+const fondsInvestoren = createRoute({
+  getParentRoute: () => fondsRahmen,
+  path: "investors",
+  validateSearch: stichtagUndStand,
+  pendingComponent: ListenSkelett,
+  component: lazyRouteComponent(() => import("./seiten/Fondsverwaltung"), "FondsInvestorenSeite"),
+});
+
+const fondsDokumente = createRoute({
+  getParentRoute: () => fondsRahmen,
+  path: "documents",
+  validateSearch: stichtagUndStand,
+  pendingComponent: ListenSkelett,
+  component: lazyRouteComponent(() => import("./seiten/Fondsverwaltung"), "FondsDokumenteSeite"),
+});
+
 const zielfondsRoute = createRoute({
   getParentRoute: () => fondsRahmen,
   path: "target-funds",
@@ -328,8 +408,8 @@ const portfolioDashboardRoute = createRoute({
 });
 
 const journalRoute = createRoute({
-  getParentRoute: () => wurzel,
-  path: "/funds/$fundId/journal",
+  getParentRoute: () => fondsRahmen,
+  path: "journal",
   validateSearch: (suche: Record<string, unknown>): { von?: string; bis?: string; typ?: string; beteiligungId?: string; bewertungen?: "1"; stand?: string } => ({
     ...(istKalendertag(suche.von) ? { von: suche.von } : {}),
     ...(istKalendertag(suche.bis) ? { bis: suche.bis } : {}),
@@ -339,9 +419,6 @@ const journalRoute = createRoute({
     ...(suche.bewertungen === "1" || suche.bewertungen === 1 ? { bewertungen: "1" as const } : {}),
     ...stichtagUndStand({ stand: suche.stand }),
   }),
-  loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(fondsListe());
-  },
   pendingComponent: LangesSkelett,
   component: lazyRouteComponent(() => import("./seiten/Journal"), "JournalSeite"),
 });
@@ -370,7 +447,9 @@ const dealflow = createRoute({
     suche?: string;
     neu?: "1";
     deal?: string;
+    liste?: string;
   } => ({
+    ...(typeof suche.liste === "string" && UUID_ID.test(suche.liste) ? { liste: suche.liste } : {}),
     ...(suche.bereich === "eingang" || suche.bereich === "meine" || suche.bereich === "pipeline" ? { bereich: suche.bereich } : {}),
     ...(typeof suche.deal === "string" && /^[A-Za-z0-9-]{1,64}$/.test(suche.deal) ? { deal: suche.deal } : {}),
     ...(suche.neu === "1" || suche.neu === 1 ? { neu: "1" as const } : {}),
@@ -392,6 +471,8 @@ const dealflow = createRoute({
 const organisation = createRoute({
   getParentRoute: () => wurzel,
   path: "/organizations/$id",
+  // Eine Organisation, die eine Firma ist, öffnet die Unternehmensakte (Weiterleitungstabelle); andere Arten und fehlende Rechte bleiben hier.
+  beforeLoad: async ({ context, params, search }) => leiteWeiter("/organizations/$id", params, search, { firma: await (await abfragen()).firmaDerOrganisation(context.queryClient, params.id) }),
   loader: async ({ context, params }) => {
     const { organisationDetail, organisationAktivitaeten } = await abfragen();
     await Promise.all([context.queryClient.ensureQueryData(organisationDetail(params.id)), context.queryClient.ensureQueryData(organisationAktivitaeten(params.id))]);
@@ -449,10 +530,14 @@ const kontakte = createRoute({
     ...ansichtSuche(suche.ansicht),
     ...textSuche(suche.suche),
   }),
+  // Die frühere Tabelle der Deals (`?objekt=deal`) führt in den Dealflow (Weiterleitungstabelle); ohne Recht im Dealflow bleibt es bei den Kontakten.
+  // Die frühere Ansicht Heute (`?objekt=heute`) führt auf Heute (Entscheidung 531).
   beforeLoad: async ({ context, search }) => {
+    if (search.objekt === "heute") await leiteWeiter("/contacts", {}, search);
     if (search.objekt !== "deal") return;
     const ich = await context.queryClient.ensureQueryData(ichAbfrage());
     if (!(await rechte()).darf(ich, "betrachter", null, "dealflow")) throw redirect({ to: "/contacts", search: {}, replace: true });
+    await leiteWeiter("/contacts", {}, search);
   },
   component: lazyRouteComponent(() => import("./seiten/Kontakte"), "KontaktePage"),
 });
@@ -481,6 +566,13 @@ const kontaktImport = createRoute({
   getParentRoute: () => wurzel,
   path: "/contacts/import",
   component: lazyRouteComponent(() => import("./seiten/KontaktImport"), "KontaktImportSeite"),
+});
+
+/** Heute (Entscheidung 531): was für die Person offen ist; jede Rolle der Anwendung, der Server filtert jede Quelle nach Bereich und Fonds. */
+const heuteRoute = createRoute({
+  getParentRoute: () => wurzel,
+  path: "/today",
+  component: lazyRouteComponent(() => import("./seiten/Heute"), "HeuteSeite"),
 });
 
 const wiedervorlagen = createRoute({
@@ -517,37 +609,82 @@ const beschlussvorlagen = createRoute({
 });
 
 
+type PositionsSuche = { stichtag?: string; stand?: string; bewertungId?: string; rundeId?: string; art?: string; gruppierung?: string } & WaehrungSuche;
+/** Suche der Abschnitte einer Position (Akte der Beteiligung, Unternehmensakte). */
+const positionsSuche = (suche: Record<string, unknown>): PositionsSuche => ({
+  ...stichtagUndStand(suche),
+  ...waehrungSuche(suche),
+  ...(typeof suche.bewertungId === "string" ? { bewertungId: suche.bewertungId } : {}),
+  // Gewählte Finanzierungsrunde (Reiter unter Finanzierung › Runden).
+  ...(typeof suche.rundeId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(suche.rundeId) ? { rundeId: suche.rundeId } : {}),
+  // Filter (`art`) und Gruppierung (`gruppierung`) der Transaktionen; die Seite ordnet unbekannte Werte dem Standard zu.
+  ...Object.fromEntries(["art", "gruppierung"].flatMap((k) => (typeof suche[k] === "string" && /^[a-z]{1,16}$/.test(suche[k]) ? [[k, suche[k]]] : []))),
+});
+
 const beteiligung = createRoute({
   getParentRoute: () => wurzel,
   path: "/investments/$id",
-  // Reiter in der Adresse (`tab`, `unter`); die frühere `ansicht=kennzahlen|esg` bleibt als Alias gültig.
-  validateSearch: (suche: Record<string, unknown>): { stichtag?: string; stand?: string; bewertungId?: string; rundeId?: string; art?: string; gruppierung?: string } & TabSuche & WaehrungSuche => ({
-    ...stichtagUndStand(suche),
-    ...waehrungSuche(suche),
-    ...(typeof suche.bewertungId === "string" ? { bewertungId: suche.bewertungId } : {}),
-    // Gewählte Finanzierungsrunde (Reiter unter Finanzierung › Runden).
-    ...(typeof suche.rundeId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(suche.rundeId) ? { rundeId: suche.rundeId } : {}),
-    // Filter (`art`) und Gruppierung (`gruppierung`) der Transaktionen; die Seite ordnet unbekannte Werte dem Standard zu.
-    ...Object.fromEntries(["art", "gruppierung"].flatMap((k) => (typeof suche[k] === "string" && /^[a-z]{1,16}$/.test(suche[k]) ? [[k, suche[k]]] : []))),
-    ...tabSuche(suche, { name: "ansicht", abbildung: (a) => (a === "kennzahlen" ? { tab: "kennzahlen" } : a === "esg" ? { tab: "kennzahlen", unter: "esg" } : {}) }),
+  // Frühere Adresse (Entscheidung 529): die Beteiligung öffnet die Akte ihrer Firma im Fonds der Position (Weiterleitungstabelle), mit Ort, Sicht und
+  // Stichtag; auch die frühere `ansicht=kennzahlen|esg`. Dieselbe Abfrage wie die Akte, die sie danach aus dem Speicher nimmt; ein Fehler (unbekannt,
+  // keine Rechte) erscheint wie bisher.
+  // Die Suche geht ungeprüft weiter; die Akte prüft sie.
+  validateSearch: (suche: Record<string, unknown>) => suche,
+  beforeLoad: async ({ context, params, search }) => leiteWeiter("/investments/$id", params, search, { firma: await (await abfragen()).firmaDerBeteiligung(context.queryClient, params.id, stichtagUndStand(search)) }),
+});
+
+const unternehmenListe = createRoute({
+  getParentRoute: () => wurzel,
+  path: "/companies",
+  // Status der Position als eigener Name, damit er sich nicht mit `status` anderer Seiten mischt.
+  validateSearch: (suche: Record<string, unknown>): { fondsId?: string; positionsstatus?: "aktiv" | "exit" | "insolvent" | "abgeschrieben" } => ({
+    ...(typeof suche.fondsId === "string" && UUID_ID.test(suche.fondsId) ? { fondsId: suche.fondsId } : {}),
+    ...(["aktiv", "exit", "insolvent", "abgeschrieben"].includes(suche.positionsstatus as string) ? { positionsstatus: suche.positionsstatus as "aktiv" } : {}),
   }),
-  loaderDeps: ({ search }) => stichtagUndStand(search),
-  loader: async ({ context, params, deps }) => {
-    // Der Abschnitt „Instrument“ lädt selbst; hier nur vorwärmen, ohne darauf zu warten.
-    const { instrumentdaten, beteiligungDetail } = await abfragen();
-    void context.queryClient.prefetchQuery(instrumentdaten(params.id));
-    const detail = await context.queryClient.ensureQueryData(beteiligungDetail(params.id, deps.stichtag, deps.stand));
-    return { fondsId: detail.fonds.id };
-  },
+  component: lazyRouteComponent(() => import("./seiten/Unternehmen"), "UnternehmenSeite"),
+});
+
+const unternehmensakte = createRoute({
+  getParentRoute: () => wurzel,
+  path: "/companies/$organisationId",
+  // Wie die Akte der Beteiligung, dazu der Fonds der Position; ohne Fonds gilt die erste Position.
+  validateSearch: (suche: Record<string, unknown>): { fonds?: string } & PositionsSuche & TabSuche => ({
+    // Gewählter Fonds der Position (`?fonds=…`, öffentlich `fund`).
+    ...(typeof suche.fonds === "string" && UUID_ID.test(suche.fonds) ? { fonds: suche.fonds } : {}),
+    ...positionsSuche(suche),
+    ...tabSuche(suche),
+  }),
+  loaderDeps: ({ search }) => ({ ...stichtagUndStand(search), fonds: search.fonds }),
+  // Lädt nur, was die Rechte erlauben: die Position mit Portfolio am Fonds, die Organisation mit dem Bereich Kontakte (siehe Kopf der Akte).
+  loader: async ({ context, params, deps }) => (await abfragen()).ladeUnternehmensakte(context.queryClient, params.organisationId, deps),
   pendingComponent: () => <Seitenskelett kacheln={5} />,
-  component: lazyRouteComponent(() => import("./seiten/Beteiligung"), "BeteiligungSeite"),
+  component: lazyRouteComponent(() => import("./seiten/Unternehmensakte"), "UnternehmensakteSeite"),
 });
 
 const kapitalQuelle = createRoute({
-  getParentRoute: () => wurzel,
-  path: "/funds/$fundId/capital-source/$metric/$movementId/$positionId",
+  getParentRoute: () => fondsRahmen,
+  path: "capital-source/$metric/$movementId/$positionId",
   validateSearch: stichtagUndStand,
   component: lazyRouteComponent(() => import("./seiten/KapitalQuelle"), "KapitalQuelle"),
+});
+
+/** Dokumente über alle Fonds (Entscheidung 535): Filter Ziel (`type`), Fonds (`fundId`) und Art (`kind`) in der Adresse. */
+const ZIELE = ["beteiligung", "deal", "vorgang", "organisation", "fonds", "bewertung", "finanzierungsrunde"] as const;
+const ARTEN = ["vertrag", "beschluss", "bewertung", "bericht", "beleg", "sonstiges"] as const;
+const dokumenteUebergreifend = createRoute({
+  getParentRoute: () => wurzel,
+  path: "/documents",
+  validateSearch: (suche: Record<string, unknown>): { typ?: (typeof ZIELE)[number]; fondsId?: string; art?: (typeof ARTEN)[number] } => ({
+    ...(ZIELE.includes(suche.typ as never) ? { typ: suche.typ as (typeof ZIELE)[number] } : {}),
+    ...(typeof suche.fondsId === "string" && /^[0-9a-f-]{36}$/i.test(suche.fondsId) ? { fondsId: suche.fondsId } : {}),
+    ...(ARTEN.includes(suche.art as never) ? { art: suche.art as (typeof ARTEN)[number] } : {}),
+  }),
+  // Ohne Bereich Dokumente gibt es die Liste nicht (der Eintrag fehlt in der Seitenleiste): direkt aufgerufen führt die Adresse auf Heute.
+  beforeLoad: async ({ context }) => {
+    const ich = await context.queryClient.ensureQueryData(ichAbfrage());
+    if (!(await rechte()).darf(ich, "betrachter", null, "dokumente")) throw redirect({ to: "/today", replace: true });
+  },
+  pendingComponent: ListenSkelett,
+  component: lazyRouteComponent(() => import("./seiten/DokumenteUebergreifend"), "DokumenteUebergreifendSeite"),
 });
 
 const dokumentRoute = createRoute({
@@ -561,29 +698,87 @@ const dokumentRoute = createRoute({
   component: lazyRouteComponent(() => import("./seiten/Dokument"), "DokumentSeite"),
 });
 
-const berichte = createRoute({
+/** Suche der Berichte: Reiter, Stichtag und Wissensstand der Downloads, Sprache. */
+const berichteSuche = (suche: Record<string, unknown>): { stichtag?: string; stand?: string; sprache?: "de" | "en" } & TabSuche => ({
+  ...stichtagUndStand(suche),
+  ...tabSuche(suche),
+  ...(suche.sprache === "de" || suche.sprache === "en" ? { sprache: suche.sprache } : {}),
+});
+
+/** Status der Freigabe in fondsübergreifenden Listen (Berichte, Meldungen). */
+const freigabeSuche = (suche: Record<string, unknown>): { status?: "entwurf" | "geprueft" | "freigegeben"; stichtag?: string } => ({
+  ...(["entwurf", "geprueft", "freigegeben"].includes(suche.status as string) ? { status: suche.status as "entwurf" } : {}),
+  ...nurStichtag(suche),
+});
+/** Stichtag (Quartal, Entscheidung 533) als Filter der Listen über alle Fonds. */
+const nurStichtag = (suche: Record<string, unknown>): { stichtag?: string } => (istKalendertag(suche.stichtag) ? { stichtag: suche.stichtag } : {});
+
+/**
+ * Berichte aller sichtbaren Fonds (Entscheidung 530). Die frühere Adresse mit Fonds (`/reports?fundId=…`) oder Reiter führt wie bisher mit allen übrigen
+ * Parametern in den Fonds; ohne beides bleibt die Liste über alle Fonds.
+ */
+const berichteUebergreifend = createRoute({
   getParentRoute: () => wurzel,
   path: "/reports",
-  validateSearch: (suche: Record<string, unknown>): { fondsId?: string; stichtag?: string; stand?: string; sprache?: "de" | "en" } & TabSuche => ({
-    ...stichtagUndStand(suche),
-    ...tabSuche(suche),
-    ...(typeof suche.fondsId === "string" && suche.fondsId !== "" ? { fondsId: suche.fondsId } : {}),
-    ...(suche.sprache === "de" || suche.sprache === "en" ? { sprache: suche.sprache } : {}),
+  validateSearch: (suche: Record<string, unknown>) => ({ ...fondsIdSuche(suche), ...berichteSuche(suche), ...freigabeSuche(suche) }),
+  beforeLoad: ({ context, search }) => (kannWeiterleiten("/reports", search) ? leiteInDenFonds("/reports", context.queryClient, search) : undefined),
+  pendingComponent: ListenSkelett,
+  component: lazyRouteComponent(() => import("./seiten/Uebergreifend"), "BerichteUebergreifendSeite"),
+});
+
+/** Meldeläufe aller sichtbaren Fonds (Entscheidung 530). */
+const meldungenUebergreifend = createRoute({
+  getParentRoute: () => wurzel,
+  path: "/filings",
+  validateSearch: freigabeSuche,
+  pendingComponent: ListenSkelett,
+  component: lazyRouteComponent(() => import("./seiten/Uebergreifend"), "MeldungenUebergreifendSeite"),
+});
+
+/** Bewertungen zum Stichtag aller Fonds mit Portfolio (Entscheidung 530); `status=offen` zeigt nur Stichtage mit offenen Entwürfen. */
+const bewertungenUebergreifend = createRoute({
+  getParentRoute: () => wurzel,
+  path: "/valuations",
+  validateSearch: (suche: Record<string, unknown>): { status?: "offen"; stichtag?: string } => ({ ...(suche.status === "offen" ? { status: "offen" as const } : {}), ...nurStichtag(suche) }),
+  pendingComponent: ListenSkelett,
+  component: lazyRouteComponent(() => import("./seiten/Uebergreifend"), "BewertungenUebergreifendSeite"),
+});
+
+/** Kennzahlenabfragen aller Fonds mit Kennzahlen (Entscheidung 530). */
+const abfragenUebergreifend = createRoute({
+  getParentRoute: () => wurzel,
+  path: "/metric-requests",
+  validateSearch: (suche: Record<string, unknown>): { status?: "offen" | "eingereicht" | "bestaetigt" | "widerrufen"; stichtag?: string } => ({
+    ...(["offen", "eingereicht", "bestaetigt", "widerrufen"].includes(suche.status as string) ? { status: suche.status as "offen" } : {}),
+    ...nurStichtag(suche),
   }),
-  loader: async ({ context }) => { await context.queryClient.ensureQueryData(fondsListe()); },
+  pendingComponent: ListenSkelett,
+  component: lazyRouteComponent(() => import("./seiten/Uebergreifend"), "AbfragenUebergreifendSeite"),
+});
+
+/** Quartal (Entscheidung 533): Stufen des Quartalsabschlusses je Fonds und in Summe zum Stichtag, nur lesen. */
+const quartalRoute = createRoute({
+  getParentRoute: () => wurzel,
+  path: "/quarter",
+  validateSearch: nurStichtag,
+  pendingComponent: ListenSkelett,
+  component: lazyRouteComponent(() => import("./seiten/Quartal"), "QuartalSeite"),
+});
+
+const berichte = createRoute({
+  getParentRoute: () => fondsRahmen,
+  path: "reports",
+  validateSearch: berichteSuche,
   pendingComponent: DetailSkelett,
   component: lazyRouteComponent(() => import("./seiten/Berichte"), "BerichteSeite"),
 });
 
+/** Frühere Adresse der Berichtsvorlagen (`/reports/templates?fundId=…`); führt in den Fonds. */
+const vorlagenAlt = alteFondsListe("/reports/templates", fondsIdSuche);
+
 const vorlagen = createRoute({
-  getParentRoute: () => wurzel,
-  path: "/reports/templates",
-  validateSearch: (suche: Record<string, unknown>): { fondsId?: string } => ({
-    ...(typeof suche.fondsId === "string" && suche.fondsId !== "" ? { fondsId: suche.fondsId } : {}),
-  }),
-  loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(fondsListe());
-  },
+  getParentRoute: () => fondsRahmen,
+  path: "reports/templates",
   pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Vorlagen"), "VorlagenSeite"),
 });
@@ -603,17 +798,14 @@ const bericht = createRoute({
   component: lazyRouteComponent(() => import("./seiten/Bericht"), "BerichtSeite"),
 });
 
+/** Frühere Adresse der Zinsläufe (`/interest-runs?fundId=…`); führt in den Fonds. */
+const zinslaeufeAlt = alteFondsListe("/interest-runs", fondsIdSuche);
+
 const zinslaeufe = createRoute({
-  getParentRoute: () => wurzel,
-  path: "/interest-runs",
-  validateSearch: (suche: Record<string, unknown>): { fondsId?: string } => ({
-    ...(typeof suche.fondsId === "string" && suche.fondsId !== "" ? { fondsId: suche.fondsId } : {}),
-  }),
-  loaderDeps: ({ search }) => ({ ...(typeof search.fondsId === "string" ? { fondsId: search.fondsId } : {}) }),
-  loader: async ({ context, deps }) => {
-    const liste = await context.queryClient.ensureQueryData(fondsListe());
-    const fonds = wirksamerFonds(liste, deps.fondsId);
-    if (fonds) await context.queryClient.ensureQueryData((await abfragen()).zinslaufListe(fonds.id));
+  getParentRoute: () => fondsRahmen,
+  path: "interest-runs",
+  loader: async ({ context, params }) => {
+    await context.queryClient.ensureQueryData((await abfragen()).zinslaufListe(params.fundId));
   },
   pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Zinslaeufe"), "ZinslaeufeSeite"),
@@ -633,17 +825,14 @@ const zinslauf = createRoute({
   component: lazyRouteComponent(() => import("./seiten/Zinslauf"), "ZinslaufSeite"),
 });
 
+/** Frühere Adresse der Belege (`/vouchers?fundId=…`); führt in den Fonds. */
+const belegeAlt = alteFondsListe("/vouchers", fondsIdSuche);
+
 const belege = createRoute({
-  getParentRoute: () => wurzel,
-  path: "/vouchers",
-  validateSearch: (suche: Record<string, unknown>): { fondsId?: string } => ({
-    ...(typeof suche.fondsId === "string" && suche.fondsId !== "" ? { fondsId: suche.fondsId } : {}),
-  }),
-  loaderDeps: ({ search }) => ({ ...(typeof search.fondsId === "string" ? { fondsId: search.fondsId } : {}) }),
-  loader: async ({ context, deps }) => {
-    const liste = await context.queryClient.ensureQueryData(fondsListe());
-    const fonds = wirksamerFonds(liste, deps.fondsId);
-    if (fonds) await context.queryClient.ensureQueryData((await apiBuchhaltung()).belegListe(fonds.id));
+  getParentRoute: () => fondsRahmen,
+  path: "vouchers",
+  loader: async ({ context, params }) => {
+    await context.queryClient.ensureQueryData((await apiBuchhaltung()).belegListe(params.fundId));
   },
   pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Belege"), "BelegeSeite"),
@@ -661,20 +850,22 @@ const beleg = createRoute({
   component: lazyRouteComponent(() => import("./seiten/Beleg"), "BelegSeite"),
 });
 
+/** Suche der Buchhaltung: Reiter (früher auch `bereich`), Saldenlauf und Konto einer Herkunft, Stichtag und Wissensstand. */
+const buchhaltungSuche = (suche: Record<string, unknown>): { laufId?: string; konto?: string; stichtag?: string; stand?: string } & TabSuche => ({
+  ...stichtagUndStand(suche),
+  ...(typeof suche.laufId === "string" && typeof suche.konto === "string" ? { laufId: suche.laufId, konto: suche.konto } : {}),
+  ...tabSuche(suche, suchAlias("buchhaltung-bereich")),
+});
+
+/** Frühere Adresse der Buchhaltung (`/accounting?fundId=…`); führt mit allen übrigen Parametern in den Fonds. */
+const buchhaltungAlt = alteFondsListe("/accounting", (suche) => ({ ...fondsIdSuche(suche), ...buchhaltungSuche(suche) }));
+
 const buchhaltung = createRoute({
-  getParentRoute: () => wurzel,
-  path: "/accounting",
-  validateSearch: (suche: Record<string, unknown>): { fondsId?: string; laufId?: string; konto?: string; stichtag?: string; stand?: string } & TabSuche => ({
-    ...stichtagUndStand(suche),
-    ...(typeof suche.laufId === "string" && typeof suche.konto === "string" ? { laufId: suche.laufId, konto: suche.konto } : {}),
-    ...(typeof suche.fondsId === "string" && suche.fondsId !== "" ? { fondsId: suche.fondsId } : {}),
-    ...tabSuche(suche, { name: "bereich", abbildung: (b) => ({ tab: b }) }),
-  }),
-  loaderDeps: ({ search }) => ({ ...(typeof search.fondsId === "string" ? { fondsId: search.fondsId } : {}) }),
-  loader: async ({ context, deps }) => {
-    const liste = await context.queryClient.ensureQueryData(fondsListe());
-    const fonds = wirksamerFonds(liste, deps.fondsId);
-    if (fonds) void apiBuchhaltung().then(({ saldenlaeufe }) => context.queryClient.prefetchQuery(saldenlaeufe(fonds.id)));
+  getParentRoute: () => fondsRahmen,
+  path: "accounting",
+  validateSearch: buchhaltungSuche,
+  loader: ({ context, params }) => {
+    void apiBuchhaltung().then(({ saldenlaeufe }) => context.queryClient.prefetchQuery(saldenlaeufe(params.fundId)));
   },
   pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Buchhaltung"), "BuchhaltungSeite"),
@@ -710,7 +901,15 @@ const datenuebernahmeLauf = createRoute({
   component: lazyRouteComponent(() => import("./seiten/ImportLauf"), "ImportLaufSeite"),
 });
 
+/** Hilfe im Kontomenü: Tastaturkürzel und Hilfeseiten. */
+const hilfe = createRoute({
+  getParentRoute: () => wurzel,
+  path: "/help",
+  component: lazyRouteComponent(() => import("./seiten/Hilfe"), "HilfeSeite"),
+});
+
 /** Hilfe zum Wiederöffnen der Einrichtungsliste (Rahmen der Anwendung, jede angemeldete Person). */
+
 const hilfeEinrichtungsliste = createRoute({
   getParentRoute: () => wurzel,
   path: "/help/setup-list",
@@ -767,39 +966,62 @@ const zweiFaktor = createRoute({
 });
 
 /** Persönliche Einstellungen (Etappe 17): Mails, Postfach und Kalender, Kalenderabonnement. Die Suche trägt nur Codes der Rückkehr von der Anbieterseite. */
+/** Codes der Rückkehr von der Anbieterseite (OAuth): Ergebnis, Bereich, Fehler und Grund, nie Tokens. */
+const rueckkehrSuche = (suche: Record<string, unknown>): { ergebnis?: string; bereich?: string; fehler?: string; grund?: string } => {
+  const text = (wert: unknown) => (typeof wert === "string" && /^[A-Za-z0-9_]{1,80}$/.test(wert) ? wert : undefined);
+  const e = text(suche.ergebnis);
+  const b = text(suche.bereich);
+  const f = text(suche.fehler);
+  const g = text(suche.grund);
+  return { ...(e ? { ergebnis: e } : {}), ...(b ? { bereich: b } : {}), ...(f ? { fehler: f } : {}), ...(g ? { grund: g } : {}) };
+};
+
 const einstellungenPostfach = createRoute({
   getParentRoute: () => wurzel,
   path: "/settings/mailbox",
-  validateSearch: (suche: Record<string, unknown>): { ergebnis?: string; bereich?: string; fehler?: string; grund?: string } & TabSuche => {
-    const text = (wert: unknown) => (typeof wert === "string" && /^[A-Za-z0-9_]{1,80}$/.test(wert) ? wert : undefined);
-    const e = text(suche.ergebnis);
-    const b = text(suche.bereich);
-    const f = text(suche.fehler);
-    const g = text(suche.grund);
-    return { ...(e ? { ergebnis: e } : {}), ...(b ? { bereich: b } : {}), ...(f ? { fehler: f } : {}), ...(g ? { grund: g } : {}), ...tabSuche(suche) };
-  },
-  // Reiter mit eigener Seite (Erweiterungen, z. B. „Excel“) hatten früher hier ihren Platz (`?tab=excel&subtab=…`); gespeicherte Adressen führen dorthin.
-  beforeLoad: ({ search }) => {
-    const eigeneSeite = alle("einstellungenReiter").find((r) => r.id === search.tab);
-    if (eigeneSeite) throw redirect({ to: eigeneSeite.ziel as never, search: (search.unter ? { unter: search.unter } : {}) as never, replace: true });
+  validateSearch: (suche: Record<string, unknown>) => ({ ...rueckkehrSuche(suche), ...tabSuche(suche) }),
+  // Alle Bereiche lagen früher hier als Reiter (`?tab=…`), auch die mit eigener Seite einer Erweiterung; gespeicherte Adressen führen auf den Bereich.
+  // Ohne Bereich Kontakte gibt es den Bereich Postfach nicht: Die Rückkehr der Anbieter (dann nur vom Kalender) führt mit ihren Codes auf den
+  // Kalender, die Adresse sonst auf den ersten Bereich.
+  beforeLoad: async ({ context, search }) => {
+    await leiteWeiter("/settings/mailbox", {}, search, { eigeneSeiten: alle("einstellungenReiter") });
+    const ich = await context.queryClient.ensureQueryData(ichAbfrage());
+    if ((await rechte()).hatBereich(ich, "kontakte")) return;
+    const rueckkehr = rueckkehrSuche(search);
+    throw redirect(Object.keys(rueckkehr).length ? { to: "/settings/calendar", search: rueckkehr, replace: true } : { to: "/settings/notifications", replace: true });
   },
   component: lazyRouteComponent(() => import("./seiten/EinstellungenPostfach"), "EinstellungenPostfachSeite"),
 });
+
+const einstellungenBereich = (path: "/settings/notifications" | "/settings/display" | "/settings/security", seite: string) =>
+  createRoute({
+    getParentRoute: () => wurzel,
+    path,
+    component: lazyRouteComponent(() => import("./seiten/EinstellungenPostfach"), seite as "EinstellungenPostfachSeite"),
+  });
+const einstellungenBenachrichtigungen = einstellungenBereich("/settings/notifications", "EinstellungenBenachrichtigungenSeite");
+/** Kalender; zeigt auch die Rückkehr von der Anbieterseite für Personen ohne Bereich Postfach (siehe `/settings/mailbox`). */
+const einstellungenKalender = createRoute({
+  getParentRoute: () => wurzel,
+  path: "/settings/calendar",
+  validateSearch: rueckkehrSuche,
+  component: lazyRouteComponent(() => import("./seiten/EinstellungenPostfach"), "EinstellungenKalenderSeite"),
+});
+const einstellungenDarstellung = einstellungenBereich("/settings/display", "EinstellungenDarstellungSeite");
+const einstellungenSicherheit = einstellungenBereich("/settings/security", "EinstellungenSicherheitSeite");
 
 /** Der Mailversand ist ein Bereich der Verwaltung; alte Adressen führen dorthin. */
 const mailversand = createRoute({
   getParentRoute: () => wurzel,
   path: "/administration/mail",
-  beforeLoad: () => {
-    throw redirect({ to: "/administration", search: { tab: "mail" }, replace: true });
-  },
+  beforeLoad: () => leiteWeiter("/administration/mail", {}, {}),
 });
 
 const verwaltung = createRoute({
   getParentRoute: () => wurzel,
   path: "/administration",
   // `bereich` ist die frühere Schreibweise des Reiters und bleibt als Alias gültig.
-  validateSearch: (suche: Record<string, unknown>): TabSuche => tabSuche(suche, { name: "bereich", abbildung: (b) => ({ tab: b }) }),
+  validateSearch: (suche: Record<string, unknown>): TabSuche => tabSuche(suche, suchAlias("verwaltung-bereich")),
   // Nur globale Verwalter; die API prüft jede Anfrage trotzdem selbst.
   beforeLoad: async ({ context }) => {
     const ich = await context.queryClient.fetchQuery(ichAbfrage());
@@ -812,9 +1034,9 @@ const verwaltung = createRoute({
   component: lazyRouteComponent(() => import("./seiten/Verwaltung"), "VerwaltungSeite"),
 });
 
-const fondsKinder = [portfolio, kennzahlenabfragen, szenarien, reserven, fondsZinsenRoute, bewertungsrunde, zielfondsRoute];
+const fondsKinder = [portfolio, kennzahlenabfragen, szenarien, reserven, fondsZinsenRoute, bewertungsrunde, zielfondsRoute, belege, zinslaeufe, buchhaltung, berichte, vorlagen, fondsEinstellungen, fondsKapital, fondsInvestoren, fondsDokumente, journalRoute, meldungen, kapitalQuelle];
 const unbekannt = createRoute({ getParentRoute: () => wurzel, path: "$", component: NichtGefunden });
-const wurzelKinder = [unbekannt, start, fondsVerwaltung, portfolioDashboardRoute, fondsRahmen.addChildren(fondsKinder), meldungen, meldelauf, journalRoute, dealflow, auswertung, deal, organisation, person, beteiligung, kapitalQuelle, dokumentRoute, kontakte, kontaktImport, kontaktVorschlaege, registerUebersicht, wiedervorlagen, beschlussvorlagen, berichte, vorlagen, bericht, zinslaeufe, zinslauf, belege, beleg, buchhaltung, datenuebernahme, datenuebernahmeLauf, hilfeEinrichtungsliste, portalHinweis, anmelden, einrichtung, passwortVergessen, passwortSetzen, passwortAendern, zweiFaktor, verwaltung, einstellungenPostfach, mailversand];
+const wurzelKinder = [unbekannt, start, heuteRoute, quartalRoute, fondsVerwaltung, portfolioDashboardRoute, fondsRahmen.addChildren(fondsKinder), meldelauf, dealflow, auswertung, deal, organisation, person, beteiligung, unternehmenListe, unternehmensakte, dokumenteUebergreifend, dokumentRoute, kontakte, kontaktImport, kontaktVorschlaege, registerUebersicht, wiedervorlagen, beschlussvorlagen, berichteUebergreifend, meldungenUebergreifend, bewertungenUebergreifend, abfragenUebergreifend, vorlagenAlt, bericht, zinslaeufeAlt, zinslauf, belegeAlt, beleg, buchhaltungAlt, datenuebernahme, datenuebernahmeLauf, hilfe, hilfeEinrichtungsliste, portalHinweis, anmelden, einrichtung, passwortVergessen, passwortSetzen, passwortAendern, zweiFaktor, verwaltung, einstellungenPostfach, einstellungenBenachrichtigungen, einstellungenKalender, einstellungenDarstellung, einstellungenSicherheit, mailversand];
 /** Der Baum des Kerns (Typ aller Adressen der Anwendung). */
 const kernBaum = () => wurzel.addChildren(wurzelKinder);
 

@@ -27,6 +27,6 @@ it("zeigt gestaltete Kernreiter und öffnet einen Erweiterungsreiter ohne eigene
 
   await userEvent.setup().click(within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).getByRole("link", { name: "Ablage" }));
   const ablage = within(await screen.findByRole("tablist", { name: "Ablage" }));
-  expect(ablage.getAllByRole("tab").map((r) => r.textContent)).toEqual(["Dokumente", "Gremien", "Protokoll"]);
+  expect(ablage.getAllByRole("tab").map((r) => r.textContent)).toEqual(["Dokumente der Position", "Gremien", "Protokoll", "Dokumente der Firma", "Verknüpft"]);
   expect(ablage.getByRole("tab", { name: "Gremien" }).querySelector('svg[data-glyph="Users"][aria-hidden="true"]')).toBeTruthy();
 });

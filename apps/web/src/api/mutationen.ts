@@ -113,7 +113,7 @@ export const useOrganisationenZusammenfuehren = () =>
   useApiMutation({
     aufruf: ({ id, json }: { id: string; json: OrganisationenZusammenfuehren }) => ausKontakten(api.api.v1.organizations[":id"].merge.$post, { param: { id }, json }),
     // Verweise wechseln den Besitzer: Kontakte, Deals, Fonds, Beteiligungen, Aktivitäten, Wiedervorlagen
-    invalidiert: () => [...kontaktdaten, schluessel.deals, schluessel.fonds, schluessel.beteiligungen, schluessel.aktivitaeten, schluessel.wiedervorlagen, ["suche"]],
+    invalidiert: () => [...kontaktdaten, schluessel.deals, schluessel.fonds, schluessel.beteiligungen, schluessel.aktivitaeten, schluessel.wiedervorlagen, schluessel.heute, ["suche"]],
   });
 export const usePersonenVorschau = () =>
   useApiMutation({
@@ -123,7 +123,7 @@ export const usePersonenVorschau = () =>
 export const usePersonenZusammenfuehren = () =>
   useApiMutation({
     aufruf: ({ id, json }: { id: string; json: PersonenZusammenfuehren }) => ausKontakten(api.api.v1.people[":id"].merge.$post, { param: { id }, json }),
-    invalidiert: () => [...kontaktdaten, schluessel.aktivitaeten, schluessel.wiedervorlagen, ["suche"]],
+    invalidiert: () => [...kontaktdaten, schluessel.aktivitaeten, schluessel.wiedervorlagen, schluessel.heute, ["suche"]],
   });
 
 export const useKontaktimportVorschau = () =>
@@ -140,7 +140,7 @@ export const useKontaktimport = () =>
 export const useWiedervorlageZurueckstellen = () =>
   useApiMutation({
     aufruf: ({ id, datum }: { id: string; datum: string }) => ausKontakten(api.api.v1.activities[":id"].reschedule.$post, { param: { id }, json: { datum } }),
-    invalidiert: () => [schluessel.wiedervorlagen, schluessel.aktivitaeten, [...schluessel.deals, "detail"]],
+    invalidiert: () => [schluessel.wiedervorlagen, schluessel.heute, schluessel.aktivitaeten, [...schluessel.deals, "detail"]],
   });
 
 export const useVorlageAnlegen = () =>
@@ -172,7 +172,7 @@ export const useAktivitaetAnlegen = () =>
 export const useWiedervorlageErledigt = () =>
   useApiMutation({
     aufruf: (id: string) => ausKontakten(api.api.v1.activities[":id"].complete.$post, { param: { id } }),
-    invalidiert: () => [schluessel.wiedervorlagen, schluessel.aktivitaeten, [...schluessel.deals, "detail"]],
+    invalidiert: () => [schluessel.wiedervorlagen, schluessel.heute, schluessel.aktivitaeten, [...schluessel.deals, "detail"]],
   });
 
 export const useDealAnlegen = () =>

@@ -19,6 +19,7 @@ import { LAUF_STATUS } from "./Zinslaeufe";
 import type { Sprache } from "@carraway/ui";
 
 import { alle } from "../erweiterung";
+import { firmaZiel } from "../lib/firma";
 
 const route = getRouteApi("/interest-runs/$id");
 
@@ -70,7 +71,7 @@ export function ZinslaufSeite() {
       schluessel: "darlehen",
       kopf: z.spalten.darlehen,
       zelle: (p) => (
-        <Link to="/investments/$id" params={{ id: p.beteiligungId }} search={{}}>
+        <Link {...firmaZiel({ beteiligungId: p.beteiligungId, organisationId: p.organisation.id, fondsId: lauf.fondsId })}>
           {p.organisation.name}
         </Link>
       ),
@@ -118,7 +119,7 @@ export function ZinslaufSeite() {
       <Seitenkopf
         meta={
           <>
-            <Link to="/interest-runs" search={{ fondsId: lauf.fondsId }}>
+            <Link to="/funds/$fundId/interest-runs" params={{ fundId: lauf.fondsId }}>
               {z.zurListe}
             </Link>
             {" · "}

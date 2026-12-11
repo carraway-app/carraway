@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import * as s from "@carraway/db";
 import { json, leeren, oeffneTestdb } from "./hilfen";
-import { erstelleTestApp, person } from "./hilfen-auth";
+import { sql } from "drizzle-orm";
+import { erstelleTestApp, legePersonAn, person, type Testperson } from "./hilfen-auth";
 
 /** Suchfelder für Verknüpfungen und Vorschläge für Wertfelder (Issue #274). Alle Daten sind erfunden. */
 
@@ -75,8 +76,52 @@ describe("Suche nach Beteiligungen", () => {
     const eingeschraenkt = await json(await holen("/search?q=nordlicht&limit=10&object=investment", NUR_F1));
     expect(eingeschraenkt.investments.map((b: { fundId: string }) => b.fundId)).toEqual([F1]);
     expect((await json(await holen(`/search?q=nordlicht&object=investment&fundId=${F2}`, NUR_F1))).investments).toEqual([]);
-    // Die globale Suche liefert keine Beteiligungen.
-    expect((await json(await holen("/search?q=nordlicht"))).investments).toEqual([]);
+    // Die globale Suche liefert sie als „Unternehmen im Portfolio“, mit dem Fonds.
+    const global = await json(await holen("/search?q=nordlicht%20technik"));
+    expect(global.investments.map((b: { fund: { name: string } }) => b.fund.name).sort()).toEqual(["Testfonds Eins", "Testfonds Zwei"]);
+    // Betrachter am ersten Fonds (Rolle ohne Gruppe, alle Bereiche dort): nur dessen Beteiligung.
+    expect((await json(await holen("/search?q=nordlicht", NUR_F1))).investments.map((b: { fundId: string }) => b.fundId)).toEqual([F1]);
+  });
+});
+
+/**
+ * Rechte-Matrix der globalen Suche: Unternehmen im Portfolio erscheinen nur aus Fonds, an denen die Person den Bereich Portfolio hat. Ein Unternehmen mit
+ * Beteiligungen in zwei Fonds; je Rolle die Fonds, aus denen Treffer kommen.
+ */
+describe("Unternehmen im Portfolio in der globalen Suche: Rechte je Fonds", () => {
+  const anfrage = (pfad: string, body: unknown) => t.request(pfad, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const rolle = async (name: string, areas: string[]) => (await json(await anfrage("/permissions/roles", { name, areas }))).id as string;
+  const gruppe = async (name: string, fundAreas: Record<string, string[]>, rolleId: string, mitglied: string) => {
+    const antwort = await anfrage("/permissions/groups", { name, level: "viewer", fundsRestricted: true, areasPerFund: true, fundIds: Object.keys(fundAreas), fundAreas, roleIds: [rolleId], memberIds: [mitglied] });
+    expect(antwort.status, name).toBe(201);
+  };
+  const portfolioEins = person("suche-portfolio-f1");
+  const portfolioEinsFinanzenZwei = person("suche-portfolio-f1-finanzen-f2");
+  const nurKontakte = person("suche-nur-kontakte");
+
+  beforeEach(async () => {
+    await db.execute(sql`DELETE FROM nutzergruppe`);
+    await db.execute(sql`DELETE FROM rechterolle`);
+    const alleBereiche = await rolle("Portfolio, Finanzen, Kontakte", ["portfolio", "finance", "contacts"]);
+    await gruppe("Portfolio am ersten Fonds", { [F1]: ["portfolio"] }, alleBereiche, await legePersonAn(db, portfolioEins));
+    await gruppe("Portfolio und Finanzen getrennt", { [F1]: ["portfolio"], [F2]: ["finance"] }, alleBereiche, await legePersonAn(db, portfolioEinsFinanzenZwei));
+    await gruppe("Nur Kontakte", { [F1]: ["contacts"], [F2]: ["contacts"] }, alleBereiche, await legePersonAn(db, nurKontakte));
+  });
+
+  it.each<[string, Testperson, string[]]>([
+    ["Verwalter global", ADMIN, [F1, F2]],
+    ["nur Portfolio an Fonds 1", portfolioEins, [F1]],
+    ["Portfolio an Fonds 1, Finanzen an Fonds 2", portfolioEinsFinanzenZwei, [F1]],
+    ["nur Kontakte", nurKontakte, []],
+  ])("%s", async (_name, als, fondsIds) => {
+    const antwort = await json(await holen("/search?q=nordlicht&limit=10", als));
+    expect(antwort.investments.map((b: { fundId: string }) => b.fundId).sort()).toEqual(fondsIds);
+    // Kein Treffer trägt einen Fonds, an dem die Person kein Portfolio hat (auch nicht als Name).
+    for (const b of antwort.investments as { fundId: string; fund: { id: string } }[]) expect(b.fund.id).toBe(b.fundId);
+  });
+
+  it("ohne Rolle an einem Fonds bleibt die Suche gesperrt", async () => {
+    expect((await holen("/search?q=nordlicht", OHNE)).status).toBe(403);
   });
 });
 

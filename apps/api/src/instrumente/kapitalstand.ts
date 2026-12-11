@@ -119,10 +119,59 @@ export async function ladeKapitalstand(tx: Abfrage, fondsId: string, stichtag: s
     ...eingaenge.map((z) => ({ datum: z.valuta, betrag: new Decimal(z.betrag).neg().toFixed(2) })),
     ...ausschuettungen.map((b) => ({ datum: b.valuta, betrag: b.betrag })),
   ];
+  // Ausgleich bei weiteren Closings (Issue #615): Differenzen je früherem Posten und Investor ab der Valuta des Ausgleichs.
+  const ausgleich = bewegungId ? [] : await ladeAusgleichsanteile(tx, fondsId, stichtag, stand);
+  const kostenDifferenz = new Map<string, Decimal>();
+  const jeInvestor = new Map<string, { kapital: Decimal; kosten: Decimal; zins: Decimal }>();
+  for (const a of ausgleich) {
+    const s = jeInvestor.get(a.organisationId) ?? { kapital: new Decimal(0), kosten: new Decimal(0), zins: new Decimal(0) };
+    if (a.postenArt === "abruf") s.kapital = s.kapital.plus(a.betrag);
+    else {
+      s.kosten = s.kosten.plus(a.betrag);
+      kostenDifferenz.set(a.postenId + a.organisationId, (kostenDifferenz.get(a.postenId + a.organisationId) ?? new Decimal(0)).plus(a.betrag));
+    }
+    s.zins = s.zins.plus(a.zins);
+    jeInvestor.set(a.organisationId, s);
+  }
+  // Der Ausgleich gilt mit seiner Valuta als gezahlt: abgerufenes und eingezahltes Kapital ändern sich gemeinsam, offene Beträge nicht.
+  for (const [organisationId, s] of jeInvestor) {
+    const konto = jeLp.get(organisationId);
+    if (!konto || s.kapital.isZero()) continue;
+    jeLp.set(organisationId, { ...konto, abgerufen: s.kapital.plus(konto.abgerufen).toFixed(2), eingezahlt: s.kapital.plus(konto.eingezahlt).toFixed(2) });
+  }
   // Verwaltungsvergütung und Fondskosten (Issue #157): festgeschriebene Anteile in der Reihenfolge der Zeichnungen; kein Zahlungsstrom.
+  // Ein gebuchter Ausgleich verteilt frühere Kostenbuchungen um (ohne Zahlung); die Teile enthalten ihn ab seiner Valuta.
   const kosten = bewegungId ? [] : (await ladeKostenbuchungen(tx, fondsId, stichtag, stand)).map((k) => {
     const je = new Map(k.anteile.map((a) => [a.organisationId, a.betrag]));
-    return { id: k.id, art: k.art, valuta: k.valuta, betrag: k.betrag, storniertKostenId: k.storniertKostenId, teile: zeichnungen.map((z) => je.get(z.organisationId) ?? "0.00") };
+    return {
+      id: k.id, art: k.art, valuta: k.valuta, betrag: k.betrag, storniertKostenId: k.storniertKostenId,
+      teile: zeichnungen.map((z) => {
+        const d = kostenDifferenz.get(k.id + z.organisationId);
+        const teil = je.get(z.organisationId) ?? "0.00";
+        return d ? d.plus(teil).toFixed(2) : teil;
+      }),
+    };
   });
-  return { stichtag, zeichnungen, gewichte, bewegungen, zahlungen, eingaenge, zahlungsstrom, positionen, jeLp, kosten, fonds: summiere(positionen) };
+  return {
+    stichtag, zeichnungen, gewichte, bewegungen, zahlungen, eingaenge, zahlungsstrom, positionen, jeLp, kosten, fonds: summiere(positionen),
+    ausgleich: { anteile: ausgleich, jeInvestor },
+  };
+}
+
+export type Ausgleichsanteil = { ausgleichId: string; valuta: string; postenArt: "abruf" | "kosten"; postenId: string; organisationId: string; betrag: string; zins: string };
+
+/**
+ * Anteile der gebuchten Ausgleiche bis Stichtag und Wissensstand. Ein Ausgleich und sein Storno fallen gemeinsam heraus, sobald das Storno
+ * im selben Schnitt sichtbar ist (wie Fondsbewegungen); vorher zählt der Ausgleich.
+ */
+async function ladeAusgleichsanteile(tx: Abfrage, fondsId: string, stichtag: string, stand?: string) {
+  const { rows } = await tx.execute<Ausgleichsanteil>(sql`
+    SELECT a.ausgleich_id AS "ausgleichId", g.valuta::text, a.posten_art AS "postenArt", a.posten_id AS "postenId", a.organisation_id AS "organisationId",
+      a.betrag::text, a.zins::text
+    FROM fonds_ausgleich_anteil a JOIN fonds_ausgleich g ON g.id = a.ausgleich_id
+    WHERE g.fonds_id = ${fondsId} AND g.valuta <= ${stichtag}::date${bisStand(sql.raw("g.erfasst_am"), stand)}
+      AND g.storniert_ausgleich_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM fonds_ausgleich s WHERE s.storniert_ausgleich_id = g.id AND s.valuta <= ${stichtag}::date${bisStand(sql.raw("s.erfasst_am"), stand)})
+    ORDER BY g.valuta, g.erfasst_am, a.posten_id, a.organisation_id`);
+  return rows;
 }

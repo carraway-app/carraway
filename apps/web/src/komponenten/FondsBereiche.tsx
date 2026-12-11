@@ -49,7 +49,7 @@ export function FondsBereiche({ aktiv, fondsId, children }: { aktiv: FondsTab; f
   return <div className="app-fondsbereich">{children}</div>;
 }
 
-/** Reiter unter „Finanzen → Zinsen“: Zinsläufe (`/interest-runs?fundId=…`) und Zinsstand je Instrument (`/funds/…/interest`), je mit eigener Adresse. */
+/** Reiter unter „Finanzen → Zinsen“: Zinsläufe (`/funds/…/interest-runs`) und Zinsstand je Instrument (`/funds/…/interest`), je mit eigener Adresse. */
 export function ZinsReiter({ aktiv, fondsId, children }: { aktiv: "zinslaeufe" | "zinsstand"; fondsId: string; children: ReactNode }) {
   const t = useT();
   const router = useRouter();
@@ -58,7 +58,7 @@ export function ZinsReiter({ aktiv, fondsId, children }: { aktiv: "zinslaeufe" |
       fest
       aria-label={t.nav.zinsen}
       aktiv={aktiv}
-      onWechsel={(id) => void (id === "zinsstand" ? router.navigate({ to: "/funds/$fundId/interest", params: { fundId: fondsId } }) : router.navigate({ to: "/interest-runs", search: { fondsId } }))}
+      onWechsel={(id) => void (id === "zinsstand" ? router.navigate({ to: "/funds/$fundId/interest", params: { fundId: fondsId } }) : router.navigate({ to: "/funds/$fundId/interest-runs", params: { fundId: fondsId } }))}
       tabs={[
         { id: "zinslaeufe", icon: ClockIcon, label: t.nav.zinslaeufe },
         { id: "zinsstand", icon: PercentIcon, label: t.nav.zinsstand },

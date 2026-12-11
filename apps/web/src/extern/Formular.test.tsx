@@ -185,8 +185,18 @@ describe("Öffentliche Abfrageseite", () => {
     expect(screen.getByText("Bitte prüfen Sie die markierten Felder.")).toBeTruthy();
     expect(a.aufrufe.filter((x) => x.methode !== "GET")).toHaveLength(0);
     // Mehrdeutiges „1.234“ wird auf Deutsch nicht geraten
-    expect(parseWert("betrag", "1.234", "de")).toEqual({ fehler: "betrag" });
+    expect(parseWert("betrag", "1.234", "de")).toEqual({ fehler: "mehrdeutig" });
+    expect(parseWert("zahl", "-1.234", "de")).toEqual({ fehler: "mehrdeutig" });
     expect(parseWert("betrag", "1.234", "en")).toEqual({ fehler: "betrag" });
+    // Mehrere Tausenderpunkte sind eindeutig (Issue #606)
+    expect(parseWert("betrag", "1.720.000", "de")).toEqual({ wert: "1720000" });
+    expect(parseWert("betrag", "-12.345.678", "de")).toEqual({ wert: "-12345678" });
+    expect(parseWert("betrag", "1.720.000,5", "de")).toEqual({ wert: "1720000.5" });
+    expect(parseWert("betrag", "1.72.000", "de")).toEqual({ fehler: "betrag" });
+    expect(parseWert("betrag", "1,720,000", "en")).toEqual({ wert: "1720000" });
+    expect(parseWert("betrag", "1.720.000", "en")).toEqual({ fehler: "betrag" });
+    expect(EXTERN_TEXTE.de.fehlerMehrdeutig).toMatch(/1\.720\.000/);
+    expect(Object.keys(EXTERN_TEXTE.en)).toEqual(Object.keys(EXTERN_TEXTE.de));
     expect(parseWert("betrag", "1,234.5", "en")).toEqual({ wert: "1234.5" });
     expect(parseWert("betrag", "-4000", "de")).toEqual({ wert: "-4000" });
     expect(parseWert("ja_nein", "vielleicht", "de")).toEqual({ fehler: "jaNein" });

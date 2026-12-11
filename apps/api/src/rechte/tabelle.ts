@@ -250,6 +250,14 @@ const ROH: Regel[] = [
   regel("POST", "/funds/:id/fees-and-expenses/preview", "bearbeiter", [pfad("fonds")]),
   regel("POST", "/funds/:id/fees-and-expenses", "bearbeiter", [pfad("fonds")]),
   regel("POST", "/funds/:id/fees-and-expenses/:costEntryId/reverse", "bearbeiter", [pfad("fonds")]),
+  // Ausgleich bei weiteren Closings (Issue #615): Buchung und Storno als Entwurf, Freigabe unter /capital-drafts.
+  regel("GET", "/funds/:id/equalizations", "betrachter", [pfad("fonds")]),
+  regel("POST", "/funds/:id/equalizations/preview", "bearbeiter", [pfad("fonds")]),
+  regel("POST", "/funds/:id/equalizations", "bearbeiter", [pfad("fonds")]),
+  regel("POST", "/funds/:id/equalizations/:equalizationId/reverse", "bearbeiter", [pfad("fonds")]),
+  regel("POST", "/funds/:id/equalizations/:equalizationId/notices/preview", "betrachter", [pfad("fonds")]),
+  regel("POST", "/funds/:id/equalizations/:equalizationId/notices/approve", "freigeber", [pfad("fonds")], { nurMensch: true }),
+  regel("GET", "/funds/:id/equalizations/notices/:noticeId/file", "betrachter", [pfad("fonds")]),
   regel("GET", "/funds/:id/capital-accounts", "betrachter", [pfad("fonds")]),
   regel("GET", "/funds/:id/capital-accounts/statements", "betrachter", [pfad("fonds")]),
   // Entwürfe von Kapitalbuchungen (Issue #611): Abruf, Ausschüttung, Zahlung, Kosten und Storno entstehen als Entwurf (Rolle wie beim Buchen).
@@ -310,6 +318,7 @@ const ROH: Regel[] = [
   regel("POST", "/investments/:id/valuation-sheets", "bearbeiter", [pfad("beteiligung")], { nurMensch: true, mcpEntwurf: true }),
   regel("POST", "/investments/:id/valuations", "bearbeiter", [pfad("beteiligung")]),
   regel("GET", "/investments/:id/valuations", "betrachter", [pfad("beteiligung")]),
+  regel("GET", "/valuations", "betrachter", [abfrage("fundId")]), // fondsübergreifend: nur Fonds mit Portfolio (Entscheidung 530)
   regel("GET", "/valuations/:id", "betrachter", [pfad("bewertung")]),
   regel("PATCH", "/valuations/:id", "bearbeiter", [pfad("bewertung")]),
   regel("POST", "/valuations/:id/approve", "freigeber", [pfad("bewertung")], { nurMensch: true }),
@@ -373,6 +382,9 @@ const ROH: Regel[] = [
   // Zusammenführen: Bearbeiter genügt für Kontakte; Organisationen mit Beteiligungen prüft der Handler zusätzlich auf Freigeber an jedem betroffenen Fonds.
   regel("POST", "/organizations/:id/merge/preview", "bearbeiter"),
   regel("POST", "/organizations/:id/merge", "bearbeiter"),
+  // Archivieren wie die Massenaktion (Bearbeiter, Kontakte); Wiederherstellen nur globale Verwalter.
+  regel("POST", "/organizations/:id/archive", "bearbeiter"),
+  global("POST", "/organizations/:id/restore"),
   // Handelsregister (Etappe 18): lesen wie die Organisation (Rolle an irgendeinem Fonds), übernehmen und erfassen = bearbeiter, Beobachtung = verwalter.
   regel("GET", "/organizations/:id/register", "betrachter"),
   regel("POST", "/organizations/:id/register/entries", "bearbeiter"),
@@ -476,6 +488,9 @@ const ROH: Regel[] = [
   regel("POST", "/contact-import/preview", "bearbeiter"),
   regel("POST", "/contact-import", "bearbeiter"),
   regel("GET", "/search", "betrachter"),
+  // Unternehmensakte (Entscheidung 529): Bereich Kontakte oder Portfolio an einem Fonds, der die Firma hält; der Handler prüft beides selbst.
+  regel("GET", "/companies", "betrachter"),
+  regel("GET", "/companies/:id", "betrachter"),
   // CRM (Etappe 20): Objekte, Felder, Ansichten, Listen, Aufgaben. Wo ein Deal im Spiel ist, prüft der Handler Sichtbarkeit und Schreibrecht je Datensatz
   // (die Pfade tragen das Objekt als Parameter oder Listen von IDs, die sich nicht auf einen Fonds auflösen lassen).
   regel("GET", "/crm/objects/:object/fields", "betrachter"),
@@ -557,6 +572,13 @@ const ROH: Regel[] = [
   regel("GET", "/follow-ups", "betrachter"),
   regel("GET", "/follow-ups/count", "betrachter"),
   regel("GET", "/follow-ups/summary", "betrachter"),
+  // Heute: jede Person mit einer Rolle; der Handler filtert jede Quelle nach Bereich und Fonds, Freigaben nur für Menschen (Entscheidung 531).
+  regel("GET", "/today", "betrachter", [], { bereich: "allgemein" }),
+  regel("GET", "/quarter", "betrachter", [], { bereich: "allgemein" }),
+  // Sammelaktionen auf Quartal (Entscheidung 536): Stufe und Bereich wie die Einzelaktion; die Fonds prüft die Route je Datensatz.
+  regel("POST", "/quarter/approve-valuations", "freigeber", [], { bereich: "portfolio", nurMensch: true }),
+  regel("POST", "/quarter/confirm-values", "bearbeiter", [], { bereich: "kennzahlen" }),
+  regel("GET", "/today/count", "betrachter", [], { bereich: "allgemein" }),
   // Mail und Kalender (Etappe 17). Postfach-Anbindung und Einstellungen gelten nur für die angemeldete Person (die Handler filtern nach ihrer ID), nur Menschen.
   // Entfernen einer synchronisierten Aktivität: nur die Person, deren Abgleich sie angelegt hat (Handler); die Tabelle prüft die Sicht auf den Deal.
   regel("POST", "/activities/:id/remove-sync", "betrachter", [pfad("aktivitaet")], { nurMensch: true }),
@@ -665,6 +687,7 @@ const ROH: Regel[] = [
   regel("GET", "/funds/:id/metrics/selection", "betrachter", [pfad("fonds")]),
   regel("PUT", "/funds/:id/metrics/selection", "verwalter", [pfad("fonds")]),
   regel("GET", "/funds/:id/metrics/metric-requests", "betrachter", [pfad("fonds")]),
+  regel("GET", "/metrics/metric-requests", "betrachter", [abfrage("fundId")]), // fondsübergreifend: nur Fonds mit Kennzahlen (Entscheidung 530)
   regel("GET", "/funds/:id/metrics/overview", "betrachter", [pfad("fonds")]),
   // Dokumente (Etappe 13): Die Tabelle prüft die Grundrolle, die Handler prüfen die Ziele des Dokuments. Lesen sieht ein Dokument, wer mindestens
   // ein verknüpftes Ziel sehen darf (sonst 404); hochladen, ändern, ersetzen und verknüpfen braucht Bearbeiter an jedem Ziel, löschen Verwalter.

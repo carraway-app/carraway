@@ -21,6 +21,8 @@ export type Vorschlag = "fortschreiben" | "letzte_runde";
 
 export interface Uebersprungen {
   beteiligungId: string;
+  /** Fehlt in Listen, die vor dieser Angabe gespeichert wurden. */
+  organisationId?: string;
   organisation: string;
   grund: "bewertung_vorhanden" | "entwurf_vorhanden" | "keine_vorherige_bewertung";
 }
@@ -80,11 +82,11 @@ export async function legeRundeAn(tx: Tx, protokoll: Protokollant, fondsId: stri
   const uebersprungen: Uebersprungen[] = [];
   for (const { b, organisation: name } of aktive) {
     if (hat(b.id, "freigegeben")) {
-      uebersprungen.push({ beteiligungId: b.id, organisation: name, grund: "bewertung_vorhanden" });
+      uebersprungen.push({ beteiligungId: b.id, organisationId: b.organisationId, organisation: name, grund: "bewertung_vorhanden" });
       continue;
     }
     if (hat(b.id, "entwurf")) {
-      uebersprungen.push({ beteiligungId: b.id, organisation: name, grund: "entwurf_vorhanden" });
+      uebersprungen.push({ beteiligungId: b.id, organisationId: b.organisationId, organisation: name, grund: "entwurf_vorhanden" });
       continue;
     }
     let wert: string | null = null;
@@ -103,7 +105,7 @@ export async function legeRundeAn(tx: Tx, protokoll: Protokollant, fondsId: stri
     if (wert === null) {
       const vorherige = letzte.find((l) => l.beteiligung_id === b.id);
       if (!vorherige) {
-        uebersprungen.push({ beteiligungId: b.id, organisation: name, grund: "keine_vorherige_bewertung" });
+        uebersprungen.push({ beteiligungId: b.id, organisationId: b.organisationId, organisation: name, grund: "keine_vorherige_bewertung" });
         continue;
       }
       wert = vorherige.wert;

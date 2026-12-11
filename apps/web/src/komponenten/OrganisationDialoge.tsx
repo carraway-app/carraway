@@ -15,6 +15,7 @@ import { DublettenBestaetigung, DublettenHinweis, kandidatenAus } from "./Dublet
 import { FehlerHinweis } from "./FehlerHinweis";
 import { VorschlagFeld } from "./Suchfeld";
 import { textOderNichts, textOderNull, useFormular } from "./formular";
+import { firmaZiel } from "../lib/firma";
 
 export const ORGANISATION_ARTEN = ["unternehmen", "investor", "berater", "sonstige"] as const satisfies readonly OrganisationArt[];
 
@@ -77,7 +78,7 @@ export function OrganisationNeuDialog({ onSchliessen, namensvorschlag = "", art 
   const anlegen = useOrganisationAnlegen();
   const { werte, setWerte, feld } = useFormular({ name: namensvorschlag, art: art as string, sektor: "", ort: "", website: "" });
   const uebernehmen = (k: { id: string; name: string; art: OrganisationArt; ort?: string | null }) =>
-    onAngelegt ? onAngelegt({ id: k.id, name: k.name, art: k.art, ort: k.ort ?? null }) : void navigate({ to: "/organizations/$id", params: { id: k.id } });
+    onAngelegt ? onAngelegt({ id: k.id, name: k.name, art: k.art, ort: k.ort ?? null }) : void navigate(firmaZiel({ organisationId: k.id, art: k.art }));
   const kandidaten = kandidatenAus(anlegen.error);
 
   function senden(bestaetigt: boolean) {
@@ -106,7 +107,7 @@ export function OrganisationNeuDialog({ onSchliessen, namensvorschlag = "", art 
           kandidaten={kandidaten}
           laeuft={anlegen.isPending}
           onBestaetigen={() => senden(true)}
-          onVerwenden={(k) => (onAngelegt ? uebernehmen({ id: k.id, name: k.name, art: werte.art as OrganisationArt }) : void navigate({ to: "/organizations/$id", params: { id: k.id } }))}
+          onVerwenden={(k) => (onAngelegt ? uebernehmen({ id: k.id, name: k.name, art: werte.art as OrganisationArt }) : void navigate(firmaZiel({ organisationId: k.id, art: k.art })))}
         />
       ) : (
         <FehlerHinweis fehler={anlegen.error} bekannt={FELDER} />
@@ -145,9 +146,9 @@ export function OrganisationBearbeitenDialog({ organisation, onSchliessen }: { o
   });
 
   return (
-    <Seitenpanel titel={t.organisationForm.titelBearbeiten} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={t.organisationForm.titelBearbeiten} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-organisationdialoge-1" disabled={aendern.isPending}>{t.organisationForm.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{t.organisationForm.titelBearbeiten}</h2>
-      <form
+      <form id="panel-organisationdialoge-1"
         className="app-formular"
         noValidate
         onSubmit={async (e) => {
@@ -200,11 +201,6 @@ export function OrganisationBearbeitenDialog({ organisation, onSchliessen }: { o
             </option>
           ))}
         </Auswahl>
-        <div>
-          <Button type="submit" disabled={aendern.isPending}>
-            {t.organisationForm.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

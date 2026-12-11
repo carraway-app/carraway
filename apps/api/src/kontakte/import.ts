@@ -261,7 +261,7 @@ export async function verarbeiteImport(
     if (inDatei) plan.vorhanden = { id: inDatei.id, name, zeileInDatei: inDatei.zeile };
     else {
       const { rows } = await tx.execute<{ id: string; name: string }>(sql`
-        SELECT id, name FROM organisation WHERE zusammengefuehrt_in IS NULL AND organisation_name_normalisiert(name) = ${key} ORDER BY id`);
+        SELECT id, name FROM organisation WHERE zusammengefuehrt_in IS NULL AND archiviert_am IS NULL AND organisation_name_normalisiert(name) = ${key} ORDER BY id`);
       if (rows.length === 1) {
         exakt = rows[0]!;
         plan.vorhanden = { id: exakt.id, name: exakt.name, zeileInDatei: null };
@@ -343,7 +343,7 @@ export async function verarbeiteImport(
         }
       } else {
         const { rows } = await tx.execute<{ id: string }>(sql`
-          SELECT id FROM organisation WHERE zusammengefuehrt_in IS NULL AND organisation_name_normalisiert(name) = ${orgKey} ORDER BY id`);
+          SELECT id FROM organisation WHERE zusammengefuehrt_in IS NULL AND archiviert_am IS NULL AND organisation_name_normalisiert(name) = ${orgKey} ORDER BY id`);
         if (rows.length === 1) {
           orgId = rows[0]!.id;
           plan.organisation = { name: g.werte.organisation, zuordnung: "vorhanden" };

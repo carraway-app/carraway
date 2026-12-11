@@ -298,6 +298,28 @@ describe("Etikett, Leer, Seitenkopf, Logo", () => {
     expect(screen.getByText("Fonds").className).toBe("cw-seitenkopf__meta");
     expect(screen.getAllByRole("button").map((knopf) => knopf.textContent)).toEqual(["Stichtag wählen", "Bericht erstellen"]);
   });
+  it("zweizeiliger Seitenkopf: Titel, Zusatz und Stichtag in Zeile 1, Status, Angaben und Aktionen in Zeile 2", () => {
+    const { container } = render(
+      <Seitenkopf zweizeilig titel="Beispiel GmbH" zusatz="Beispielfonds I" status={<Status variante="freigegeben">Aktiv</Status>} meta="Unternehmen" zeitbezug={<Button>Stichtag wählen</Button>} aktionen={<Button>Bearbeiten</Button>} />,
+    );
+    const [oben, unten] = [...container.querySelectorAll(".cw-seitenkopf__zeile")];
+    expect(container.querySelector(".cw-seitenkopf")?.className).toContain("cw-seitenkopf--zweizeilig");
+    expect(oben?.querySelector("h1")?.textContent).toBe("Beispiel GmbH");
+    expect(oben?.querySelector(".cw-seitenkopf__zusatz")?.textContent).toBe("Beispielfonds I");
+    expect(oben?.querySelector("button")?.textContent).toBe("Stichtag wählen");
+    expect(unten?.querySelector(".cw-seitenkopf__unterzeile")?.textContent).toBe("AktivUnternehmen");
+    expect(unten?.querySelector(".cw-seitenkopf__aktionen button")?.textContent).toBe("Bearbeiten");
+  });
+  it("Seitenkopf: Angaben und Info-Symbol stehen auf der Grundlinie des Titels", () => {
+    const css = readFileSync("src/styles/komponenten.css", "utf8");
+    expect(css).toMatch(/\.cw-seitenkopf__text \{[^}]*align-items: baseline/);
+    expect(css).toMatch(/\.cw-seitenkopf__meta \{[^}]*align-items: baseline/);
+  });
+  it("Ebenen (Bogen): Karte ohne Kasten mit Abschnittslinie, Karte in Karte wird zum Unterabschnitt mit Haarlinie", () => {
+    const css = readFileSync("src/styles/komponenten.css", "utf8");
+    expect(css).toMatch(/\.cw-karte \{[^}]*border-top: 1px solid var\(--cw-rule\)[^}]*background: transparent/);
+    expect(css).toMatch(/:is\(\.cw-karte, \.app-karte, \.cw-ebene-karte\) :is\([^)]*\)[^{]*\{[^}]*border-top: 1px solid var\(--cw-line\)[^}]*background: transparent/);
+  });
   it("Logo mit Namen; die Farben folgen dem Thema, es gibt keine Variante für den Grund", () => {
     const { rerender } = render(<Logo />);
     expect(screen.getByRole("img", { name: "Carraway" }).className).toBe("cw-logo");

@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { FileTextIcon } from "@carraway/ui";
 import { describe, expect, it } from "vitest";
-import { ortAusAdresse } from "../seiten/Beteiligung";
+import { ortAusAdresse } from "../komponenten/akte/orte";
 import { mitZielen } from "../komponenten/BereichsLeiste";
 import { aktiverEintrag, tabSuche } from "./tabs";
 

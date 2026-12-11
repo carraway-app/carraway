@@ -59,7 +59,7 @@ describe("Verwaltung: Zugang", () => {
   it("führt Personen ohne globale Verwaltung zurück zur Startseite und zeigt ihnen keinen Menüpunkt", async () => {
     verwaltungApi({ "/api/v1/me": alsRolle("verwalter") });
     const { router } = rendereApp("/administration");
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/funds/${FONDS_ID}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/today"));
     expect(screen.queryByRole("link", { name: "Verwaltung" })).toBeNull();
   });
 
@@ -155,7 +155,7 @@ describe("Verwaltung: Benutzer", () => {
     rendereApp("/administration");
     const nutzer = userEvent.setup();
     const tabelle = await karteInnen("Benutzer");
-    expect(within(tabelle).getByText("Berta Beispiel")).toBeTruthy();
+    expect(await within(tabelle).findByText("Berta Beispiel")).toBeTruthy();
     expect(within(tabelle).queryByText("API: Export")).toBeNull();
     expect(within(tabelle).getByText("Startpasswort")).toBeTruthy();
     // die eigene Person ist nicht sperrbar
@@ -262,7 +262,7 @@ describe("Verwaltung: Rollen und Gruppen", () => {
     rendereApp("/administration?section=permissions");
     const nutzer = userEvent.setup();
     expect(await screen.findByText("Relationship Management")).toBeTruthy();
-    const gruppen = within(screen.getByRole("region", { name: de.verwaltung.rechte.gruppenTitel }));
+    const gruppen = within(screen.getAllByRole("region", { name: de.verwaltung.rechte.gruppenTitel })[0]!);
     await nutzer.click(gruppen.getByRole("button", { name: "Weitere Aktionen" }));
     await nutzer.click(await screen.findByRole("menuitem", { name: de.verwaltung.rechte.bearbeiten }));
     const dialog = within(await screen.findByRole("dialog", { name: "Relationship Management" }));
@@ -412,7 +412,7 @@ describe("Verwaltung: Navigation", () => {
     const links = leiste.getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual(Object.values(en.verwaltung.orte));
     expect(links.every((link) => link.querySelector('svg[data-glyph]:not([data-glyph^="Caret"])[aria-hidden="true"]'))).toBe(true);
-    expect(screen.getByRole("link", { name: "All areas" }).getAttribute("href")).toBe("/funds");
+    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/funds");
 
     const benutzer = leiste.getByRole("link", { name: "Users and permissions", current: "page" });
     benutzer.focus();
@@ -436,7 +436,7 @@ describe("Verwaltung: Navigation", () => {
     ["users", "Benutzer und Rechte", "Benutzer"],
     ["permissions", "Benutzer und Rechte", "Rollen und Gruppen"],
     ["roles", "Benutzer und Rechte", "Rollen je Fonds"],
-    ["metrics", "Kennzahlen und Meldewesen", "Kennzahlen"],
+    ["metrics", "Kennzahlen und Meldewesen", "Kennzahlenkatalog und Bewertungsrichtlinien"],
     ["reporting", "Kennzahlen und Meldewesen", "Meldewesen"],
     ["exchange-rates", "Kennzahlen und Meldewesen", "Wechselkurse"],
     ["contact-sync", "Kontakte und Anbindungen", "Kontakte aus Postfach"],
@@ -488,7 +488,7 @@ describe("Verwaltung: Export und API", () => {
   it("zeigt den Export nicht, wenn die Person keine globale Verwaltung hat (Weiterleitung)", async () => {
     verwaltungApi({ "/api/v1/me": alsRolle("verwalter") });
     const { router } = rendereApp("/administration?section=data");
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/funds/${FONDS_ID}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/today"));
     expect(screen.queryByRole("link", { name: de.datenuebernahme.export.knopf })).toBeNull();
   });
 
@@ -631,7 +631,7 @@ describe("Verwaltung: Einladung per Mail", () => {
     });
     rendereApp("/administration");
     const tabelle = await karteInnen("Benutzer");
-    expect(within(tabelle).getByText(de.verwaltung.einladung.offen)).toBeTruthy();
+    expect(await within(tabelle).findByText(de.verwaltung.einladung.offen)).toBeTruthy();
     await userEvent.setup().click(within(tabelle).getByRole("button", { name: de.verwaltung.einladung.erneutFuer("Emil Eingeladen") }));
     expect(await screen.findByText(de.verwaltung.einladung.erneutGesendet("Emil Eingeladen"))).toBeTruthy();
     expect(api.anfragen("POST", "/api/v1/users/e1/invitation")[0]!.koerper).toEqual({ language: "de" });

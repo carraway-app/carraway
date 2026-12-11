@@ -154,7 +154,7 @@ export async function pruefeImport(tx: Tx, format: "json" | "csv", text: string)
       const treffer = await tx
         .select({ id: organisation.id })
         .from(organisation)
-        .where(and(isNull(organisation.zusammengefuehrtIn), sql`lower(${organisation.name}) = lower(${kopf.data.organisationName})`));
+        .where(and(isNull(organisation.zusammengefuehrtIn), isNull(organisation.archiviertAm), sql`lower(${organisation.name}) = lower(${kopf.data.organisationName})`));
       if (treffer.length !== 1) {
         fehler.push({ zeile: z.nr, feld: "organisationName", meldung: treffer.length === 0 ? "Organisation nicht gefunden." : "Name nicht eindeutig, bitte die ID angeben." });
         continue;

@@ -4,11 +4,13 @@ Unter **Verwaltung → Kennzahlen → Bewertungsrichtlinie** legt ein globaler V
 
 Für ein reines Beobachtungskriterium bleibt das Feld **Abschlagsstufen** leer. Der Beobachtungsfall braucht weiterhin eine Bezeichnung. Beim Ausfüllen des Bogens stehen **Offen** und der Beobachtungsfall mit **0 %** zur Auswahl. Eine Antwort mit Beobachtungsfall und Antworttext gilt als vollständig und verändert den vorgeschlagenen Wert nicht.
 
-Im Reiter **Bewertungen** einer Beteiligung wird der Referenzwert in Fondswährung mit Stichtag, Herkunft und Begründung erfasst. Bei einer abgeschlossenen Eigenkapitalrunde schlägt die Anwendung den Wert aus den laut Kapitaltabelle zum Stichtag gehaltenen Fondsanteilen und dem Preis je Anteil vor. Bei unterschiedlichen Währungen zeigt sie den Kurs zum Stichtag. Fehlende Eingaben bleiben sichtbar. Ein abweichender Wert braucht eine Begründung. Bei gemischten Positionen prüft die erfassende Person auch offene Wandeldarlehen und weitere Instrumente.
+Der **Ausgangswert** (technisch Referenzwert, Feld `referenzwert`) ist der Wert des ganzen Anteils des Fonds am Unternehmen zum Stichtag, bevor Abschläge greifen. Im Abschnitt **Wert** der Unternehmensakte wird er über **Ausgangswert festlegen** in Fondswährung mit Stichtag, Herkunft und Begründung erfasst. Gilt noch keiner, belegt der Dialog die jüngste abgeschlossene Eigenkapitalrunde bis zum Stichtag vor. Die Prüfpunkte der Richtlinie und die Begründung bestätigt die erfassende Person selbst. Bei einer abgeschlossenen Eigenkapitalrunde schlägt die Anwendung den Wert aus den laut Captable zum Stichtag gehaltenen Fondsanteilen und dem Preis je Anteil vor. Bei unterschiedlichen Währungen zeigt sie den Kurs zum Stichtag. Fehlende Eingaben bleiben sichtbar. Ein abweichender Wert braucht eine Begründung. Bei gemischten Positionen prüft die erfassende Person auch offene Wandeldarlehen und weitere Instrumente.
 
-Die Rundenprüfung zeigt den Vergleich zur letzten abgeschlossenen Eigenkapitalrunde mit einem früheren Datum. Eine Richtlinienversion kann zusätzlich erlauben, dass eine nicht qualifizierte Runde mit niedrigerem Anteilspreis als die geltende Rundenreferenz diese ablöst. Dieser Vergleich setzt einen dokumentierten Anteilspreis der geltenden Referenz voraus. Prüfpunkte, Entscheidung und Begründung bleiben in der Referenzhistorie.
+Die Rundenprüfung zeigt den Vergleich zur letzten abgeschlossenen Eigenkapitalrunde mit einem früheren Datum. Eine Richtlinienversion kann zusätzlich erlauben, dass eine nicht qualifizierte Runde mit niedrigerem Anteilspreis als die geltende Rundenreferenz diese ablöst. Dieser Vergleich setzt einen dokumentierten Anteilspreis der geltenden Referenz voraus. Prüfpunkte, Entscheidung und Begründung bleiben unter **Bisherige Ausgangswerte** erhalten.
 
-**Bewertungsbogen erfassen** zeigt auch ohne Richtlinie oder Referenzwert die fehlenden Voraussetzungen. Der Dialog **Bewertung erfassen** verweist auf den Bogen. Der Bewertungsbogen übernimmt den jüngsten Referenzwert bis zum Stichtag. Er speichert die verwendete Richtlinienversion, Antworten, Abschlagsstufen, Belege und bestätigte Ist-Kennzahlen, deren Periode am Stichtag endet. Fehlende Daten und offene Abschlagsstufen sind im gespeicherten Bogen sichtbar. Der Vorschlag ergibt sich aus dem Referenzwert abzüglich des höchsten gewählten Abschlags. Ein abweichender Wert oder ein Vorschlag bei offenen Kriterien braucht eine Begründung.
+In der Akte steht die Liste der Bewertungen mit **Bewertung erfassen** und **Wertberichtigung (bilanziell)** vor dem Bogen. Gibt es zur jüngsten abgeschlossenen Eigenkapitalrunde bis zum Stichtag weder Entwurf noch Freigabe, weist die Liste darauf hin. Wer im Portfolio bearbeiten darf, öffnet von dort den Bogen zum Datum der Runde; alle anderen sehen nur den Hinweis.
+
+**Bewertungsbogen erfassen** zeigt auch ohne Richtlinie oder Ausgangswert die fehlenden Voraussetzungen und führt mit **Ausgangswert festlegen** direkt zum Dialog. Der Dialog **Bewertung erfassen** verweist auf den Bogen. Der Bewertungsbogen übernimmt den jüngsten Ausgangswert bis zum Stichtag. Er gliedert sich in Grundlagen, Kriterien und Ergebnis. Er speichert die verwendete Richtlinienversion, Antworten, Abschlagsstufen, Belege und bestätigte Ist-Kennzahlen, deren Periode am Stichtag endet. Fehlende Daten und offene Abschlagsstufen sind im gespeicherten Bogen sichtbar. Der Vorschlag ergibt sich aus dem Ausgangswert abzüglich des höchsten gewählten Abschlags. Ein abweichender Wert oder ein Vorschlag bei offenen Kriterien braucht eine Begründung.
 
 In der Bewertungsliste öffnet der Knopf **Bewertungsbogen** neben der Methode den gespeicherten Bogen mit Begründung, fehlenden Angaben, Antworten, Belegen und Kennzahlen. Fragen und Abschlagsstufen stammen aus der Richtlinienversion des Bogens.
 
@@ -22,7 +24,7 @@ Zum Jahresende vergleicht der Werthaltigkeitstest Fair Value und Buchwert. Noch 
 
 ## Erfundenes Beispiel
 
-Der Demo-Seed legt die Richtlinie „Beispielbewertung“ an. Sie fragt nach Liquiditätsentwicklung und Umsatzentwicklung. Für unveränderte Lage gilt je Kriterium eine Beobachtung mit 0 %. Bei einem im Beispiel als wesentlich dokumentierten Rückgang gelten 25 % für Liquidität und 10 % für Umsatz. Bei einem Referenzwert von 100.000 EUR und beiden Rückgängen ergibt sich ein Vorschlag von 75.000 EUR.
+Der Demo-Seed legt die Richtlinie „Beispielbewertung“ an. Sie fragt nach Liquiditätsentwicklung und Umsatzentwicklung. Für unveränderte Lage gilt je Kriterium eine Beobachtung mit 0 %. Bei einem im Beispiel als wesentlich dokumentierten Rückgang gelten 25 % für Liquidität und 10 % für Umsatz. Bei einem Ausgangswert von 100.000 EUR und beiden Rückgängen ergibt sich ein Vorschlag von 75.000 EUR.
 
 ## Kennzahlen und Export
 
@@ -52,9 +54,9 @@ Im Reiter **Kennzahlen** öffnet **Kennzahlen aus Dokument** die Vorschau. Die D
 Für die lokale Abnahme stehen [drei erfundene Bewertungsfälle mit Testanleitung](bewertungstest.md) bereit.
 
 
-### Bewertungsarbeitsraum
+### Bewertungen zum Stichtag
 
-Öffnen Sie den Bewertungsarbeitsraum des Fonds und wählen Sie den Stichtag. Pro Beteiligung sehen Sie den Stand der Abfrage und Bewertung sowie die verfügbaren nächsten Schritte. Bestätigen Sie eingereichte Kennzahlen direkt aus der Zeile. Wählen Sie **Bewerten** für den Richtlinienbogen oder markieren Sie Beteiligungen, deren letzten freigegebenen Wert Sie fortschreiben möchten. Der erste Entwurf legt die Runde an. Weitere Entwürfe zum selben Stichtag gehören zur offenen Runde.
+Öffnen Sie die Bewertungen zum Stichtag des Fonds (Eintrag „Bewertungen“) und wählen Sie den Stichtag. Pro Beteiligung sehen Sie den Stand der Abfrage und Bewertung sowie die verfügbaren nächsten Schritte. Bestätigen Sie eingereichte Kennzahlen direkt aus der Zeile. Wählen Sie **Bewerten** für den Richtlinienbogen oder markieren Sie Beteiligungen, deren letzten freigegebenen Wert Sie fortschreiben möchten. Der erste Entwurf legt die Runde an. Weitere Entwürfe zum selben Stichtag gehören zur offenen Runde.
 
 Zum Halb- und Jahresende stehen Kurz-Memo und Prüfhinweise an der Beteiligung. Erfordert die Fondsregel ein Memo, ergänzt es die bearbeitende Person vor der Freigabe. Unter **Zur Freigabe bei mir** sehen Freigeber die Beteiligungen, bei denen sie den nächsten Schritt übernehmen können. Bei einer bereits freigegebenen Bewertung führt **Meldelauf öffnen** zum Lauf, der diesen Wert verwendet.
 

@@ -1,6 +1,6 @@
 import { sourcesFor } from "../integrationen/records";
 import { kontaktJson, pruefeKontakt } from "../kontakte/http";
-import { and, asc, eq, ilike, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, isNotNull, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { beteiligung, deal, fonds, kontaktrolle, organisation, organisationArt, person, vehikel, type Db } from "@carraway/db";
@@ -9,7 +9,8 @@ import { findeDubletten, legeOrganisationAn } from "../dubletten";
 import { geaendertSeitBedingung, geaendertSeitEingabe } from "../geaendert";
 import { ladeBeziehungen } from "../kontakte/beziehungen";
 import { fuehreOrganisationenZusammen, ORGANISATION_FELDER, vorschauOrganisationen } from "../kontakte/zusammenfuehren";
-import { fehlerAntwort } from "../fehler";
+import { Fachfehler, fehlerAntwort } from "../fehler";
+import { archiviereOrganisation, pruefeArchivierbar, stelleOrganisationWiederHer } from "../crm/datensatz";
 import { dealSichtbar, fondsSichtbar } from "../rechte/sichtbarkeit";
 import { organisationAnteilsklassenRouten } from "./kapital";
 import { organisationMitarbeiterRouten } from "./mitarbeiterbeteiligung";
@@ -37,6 +38,8 @@ const listenAbfrage = z.object({
   suche: z.string().trim().min(1).max(200).optional(),
   art: z.enum(organisationArt.enumValues).optional(),
   geaendertSeit: geaendertSeitEingabe,
+  /** `1`: nur archivierte Organisationen (nur globale Verwalter, sonst 403). */
+  archiviert: z.enum(["0", "1"]).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z
     .string()
@@ -136,12 +139,29 @@ export function organisationRouten(db: Db) {
       });
       return kontaktJson(c, neu, 200);
     })
+    /**
+     * Archivieren (Entscheidung 376): nur ohne Beteiligung, Deal oder Investor-Zugang, sonst 409 mit den Verknüpfungen. Die Organisation
+     * verschwindet aus Listen, Suche und Auswahl; Daten und Verweise bleiben. Recht wie die Massenaktion (Bearbeiter, Kontakte).
+     */
+    .post("/:id/archive", pruefeKontakt("param", idParam), async (c) => {
+      const { id } = c.req.valid("param");
+      const zeile = await schreibe(db, c, (tx, protokoll) => archiviereOrganisation(tx, protokoll, c, id));
+      return kontaktJson(c, zeile, 200);
+    })
+    /** Wiederherstellen: nur globale Verwalter (Regel `global` in `rechte/tabelle.ts`). */
+    .post("/:id/restore", pruefeKontakt("param", idParam), async (c) => {
+      const { id } = c.req.valid("param");
+      const zeile = await schreibe(db, c, (tx, protokoll) => stelleOrganisationWiederHer(tx, protokoll, id));
+      return kontaktJson(c, zeile, 200);
+    })
     .get("/", pruefeKontakt("query", listenAbfrage), async (c) => {
-      const { suche, art, limit, cursor, geaendertSeit } = c.req.valid("query");
+      const { suche, art, limit, cursor, geaendertSeit, archiviert } = c.req.valid("query");
+      // Archivierte findet nur, wer sie wiederherstellen darf.
+      if (archiviert === "1" && !aktuellerAkteur(c).globalVerwalter) throw new Fachfehler(403, "forbidden", "Only administrators can list archived organizations.");
       const position = cursor ? dekodiere(cursor) : null;
       const bedingungen = [
         isNull(organisation.zusammengefuehrtIn),
-        isNull(organisation.archiviertAm),
+        archiviert === "1" ? isNotNull(organisation.archiviertAm) : isNull(organisation.archiviertAm),
         suche ? ilike(organisation.name, `%${maskiere(suche)}%`) : undefined,
         art ? eq(organisation.art, art) : undefined,
         geaendertSeitBedingung("organisation", organisation.id, organisation.erstelltAm, geaendertSeit),
@@ -156,6 +176,7 @@ export function organisationRouten(db: Db) {
             sektor: organisation.sektor,
             ort: organisation.ort,
             website: organisation.website,
+            archiviertAm: organisation.archiviertAm,
           })
           .from(organisation)
           .where(and(...bedingungen))
@@ -209,7 +230,9 @@ export function organisationRouten(db: Db) {
         const beziehungen = await ladeBeziehungen(tx, c, id);
         // Anzahl der Vehikel: Die Seite zeigt den Abschnitt „Vehikel“ bei Investoren und bei jeder Organisation, die schon Vehikel hat.
         const [{ anzahl: vehikelAnzahl } = { anzahl: 0 }] = await tx.select({ anzahl: sql<number>`count(*)::int` }).from(vehikel).where(eq(vehikel.investorId, id));
-        return { ...org, providerSources: await sourcesFor(tx, "organization", id), personen, deals, beteiligungen, rollen, beziehungen, vehikelAnzahl, herkunft: await herkunftVon(tx, { organisationId: id }) };
+        // Ob sich die Organisation archivieren lässt; genannt werden nur Verknüpfungen, die die Person sieht (sonst nur `archivierbar: false`).
+        const pruefung = org.archiviertAm ? { archivierbar: false, sperren: [] } : await pruefeArchivierbar(tx, c, id);
+        return { ...org, archivierbar: pruefung.archivierbar, archivSperren: pruefung.sperren, providerSources: await sourcesFor(tx, "organization", id), personen, deals, beteiligungen, rollen, beziehungen, vehikelAnzahl, herkunft: await herkunftVon(tx, { organisationId: id }) };
       });
       if (!ergebnis) return fehlerAntwort(c, 404, "organization_not_found", "Organization not found.");
       return kontaktJson(c, ergebnis, 200);

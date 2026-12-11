@@ -129,6 +129,50 @@ describe("Einstellungen: Postfach und Kalender", () => {
     rendereApp("/settings/mailbox?result=connected&section=calendar");
     expect(await screen.findByText("Kalender verbunden.")).toBeTruthy();
   });
+
+  it("Rücksprung der Anbieter (OAuth) auf /settings/mailbox bleibt dort, mit allen Parametern, im Bereich Postfach", async () => {
+    einstellungenApi();
+    // Genau die Adresse, die die API nach der Anmeldung beim Anbieter ansteuert (`routen/postfach.ts`, Funktion `zurueck`).
+    const { router } = rendereApp(`/settings/mailbox?${new URLSearchParams({ result: "connected", section: "mail" }).toString()}`);
+    expect(await screen.findByText(/verbunden\./)).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/settings/mailbox");
+    expect(router.state.location.search).toMatchObject({ ergebnis: "verbunden", bereich: "mail" });
+    expect(screen.getByRole("tab", { name: "Postfach" }).getAttribute("aria-selected")).toBe("true");
+    // Auch ein Fehler mit Grund bleibt auf der Adresse.
+    const zweiter = rendereApp("/settings/mailbox?error=mailbox_oauth_failed&reason=access_denied");
+    await waitFor(() => expect(zweiter.router.state.location.search).toMatchObject({ fehler: "mailbox_oauth_failed", grund: "access_denied" }));
+    expect(zweiter.router.state.location.pathname).toBe("/settings/mailbox");
+  });
+
+  it.each([
+    ["notifications", "/settings/notifications"],
+    ["calendar", "/settings/calendar"],
+    ["display", "/settings/display"],
+    ["security", "/settings/security"],
+  ])("frühere Adresse /settings/mailbox?tab=%s führt auf den eigenen Bereich und behält die übrigen Parameter", async (tab, ziel) => {
+    einstellungenApi();
+    const { router } = rendereApp(`/settings/mailbox?tab=${tab}&error=x`);
+    await waitFor(() => expect(router.state.location.pathname).toBe(ziel));
+    expect(router.state.location.search).toEqual({ fehler: "x" });
+  });
+
+  it("ohne Bereich Kontakte gibt es den Bereich Postfach nicht; die Adresse führt auf die Benachrichtigungen", async () => {
+    einstellungenApi({ "/api/v1/me": alsRolle("bearbeiter", { bereiche: ["portfolio"] }) });
+    const { router } = rendereApp("/settings/mailbox");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/notifications"));
+    expect(screen.queryByRole("tab", { name: "Postfach" })).toBeNull();
+  });
+
+  it("ohne Bereich Kontakte führt die Rückkehr vom Kalender-Anbieter mit ihren Codes auf den Kalender und zeigt dort die Meldung", async () => {
+    einstellungenApi({ "/api/v1/me": alsRolle("bearbeiter", { bereiche: ["portfolio"] }) });
+    const { router } = rendereApp("/settings/mailbox?result=connected&section=calendar");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/calendar"));
+    expect(router.state.location.search).toEqual({ ergebnis: "verbunden", bereich: "kalender" });
+    expect(await screen.findByText("Kalender verbunden.")).toBeTruthy();
+    const fehler = rendereApp("/settings/mailbox?error=mailbox_connection_failed&reason=access_denied");
+    await waitFor(() => expect(fehler.router.state.location.pathname).toBe("/settings/calendar"));
+    expect(fehler.router.state.location.search).toEqual({ fehler: "mailbox_connection_failed", grund: "access_denied" });
+  });
   it("Rückkehr mit abgelaufenem Vorgang zeigt den Hinweis zum Neustart", async () => {
     einstellungenApi();
     rendereApp("/settings/mailbox?error=mailbox_state_invalid");
@@ -183,7 +227,7 @@ describe("Einstellungen: Postfach und Kalender", () => {
         return { koerper: stand };
       },
     });
-    rendereApp("/settings/mailbox");
+    rendereApp("/settings/notifications");
     const nutzer = userEvent.setup();
     expect(await screen.findByText(de.mail.einstellungen.mails.nichtVerfuegbar)).toBeTruthy();
     await nutzer.click(screen.getByLabelText(de.mail.einstellungen.mails.berichtOptIn));
@@ -350,21 +394,20 @@ describe("Nächste Termine", () => {
     expect(api.anfragen("GET", "/api/v1/termine")[0]!.query.get("organisationId")).toBe(ORG_A);
   });
 
-  it("Kontakte-Seite (Reiter Heute): nur die eigenen Termine, mit Bezug zu Deal oder Organisation; ohne Termine ein Hinweis", async () => {
-    const api = spieleApi({ "/api/v1/termine": { koerper: { daten: [termin()] } } });
-    rendereApp("/contacts?object=today");
-    const kachel = within(await screen.findByRole("region", { name: /Nächste Termine/ }));
-    expect(await kachel.findByRole("link", { name: "Alpha, Wachstum" })).toBeTruthy();
-    expect(api.anfragen("GET", "/api/v1/termine")[0]!.query.get("eigene")).toBe("true");
+  it("Heute zeigt die eigenen Termine der nächsten sieben Tage mit Bezug; sie zählen nicht im Zähler (Entscheidung 531)", async () => {
+    spieleApi({ "/api/v1/today": { koerper: { count: 0, sections: [{ source: "appointments", counted: false, truncated: false, rows: [{ id: "t1", title: "Besuch vor Ort", detail: "Alpha GmbH", date: "2099-03-02T09:00:00.000Z", overdue: false, fundId: null, fundName: null, count: null, path: "/deals/d1" }] }] } } });
+    rendereApp("/today");
+    const kachel = within(await screen.findByRole("region", { name: /Termine der nächsten sieben Tage/ }));
+    expect(await kachel.findByText("Besuch vor Ort")).toBeTruthy();
+    expect(kachel.getByText("Alpha GmbH")).toBeTruthy();
+    expect(kachel.getByText("Termine zählen nicht im Zähler der Kopfzeile.")).toBeTruthy();
   });
 
-  it("Alter Terminlink führt zu den eigenen kommenden Terminen bei Kontakte", async () => {
-    const api = spieleApi({ "/api/v1/termine": { koerper: { daten: [termin({ titel: "Besuch vor Ort" })] } } });
-    rendereApp(`/funds/${FONDS_ID}?tab=appointments`);
-    const kachel = within(await screen.findByRole("region", { name: /Nächste Termine/ }));
-    expect(await kachel.findByText("Besuch vor Ort")).toBeTruthy();
-    expect(kachel.getByRole("link", { name: "Alpha, Wachstum" })).toBeTruthy();
-    expect(api.anfragen("GET", "/api/v1/termine")[0]!.query.get("eigene")).toBe("true");
+  it("Alter Terminlink der Fondsübersicht führt auf Heute", async () => {
+    spieleApi({ "/api/v1/today": { koerper: { count: 0, sections: [{ source: "appointments", counted: false, truncated: false, rows: [{ id: "t1", title: "Besuch vor Ort", detail: "Alpha GmbH", date: "2099-03-02T09:00:00.000Z", overdue: false, fundId: null, fundName: null, count: null, path: "/deals/d1" }] }] } } });
+    const { router } = rendereApp(`/funds/${FONDS_ID}?tab=appointments`);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/today"));
+    expect(await screen.findByText("Besuch vor Ort")).toBeTruthy();
   });
 
   it("zeigt bei leerer Liste den Hinweis und bei einem Fehler nichts", async () => {
@@ -374,7 +417,8 @@ describe("Nächste Termine", () => {
     unmount();
     spieleApi({ "/api/v1/termine": fehler(403, "forbidden") });
     rendereApp(`/organizations/${ORG_A}?tab=activity&subtab=appointments`);
-    await waitFor(async () => expect((await within(await screen.findByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).findByRole("link", { name: "Termine" })).getAttribute("aria-current")).toBe("page"));
+    // Eine Firma: Termine als gewählte Sicht des Abschnitts „Kontakte und Zusammenarbeit“ der Unternehmensakte.
+    await waitFor(async () => expect((await screen.findByRole("tab", { name: /^Termine/ })).getAttribute("aria-selected")).toBe("true"));
     await waitFor(() => expect(screen.queryByText(de.mail.termine.keine)).toBeNull());
   });
 });
@@ -621,7 +665,7 @@ describe("Verwaltung: Mailversand", () => {
   it("nur globale Verwalter: andere gehen zur Startseite zurück und sehen den Menüpunkt im Konto nicht", async () => {
     spieleApi({ "/api/v1/me": alsRolle("verwalter") });
     const { router } = rendereApp(MAIL);
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/funds/${FONDS_ID}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/today"));
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: /Konto/ }));
     expect(screen.getByRole("menuitem", { name: "Einstellungen" })).toBeTruthy();

@@ -33,6 +33,7 @@ import { VehikelAuswahl, vehikelLabel, type VehikelTreffer } from "./VehikelAusw
 import { Skelettzeilen } from "./Skelett";
 import { TransaktionenKarte, alleTransaktionen, type TransaktionsZeile } from "./RundenTransaktionen";
 import { POOL_SHUFFLE_START, PoolShuffle, aufstockungGueltig, poolAufstockungAus } from "./PoolShuffle";
+import { firmaZiel } from "../lib/firma";
 
 /** Reiter ohne eigene Runde: Vorgänge ohne Zuordnung und die Liste aller Vorgänge. */
 const REITER_OHNE = "ohne-runde";
@@ -419,7 +420,7 @@ function RundeDetail({
           {p.investor.art === "organisation" ? (
             <span>
               {p.vehikel && p.vehikel.name !== p.investor.name ? `${p.vehikel.name} · ` : null}
-              <Link to="/organizations/$id" params={{ id: p.investor.id }} search={{ tab: "engagement", unter: "vehikel" }}>
+              <Link {...firmaZiel({ organisationId: p.investor.id }, { tab: "engagement", unter: "vehikel" })}>
                 {p.investor.name}
               </Link>
             </span>
@@ -428,7 +429,7 @@ function RundeDetail({
           )}
           {p.investor.art === "fonds" && p.investor.id === fondsId ? <Status>{f.diesFonds}</Status> : null}
           {p.instrumentId && p.beteiligungId ? (
-            <Link to="/investments/$id" params={{ id: p.beteiligungId }} search={{ tab: "zahlungen", unter: "instrumente" }} aria-label={f.zumInstrumentFuer(positionsName(p))}>
+            <Link {...firmaZiel({ beteiligungId: p.beteiligungId, organisationId: r.organisationId, fondsId: p.investor.art === "fonds" ? p.investor.id : null }, { tab: "zahlungen", unter: "instrumente" })} aria-label={f.zumInstrumentFuer(positionsName(p))}>
               {f.zumInstrument}
             </Link>
           ) : null}
@@ -598,10 +599,15 @@ function RundeBearbeitenDialog({ runde, onSchliessen }: { runde: Finanzierungsru
   const bruecke = runde.art === "bruecke";
   const titel = bruecke ? t.finanzierungsrunden.brueckeBearbeitenForm.titel : f.titel;
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-runden-1" disabled={aendern.isPending || !geaendert}>
+            {bruecke ? t.finanzierungsrunden.brueckeBearbeitenForm.speichern : f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <p className="app-leer-text">{bruecke ? t.finanzierungsrunden.brueckeBearbeitenForm.beschreibung : f.beschreibung}</p>
-      <form
+      <form id="panel-komponenten-runden-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -621,11 +627,6 @@ function RundeBearbeitenDialog({ runde, onSchliessen }: { runde: Finanzierungsru
             <Feld label={form.anteileGesamt} zahl inputMode="numeric" {...feld("anteileGesamt", fehler("anteileGesamtNach"))} />
           </>
         )}
-        <div>
-          <Button type="submit" disabled={aendern.isPending || !geaendert}>
-            {bruecke ? t.finanzierungsrunden.brueckeBearbeitenForm.speichern : f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -686,10 +687,15 @@ function PositionDialog({ runde, fondsId, position, onSchliessen }: { runde: Fin
   }
 
   return (
-    <Seitenpanel titel={position ? f.titelAendern : f.titelNeu} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={position ? f.titelAendern : f.titelNeu} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-runden-2" disabled={aktion.isPending || (nurVehikel && position ? vehikelOptionen.length < 2 : werte.betrag.trim() === "" || werte.anteile.trim() === "")}>
+            {position ? f.speichern : f.hinzufuegen}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{position ? f.titelAendern : f.titelNeu}</h2>
       <p className="app-leer-text">{position ? (nurVehikel ? f.beschreibungVehikel(positionsName(position)) : f.beschreibungAendern(positionsName(position))) : f.beschreibungNeu(runde.bezeichnung)}</p>
-      <form
+      <form id="panel-komponenten-runden-2"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -756,11 +762,6 @@ function PositionDialog({ runde, fondsId, position, onSchliessen }: { runde: Fin
             ))}
           </Auswahl>
         ) : null}
-        <div>
-          <Button type="submit" disabled={aktion.isPending || (nurVehikel && position ? vehikelOptionen.length < 2 : werte.betrag.trim() === "" || werte.anteile.trim() === "")}>
-            {position ? f.speichern : f.hinzufuegen}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -894,10 +895,15 @@ function NeueRundeDialog({ organisationId, fondsId, onAngelegt, onSchliessen }: 
   ];
 
   return (
-    <Seitenpanel titel={bruecke ? f.titelBruecke : f.titel} onSchliessen={onSchliessen} breit>
+    <Seitenpanel titel={bruecke ? f.titelBruecke : f.titel} onSchliessen={onSchliessen} breit aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-runden-3" disabled={anlegen.isPending}>
+            {bruecke ? f.anlegenBruecke : f.anlegen}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{bruecke ? f.titelBruecke : f.titel}</h2>
       <p className="app-leer-text">{bruecke ? f.beschreibungBruecke : f.beschreibung}</p>
-      <form
+      <form id="panel-komponenten-runden-3"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -1040,11 +1046,6 @@ function NeueRundeDialog({ organisationId, fondsId, onAngelegt, onSchliessen }: 
             </div>
           </>
         )}
-        <div>
-          <Button type="submit" disabled={anlegen.isPending}>
-            {bruecke ? f.anlegenBruecke : f.anlegen}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -1102,12 +1103,17 @@ function AbschliessenDialog({ runde, onSchliessen }: { runde: Finanzierungsrunde
   }
 
   return (
-    <Seitenpanel titel={a.titel} onSchliessen={onSchliessen} breit>
+    <Seitenpanel titel={a.titel} onSchliessen={onSchliessen} breit aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      {fertig === null ? <Button type="submit" form="panel-komponenten-runden-4" disabled={schliessen.isPending}>
+              {a.bestaetigen}
+            </Button> : null}
+    </>}>
       <h2 className="cw-t-untertitel">{a.titel}</h2>
       {fertig !== null ? (
         <Hinweis variante="info">{a.fertig(fertig)}</Hinweis>
       ) : (
-        <form
+        <form id="panel-komponenten-runden-4"
           className="app-formular"
           noValidate
           onSubmit={(e) => {
@@ -1165,11 +1171,6 @@ function AbschliessenDialog({ runde, onSchliessen }: { runde: Finanzierungsrunde
               </Formulargruppe>
             );
           })}
-          <div>
-            <Button type="submit" disabled={schliessen.isPending}>
-              {a.bestaetigen}
-            </Button>
-          </div>
         </form>
       )}
     </Seitenpanel>
@@ -1182,10 +1183,15 @@ function WiederDialog({ runde, onSchliessen }: { runde: Finanzierungsrunde; onSc
   const oeffnen = useRundeWiedereroeffnen();
   const { werte, feld } = useFormular({ grund: "" });
   return (
-    <Seitenpanel titel={w.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={w.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-runden-5" variante="gefahr" disabled={oeffnen.isPending}>
+            {w.oeffnen}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{w.titel}</h2>
       <p className="app-leer-text">{w.beschreibung}</p>
-      <form
+      <form id="panel-komponenten-runden-5"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -1195,11 +1201,6 @@ function WiederDialog({ runde, onSchliessen }: { runde: Finanzierungsrunde; onSc
       >
         <FehlerHinweis fehler={oeffnen.error} bekannt={["grund"]} />
         <Feld label={w.grund} {...feld("grund")} fehler={feldText(t, oeffnen.error, "grund")} />
-        <div>
-          <Button type="submit" variante="gefahr" disabled={oeffnen.isPending}>
-            {w.oeffnen}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -1213,7 +1214,12 @@ function ZahlungDialog({ position, onSchliessen }: { position: RundenPosition; o
   const { werte, feld } = useFormular({ art: "einzahlung", datum: heuteIso(), betrag: "", bemerkung: "" });
   const [stand, setStand] = useState<string | null>(null);
   return (
-    <Seitenpanel titel={z.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={z.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      {!stand ? <Button type="submit" form="panel-komponenten-runden-6" disabled={anlegen.isPending}>
+              {z.erfassen}
+            </Button> : null}
+    </>}>
       <h2 className="cw-t-untertitel">
         {z.titel}: {positionsName(position)}
       </h2>
@@ -1221,7 +1227,7 @@ function ZahlungDialog({ position, onSchliessen }: { position: RundenPosition; o
       {stand ? (
         <Hinweis variante="info">{stand}</Hinweis>
       ) : (
-        <form
+        <form id="panel-komponenten-runden-6"
           className="app-formular"
           noValidate
           onSubmit={(e) => {
@@ -1243,11 +1249,6 @@ function ZahlungDialog({ position, onSchliessen }: { position: RundenPosition; o
           <Feld label={z.datum} type="date" {...feld("datum")} fehler={feldText(t, anlegen.error, "datum")} />
           <Feld label={z.betrag} zahl inputMode="decimal" {...feld("betrag")} fehler={feldText(t, anlegen.error, "betrag")} />
           <Feld label={z.bemerkung} {...feld("bemerkung")} fehler={feldText(t, anlegen.error, "bemerkung")} />
-          <div>
-            <Button type="submit" disabled={anlegen.isPending}>
-              {z.erfassen}
-            </Button>
-          </div>
         </form>
       )}
     </Seitenpanel>

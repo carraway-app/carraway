@@ -6,7 +6,10 @@ import { alsRolle, rendereApp, spieleApi } from "../test/hilfen";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
 
-/** Einrichtungsliste für Verwalter: Anzeige unten links, Zustand vom Server, Abhängigkeiten, Ausblenden und Wiederöffnen. Alle Daten sind erfunden. */
+/**
+ * Einrichtungsliste für Verwalter: Heimat ist Heute (Karte mit der Checkliste, Entscheidung 531), unten links in der Seitenleiste nur der Stand als Link
+ * dorthin. Zustand vom Server, Abhängigkeiten, Ausblenden und Wiederöffnen. Alle Daten sind erfunden.
+ */
 
 type Zustand = "done" | "open" | "unavailable";
 type Schritt = { id: string; state: Zustand; optional: boolean; reason?: string };
@@ -44,16 +47,15 @@ afterEach(() => {
   localStorage.removeItem("carraway.sprache");
 });
 
-const ausloeser = (fertig: number) => screen.findByRole("button", { name: de.onboarding.ausloeser(fertig, 5) });
+const ausloeser = (fertig: number) => screen.findByRole("link", { name: de.onboarding.ausloeser(fertig, 5) });
+const karte = async () => within(await screen.findByRole("region", { name: de.onboarding.titel }));
 
 describe("Einrichtungsliste", () => {
   it("zeigt bei einem neuen Mandanten „0 von 5“, nennt den nächsten Schritt und erklärt gesperrte Schritte mit Grund und Sprung", async () => {
     api();
-    rendereApp("/contacts");
-    const nutzer = userEvent.setup();
-    await nutzer.click(await ausloeser(0));
-    const liste = within(await screen.findByRole("group", { name: de.onboarding.titel }));
-    expect(liste.getByRole("progressbar", { name: de.onboarding.fortschritt(0, 5) })).toBeTruthy();
+    rendereApp("/today");
+    const liste = await karte();
+    expect(screen.getAllByRole("progressbar", { name: de.onboarding.fortschritt(0, 5) }).length).toBeGreaterThan(0);
     const eintraege = liste.getAllByRole("listitem");
     expect(eintraege).toHaveLength(7);
     // Genau der erste offene Pflichtschritt ist hervorgehoben.
@@ -69,29 +71,39 @@ describe("Einrichtungsliste", () => {
     expect(within(eintraege[3]!).getByRole("link", { name: de.onboarding.schritte.users!.mailEinrichten! }).getAttribute("href")).toContain("tab=mail");
     expect(within(eintraege[3]!).getByRole("link", { name: de.onboarding.schritte.users!.aktion })).toBeTruthy();
     // Optionale Schritte stehen getrennt.
-    expect(liste.getByText(de.onboarding.optionalTitel)).toBeTruthy();
+    expect(screen.getByText(de.onboarding.optionalTitel)).toBeTruthy();
+  });
+
+  it("die Seitenleiste zeigt nur den Stand und führt auf Heute; dort steht die Liste genau einmal", async () => {
+    api();
+    const { router } = rendereApp("/contacts");
+    const nutzer = userEvent.setup();
+    expect(screen.queryByRole("region", { name: de.onboarding.titel })).toBeNull();
+    await nutzer.click(await ausloeser(0));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/today"));
+    expect(await screen.findAllByRole("region", { name: de.onboarding.titel })).toHaveLength(1);
   });
 
   it("erkennt eine Datenänderung nach dem Seitenwechsel, ohne neu zu laden", async () => {
     api();
-    rendereApp("/contacts");
+    rendereApp("/today");
     const nutzer = userEvent.setup();
-    await nutzer.click(await ausloeser(0));
+    const liste = await karte();
     // Der Fonds entsteht auf einer anderen Seite (Datenänderung am Server).
-    schritte = schritte.map((s) => (s.id === "fund" ? { ...s, state: "done" as const } : s.id === "investment" || s.id === "roles" ? s : s));
-    schritte = schritte.map((s) => (s.id === "investment" ? { ...s, state: "open" as const, reason: undefined } : s));
-    await nutzer.click(within(screen.getByRole("group", { name: de.onboarding.titel })).getByRole("link", { name: de.onboarding.schritte.mail!.aktion }));
+    schritte = schritte.map((s) => (s.id === "fund" ? { ...s, state: "done" as const } : s.id === "investment" ? { ...s, state: "open" as const, reason: undefined } : s));
+    await nutzer.click(liste.getByRole("link", { name: de.onboarding.schritte.mail!.aktion }));
     expect(await ausloeser(1)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: de.onboarding.ausloeser(0, 5) })).toBeNull();
+    expect(screen.queryByRole("link", { name: de.onboarding.ausloeser(0, 5) })).toBeNull();
   });
 
   it("später erinnern blendet aus, das Kontomenü blendet wieder ein", async () => {
     const a = api();
-    rendereApp("/contacts");
+    rendereApp("/today");
     const nutzer = userEvent.setup();
-    await nutzer.click(await ausloeser(0));
+    await karte();
     await nutzer.click(screen.getByRole("button", { name: de.onboarding.spaeter }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: de.onboarding.ausloeser(0, 5) })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: de.onboarding.titel })).toBeNull());
+    expect(screen.queryByRole("link", { name: de.onboarding.ausloeser(0, 5) })).toBeNull();
     expect(a.anfragen("PUT", "/api/v1/onboarding/preferences")[0]!.koerper).toEqual({ action: "snooze" });
     await nutzer.click(await screen.findByRole("button", { name: new RegExp(de.konto.menue) }));
     await nutzer.click(await screen.findByRole("menuitem", { name: de.konto.einrichtungAnzeigen }));
@@ -101,60 +113,49 @@ describe("Einrichtungsliste", () => {
 
   it("endgültig schließen merkt sich die Wahl je Person", async () => {
     const a = api();
-    rendereApp("/contacts");
+    rendereApp("/today");
     const nutzer = userEvent.setup();
-    await nutzer.click(await ausloeser(0));
+    await karte();
     await nutzer.click(screen.getByRole("button", { name: de.onboarding.schliessen }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: de.onboarding.ausloeser(0, 5) })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: de.onboarding.titel })).toBeNull());
     expect(a.anfragen("PUT", "/api/v1/onboarding/preferences")[0]!.koerper).toEqual({ action: "close" });
   });
 
-  it("beim ersten Login erscheint ein kurzes Willkommen, das nichts blockiert und einmal gezeigt wird", async () => {
+  it("beim ersten Login begrüßt die Karte kurz, ohne etwas zu blockieren, und nur einmal", async () => {
     anzeige = { ...anzeige, welcomeSeen: false };
     const a = api();
-    rendereApp("/contacts");
+    rendereApp("/today");
     const nutzer = userEvent.setup();
     expect(await screen.findByText(de.onboarding.willkommen.titel)).toBeTruthy();
-    // Die Seite dahinter bleibt bedienbar, es gibt keinen modalen Dialog.
+    // Die Seite bleibt bedienbar, es gibt keinen modalen Dialog.
     expect(screen.queryByRole("dialog")).toBeNull();
-    await nutzer.click(screen.getByRole("button", { name: de.onboarding.willkommen.spaeter }));
+    await nutzer.click(screen.getByRole("button", { name: de.onboarding.willkommen.start }));
     await waitFor(() => expect(screen.queryByText(de.onboarding.willkommen.titel)).toBeNull());
     expect(a.anfragen("PUT", "/api/v1/onboarding/preferences")[0]!.koerper).toEqual({ action: "welcome_seen" });
-    expect(await ausloeser(0)).toBeTruthy();
-  });
-
-  it("Escape schließt das Popover und gibt den Fokus an den Auslöser zurück", async () => {
-    api();
-    rendereApp("/contacts");
-    const nutzer = userEvent.setup();
-    const knopf = await ausloeser(0);
-    await nutzer.click(knopf);
-    await screen.findByRole("group", { name: de.onboarding.titel });
-    await nutzer.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("group", { name: de.onboarding.titel })).toBeNull());
-    expect(document.activeElement).toBe(knopf);
+    expect(await karte()).toBeTruthy();
   });
 
   it("nur globale Verwalter sehen die Liste; andere Rollen rufen die Route nie auf", async () => {
     const a = api({ "/api/v1/me": alsRolle("bearbeiter") });
-    rendereApp("/contacts");
+    rendereApp("/today");
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("button", { name: /Einrichtung ·/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Einrichtung ·/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: de.onboarding.titel })).toBeNull();
     expect(a.anfragen("GET", "/api/v1/onboarding/status")).toHaveLength(0);
   });
 
-  it("alles erledigt: Auslöser nennt den Abschluss", async () => {
+  it("alles erledigt: der Stand nennt den Abschluss", async () => {
     schritte = schritte.map((s) => (s.optional ? s : { ...s, state: "done" as const, reason: undefined }));
     api();
     rendereApp("/contacts");
-    expect(await screen.findByRole("button", { name: de.onboarding.ausloeserFertig })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: de.onboarding.ausloeserFertig })).toBeTruthy();
   });
 
   it("verweist auf die Hilfe-Seite, die den Weg zum Wiederöffnen beschreibt", async () => {
     api();
-    rendereApp("/contacts");
+    rendereApp("/today");
     const nutzer = userEvent.setup();
-    await nutzer.click(await ausloeser(0));
+    await karte();
     await nutzer.click(await screen.findByRole("link", { name: de.onboarding.hilfeLink }));
     expect(await screen.findByRole("heading", { level: 1, name: de.onboarding.hilfe.titel })).toBeTruthy();
     expect(screen.getByText(de.onboarding.hilfe.schritte[1]!)).toBeTruthy();
@@ -165,11 +166,9 @@ describe("Einrichtungsliste", () => {
     it(`ist ohne axe-Verstöße und in der Sprache der Oberfläche (${sprache})`, async () => {
       localStorage.setItem("carraway.sprache", sprache);
       api();
-      rendereApp("/contacts");
+      rendereApp("/today");
       const t = sprache === "de" ? de : en;
-      const nutzer = userEvent.setup();
-      await nutzer.click(await screen.findByRole("button", { name: t.onboarding.ausloeser(0, 5) }));
-      await screen.findByRole("group", { name: t.onboarding.titel });
+      await screen.findByRole("region", { name: t.onboarding.titel });
       expect(screen.getAllByText(t.onboarding.schritte.mail!.titel).length).toBeGreaterThan(0);
       const regeln = ["label-content-name-mismatch", "aria-allowed-attr", "aria-valid-attr-value", "aria-required-children", "duplicate-id-aria", "button-name", "link-name", "label", "list", "listitem", "aria-hidden-focus", "nested-interactive"];
       const ergebnis = await axe.run(document.body, { runOnly: { type: "rule", values: regeln }, resultTypes: ["violations"] });

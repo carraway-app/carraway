@@ -148,7 +148,7 @@ const tage = (iso: string, n: number) => {
 };
 
 /** Offene Wiedervorlagen bis `bis` (einschließlich), älteste zuerst; nur Deals, die die Person sehen darf. */
-async function ladeWiedervorlagen(tx: Tx, c: Context, bis: string, zustaendigId?: string) {
+export async function ladeWiedervorlagen(tx: Tx, c: Context, bis: string, zustaendigId?: string) {
   const dealsichtbar = dealSichtbar(c);
   const heuteIso = heute();
   const lesende = aktuellerAkteur(c).id;

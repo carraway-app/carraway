@@ -27,6 +27,7 @@ export const DATEI_ARTEN: readonly DateiArt[] = [
   { tabelle: "bericht", schluessel: "datei_schluessel", hash: "datei_sha256", bezeichnung: "Berichte" },
   { tabelle: "bericht_variante", schluessel: "datei_schluessel", hash: "datei_sha256", bezeichnung: "Berichtsfassungen je Investor" },
   { tabelle: "fonds_mitteilung", schluessel: "datei_schluessel", hash: "datei_sha256", bezeichnung: "Mitteilungen" },
+  { tabelle: "fonds_ausgleich_mitteilung", schluessel: "datei_schluessel", hash: "datei_sha256", bezeichnung: "Ausgleichsmitteilungen" },
   { tabelle: "beleg", schluessel: "datei_schluessel", hash: "datei_sha256", bezeichnung: "Belege" },
   { tabelle: "buchungsexport", schluessel: "datei_schluessel", hash: "datei_sha256", bezeichnung: "Buchungsexporte" },
   { tabelle: "melde_datei", schluessel: "schluessel", hash: "sha256", bezeichnung: "Meldedateien" },

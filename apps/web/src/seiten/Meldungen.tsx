@@ -208,10 +208,10 @@ function NeuerLauf({ fondsId, definitionen, onSchliessen }: { fondsId: string; d
   }
 
   return (
-    <Seitenpanel titel={n.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={n.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-meldungen-1" disabled={anlegen.isPending || !gewaehlt}>{n.anlegen}</Button>}>
       <h2 className="cw-t-untertitel">{n.titel}</h2>
       {definitionen.length === 0 ? <Hinweis>{n.keineAktiviert}</Hinweis> : null}
-      <form
+      <form id="panel-meldungen-1"
         className="app-formular"
         onSubmit={(e) => {
           e.preventDefault();
@@ -255,9 +255,7 @@ function NeuerLauf({ fondsId, definitionen, onSchliessen }: { fondsId: string; d
         </div>
         <Feld label={n.stand} type="date" max={datumDesStands(new Date().toISOString())} value={stand} onChange={(e) => setStand(e.target.value)} hilfe={n.standHilfe} />
         {anlegen.error ? <FehlerHinweis fehler={anlegen.error} /> : null}
-        <Button type="submit" disabled={anlegen.isPending || !gewaehlt}>
-          {n.anlegen}
-        </Button>
+        
       </form>
     </Seitenpanel>
   );

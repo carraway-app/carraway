@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Kontrollfeld, Button, Feld, Hinweis, Kennwerte, Status, Tabelle, type TabelleSpalte } from "@carraway/ui";
+import { Abschnitt, Kontrollfeld, Button, Feld, Hinweis, Kennwerte, Randnotiz, Seitenraster, Status, Tabelle, type TabelleSpalte } from "@carraway/ui";
 import {
   passwortAendern,
   sicherheitEntwerten,
@@ -30,12 +30,12 @@ export default function SicherheitKarten() {
       <FehlerHinweis fehler={error} />
       {isPending ? <Skelettzeilen anzahl={3} /> : null}
       {data ? (
-        <>
+        <Seitenraster>
           <UebersichtKarte daten={data} />
           <PasswortKarte daten={data} />
           <ZweiFaktorKarte daten={data} />
           <SitzungenKarte />
-        </>
+        </Seitenraster>
       ) : null}
     </>
   );
@@ -46,10 +46,7 @@ function UebersichtKarte({ daten }: { daten: Sicherheit }) {
   const sprache = useSprache();
   const u = t.anmeldung.sicherheit.uebersicht;
   return (
-    <section className="app-karte" aria-labelledby="sich-uebersicht">
-      <h2 id="sich-uebersicht" className="cw-t-untertitel app-karte__titel">
-        {u.titel}
-      </h2>
+    <Abschnitt titel={u.titel}>
       <Kennwerte
         ebene={3}
         gruppen={[
@@ -71,7 +68,7 @@ function UebersichtKarte({ daten }: { daten: Sicherheit }) {
           },
         ]}
       />
-    </section>
+    </Abschnitt>
   );
 }
 
@@ -103,15 +100,11 @@ function PasswortKarte({ daten }: { daten: Sicherheit }) {
   }
 
   return (
-    <section className="app-karte" aria-labelledby="sich-passwort">
-      <h2 id="sich-passwort" className="cw-t-untertitel app-karte__titel">
-        {p.titel}
-      </h2>
+    <Abschnitt titel={p.titel} rand={daten.passwortVorhanden ? <Randnotiz>{p.einleitung}</Randnotiz> : undefined}>
       {!daten.passwortVorhanden ? (
         <p className="app-leer-text">{p.keinPasswort}</p>
       ) : (
         <form className="app-formular" onSubmit={speichern} noValidate>
-          <p className="app-leer-text">{p.einleitung}</p>
           <FehlerHinweis fehler={fehler} />
           <Feld zugang label={p.aktuell} name="pw-aktuell" type="password" value={werte.aktuell} onChange={(e) => setWerte((w) => ({ ...w, aktuell: e.target.value }))} autoComplete="current-password" required />
           <Feld zugang
@@ -141,7 +134,7 @@ function PasswortKarte({ daten }: { daten: Sicherheit }) {
           <p role="status">{fertig !== null ? p.gespeichertAndere(fertig) : ""}</p>
         </form>
       )}
-    </section>
+    </Abschnitt>
   );
 }
 
@@ -154,17 +147,18 @@ function ZweiFaktorKarte({ daten }: { daten: Sicherheit }) {
   const [fertig, setFertig] = useState(false);
   const schliessen = () => setZweig(null);
   return (
-    <section className="app-karte" aria-labelledby="sich-zf">
-      <div className="app-karte__kopf">
-        <h2 id="sich-zf" className="cw-t-untertitel app-karte__titel">
-          {z.titel}
-        </h2>
-        <Status variante={daten.zweiFaktorAktiv ? "freigegeben" : "fehlt"}>{daten.zweiFaktorAktiv ? t.anmeldung.sicherheit.uebersicht.zweiFaktorAn : t.anmeldung.sicherheit.uebersicht.zweiFaktorAus}</Status>
-      </div>
+    <Abschnitt
+      titel={z.titel}
+      unterzeile={<Status variante={daten.zweiFaktorAktiv ? "freigegeben" : "fehlt"}>{daten.zweiFaktorAktiv ? t.anmeldung.sicherheit.uebersicht.zweiFaktorAn : t.anmeldung.sicherheit.uebersicht.zweiFaktorAus}</Status>}
+      rand={
+        <>
+          <Randnotiz>{z.einleitung}</Randnotiz>
+          {daten.zweiFaktorPflicht ? <Randnotiz>{z.pflicht}</Randnotiz> : null}
+        </>
+      }
+    >
       {zweig === null ? (
         <div className="app-formular">
-          <p className="app-leer-text">{z.einleitung}</p>
-          {daten.zweiFaktorPflicht ? <p className="app-leer-text">{z.pflicht}</p> : null}
           {fertig ? <Hinweis>{z.fertig}</Hinweis> : null}
           <div className="app-aktionen__knoepfe">
             {daten.zweiFaktorAktiv ? (
@@ -194,7 +188,7 @@ function ZweiFaktorKarte({ daten }: { daten: Sicherheit }) {
         />
       ) : null}
       {zweig === "codes" ? <CodesErneuern passwortNoetig={daten.passwortVorhanden} onSchliessen={schliessen} /> : null}
-    </section>
+    </Abschnitt>
   );
 }
 
@@ -299,12 +293,11 @@ function SitzungenKarte() {
   ];
 
   return (
-    <section className="app-karte" aria-labelledby="sich-sitzungen">
-      <div className="app-karte__kopf">
-        <h2 id="sich-sitzungen" className="cw-t-untertitel app-karte__titel">
-          {s.titel}
-        </h2>
-        {andere > 0 ? (
+    <Abschnitt
+      titel={s.titel}
+      rand={<Randnotiz>{s.einleitung}</Randnotiz>}
+      aktionen={
+        andere > 0 ? (
           alleSicher ? (
             <span className="app-knoepfe">
               <Button variante="gefahr" disabled={andereBeenden.isPending} onClick={() => andereBeenden.mutate(undefined, { onSettled: () => setAlleSicher(false) })}>
@@ -319,13 +312,13 @@ function SitzungenKarte() {
               {s.andereBeenden}
             </Button>
           )
-        ) : null}
-      </div>
-      <p className="app-leer-text">{s.einleitung}</p>
+        ) : null
+      }
+    >
       <FehlerHinweis fehler={error ?? beenden.error ?? andereBeenden.error} />
       {isPending ? <Skelettzeilen anzahl={2} /> : null}
       {data && data.length === 0 ? <p className="app-leer-text">{s.keine}</p> : null}
       {data && data.length > 0 ? <Tabelle beschriftung={s.tabellenBeschriftung} spalten={spalten} zeilen={data} zeilenSchluessel={(x) => x.id} /> : null}
-    </section>
+    </Abschnitt>
   );
 }

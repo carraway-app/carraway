@@ -1,9 +1,19 @@
-/* Lokal ausgelieferte Schriften. Beide OFL-Lizenzen liegen in ../schriften. */
+/*
+ * Lokal ausgelieferte Schriften (Latein-Teilmenge mit Umlauten, ß, € und Minus). Alle OFL-Lizenzen liegen in ../schriften.
+ * Newsreader (Serif, variabel 200–800) für Titel und Kennzahlen, Inter Tight (variabel 100–900) für Bedienung, Text und Zahlen
+ * in Tabellen, IBM Plex Mono für Code und Kennungen.
+ */
 @font-face {
-  font-family: "Instrument Sans";
-  src: url("../schriften/InstrumentSans-Variable-Latin.woff2") format("woff2");
-  font-weight: 400 700;
-  font-stretch: 75% 100%;
+  font-family: "Newsreader";
+  src: url("../schriften/Newsreader-Variable-Latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter Tight";
+  src: url("../schriften/InterTight-Variable-Latin.woff2") format("woff2");
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }

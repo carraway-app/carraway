@@ -76,7 +76,7 @@ export function FelderDialog({ objekt, listeId, onSchliessen }: { objekt: Objekt
   const setzeOption = (i: number, teil: Partial<Option>) => setEntwurf((alt) => (alt ? { ...alt, optionen: alt.optionen.map((o, j) => (j === i ? { ...o, ...teil } : o)) } : alt));
 
   return (
-    <Seitenpanel titel={t.crm.felderTitel} onSchliessen={onSchliessen} breit>
+    <Seitenpanel titel={t.crm.felderTitel} onSchliessen={onSchliessen} breit hauptaktion={entwurf ? <Button type="submit" form="panel-felder-editor" disabled={anlegen.isPending || aendern.isPending}>{t.crm.speichern}</Button> : undefined}>
       <h2 className="cw-t-untertitel">{listeId ? t.crm.listenfelderTitel : t.crm.felderTitel}</h2>
       <p className="app-leer-text">{t.crm.felderHinweis}</p>
       <FehlerHinweis fehler={fehler} />
@@ -105,7 +105,7 @@ export function FelderDialog({ objekt, listeId, onSchliessen }: { objekt: Objekt
       </ul>
 
       {entwurf ? (
-        <form className="app-formular app-feldformular" onSubmit={senden} noValidate aria-label={entwurf.id ? t.crm.feldBearbeitenTitel : t.crm.feldNeuTitel}>
+        <form id="panel-felder-editor" className="app-formular app-feldformular" onSubmit={senden} noValidate aria-label={entwurf.id ? t.crm.feldBearbeitenTitel : t.crm.feldNeuTitel}>
           <Eingabe label={t.crm.feldName} value={entwurf.name} onChange={(e) => setEntwurf({ ...entwurf, name: e.target.value })} />
           <Auswahl label={t.crm.feldTyp} value={entwurf.typ} disabled={entwurf.id !== null} hilfe={entwurf.id ? t.crm.feldTypFest : undefined} onChange={(e) => setEntwurf({ ...entwurf, typ: e.target.value as FeldTyp })}>
             {TYPEN.map((x) => (
@@ -150,9 +150,6 @@ export function FelderDialog({ objekt, listeId, onSchliessen }: { objekt: Objekt
             </Formulargruppe>
           ) : null}
           <div className="app-fed__fuss">
-            <Button type="submit" disabled={anlegen.isPending || aendern.isPending}>
-              {t.crm.speichern}
-            </Button>
             <Button variante="sekundaer" onClick={() => setEntwurf(null)}>
               {t.crm.abbrechen}
             </Button>

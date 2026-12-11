@@ -12,7 +12,7 @@ export interface GitterSpalte {
   breite: number;
 }
 
-export const ZEILENHOEHE = 36;
+export const ZEILENHOEHE = 40;
 /** Höhe der Kopfzeile; sie klebt oben im selben Scrollbereich wie die Zeilen und verschiebt deren Anfang. */
 export const KOPFHOEHE = ZEILENHOEHE;
 const FENSTERHOEHE = 560;

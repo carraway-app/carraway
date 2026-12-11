@@ -67,7 +67,7 @@ it("übersetzt die Bilanzsalden nur bei Übernahme und stimmt gegen die unabhän
   expect(await kontrolle(q2, wechsel.toISOString())).toMatchObject({ status: "ok" });
   const u = await json(await get(`/fonds/${f}/uebersicht?stichtag=${q2}&stand=${stand}`));
   const bestand = await ladeNavBestandteile(db, f, q2, stand);
-  expect(bestand.portfolio).toEqual([{ beteiligungId: ID.eigen, bewertungId: expect.any(String), bezeichnung: "Alpha Beispiel", datum: q1, wert: "1000.00" }]);
+  expect(bestand.portfolio).toEqual([{ beteiligungId: ID.eigen, bewertungId: expect.any(String), bezeichnung: "Alpha Beispiel", datum: q1, organisationId: expect.any(String), wert: "1000.00" }]);
   expect(bestand.salden).toContainEqual(expect.objectContaining({ id: expect.any(String), konto: "1200", gruppe: "bank", saldo: "12.34" }));
   const lp = await ladeLpBerichtDaten(db, f, q2, stand, stand);
   expect(u.kennzahlen.nav.wert).toBe("1012.34");

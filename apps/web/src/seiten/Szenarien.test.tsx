@@ -100,7 +100,7 @@ describe("Szenarien: Liste und Vergleich", () => {
     await nutzer.click(v.getByRole("button", { name: "Tabelle" }));
     expect(within(v.getByRole("region", { name: "J-Kurve · Tabelle" })).getAllByRole("row")).toHaveLength(4);
     // Befunde mit eingesetzten Namen und Beträgen
-    expect(v.getAllByText(/Basis: Alpha Energie: Der Fonds hat keine Kapitaltabelle/).length).toBe(1);
+    expect(v.getAllByText(/Basis: Alpha Energie: Der Fonds hat keine Captable/).length).toBe(1);
     expect(v.getAllByText((t) => /Ab 2028 übersteigen die Abrufe das Zeichnungskapital \(um 12\.000/.test(schmal(t))).length).toBe(2);
     expect(v.getByRole("link", { name: "Szenariobericht als PDF herunterladen" }).getAttribute("href")).toBe(`/api/v1/funds/${FONDS_ID}/scenarios/report?ids=${S1},${S2}&format=pdf&language=de`);
     expect(v.getByRole("link", { name: "Szenariobericht als Excel herunterladen" }).getAttribute("href")).toContain("format=xlsx");
@@ -133,11 +133,11 @@ describe("Szenarien: Liste und Vergleich", () => {
     await nutzer.click(await screen.findByRole("button", { name: "Neues Szenario" }));
     const f = within(await screen.findByRole("form", { name: "Neues Szenario" }));
     await nutzer.type(f.getByLabelText("Name"), "Neu");
-    await nutzer.type(f.getByLabelText("Satz je Jahr in %"), "2,5");
+    await nutzer.type(f.getByLabelText("Gebührensatz pro Jahr in %"), "2,5");
     await nutzer.type(f.getByLabelText("Carry in %"), "20");
     const firma = within(f.getByRole("group", { name: "Alpha Energie" }));
-    await nutzer.selectOptions(firma.getByLabelText("Ausstieg"), "multiple");
-    await nutzer.type(firma.getByLabelText("Jahr"), "2030");
+    await nutzer.selectOptions(firma.getByLabelText("Art des Ausstiegs"), "multiple");
+    await nutzer.type(firma.getByLabelText("Ausstiegsjahr"), "2030");
     await nutzer.type(firma.getByLabelText("Multiple auf den Wertansatz"), "2.5");
     await nutzer.clear(firma.getByLabelText("Wahrscheinlichkeit in %"));
     await nutzer.type(firma.getByLabelText("Wahrscheinlichkeit in %"), "70");
@@ -302,8 +302,8 @@ describe("Reserven", () => {
     const f = within(await screen.findByRole("form", { name: "Reserve planen" }));
     await waitFor(() => expect(f.getAllByRole("option").length).toBeGreaterThan(1));
     await nutzer.selectOptions(f.getByLabelText("Beteiligung"), "b1");
-    await nutzer.type(f.getByLabelText("Betrag"), "500000");
-    await nutzer.click(f.getByRole("button", { name: "Speichern" }));
+    await nutzer.type(f.getByLabelText("Geplante Reserve"), "500000");
+    await nutzer.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Speichern" }));
     await waitFor(() => expect(api.anfragen("PUT", "/api/v1/beteiligungen/b1/reserve")).toHaveLength(1));
     expect(api.anfragen("PUT", "/api/v1/beteiligungen/b1/reserve")[0]!.koerper).toMatchObject({ betrag: "500000", bemerkung: null });
   });
@@ -330,8 +330,8 @@ describe("Reserven", () => {
     const optionen = await f.findAllByRole("option");
     expect(optionen).toHaveLength(1);
     await nutzer.click(optionen[0]!);
-    await nutzer.type(f.getByLabelText("Betrag"), "500000");
-    await nutzer.click(f.getByRole("button", { name: "Speichern" }));
+    await nutzer.type(f.getByLabelText("Geplante Reserve"), "500000");
+    await nutzer.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Speichern" }));
     await waitFor(() => expect(api.anfragen("PUT", "/api/v1/beteiligungen/x7/reserve")).toHaveLength(1));
   });
 

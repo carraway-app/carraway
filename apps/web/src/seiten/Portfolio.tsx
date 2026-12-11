@@ -13,6 +13,7 @@ import { useQuartalsschritte, Zeilenstand } from "../komponenten/Quartalsschritt
 import { letztesQuartalsende, quartalsendeBis } from "../lib/kennzahlen";
 import { fondsWaehrungssicht } from "../api/waehrung";
 import { betragDerSicht, type WaehrungSuche } from "../lib/waehrung";
+import { firmaZiel } from "../lib/firma";
 
 const route = getRouteApi("/funds/$fundId/");
 const mobileTabelle = "(width < 600px)";
@@ -120,7 +121,7 @@ export function PortfolioSeite() {
       schluessel: "beteiligung",
       kopf: s.beteiligung,
       zelle: (z) => (
-        <Link to="/investments/$id" params={{ id: z.id }} search={{ ...(stichtag ? { stichtag } : {}), ...(stand ? { stand } : {}) }} className="cw-tabelle__name">
+        <Link {...firmaZiel({ beteiligungId: z.id, organisationId: z.organisation.id, fondsId }, { ...(stichtag ? { stichtag } : {}), ...(stand ? { stand } : {}) })} className="cw-tabelle__name">
           {z.organisation.name}
         </Link>
       ),

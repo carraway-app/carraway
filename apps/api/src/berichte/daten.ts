@@ -13,7 +13,7 @@ import type {
 import { quartalsbeginn } from "@carraway/berichte";
 import { ladeKennzahlAuswahl } from "../kpi/auswahl";
 import { aktivitaet, beschluss, deal, fonds, kennzahlDefinition, kennzahlWert, organisation } from "@carraway/db";
-import { buchwert as rechneBuchwert, Decimal, geltendeWerte, kapitalkontenMitKosten, kpiAbweichung, xirr, type Zahlungsstrom } from "@carraway/rechenkern";
+import { buchwert as rechneBuchwert, Decimal, geltendeWerte, kapitalkontenMitKosten, kpiAbweichung, xirr, type Rechenschritt, type Zahlungsstrom } from "@carraway/rechenkern";
 import { ladeKapitalstand as ladeVerteilung } from "../instrumente/kapitalstand";
 import { istDarlehensartig } from "../instrumente/zustand";
 import { ladeBeteiligungDetail } from "../kennzahlen/beteiligung";
@@ -72,6 +72,22 @@ export { ladeKapitalstand as ladeVerteilung } from "../instrumente/kapitalstand"
  * (festgeschriebene Anteile), Anteil am NAV (nach größtem Rest, mit Ausgleich abweichend verteilter Kosten, `kapitalkontenMitKosten`)
  * und der Netto-IRR des Investors (seine Einzahlungen und Ausschüttungen, NAV-Anteil als Endwert am Stichtag).
  */
+/**
+ * Ausgleich bei weiteren Closings (Issue #615) im Rechenweg des Kapitalkontos: Kapital und Kosten sind im Eingezahlten und in den Kosten
+ * schon enthalten und erscheinen als „darin“; der Ausgleichszins steht am Ende, weil er nicht ins Kapitalkonto fließt.
+ */
+function mitAusgleich(schritte: Rechenschritt[], ausgleich: { kapital: Decimal; kosten: Decimal; zins: Decimal } | undefined): Rechenschritt[] {
+  if (!ausgleich || (ausgleich.kapital.isZero() && ausgleich.kosten.isZero() && ausgleich.zins.isZero())) return schritte;
+  const ergebnis: Rechenschritt[] = [];
+  for (const s of schritte) {
+    ergebnis.push(s);
+    if (s.bezeichnung === "Eingezahltes Kapital" && !ausgleich.kapital.isZero()) ergebnis.push({ zeichen: "", bezeichnung: "darin Ausgleich weiterer Closings", wert: ausgleich.kapital.toFixed(2) });
+    if (s.bezeichnung === "Fondskosten" && !ausgleich.kosten.isZero()) ergebnis.push({ zeichen: "", bezeichnung: "darin umverteilte Vergütung und Kosten aus Ausgleichen", wert: ausgleich.kosten.toFixed(2) });
+  }
+  if (!ausgleich.zins.isZero()) ergebnis.push({ zeichen: "", bezeichnung: "Ausgleichszins außerhalb des Kapitalkontos (positiv gezahlt, negativ erhalten)", wert: ausgleich.zins.toFixed(2) });
+  return ergebnis;
+}
+
 export function kontenAusVerteilung(verteilung: Awaited<ReturnType<typeof ladeVerteilung>>, nav: string | null) {
   const { zeichnungen, gewichte, bewegungen } = verteilung;
 
@@ -93,11 +109,20 @@ export function kontenAusVerteilung(verteilung: Awaited<ReturnType<typeof ladeVe
     zeichnungen.map((z, i) => ({ eingezahlt: verteilung.jeLp.get(z.organisationId)!.eingezahlt, ausgeschuettet: ausgeschuettet[i]! })),
     verteilung.kosten,
   );
+  // Ausgleich bei weiteren Closings (Issue #615): Kapital und Zins sind Zahlungen zur Valuta des Ausgleichs (positiv: der Investor zahlt).
+  const ausgleichsZahlungen = new Map<string, { datum: string; betrag: Decimal }>();
+  for (const a of verteilung.ausgleich.anteile) {
+    const schluessel = `${a.ausgleichId}:${a.organisationId}`;
+    const bisher = ausgleichsZahlungen.get(schluessel)?.betrag ?? new Decimal(0);
+    ausgleichsZahlungen.set(schluessel, { datum: a.valuta, betrag: bisher.plus(a.postenArt === "abruf" ? a.betrag : 0).plus(a.zins) });
+  }
   return zeichnungen.map((z, i) => {
     const k = mitKosten[i]!;
+    const ausgleich = verteilung.ausgleich.jeInvestor.get(z.organisationId);
     const strom: Zahlungsstrom[] = [
       ...verteilung.eingaenge.filter((e) => e.organisationId === z.organisationId).map((e) => ({ datum: e.valuta, betrag: new Decimal(e.betrag).neg() })),
       ...bewegungen.filter((b) => b.art === "ausschuettung" && !new Decimal(b.teile[i]!).isZero()).map((b) => ({ datum: b.valuta, betrag: b.teile[i]! })),
+      ...[...ausgleichsZahlungen].filter(([s, a]) => s.endsWith(`:${z.organisationId}`) && !a.betrag.isZero()).map(([, a]) => ({ datum: a.datum, betrag: a.betrag.neg() })),
     ];
     if (k.navAnteil !== null) strom.push({ datum: verteilung.stichtag, betrag: k.navAnteil });
     const irr = k.navAnteil === null ? null : xirr(strom);
@@ -113,9 +138,14 @@ export function kontenAusVerteilung(verteilung: Awaited<ReturnType<typeof ladeVe
       verwaltungsverguetung: k.verwaltungsverguetung,
       fondskosten: k.fondskosten,
       kostenausgleich: k.kostenausgleich,
+      // Issue #615: Anteil gebuchter Ausgleiche (im Abgerufenen, Eingezahlten und in den Kosten bereits enthalten) und Ausgleichszins
+      // (positiv gezahlt, negativ erhalten; steht neben dem Kapitalkonto).
+      ausgleichKapital: (ausgleich?.kapital ?? new Decimal(0)).toFixed(2),
+      ausgleichKosten: (ausgleich?.kosten ?? new Decimal(0)).toFixed(2),
+      ausgleichszins: (ausgleich?.zins ?? new Decimal(0)).toFixed(2),
       ergebnisanteil: k.ergebnisanteil,
       nettoIrr: irr === null ? null : irr.toString(),
-      fortschreibung: k.schritte,
+      fortschreibung: mitAusgleich(k.schritte, ausgleich),
     };
   });
 }

@@ -247,6 +247,11 @@ The core test `apps/api/src/__tests__/openapi-englisch.test.ts` and full test `e
 | **Valuation rounds** | `/bewertungsrunden` | `/valuation-rounds` | `valuationRound` |
 | **Metrics** | `/kennzahlen` | `/metrics` | `metric`, `metricKey`, `metricKeys` |
 | Metric request | `…/abfragen` | `…/metric-requests` | `metricRequest` |
+| Cross-fund lists (decision 530) | | `GET /valuations`, `GET /metrics/metric-requests`, `GET /reports`, `GET /reporting-runs` | `fundId`, `status`, `limit`, `cursor`, `nextCursor`, `fundName`, `shortName`, `count`, `drafts`, `pendingValuations` |
+| Today (decision 531) | | `GET /today`, `GET /today/count` | `sections`, `source`, `rows`, `truncated`, `counted`, `title`, `detail`, `date`, `overdue`, `fundId`, `fundName`, `count`, `path` |
+| Quarter (decision 533) | | `GET /quarter?asOf=` | `asOf`, `funds`, `fundId`, `fundName`, `shortName`, `stages` (`requests`, `valuations`, `reports`, `filings` with counts per public status), `total` |
+| Quarter bulk actions (decision 536) | | `POST /quarter/approve-valuations`, `POST /quarter/confirm-values` | body `asOf`; response `results` (`id`, `fundId`, `result`: `done`, `partial`, `skipped`, `code`), `done`, `partial`, `skipped` |
+| Documents across funds (decision 535) | | `GET /documents?targetType=&fundId=&classification=` | `targetType` alone filters by kind of linked record; `fundId` keeps documents linked to the fund or to its investments, deals, valuations or transactions; not combinable with `targetId` |
 | Catalogue | `…/katalog` | `…/catalog` | |
 | **Milestones** | `/meilensteine` | `/milestones` | `milestone`, `milestoneId` |
 | **Register** (commercial register) | `/register` | `/register` | `registerEntry` |

@@ -8,6 +8,7 @@ import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { VerknuepfungsFeld, type SuchfeldTreffer } from "../komponenten/Suchfeld";
 import { useT } from "../i18n";
 import { useRechte } from "../lib/rechte";
+import { firmaZiel } from "../lib/firma";
 
 /**
  * „Neue Kontakte aus Postfach und Kalender“: offene Vorschläge aus dem eigenen Postfach und Kalender. Übernehmen legt Person (und bei Bedarf Unternehmen) an,
@@ -34,7 +35,7 @@ export function KontaktVorschlaegeSeite() {
         v.unternehmen === null ? (
           <span className="app-leer-text">{k.ohneUnternehmen}</span>
         ) : v.unternehmen.id ? (
-          <Link to="/organizations/$id" params={{ id: v.unternehmen.id }}>
+          <Link {...firmaZiel({ organisationId: v.unternehmen.id })}>
             {v.unternehmen.name}
           </Link>
         ) : (

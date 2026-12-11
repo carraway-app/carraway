@@ -7,6 +7,7 @@ import { bericht, fonds, fondsBewegung, fondsClosing, fondsClosingBasis, fondsCl
 import { Decimal, verteileAnteilig } from "@carraway/rechenkern";
 import { abgerufen, sperreFonds } from "../instrumente/fondsbewegung";
 import { ladeKapitalstand } from "../instrumente/kapitalstand";
+import { pruefeClosingOhneAusgleich } from "../kapital/ausgleich";
 import { berechneAnteile, bewerteZusagen, pruefeZusagenVollstaendig } from "../instrumente/zusagen";
 import { pruefePeriodensperre } from "../instrumente/zustand";
 import { bereitsZusammengefuehrtFehler, Fachfehler } from "../fehler";
@@ -38,7 +39,7 @@ const closingEingabe = z.strictObject({
     organisationId: z.uuid().transform((id) => id.toLowerCase()),
     /** Neue Zusage eines beitretenden Investors oder Zuwachs (Aufstockung) eines bestehenden. */
     zusage: betragEingabe,
-    /** Vertraglich vereinbarter Ausgleich (Equalisation); dokumentiert nur, ohne Wirkung auf Verteilung und Kapitalkonten. */
+    /** Vertraglich vereinbarter Ausgleich (Equalisation) als Vergleichswert; gebucht wird der berechnete Ausgleich über `/funds/:id/equalizations` (Issue #615). */
     ausgleich: z.strictObject({ betrag: betragEingabe, datum: z.iso.date() }).optional(),
   })).min(1).max(200),
 });
@@ -356,10 +357,14 @@ async function letztesAktivesClosing(tx: Tx, fondsId: string) {
  * Stand vor dem Closing (`fonds_closing_basis`) wird in `fonds_zeichnung` und im Zeichnungskapital wiederhergestellt. Das geht nur für das
  * letzte nicht stornierte Closing und nur, solange ab seinem Wirksamkeitsdatum keine Kapitalbewegung gebucht ist.
  */
-/** Späteste Valuta der Kapitalbewegungen und Kostenbuchungen (Issue #157): beide behalten ihre festgeschriebene Aufteilung. */
+/**
+ * Späteste Valuta der Kapitalbewegungen, Kostenbuchungen (Issue #157) und Ausgleiche (Issue #615): alle behalten ihre festgeschriebene
+ * Aufteilung, ein neues Closing liegt danach, ein Storno nur davor.
+ */
 const letzteKapitalvaluta = (fondsId: string) => sql`SELECT greatest(
   (SELECT max(valuta) FROM ${fondsBewegung} WHERE ${fondsBewegung.fondsId} = ${fondsId}),
-  (SELECT max(valuta) FROM fonds_kosten WHERE fonds_id = ${fondsId}))::text AS valuta`;
+  (SELECT max(valuta) FROM fonds_kosten WHERE fonds_id = ${fondsId}),
+  (SELECT max(valuta) FROM fonds_ausgleich WHERE fonds_id = ${fondsId}))::text AS valuta`;
 
 async function storniereClosing(tx: Tx, protokoll: Protokollant, fondsId: string, closingId: string, grund: string) {
   const f = await sperreFonds(tx, fondsId);
@@ -370,6 +375,8 @@ async function storniereClosing(tx: Tx, protokoll: Protokollant, fondsId: string
   if ((await letztesAktivesClosing(tx, fondsId)) !== closingId) {
     throw new Fachfehler(409, "lp_closing_not_latest", "Only the last closing that has not been reversed can be reversed or corrected. Reverse the later closings first.");
   }
+  // Issue #615: Ein gebuchter Ausgleich oder ein offener Entwurf dazu sperrt das Storno (und damit die Korrektur) mit eigenem Hinweis.
+  await pruefeClosingOhneAusgleich(tx, fondsId, closingId);
   const { rows: spaeteste } = await tx.execute<{ valuta: string | null }>(letzteKapitalvaluta(fondsId));
   const letzteValuta = spaeteste[0]?.valuta ?? null;
   if (letzteValuta !== null && letzteValuta >= closing.wirksamAm) {

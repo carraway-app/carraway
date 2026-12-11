@@ -65,8 +65,8 @@
         {
           "id": "referenzwert",
           "bezeichnung": {
-            "de": "Referenzwert",
-            "en": "Reference value"
+            "de": "Ausgangswert",
+            "en": "Starting value"
           },
           "format": "betrag",
           "quelle": {

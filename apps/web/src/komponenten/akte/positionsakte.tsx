@@ -1,57 +1,61 @@
-import { StichtagMenue } from "../komponenten/StichtagMenue";
-import { BelegPanel, useBelegMoeglich } from "../komponenten/BelegKnopf";
-import { lazy, Suspense, useMemo, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from "react";
+import { StichtagMenue } from "../StichtagMenue";
+import { BelegPanel, useBelegMoeglich } from "../BelegKnopf";
+import { lazy, Suspense, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { getRouteApi, Link } from "@tanstack/react-router";
-import { ArrowsClockwiseIcon, Auswahl, BriefcaseIcon, BuildingsIcon, ChartLineUpIcon, ChartPieSliceIcon, CoinsIcon, PercentIcon, UsersIcon, Fakten, FileTextIcon, Hinweis, HouseIcon, Karte, Kennzahl, KennzahlenReihe, ListIcon, ScalesIcon, Seitenkopf, Seitenpanel, SprungAbschnitt, Sprungmarken, StackIcon, Status, Tabs, TabLaedt, formatBetrag, formatDatum, formatMultiple, formatProzent, type IconKomponente, type NavStatus, type StatusVariante, type TabelleSpalte, type MenueEintrag } from "@carraway/ui";
-import { beteiligungDetail, finanzierungsrunden, fondsUebersicht, type BeteiligungDetail } from "../api/abfragen";
-import { BewertungenAbschnitt } from "../komponenten/BewertungenAbschnitt";
-import { DokumenteAbschnitt } from "../komponenten/DokumenteAbschnitt";
-import { RegisterHinweise } from "../komponenten/Register";
-import { Fundstellen, fundstellenLinks } from "../komponenten/Fundstellen";
-import { Bewertungsverlauf } from "../komponenten/Bewertungsverlauf";
-import { HerkunftDialog } from "../komponenten/HerkunftDialog";
-import { ExitSzenario } from "../komponenten/ExitSzenario";
-import { InstrumentAbschnitt, InstrumentAktionen } from "../komponenten/InstrumentAbschnitt";
-import { KapitalAbschnitt } from "../komponenten/KapitalAbschnitt";
-import { Anteilsbalken } from "../komponenten/Anteilsbalken";
-import { KennzahlenTab } from "../komponenten/KennzahlenTab";
-import { RundenAbschnitt } from "../komponenten/Runden";
-import { SchluesselAbschnitt } from "../komponenten/SchluesselAbschnitt";
-import { TransaktionenAbschnitt } from "../komponenten/TransaktionenAbschnitt";
-import { filterWert, formatBetragMitCent, gruppeWert, type TxFilter, type TxGruppe } from "../lib/transaktionen";
-import { StornoDialog } from "../komponenten/VorgangDialoge";
-import { NurLesen } from "../komponenten/NurLesen";
-import { BereichsLeiste } from "../komponenten/BereichsLeiste";
-import { Quartalsband } from "../komponenten/Quartalsband";
-import { letztesQuartalsende, quartalsendeBis } from "../lib/kennzahlen";
-import { useQuartalsschritte } from "../komponenten/Quartalsschritte";
-import type { BogenEntwurf, BogenSpeicher } from "../komponenten/Bewertungsrichtlinie";
-import { Zusatzfelder } from "../komponenten/Zusatzfelder";
-import { WaehrungsAbschnitt } from "../komponenten/WaehrungsAbschnitt";
-import { Waehrungsleiste } from "../komponenten/Waehrungsleiste";
-import { beteiligungWaehrungssicht, kursWaehrungen } from "../api/waehrung";
-import { betragDerSicht, sichtAusSuche, type WaehrungSuche } from "../lib/waehrung";
-import { aufzaehlung, useSprache, useT } from "../i18n";
-import { useSichtbar } from "../lib/bereiche";
-import { alle as alleErweiterungen } from "../erweiterung";
-import { useBereich, useRechte } from "../lib/rechte";
-import { DATENSPRACHE } from "../lib/datensprache";
-import { quartalsberichtUrl } from "../lib/berichteUrl";
-import { formatWissensstand } from "../lib/wissensstand";
+import { Link } from "@tanstack/react-router";
+import { ArrowsClockwiseIcon, Auswahl, ChartLineUpIcon, ChartPieSliceIcon, CoinsIcon, PercentIcon, UsersIcon, Fakten, FileTextIcon, Hinweis, HouseIcon, Karte, Kennzahl, KennzahlenReihe, ListIcon, ScalesIcon, Seitenpanel, StackIcon, Status, TabLaedt, formatBetrag, formatDatum, formatMultiple, formatProzent, type StatusVariante, type TabelleSpalte, type MenueEintrag } from "@carraway/ui";
+import { beteiligungDetail, finanzierungsrunden, fondsUebersicht, type BeteiligungDetail } from "../../api/abfragen";
+import { BewertungenAbschnitt } from "../BewertungenAbschnitt";
+import { DokumenteAbschnitt } from "../DokumenteAbschnitt";
+import { RegisterHinweise } from "../Register";
+import { Fundstellen, fundstellenLinks } from "../Fundstellen";
+import { Bewertungsverlauf } from "../Bewertungsverlauf";
+import { HerkunftDialog } from "../HerkunftDialog";
+import { ExitSzenario } from "../ExitSzenario";
+import { InstrumentAbschnitt, InstrumentAktionen } from "../InstrumentAbschnitt";
+import { KapitalAbschnitt } from "../KapitalAbschnitt";
+import { Anteilsbalken } from "../Anteilsbalken";
+import { KennzahlenTab } from "../KennzahlenTab";
+import { RundenAbschnitt } from "../Runden";
+import { SchluesselAbschnitt } from "../SchluesselAbschnitt";
+import { TransaktionenAbschnitt } from "../TransaktionenAbschnitt";
+import { filterWert, formatBetragMitCent, gruppeWert, type TxFilter, type TxGruppe } from "../../lib/transaktionen";
+import { StornoDialog } from "../VorgangDialoge";
+import { NurLesen } from "../NurLesen";
+import { Quartalsband } from "../Quartalsband";
+import { letztesQuartalsende, quartalsendeBis } from "../../lib/kennzahlen";
+import { useQuartalsschritte } from "../Quartalsschritte";
+import type { BogenEntwurf, BogenSpeicher } from "../Bewertungsrichtlinie";
+import { Zusatzfelder } from "../Zusatzfelder";
+import type { AktenOrt, AktenSicht } from "./orte";
+import { WaehrungsAbschnitt } from "../WaehrungsAbschnitt";
+import { Waehrungsleiste } from "../Waehrungsleiste";
+import { beteiligungWaehrungssicht, kursWaehrungen } from "../../api/waehrung";
+import { betragDerSicht, sichtAusSuche, type WaehrungSuche } from "../../lib/waehrung";
+import { aufzaehlung, useSprache, useT } from "../../i18n";
+import { useSichtbar } from "../../lib/bereiche";
+import { alle as alleErweiterungen } from "../../erweiterung";
+import { useBereich, useRechte } from "../../lib/rechte";
+import { quartalsberichtUrl } from "../../lib/berichteUrl";
+import { formatWissensstand } from "../../lib/wissensstand";
+import { firmaZiel } from "../../lib/firma";
+
+/**
+ * Abschnitte einer Position (Beteiligung eines Fonds an einer Firma) für die Akte: Lage, Wert, Kennzahlen, Kapital, Zahlungen, Ablage und
+ * Stammdaten mit ihren Sichten, dazu Kopfteile (Status, Stichtag, Aktionen), Hinweise über der Leiste und die Dialoge. Die Seite, die die Position
+ * zeigt (Akte der Beteiligung, Unternehmensakte), ordnet die Abschnitte in ihr Inhaltsverzeichnis und bestimmt Adresse und Rückweg.
+ */
 
 // Die Bereiche Instrumente und Zinsen laden erst, wenn jemand sie öffnet.
-const InstrumenteAbschnitt = lazy(() => import("../komponenten/InstrumenteAbschnitt").then((m) => ({ default: m.InstrumenteAbschnitt })));
-const ZinsenAbschnitt = lazy(() => import("../komponenten/ZinsenAbschnitt").then((m) => ({ default: m.ZinsenAbschnitt })));
-const RichtlinienBogen = lazy(() => import("../komponenten/Bewertungsrichtlinie").then((m) => ({ default: m.RichtlinienBogen })));
-const MandateAbschnitt = lazy(() => import("../komponenten/MandateAbschnitt").then((m) => ({ default: m.MandateAbschnitt })));
-
-const route = getRouteApi("/investments/$id");
+const InstrumenteAbschnitt = lazy(() => import("../InstrumenteAbschnitt").then((m) => ({ default: m.InstrumenteAbschnitt })));
+const ZinsenAbschnitt = lazy(() => import("../ZinsenAbschnitt").then((m) => ({ default: m.ZinsenAbschnitt })));
+const RichtlinienBogen = lazy(() => import("../Bewertungsrichtlinie").then((m) => ({ default: m.RichtlinienBogen })));
+const MandateAbschnitt = lazy(() => import("../MandateAbschnitt").then((m) => ({ default: m.MandateAbschnitt })));
 
 type Vorgang = BeteiligungDetail["vorgaenge"][number];
 type KennzahlName = keyof BeteiligungDetail["kennzahlen"];
 
-const STATUS_VARIANTE: Record<string, StatusVariante> = { aktiv: "freigegeben", exit: "entwurf", insolvent: "fehlt", abgeschrieben: "fehlt" };
+export const STATUS_VARIANTE: Record<string, StatusVariante> = { aktiv: "freigegeben", exit: "entwurf", insolvent: "fehlt", abgeschrieben: "fehlt" };
 const DEAL_STATUS: Record<string, StatusVariante> = { offen: "pruefung", investiert: "freigegeben", abgesagt: "fehlt" };
 const REIHENFOLGE: KennzahlName[] = ["investiert", "rueckfluesse", "bewertung", "multiple", "irr"];
 /** Wohin eine Kennzahl beim Anklicken springt (Ort und Reiter); Multiple und IRR haben keine eigene Stelle. */
@@ -59,75 +63,45 @@ const KENNZAHL_ZIEL: Partial<Record<KennzahlName, [string, string]>> = { investi
 /** Investiert und Rückflüsse öffnen die Transaktionen schon gefiltert auf ihre Buchungen. */
 const KENNZAHL_FILTER: Partial<Record<KennzahlName, TxFilter>> = { investiert: "auszahlungen", rueckfluesse: "rueckfluesse" };
 
-/** Eine Sicht eines Ortes (Reiter oder Abschnitt mit Sprungmarke); `recht` ist die Kennung für die Bereiche, wenn sie von `id` abweicht. */
-interface BereichSicht {
-  id: string;
-  recht?: string;
-  label: string;
-  icon?: IconKomponente;
-  zaehler?: number | undefined;
-  inhalt: () => ReactNode;
-}
-
-/** Ein Ort der Beteiligung in der Seitenleiste mit seinen Sichten. */
-interface Ort {
-  id: string;
-  label: string;
-  icon: ReactElement;
-  zaehler?: number | undefined;
-  status?: NavStatus | undefined;
-  sichten: BereichSicht[];
-  /** Sichten untereinander mit Sprungmarken statt als Reiter. */
-  sprungmarken?: boolean;
-}
-
-/**
- * Abschnitt (Ort) für Adressen aus der Zeit vor der Akte, wenn `tab` keinen Abschnitt mehr nennt: Finanzierung zeigte ohne `unter` die Runden
- * (jetzt Kapital), Unternehmen die Kennzahlen, Gremien und Dokumente stehen in der Ablage.
- */
-const ALTE_ORTE: Record<string, [string, string | undefined]> = {
-  finanzierung: ["kapitaltabelle", "runden"],
-  unternehmen: ["kennzahlen", undefined],
-  gremien: ["ablage", "gremien"],
-  dokumente: ["ablage", "dokumente"],
-  foerderung: ["stammdaten", "foerderung"],
-};
-
-/**
- * Abschnitt und Sicht aus der Adresse. Bisherige Adressen bleiben gültig: Nennt `tab` keinen Abschnitt mehr oder steht die Sicht `unter` in einem
- * anderen Abschnitt, gilt der Abschnitt, der die Sicht enthält (zum Beispiel `tab=financing&subtab=instruments` → Zahlungen); ohne `unter` gilt
- * die Tabelle `ALTE_ORTE`. `subtab=cap-table` und `subtab=waterfall` führen zur Kapitaltabelle, `tab=fields` zu den Stammdaten.
- */
-export function ortAusAdresse<O extends { id: string; sichten: { id: string }[] }>(suche: { tab?: string; unter?: string }, orte: O[]): { ort: O; sicht: O["sichten"][number] | undefined } {
-  let tab = suche.tab;
-  let unter = suche.unter;
-  if (tab === "finanzierung" && (unter === "kapitaltabelle" || unter === "wasserfall")) [tab, unter] = ["kapitaltabelle", unter === "kapitaltabelle" ? "anteile" : "wasserfall"];
-  else if (tab === "felder") [tab, unter] = ["stammdaten", `felder-${unter ?? "beteiligung"}`];
-  const mitSicht = unter ? orte.find((o) => o.sichten.some((x) => x.id === unter)) : undefined;
-  let ort = orte.find((o) => o.id === tab);
-  if (!ort || (mitSicht && !ort.sichten.some((x) => x.id === unter))) {
-    if (mitSicht) ort = mitSicht;
-    else if (tab && ALTE_ORTE[tab]) {
-      const [alt, altUnter] = ALTE_ORTE[tab]!;
-      ort = orte.find((o) => o.id === alt);
-      unter = altUnter;
-    }
-  }
-  ort ??= orte[0]!;
-  const sicht = ort.sichten.find((x) => x.id === unter) ?? ort.sichten[0];
-  return { ort, sicht };
-}
-
 /** Abschnitt der Akte für eine Sicht einer Erweiterung (`gruppe`); unbekannte Gruppen stehen in der Lage. */
 const ERWEITERUNG_ORT: Record<string, string> = { lage: "uebersicht", wert: "bewertung", bewertung: "bewertung", kennzahlen: "kennzahlen", unternehmen: "kennzahlen", ablage: "ablage", kapital: "kapitaltabelle", zahlungen: "zahlungen" };
 
-export function BeteiligungSeite() {
+/** Suche der Akte einer Position (Adresse der Seite, die sie zeigt). */
+export type PositionsSuche = { stichtag?: string; stand?: string; bewertungId?: string; rundeId?: string; art?: string; gruppierung?: string; tab?: string; unter?: string } & WaehrungSuche;
+
+/** Ändert die Suche der Seite (Ort, Filter, Stichtag); die Adresse selbst bestimmt die Seite. */
+export type SucheAendern = (o: { search: (alt: Record<string, unknown>) => Record<string, unknown>; replace?: boolean; resetScroll?: boolean }) => void;
+
+export interface Positionsakte {
+  d: BeteiligungDetail;
+  /** Orte der Position in Lesereihenfolge, nur mit erlaubten Sichten und ohne leere Orte. */
+  orte: AktenOrt[];
+  /** Status der Beteiligung für den Seitenkopf. */
+  status: ReactNode;
+  /** Stichtag, Wissensstand und Währungssicht für den Seitenkopf. */
+  zeitbezug: ReactNode;
+  /** Aktionen der Position (Vorgang erfassen, Quartalsbericht). */
+  aktionen: ReactNode;
+  /** Dieselben Aktionen mit weiteren Einträgen im Menü (Aktionen der Firma), damit der Kopf nur ein Menü „Weitere Aktionen“ hat. */
+  aktionenMit: (weitere: MenueEintrag[]) => ReactNode;
+  /** Hinweise und Kennzahlen zwischen Kopf und Inhaltsverzeichnis. */
+  oben: ReactNode;
+  /** Dialoge und Seitenpanels der Position. */
+  dialoge: ReactNode;
+  /** Beteiligungen desselben Fonds, nach Namen sortiert (für den Umschalter). */
+  geschwister: { id: string; organisation: { id: string; name: string } }[];
+  /** Lesen beim Wissensstand eines früheren Zeitpunkts. */
+  lesend: boolean;
+}
+
+/**
+ * Baut die Abschnitte einer Position. `springe` öffnet einen Ort der Seite (aus Kennzahlen und Quartalsband); `aendern` schreibt die Suche der Seite.
+ * Lädt die Beteiligung mit Suspense; nur für Personen mit dem Bereich Portfolio am Fonds der Position aufrufen.
+ */
+export function usePositionsakte({ id, suche, aendern, springe }: { id: string; suche: PositionsSuche; aendern: SucheAendern; springe: (ort: string, sicht: string, filter?: TxFilter) => void }): Positionsakte {
   const t = useT();
   const sprache = useSprache();
-  const { id } = route.useParams();
-  const suche = route.useSearch();
   const { stichtag, stand } = suche;
-  const navigate = route.useNavigate();
   const { data: d } = useSuspenseQuery(beteiligungDetail(id, stichtag, stand));
   // Kapitaltabelle und Wasserfall gibt es nur, wo der Fonds Anteile aus Finanzierungsrunden hält (nicht bei Darlehen).
   // Zinsen gibt es nur mit einem darlehensartigen Instrument.
@@ -138,7 +112,7 @@ export function BeteiligungSeite() {
   const { data: ws } = useQuery(beteiligungWaehrungssicht(id, { stichtag, stand, vergleich: suche.vergleich }));
   const { data: kursWaehrungenListe } = useQuery(kursWaehrungen());
   const zeigeLeiste = Boolean(ws && (ws.waehrungen.lokal !== ws.waehrungen.fonds || (kursWaehrungenListe?.length ?? 0) > 1 || suche.sicht));
-  const aendereSicht = (neu: WaehrungSuche) => void navigate({ search: (alt) => ({ ...alt, sicht: neu.sicht, vergleich: neu.vergleich }), replace: true });
+  const aendereSicht = (neu: WaehrungSuche) => aendern({ search: (alt) => ({ ...alt, sicht: neu.sicht, vergleich: neu.vergleich }), replace: true });
   const [herkunft, setHerkunft] = useState<KennzahlName | null>(null);
   const [markiert, setMarkiert] = useState<string | null>(null);
   const { darf } = useRechte();
@@ -302,7 +276,7 @@ export function BeteiligungSeite() {
             {
               label: b.organisation,
               wert: (
-                <Link to="/organizations/$id" params={{ id: d.organisation.id }}>
+                <Link {...firmaZiel({ organisationId: d.organisation.id, art: d.organisation.art })}>
                   {d.organisation.name}
                 </Link>
               ),
@@ -320,7 +294,7 @@ export function BeteiligungSeite() {
   const gruppe = gruppeWert(suche.gruppierung);
   // Filter und Gruppierung stehen in der Adresse (`art`, `gruppierung`); der Standard (Alle, nicht gruppiert) bleibt aus ihr heraus.
   const setzeAnsicht = (neu: { filter?: TxFilter; gruppe?: TxGruppe }) =>
-    void navigate({ search: (alt) => ({ ...alt, ...("filter" in neu ? { art: neu.filter === "alle" ? undefined : neu.filter } : {}), ...("gruppe" in neu ? { gruppierung: neu.gruppe === "keine" ? undefined : neu.gruppe } : {}) }), replace: true });
+    aendern({ search: (alt) => ({ ...alt, ...("filter" in neu ? { art: neu.filter === "alle" ? undefined : neu.filter } : {}), ...("gruppe" in neu ? { gruppierung: neu.gruppe === "keine" ? undefined : neu.gruppe } : {}) }), replace: true });
   const transaktionen = () => (
     <Abschnitt
       id="vorgaenge"
@@ -360,40 +334,41 @@ export function BeteiligungSeite() {
   // Stammdaten), jeder mit Stand und Zähler. Gleichrangige Sichten eines Abschnitts sind Reiter (eigene Adresse über `unter`); am Ende führt
   // „Weiter in der Akte“ zum nächsten Abschnitt. Sichten anderer Bereiche fallen ohne Recht weg (`lib/bereiche.ts`), ihre Kennungen bleiben.
   const zusatz = alleErweiterungen("beteiligungReiter").filter((r) => !r.bereich || darf("betrachter", d.fonds.id, r.bereich));
-  const reiterZusatz = (ort: string): BereichSicht[] =>
+  const reiterZusatz = (ort: string): AktenSicht[] =>
     zusatz.filter((r) => (ERWEITERUNG_ORT[r.gruppe] ?? "uebersicht") === ort).map((r) => ({ id: r.unter ?? r.id, recht: r.id, label: r.label(t), ...(r.icon ? { icon: r.icon } : {}), inhalt: () => r.inhalt({ beteiligungId: d.beteiligung.id, organisationId: d.organisation.id, fondsId: d.fonds.id, name: d.organisation.name, lesend }) }));
   const quartalsZeile = ablauf.data?.zeilen.find((z) => z.beteiligungId === d.beteiligung.id);
   const naechster = quartalsZeile ? ablauf.naechster(quartalsZeile) : null;
   // Der Bogen steht im Abschnitt Wert, solange die Bewertung zum Quartalsende offen ist (nicht beim Wissensstand eines früheren Zeitpunkts).
   const bogenOffen = !lesend && !bogenZu && naechster?.schritt === "bewerten";
-  const lage: BereichSicht[] = [{ id: "uebersicht", label: t.tabs.lage, inhalt: uebersicht }, ...reiterZusatz("uebersicht")];
-  const bewertung: BereichSicht[] = [
+  const lage: AktenSicht[] = [{ id: "uebersicht", label: t.tabs.lage, inhalt: uebersicht }, ...reiterZusatz("uebersicht")];
+  const bewertung: AktenSicht[] = [
     {
       id: "bewertungen",
       icon: ScalesIcon,
       label: t.tabs.bewertungen,
       inhalt: () => (
         <>
+          {/* Die Liste der Bewertungen mit ihren Aktionen steht vor dem langen Bogen: sie wird häufiger gebraucht. */}
+          <BewertungenAbschnitt organisationId={d.organisation.id} organisation={d.organisation.name} waehrung={d.fonds.waehrung} bewertungId={suche.bewertungId} stand={stand} beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} lesend={lesend} />
           {bogenOffen ? (
             <Suspense fallback={<TabLaedt />}>
               <RichtlinienBogen inline id={d.beteiligung.id} organisationId={d.organisation.id} organisation={d.organisation.name} fondsId={d.fonds.id} stichtag={quartalsende}
                 waehrung={d.fonds.waehrung} speicher={bogenSpeicher} schliessen={() => setBogenZu(true)} />
             </Suspense>
           ) : null}
-          <BewertungenAbschnitt organisationId={d.organisation.id} organisation={d.organisation.name} waehrung={d.fonds.waehrung} bewertungId={suche.bewertungId} stand={stand} beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} lesend={lesend} />
         </>
       ),
     },
-    { id: "verlauf", icon: ChartLineUpIcon, label: t.tabs.bewertungsverlauf, inhalt: () => <Bewertungsverlauf reihe={verlauf} /> },
+    { id: "verlauf", icon: ChartLineUpIcon, label: t.tabs.bewertungsverlauf, inhalt: () => <Bewertungsverlauf reihe={verlauf} waehrung={d.fonds.waehrung} /> },
     ...reiterZusatz("bewertung"),
     { id: "waehrung", icon: ArrowsClockwiseIcon, label: t.tabs.waehrung, inhalt: () => <WaehrungsAbschnitt beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} stand={stand} vergleich={suche.vergleich} lesend={lesend} /> },
   ];
-  const kennzahlen: BereichSicht[] = [
+  const kennzahlen: AktenSicht[] = [
     { id: "werte", icon: ChartLineUpIcon, label: t.tabs.kennzahlen, inhalt: () => <KennzahlenTab beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} lesend={lesend} /> },
     ...reiterZusatz("kennzahlen"),
   ];
-  const kapital: BereichSicht[] = [
-    { id: "runden", icon: CoinsIcon, label: t.tabs.finanzierungsrunden, zaehler: rundenAnzahl || undefined, inhalt: () => <><Anteilsbalken runden={d.runden} /><RundenAbschnitt organisationId={d.organisation.id} fondsId={d.fonds.id} lesend={lesend} rundeId={suche.rundeId} onRunde={(id) => void navigate({ search: (alt) => ({ ...alt, rundeId: id }) })} onFelder={(r) => setFelderPanel({ objekt: "runde", id: r.id, titel: t.zusatzfelder.felderVon(r.bezeichnung) })} /></> },
+  const kapital: AktenSicht[] = [
+    { id: "runden", icon: CoinsIcon, label: t.tabs.finanzierungsrunden, zaehler: rundenAnzahl || undefined, inhalt: () => <><Anteilsbalken runden={d.runden} /><RundenAbschnitt organisationId={d.organisation.id} fondsId={d.fonds.id} lesend={lesend} rundeId={suche.rundeId} onRunde={(id) => aendern({ search: (alt) => ({ ...alt, rundeId: id }) })} onFelder={(r) => setFelderPanel({ objekt: "runde", id: r.id, titel: t.zusatzfelder.felderVon(r.bezeichnung) })} /></> },
     // Kapitaltabelle und Exit-Szenario gibt es nur, wo der Fonds Anteile aus Finanzierungsrunden hält (nicht bei Darlehen).
     ...(haltAnteile
       ? [
@@ -403,7 +378,7 @@ export function BeteiligungSeite() {
       : []),
     ...reiterZusatz("kapitaltabelle"),
   ];
-  const zahlungen: BereichSicht[] = [
+  const zahlungen: AktenSicht[] = [
     {
       id: "instrumente",
       icon: FileTextIcon,
@@ -413,6 +388,7 @@ export function BeteiligungSeite() {
         <InstrumenteAbschnitt
           beteiligungId={d.beteiligung.id}
           organisationId={d.organisation.id}
+          fondsId={d.fonds.id}
           runden={d.runden.map((r) => ({ id: r.id, bezeichnung: r.bezeichnung, datum: r.datum, belegt: r.positionen.some((p) => p.diesesFonds) }))}
           schreibgeschuetzt={lesend || !schreiben}
           wegenStand={lesend}
@@ -420,15 +396,15 @@ export function BeteiligungSeite() {
       ),
     },
     { id: "transaktionen", icon: ArrowsClockwiseIcon, label: t.tabs.transaktionen, inhalt: transaktionen },
-    ...(haltZinsen ? [{ id: "zinsen", icon: PercentIcon, label: t.tabs.zinsen, inhalt: () => <ZinsenAbschnitt beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} stand={stand} schreiben={!lesend && schreiben} /> }] : []),
+    ...(haltZinsen ? [{ id: "zinsen", icon: PercentIcon, label: t.tabs.zinsenInstrument, inhalt: () => <ZinsenAbschnitt beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} stand={stand} schreiben={!lesend && schreiben} /> }] : []),
     ...reiterZusatz("zahlungen"),
   ];
-  const ablage: BereichSicht[] = [
+  const ablage: AktenSicht[] = [
     { id: "dokumente", icon: FileTextIcon, label: t.tabs.dokumente, inhalt: () => <DokumenteAbschnitt zielTyp="beteiligung" zielId={d.beteiligung.id} fondsId={d.fonds.id} lesend={Boolean(stand)} /> },
     { id: "gremien", icon: UsersIcon, label: t.tabs.gremien, inhalt: () => <MandateAbschnitt beteiligungId={d.beteiligung.id} schreiben={!lesend && schreiben} /> },
     ...reiterZusatz("ablage"),
   ];
-  const stammdaten: BereichSicht[] = [
+  const stammdaten: AktenSicht[] = [
     { id: "foerderung", label: t.tabs.foerderung, inhalt: () => <SchluesselAbschnitt beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} lesend={lesend} /> },
     ...(["beteiligung", "instrument"] as const).map((o) => ({
       id: `felder-${o}`,
@@ -438,12 +414,12 @@ export function BeteiligungSeite() {
   ];
   // Rechte je Sicht (Kennungen wie in `lib/bereiche.ts`): Zinsen, Förderschlüssel, Kennzahlen, Dokumente, eigene Felder, Erweiterungen.
   const erlaubt = new Set(useSichtbar("beteiligung", [...lage, ...bewertung, ...kennzahlen, ...kapital, ...zahlungen, ...ablage, ...stammdaten].map((x) => ({ id: x.recht ?? x.id }))).map((x) => x.id));
-  const frei = (liste: BereichSicht[]) => liste.filter((x) => erlaubt.has(x.recht ?? x.id));
+  const frei = (liste: AktenSicht[]) => liste.filter((x) => erlaubt.has(x.recht ?? x.id));
   // Stand der Abschnitte in der Seitenleiste: der nächste Bewertungsschritt im Quartal am Abschnitt Wert, eingereichte Werte am Abschnitt Kennzahlen.
   const wertStatus = naechster && naechster.schritt !== "abfragePruefen" && naechster.schritt !== "planen"
     ? { art: "offen" as const, label: t.tabs.statusOffen(String(naechster.eintrag.label)) } : undefined;
   const kennzahlenStatus = quartalsZeile?.abfrage?.status === "eingereicht" ? { art: "warnung" as const, label: t.tabs.statusWerteZuPruefen } : undefined;
-  const orte: Ort[] = [
+  const orte: AktenOrt[] = [
     { id: "uebersicht", label: t.tabs.lage, icon: <HouseIcon />, sichten: frei(lage) },
     { id: "bewertung", label: t.tabs.gruppeWert, icon: <ScalesIcon />, status: wertStatus, sichten: frei(bewertung) },
     { id: "kennzahlen", label: t.tabs.kennzahlen, icon: <ChartLineUpIcon />, status: kennzahlenStatus, sichten: frei(kennzahlen) },
@@ -452,147 +428,49 @@ export function BeteiligungSeite() {
     { id: "ablage", label: t.tabs.gruppeAblage, icon: <FileTextIcon />, sichten: frei(ablage) },
     { id: "stammdaten", label: t.tabs.gruppeStammdaten, icon: <ListIcon />, sichten: frei(stammdaten), sprungmarken: true },
   ].filter((o) => o.sichten.length > 0);
-  const { ort, sicht: aktiveSicht } = ortAusAdresse(suche, orte);
-  const ziel = (ortId: string, sichtId?: string) => ({ to: "/investments/$id" as const, params: { id }, search: (alt: Record<string, unknown>) => ({ ...alt, tab: ortId === orte[0]?.id ? undefined : ortId, unter: sichtId }) });
-  const setzeOrt = (ortId: string, sichtId?: string, extra: Record<string, unknown> = {}) => void navigate({ search: (alt) => ({ ...alt, tab: ortId === orte[0]?.id ? undefined : ortId, unter: sichtId, ...extra }) });
-  const kopfRef = useRef<HTMLDivElement>(null);
-  // Ein Sprung aus einer Kennzahl holt den Bereich ins Bild.
-  function springeZuBereich(zielOrt: string, zielSicht: string, neuerFilter?: TxFilter) {
-    setzeOrt(zielOrt, zielSicht === orte.find((o) => o.id === zielOrt)?.sichten[0]?.id ? undefined : zielSicht, neuerFilter ? { art: neuerFilter } : {});
-    kopfRef.current?.scrollIntoView?.({ block: "start" });
-  }
-  const fondsZiel = { to: "/funds/$fundId" as const, params: { fundId: d.fonds.id }, search: {} };
+
   // Beteiligungen desselben Fonds für den Umschalter im Kopf der Leiste (sortiert nach Namen).
   const uebersichtDesFonds = useQuery({ ...fondsUebersicht(d.fonds.id), staleTime: 60_000 });
   const geschwister = [...(uebersichtDesFonds.data?.beteiligungen ?? [])].sort((x, y) => x.organisation.name.localeCompare(y.organisation.name, sprache));
-  const naechsterOrt = orte[orte.findIndex((o) => o.id === ort.id) + 1];
-  // Am Ende jedes Abschnitts führt ein Link zum nächsten Abschnitt der Akte.
-  const weiter = naechsterOrt ? (
-    <p className="app-akte-weiter">
-      <Link to="/investments/$id" params={{ id }} search={(alt: Record<string, unknown>) => ({ ...alt, tab: naechsterOrt.id, unter: undefined })} onClick={() => kopfRef.current?.scrollIntoView?.({ block: "start" })}>
-        {t.tabs.weiterInDerAkte(naechsterOrt.label)} ↓
-      </Link>
-    </p>
-  ) : null;
-  const inhaltDesOrtes = () => <>{abschnittInhalt()}{weiter}</>;
-  const abschnittInhalt = () => {
-    if (ort.sprungmarken) {
-      return (
-        <>
-          <Sprungmarken className="cw-sprungmarken--fest" aria-label={ort.label} marken={ort.sichten.map((x) => ({ id: x.id, label: x.label }))} ziel={aktiveSicht?.id === ort.sichten[0]?.id ? undefined : aktiveSicht?.id} onWahl={(x) => void navigate({ search: (alt) => ({ ...alt, unter: x === ort.sichten[0]?.id ? undefined : x }), replace: true })} />
-          {ort.sichten.map((x) => (
-            <SprungAbschnitt key={x.id} id={x.id} label={x.label}>
-              {x.inhalt()}
-            </SprungAbschnitt>
-          ))}
-        </>
-      );
-    }
-    if (ort.sichten.length === 1) return ort.sichten[0]!.inhalt();
-    return (
-      <Tabs
-        fest
-        aria-label={ort.label}
-        aktiv={aktiveSicht?.id ?? ""}
-        onWechsel={(x) => setzeOrt(ort.id, x === ort.sichten[0]?.id ? undefined : x)}
-        tabs={ort.sichten.map((x) => ({ id: x.id, label: x.label, ...(x.icon ? { icon: x.icon } : {}), zaehler: x.zaehler, inhalt: x.inhalt }))}
-      />
-    );
-  };
+  const hatOrt = (ort: string) => orte.some((o) => o.id === ort);
 
-  return (
-    <div className="app-seite">
-      <Seitenkopf
-        status={<Status variante={STATUS_VARIANTE[d.beteiligung.status] ?? "entwurf"}>{aufzaehlung(t.beteiligungStatus, d.beteiligung.status)}</Status>}
-        meta={
-          <>
-            <Link to="/funds/$fundId" params={{ fundId: d.fonds.id }} search={{}}>
-              {d.fonds.name}
-            </Link>
-            <span aria-hidden="true">·</span>
-            <span>{aufzaehlung(t.instrument, d.beteiligung.instrument)}</span>
-          </>
-        }
-        titel={d.organisation.name}
-        titelSprache={DATENSPRACHE}
-        zeitbezug={
-          <StichtagMenue
-            fondsId={d.fonds.id}
-            stichtag={d.stichtag}
-            onStichtag={(stichtag) => void navigate({ search: (alt) => ({ ...alt, stichtag }), replace: true })}
-            stand={stand}
-            onStand={(neu) => void navigate({ search: (alt) => ({ ...alt, stand: neu }), replace: true })}
-            zusatz={ws && zeigeLeiste ? <Waehrungsleiste sicht={sicht} suche={suche} waehrungen={ws.waehrungen} onAendern={aendereSicht} luecken={sichtLuecken} kurse={sichtKurse} mitStand={Boolean(stand)} /> : undefined}
-            zusatzKurz={ws && zeigeLeiste ? (sicht === "haus" ? t.waehrung.sichtHaus(ws.waehrungen.haus ?? "") : t.waehrung.sichten[sicht as "lokal" | "fonds" | "vergleich"]) : undefined}
-          />
-        }
-        aktionen={
-          <InstrumentAktionen
-            beteiligungId={d.beteiligung.id}
-            schreibgeschuetzt={lesend || !schreiben}
-            weitere={mitBerichten ? [{ id: "quartalsbericht", label: b.quartalsbericht, href: quartalsberichtUrl(d.beteiligung.id, { sprache, stichtag: d.stichtag, ...(stand ? { stand } : {}) }), extern: true }] : []}
-          />
-        }
-      />
-
+  const oben = (
+    <>
       {stand ? <Hinweis>{t.wissensstand.ansichtMit(formatWissensstand(stand, sprache))}</Hinweis> : null}
-
       <RegisterHinweise beteiligungId={d.beteiligung.id} organisationId={d.organisation.id} />
       <KennzahlenReihe aria-label={b.kennzahlen}>
         {REIHENFOLGE.map((name) => (
-          <Kennzahl key={name} titel={titelInSicht(name)} wert={inSicht(name, werte[name])} hervorgehoben={name === "multiple"} onZiel={KENNZAHL_ZIEL[name] && orte.some((o) => o.id === KENNZAHL_ZIEL[name]![0]) ? () => springeZuBereich(KENNZAHL_ZIEL[name]![0], KENNZAHL_ZIEL[name]![1], KENNZAHL_FILTER[name]) : undefined} onHerkunft={() => setHerkunft(name)} />
+          <Kennzahl key={name} titel={titelInSicht(name)} wert={inSicht(name, werte[name])} hervorgehoben={name === "multiple"} onZiel={KENNZAHL_ZIEL[name] && hatOrt(KENNZAHL_ZIEL[name]![0]) ? () => springe(KENNZAHL_ZIEL[name]![0], KENNZAHL_ZIEL[name]![1], KENNZAHL_FILTER[name]) : undefined} onHerkunft={() => setHerkunft(name)} />
         ))}
       </KennzahlenReihe>
       {/* Quartalsband nur in der aktuellen Sicht, nicht beim Wissensstand eines früheren Zeitpunkts. */}
       {stand ? null : <Quartalsband ablauf={ablauf} fondsId={d.fonds.id} beteiligungId={d.beteiligung.id} datum={quartalsende}
-        umleiten={{ freigeben: () => springeZuBereich("bewertung", "bewertungen"), bewerten: () => { setBogenZu(false); springeZuBereich("bewertung", "bewertungen"); } }} />}
+        umleiten={{ freigeben: () => springe("bewertung", "bewertungen"), bewerten: () => { setBogenZu(false); springe("bewertung", "bewertungen"); } }} />}
       <NurLesen fondsId={d.fonds.id} bereich="portfolio" />
+    </>
+  );
 
-      <div ref={kopfRef} className="app-sprungziel" />
-      <BereichsLeiste
-        aria-label={t.tabs.verzeichnisBeteiligung}
-        aktiv={ort.id}
-        zurueck={{ label: d.fonds.name, ziel: fondsZiel }}
-        kopf={{
-          titel: d.organisation.name,
-          titelSprache: DATENSPRACHE,
-          untertitel: `${aufzaehlung(t.instrument, d.beteiligung.instrument)} · ${aufzaehlung(t.beteiligungStatus, d.beteiligung.status)}`,
-          // Umschalter zu einer anderen Beteiligung desselben Fonds; der Ort (Reiter) bleibt erhalten, die Auswahl einer Runde nicht.
-          umschalter:
-            geschwister.length > 1
-              ? {
-                  label: t.nav.beteiligungWaehlen,
-                  aktuell: d.beteiligung.id,
-                  optionen: geschwister.map((z) => ({ id: z.id, label: z.organisation.name, ziel: { to: "/investments/$id", params: { id: z.id }, search: { ...(suche.tab ? { tab: suche.tab } : {}), ...(stichtag ? { stichtag } : {}), ...(stand ? { stand } : {}) } } })),
-                }
-              : undefined,
-        }}
-        pfad={[{ label: t.nav.fonds, ziel: { to: "/funds", search: {} } }, { label: d.fonds.name, ziel: fondsZiel }, { label: d.organisation.name }]}
-        gruppen={[
-          {
-            id: "orte",
-            eintraege: orte.map((o) => ({
-              id: o.id,
-              label: o.label,
-              icon: o.icon,
-              zaehler: o.zaehler,
-              status: o.status,
-              ziel: ziel(o.id) as never,
-              reiter: o.sichten.length > 1 ? o.sichten.map((x, i) => ({ id: x.id, label: x.label, ziel: { to: "/investments/$id", params: { id }, search: { tab: o.id, ...(i > 0 ? { unter: x.id } : {}) } } as never })) : undefined,
-              inhalt: inhaltDesOrtes,
-            })),
-          },
-          {
-            id: "verknuepft",
-            label: t.tabs.verknuepft,
-            eintraege: [
-              ...(d.deal ? [{ id: "deal", label: d.deal.titel, icon: <BriefcaseIcon />, ziel: { to: "/deals/$id", params: { id: d.deal.id } } as never, inhalt: inhaltDesOrtes }] : []),
-              { id: "organisation", label: d.organisation.name, icon: <BuildingsIcon />, ziel: { to: "/organizations/$id", params: { id: d.organisation.id } } as never, inhalt: inhaltDesOrtes },
-            ],
-          },
-        ]}
-      />
+  const zeitbezug = (
+    <StichtagMenue
+      fondsId={d.fonds.id}
+      stichtag={d.stichtag}
+      onStichtag={(stichtag) => aendern({ search: (alt) => ({ ...alt, stichtag }), replace: true })}
+      stand={stand}
+      onStand={(neu) => aendern({ search: (alt) => ({ ...alt, stand: neu }), replace: true })}
+      zusatz={ws && zeigeLeiste ? <Waehrungsleiste sicht={sicht} suche={suche} waehrungen={ws.waehrungen} onAendern={aendereSicht} luecken={sichtLuecken} kurse={sichtKurse} mitStand={Boolean(stand)} /> : undefined}
+      zusatzKurz={ws && zeigeLeiste ? (sicht === "haus" ? t.waehrung.sichtHaus(ws.waehrungen.haus ?? "") : t.waehrung.sichten[sicht as "lokal" | "fonds" | "vergleich"]) : undefined}
+    />
+  );
 
+  const aktionenMit = (firma: MenueEintrag[]) => {
+    const bericht: MenueEintrag[] = mitBerichten ? [{ id: "quartalsbericht", label: b.quartalsbericht, href: quartalsberichtUrl(d.beteiligung.id, { sprache, stichtag: d.stichtag, ...(stand ? { stand } : {}) }), extern: true }] : [];
+    const weitere = [...bericht, ...firma.map((e, i) => (i === 0 && bericht.length > 0 ? { ...e, trennerDavor: true } : e))];
+    return <InstrumentAktionen beteiligungId={d.beteiligung.id} schreibgeschuetzt={lesend || !schreiben} weitere={weitere} />;
+  };
+  const aktionen = aktionenMit([]);
+
+  const dialoge = (
+    <>
       {storno ? <StornoDialog vorgang={storno} onSchliessen={() => setStorno(null)} /> : null}
       {belegFuer ? <BelegPanel art={belegArt(belegFuer)} bezugArt="vorgang" bezugId={belegFuer.id} fondsId={d.fonds.id} onSchliessen={() => setBelegFuer(null)} /> : null}
       {felderPanel ? (
@@ -602,8 +480,21 @@ export function BeteiligungSeite() {
         </Seitenpanel>
       ) : null}
       {offen && herkunft ? <HerkunftDialog titel={b[herkunft]} stichtag={d.stichtag} schritte={offen.schritte} quellen={herkunft === "bewertung" ? fundstellenLinks(d.fundstellen, "bewertung", t.dokumente.fundstelle.aus) : []} onSchliessen={() => setHerkunft(null)} /> : null}
-    </div>
+    </>
   );
+
+  return {
+    d,
+    orte,
+    status: <Status variante={STATUS_VARIANTE[d.beteiligung.status] ?? "entwurf"}>{aufzaehlung(t.beteiligungStatus, d.beteiligung.status)}</Status>,
+    zeitbezug,
+    aktionen,
+    aktionenMit,
+    oben,
+    dialoge,
+    geschwister,
+    lesend,
+  };
 }
 
 function Abschnitt({ id, titel, aktionen, children }: { id: string; titel: string; aktionen?: ReactNode; children: ReactNode }) {
@@ -618,4 +509,9 @@ function Abschnitt({ id, titel, aktionen, children }: { id: string; titel: strin
       {children}
     </section>
   );
+}
+
+/** Lädt die Abschnitte einer Position und gibt sie an `children` (für Seiten, die die Position nur bei Bedarf und erst nachgeladen zeigen). */
+export function PositionLaden({ children, ...rest }: Parameters<typeof usePositionsakte>[0] & { children: (p: Positionsakte) => ReactNode }) {
+  return <>{children(usePositionsakte(rest))}</>;
 }

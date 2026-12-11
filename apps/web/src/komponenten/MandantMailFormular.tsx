@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Auswahl, Button, Feld, Formulargruppe } from "@carraway/ui";
+import { Abschnitt, Auswahl, Button, Feld, Formulargruppe } from "@carraway/ui";
 import { useMailKonfiguration, type VersandStatus } from "../api/mail";
 import { useT } from "../i18n";
 import { FehlerHinweis } from "./FehlerHinweis";
@@ -9,8 +9,7 @@ export function MandantMailFormular({ status }: { status: VersandStatus }) {
   const speichern = useMailKonfiguration();
   const [gespeichert, melde] = useState(false);
   const m = status.konfiguriert ? status : undefined;
-  return <section className="app-karte" aria-labelledby="mv-einrichtung">
-    <h2 className="cw-t-untertitel app-karte__titel" id="mv-einrichtung">{v.form.titel}</h2>
+  return <Abschnitt titel={v.form.titel}>
     <form className="cw-formularstapel" onChange={() => melde(false)} onSubmit={e => {
       e.preventDefault();
       const form = e.currentTarget;
@@ -35,5 +34,5 @@ export function MandantMailFormular({ status }: { status: VersandStatus }) {
       <FehlerHinweis fehler={speichern.error} />
       <p role="status">{gespeichert ? v.form.gespeichert : ""}</p>
     </form>
-  </section>;
+  </Abschnitt>;
 }

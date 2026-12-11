@@ -223,6 +223,8 @@ export async function legeDealAn(tx: Tx, protokoll: Protokollant, akteur: Akteur
   if (werte.fondsId) await ladeFonds(tx, werte.fondsId);
   await pruefeDealZuordnung(tx, akteur, werte, werte.fondsId);
   const org = organisationId ? await ladeOrganisation(tx, organisationId) : await legeOrganisationAn(tx, protokoll, neueOrg!, dubletteBestaetigt);
+  // Archivierte Organisationen nehmen keine neuen Deals auf (sie dürften sonst nicht archiviert sein, Entscheidung 376).
+  if (org.archiviertAm) throw new Fachfehler(409, "organization_archived", "The organization is archived. An administrator can restore it first.");
   const [neu] = await tx.insert(deal).values({ ...werte, organisationId: org.id }).returning();
   if (!neu) throw new Error("Deal nicht angelegt");
   await protokoll("anlegen", "deal", neu.id, null, neu);
@@ -301,6 +303,7 @@ export function dealRouten(db: Db) {
         const beteiligungen = await tx
           .select({
             id: beteiligung.id,
+            organisationId: beteiligung.organisationId,
             fonds: { id: fonds.id, name: fonds.name, kurzname: fonds.kurzname },
             instrument: beteiligung.instrument,
             status: beteiligung.status,

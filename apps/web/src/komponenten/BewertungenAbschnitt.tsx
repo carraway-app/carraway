@@ -1,8 +1,8 @@
 import { begruendungAnzeigen } from "../lib/bewertungstexte";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Auswahl, Button, Feld, Hinweis, Markdown, Status, Tabelle, Textbereich, formatBetrag, formatDatum, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
-import { beteiligungBewertungen, type BewertungZeile } from "../api/abfragen";
+import { beteiligungBewertungen, finanzierungsrunden, type BewertungZeile } from "../api/abfragen";
 import { heuteIso } from "../api/datum";
 import { useBewertungAktion, useBewertungAnlegen, type BewertungAktion } from "../api/mutationen";
 import { feldText } from "../i18n/fehler";
@@ -17,7 +17,7 @@ import { FehlerHinweis } from "./FehlerHinweis";
 import { betragFuerFeld, betragOderNichts, textOderNichts, useFormular } from "./formular";
 import { BetragFeld } from "./BetragFeld";
 import { betragRegel, datumRegel } from "../lib/feldpruefung";
-import { RichtlinienBewertung } from "./Bewertungsrichtlinie";
+import { RichtlinienBewertung, letzteEigenkapitalrunde } from "./Bewertungsrichtlinie";
 import { Skelettzeilen } from "./Skelett";
 import { beteiligungWaehrungssicht } from "../api/waehrung";
 
@@ -54,6 +54,9 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, organisati
   const mitBogen = zeilen.find((z) => z.id === bogenId);
   const person = useNamen(zeilen.flatMap((z) => [z.erstelltVon, z.freigegebenVon, ...(z.freigaben ?? []).map((f) => f.von)]));
   const wer = (id: string | null) => (id === EREIGNIS ? t.rechte.ereignis : (person(id) ?? ""));
+  // Personen, deren Namen die anfragende Person nicht sehen darf, erscheinen ohne Namen statt als „Nicht sichtbar“.
+  const sichtbar = (id: string | null) => { const name = wer(id); return name && name !== t.rechte.unbekanntePerson ? name : null; };
+  const freigabe = (id: string | null, am: string) => { const name = sichtbar(id); return name ? b.freigegebenVon(name, am) : b.freigegebenAm(am); };
   const nachId = new Map(zeilen.map((z) => [z.id, z]));
   const offeneStichtage = new Set(zeilen.filter((z) => z.status === "entwurf" && !z.ereignisbewertung).map((z) => z.stichtag));
   const neueresEreignis = (z: BewertungZeile) => z.ereignisbewertung && zeilen.find((e) =>
@@ -61,6 +64,10 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, organisati
   const darfErfassen = darf("bearbeiter", fondsId, "portfolio") && !lesend;
   const darfFreigeben = darf("freigeber", fondsId, "portfolio");
   const fondsBetrag = (wert: string) => formatBetrag(wert, sprache, { waehrung });
+  // Runde ohne Bewertung: die letzte abgeschlossene Eigenkapitalrunde bis zum Stichtag, nach der es weder Entwurf noch Freigabe gibt.
+  const runden = useQuery({ ...finanzierungsrunden(organisationId), enabled: !lesend && !bewertungId });
+  const letzteRunde = data ? letzteEigenkapitalrunde(runden.data, stichtag) : undefined;
+  const rundeOhneBewertung = letzteRunde && !zeilen.some((z) => (z.status === "entwurf" || z.status === "freigegeben") && z.stichtag >= letzteRunde.datum) ? letzteRunde : undefined;
 
   function loese(z: BewertungZeile, a: BewertungAktion) {
     aktion.mutate({ id: z.id, aktion: a });
@@ -96,12 +103,12 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, organisati
           <div className="app-status-verlauf">
             <Status variante={STATUS[z.status] ?? "entwurf"}>{aufzaehlung(b.status, z.status)}</Status>
             <ul className="app-liste-klein app-verlauf-liste" aria-label={b.spalten.verlauf}>
-              <li>{b.erfasstVon(wer(z.erstelltVon))}</li>
+              {sichtbar(z.erstelltVon) ? <li>{b.erfasstVon(sichtbar(z.erstelltVon)!)}</li> : null}
               {z.status === "entwurf" && z.ereignisbewertung ? <li>{neueresEreignis(z) ? b.ereignisAbgeloest : b.ereignisEntwurf}</li> : null}
               {z.freigaben?.length || (z.status === "entwurf" && z.bewertungsfreigaben === 2) ?
                 <li>{b.freigabestand(z.freigaben?.length ?? 0, z.status === "entwurf" ? z.bewertungsfreigaben : z.freigaben.length)}</li> : null}
-              {(z.freigaben ?? []).map((f) => <li key={f.von}>{b.freigegebenVon(wer(f.von), formatZeitpunkt(f.am, sprache))}</li>)}
-              {!z.freigaben?.length && z.freigegebenVon && z.freigegebenAm ? <li>{b.freigegebenVon(wer(z.freigegebenVon), formatZeitpunkt(z.freigegebenAm, sprache))}</li> : null}
+              {(z.freigaben ?? []).map((f) => <li key={f.von}>{freigabe(f.von, formatZeitpunkt(f.am, sprache))}</li>)}
+              {!z.freigaben?.length && z.freigegebenVon && z.freigegebenAm ? <li>{freigabe(z.freigegebenVon, formatZeitpunkt(z.freigegebenAm, sprache))}</li> : null}
               {z.ersetztAm ? <li>{b.ersetztAm(formatZeitpunkt(z.ersetztAm, sprache))}</li> : null}
               {vorgaenger && z.status === "entwurf" ? <li>{b.ersetztBeiFreigabe(fondsBetrag(vorgaenger.wert))}</li> : null}
               {vorgaenger && z.status === "freigegeben" ? <li>{b.ersetztVorgaenger(fondsBetrag(vorgaenger.wert), vorgaenger.freigegebenAm ? formatZeitpunkt(vorgaenger.freigegebenAm, sprache) : null)}</li> : null}
@@ -176,6 +183,16 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, organisati
       </div>
       <p className="app-leer-text">{b.beschreibung} {darfErfassen ? b.richtlinie.normalfall : null}</p>
       {lesend ? <Hinweis>{b.stand}</Hinweis> : null}
+      {rundeOhneBewertung ? (
+        <Hinweis>
+          <p>{b.rundeOhneBewertung(rundeOhneBewertung.bezeichnung, formatDatum(rundeOhneBewertung.datum, sprache))} {darfErfassen ? b.rundeBewerten : b.rundeBewertenOhneRecht}</p>
+          {darfErfassen ? (
+            <div className="app-knoepfe">
+              <Button variante="sekundaer" onClick={() => setBogenStichtag(rundeOhneBewertung.datum)}>{b.rundeBewertenKnopf(formatDatum(rundeOhneBewertung.datum, sprache))}</Button>
+            </div>
+          ) : null}
+        </Hinweis>
+      ) : null}
       {darfErfassen ? <RichtlinienBewertung id={beteiligungId} organisationId={organisationId} organisation={organisation} fondsId={fondsId} stichtag={stichtag} waehrung={waehrung} bogenStichtag={bogenStichtag} onBogenSchliessen={() => setBogenStichtag(null)} /> : null}
       <FehlerHinweis fehler={aktion.error} />
       {isPending ? <Skelettzeilen anzahl={3} /> : null}
@@ -216,6 +233,7 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, organisati
 export function BewertungDialog({ beteiligungId, stichtag, vorlage, onSchliessen }: { beteiligungId: string; stichtag: string; vorlage?: BewertungZeile; onSchliessen: () => void }) {
   const t = useT();
   const f = t.bewertungen.form;
+  const formularId = useId();
   const anlegen = useBewertungAnlegen(beteiligungId);
   // Bei abweichender lokaler Währung lässt sich der Wert auch lokal erfassen; der Kurs der Tabelle zum Stichtag rechnet ihn um (Etappe 21).
   const { data: ws } = useQuery(beteiligungWaehrungssicht(beteiligungId, {}));
@@ -239,10 +257,14 @@ export function BewertungDialog({ beteiligungId, stichtag, vorlage, onSchliessen
   const fehler = (name: string) => feldText(t, anlegen.error, name);
   const titel = vorlage ? f.titelKorrektur : f.titelNeu;
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form={formularId} disabled={anlegen.isPending}>{f.speichern}</Button>
+    </>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <p className="app-leer-text">{vorlage ? f.beschreibungKorrektur : f.beschreibungNeu}</p>
       <form
+        id={formularId}
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -273,11 +295,6 @@ export function BewertungDialog({ beteiligungId, stichtag, vorlage, onSchliessen
         </Auswahl>
         <Textbereich label={f.begruendung} hilfe={pflicht ? f.begruendungHilfePflicht : f.begruendungHilfeFrei} {...feld("begruendung")} required={pflicht} fehler={fehler("begruendung")} />
         <Feld label={f.grundlage} {...feld("grundlage")} fehler={fehler("grundlage")} />
-        <div>
-          <Button type="submit" disabled={anlegen.isPending}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

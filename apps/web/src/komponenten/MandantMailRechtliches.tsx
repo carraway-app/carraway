@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Feld, Formulargruppe, Hinweis } from "@carraway/ui";
+import { Abschnitt, Button, Feld, Formulargruppe, Hinweis, Randnotiz } from "@carraway/ui";
 import { useMailRechtliches, type VersandStatus } from "../api/mail";
 import { ApiFehler } from "../api/client";
 import { useT } from "../i18n";
@@ -18,9 +18,7 @@ export function MandantMailRechtliches({ legal }: { legal: VersandStatus["legal"
   };
   const feldfehler = speichern.error instanceof ApiFehler ? speichern.error.felder.filter(f => f.feld in bezeichnung) : [];
   const gemeldet = new Set(feldfehler.map(f => f.feld));
-  return <section className="app-karte" aria-labelledby="mv-rechtliches">
-    <h2 className="cw-t-untertitel app-karte__titel" id="mv-rechtliches">{r.titel}</h2>
-    <p className="app-leer-text">{r.beschreibung}</p>
+  return <Abschnitt titel={r.titel} rand={<Randnotiz>{r.beschreibung}</Randnotiz>}>
     <form className="cw-formularstapel" onChange={() => melde(false)} onSubmit={e => {
       e.preventDefault();
       const daten = new FormData(e.currentTarget);
@@ -39,5 +37,5 @@ export function MandantMailRechtliches({ legal }: { legal: VersandStatus["legal"
       {feldfehler.length === 0 && <FehlerHinweis fehler={speichern.error} bekannt={Object.keys(bezeichnung)} />}
       <p role="status">{gespeichert ? r.gespeichert : ""}</p>
     </form>
-  </section>;
+  </Abschnitt>;
 }

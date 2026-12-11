@@ -18,10 +18,10 @@ describe("Kapitaltabelle", () => {
     spieleApi();
     rendereApp(kapitalUrl);
     const karte = await screen.findByRole("region", { name: "Beteiligungsverhältnisse" });
-    expect(screen.getByRole("tabpanel", { name: "Anteile" }).contains(karte)).toBe(true);
+    expect(screen.getByRole("tabpanel", { name: "Captable" }).contains(karte)).toBe(true);
     const abschnitt = within(karte);
-    expect(abschnitt.getByRole("heading", { name: "Kapitaltabelle" })).toBeTruthy();
-    const tabellenbereich = await abschnitt.findByRole("region", { name: "Kapitaltabelle nach Inhaber und Klasse" });
+    expect(abschnitt.getByRole("heading", { name: "Captable" })).toBeTruthy();
+    const tabellenbereich = await abschnitt.findByRole("region", { name: "Captable nach Inhaber und Klasse" });
     expect(tabellenbereich.tabIndex).toBe(0);
     const tabelle = within(tabellenbereich);
     // Standard voll verwässert: Kopf + Gründer + 3 Positionen + Pool (zugeteilt, frei)
@@ -43,12 +43,12 @@ describe("Kapitaltabelle", () => {
     expect(within(poolZeile).queryByRole("combobox")).toBeNull();
     // Umschalten auf unverwässert: nur ausgegebene Anteile
     await userEvent.setup().click(abschnitt.getByRole("button", { name: "Unverwässert" }));
-    const unverwaessert = within(await abschnitt.findByRole("region", { name: "Kapitaltabelle nach Inhaber und Klasse" }));
+    const unverwaessert = within(await abschnitt.findByRole("region", { name: "Captable nach Inhaber und Klasse" }));
     await waitFor(() => expect(unverwaessert.getAllByRole("row")).toHaveLength(5));
     const fondsUnv = unverwaessert.getAllByRole("row").find((z) => z.textContent?.includes("Beispielfonds I"))!;
     expect(schmal(fondsUnv.textContent)).toContain("8,1 %");
     expect(schmal(abschnitt.getByText(/Anteile\. Letzte Runde/).textContent)).toContain("Unverwässert 1.000.000 Anteile.");
-    const klassen = within(abschnitt.getByRole("region", { name: "Kapitaltabelle je Klasse" }));
+    const klassen = within(abschnitt.getByRole("region", { name: "Captable je Klasse" }));
     expect(klassen.getByText("Rang 1")).toBeTruthy();
     expect(klassen.getByText("12,15 %")).toBeTruthy();
   });
@@ -77,7 +77,7 @@ describe("Kapitaltabelle", () => {
     await userEvent.setup().click(schalter);
     await waitFor(() => expect(schmal(abschnitt.getByText(/Anteile\. Letzte Runde/).textContent)).toContain("Voll verwässert inkl. offener Wandlungen 1.063.733 Anteile."));
     expect(api.anfragen("GET", `/api/v1/beteiligungen/${BET_ID}/kapitaltabelle`).some((x) => x.query.get("offeneWandlungen") === "true")).toBe(true);
-    const tabelle = within(abschnitt.getByRole("region", { name: "Kapitaltabelle nach Inhaber und Klasse" }));
+    const tabelle = within(abschnitt.getByRole("region", { name: "Captable nach Inhaber und Klasse" }));
     const zeile = tabelle.getAllByRole("row").find((z) => z.textContent?.includes("Offene Wandlung: Beispielfonds I · Wandeldarlehen 2026"))!;
     expect(within(zeile).getByText("Schätzung").getAttribute("title")).toContain("Schätzung aus Wandlungspreis");
     expect(schmal(zeile.textContent)).toContain("13.733");
@@ -361,10 +361,10 @@ describe("Kapitaltabelle", () => {
     spieleApi();
     rendereApp(kapitalUrl);
     const nutzer = userEvent.setup();
-    const tabelle = within(await screen.findByRole("region", { name: "Kapitaltabelle nach Inhaber und Klasse" }));
+    const tabelle = within(await screen.findByRole("region", { name: "Captable nach Inhaber und Klasse" }));
     expect(tabelle.getByText(/Beta Medizin Fonds II ·/)).toBeTruthy();
     await nutzer.click(screen.getByRole("button", { name: "Je Investor" }));
-    const gruppiert = within(await screen.findByRole("region", { name: "Kapitaltabelle nach Investor" }));
+    const gruppiert = within(await screen.findByRole("region", { name: "Captable nach Investor" }));
     const zeile = gruppiert.getAllByRole("row").find((z) => z.textContent?.includes("Beta Medizin"))!;
     expect(schmal(zeile.textContent)).toContain("2 Vehikel");
     expect(schmal(zeile.textContent)).toContain("81.000");
@@ -375,7 +375,7 @@ describe("Kapitaltabelle", () => {
     const api = spieleApi({ "PATCH /api/v1/rundenpositionen/p3": { koerper: { id: "p3", anteilsklasseId: KLASSE_ID } } });
     rendereApp(kapitalUrl);
     const nutzer = userEvent.setup();
-    const tabelle = within(await screen.findByRole("region", { name: "Kapitaltabelle nach Inhaber und Klasse" }));
+    const tabelle = within(await screen.findByRole("region", { name: "Captable nach Inhaber und Klasse" }));
     // Zwei Positionen des Co-Investors heißen gleich: die ohne Klasse hat den leeren Wert
     const auswahl = tabelle.getAllByRole("combobox", { name: "Klasse für Beta Medizin (Seed)" }).find((c) => (c as HTMLSelectElement).value === "")!;
     await nutzer.selectOptions(auswahl, KLASSE_ID);
@@ -389,7 +389,7 @@ describe("Kapitaltabelle", () => {
   it("zeigt Betrachtern nur die Ansicht und im früheren Wissensstand einen Hinweis", async () => {
     spieleApi({ "/api/v1/me": alsRolle("betrachter") });
     const { unmount } = rendereApp(kapitalUrl);
-    const tabelle = await screen.findByRole("region", { name: "Kapitaltabelle nach Inhaber und Klasse" });
+    const tabelle = await screen.findByRole("region", { name: "Captable nach Inhaber und Klasse" });
     expect(within(tabelle).queryByRole("combobox")).toBeNull();
     expect(screen.queryByRole("button", { name: "Neue Klasse" })).toBeNull();
     unmount();
@@ -406,7 +406,7 @@ describe("Kapitaltabelle", () => {
     });
     rendereApp(kapitalUrl);
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
-    expect(screen.queryByRole("region", { name: "Kapitaltabelle" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Captable" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Beteiligungsverhältnisse" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Exit-Szenario" })).toBeNull();
   });

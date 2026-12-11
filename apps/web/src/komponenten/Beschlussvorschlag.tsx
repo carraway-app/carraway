@@ -22,9 +22,9 @@ function VorlageDialog({ dealId, fondsId, ersetzt, onSchliessen }: { dealId: str
   const vorlagen = abfrage.data?.daten ?? [];
   const gewaehlt = vorlageId || vorlagen[0]?.id || "";
   return (
-    <Seitenpanel titel={b.dialogTitel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={b.dialogTitel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-beschlussvorschlag-1" disabled={!gewaehlt || einsetzen.isPending}>{b.einsetzen}</Button>}>
       <h2 className="cw-t-untertitel">{b.dialogTitel}</h2>
-      <form
+      <form id="panel-beschlussvorschlag-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -61,11 +61,6 @@ function VorlageDialog({ dealId, fondsId, ersetzt, onSchliessen }: { dealId: str
               <Segment<"de" | "en"> aria-labelledby="vorschlag-sprache" value={sprache} onChange={setSprache} options={[{ wert: "de", label: t.kopf.sprachen.de }, { wert: "en", label: t.kopf.sprachen.en }]} />
             </div>
             {ersetzt ? <Hinweis>{b.ersetzt}</Hinweis> : null}
-            <div>
-              <Button type="submit" disabled={!gewaehlt || einsetzen.isPending}>
-                {b.einsetzen}
-              </Button>
-            </div>
           </>
         )}
       </form>
@@ -79,9 +74,14 @@ function HandDialog({ dealId, text, onSchliessen }: { dealId: string; text: stri
   const aendern = useDealAendern(dealId);
   const [wert, setWert] = useState(text);
   return (
-    <Seitenpanel titel={b.handTitel} onSchliessen={onSchliessen} breit>
+    <Seitenpanel titel={b.handTitel} onSchliessen={onSchliessen} breit aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-beschlussvorschlag-1" disabled={aendern.isPending}>
+            {b.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{b.handTitel}</h2>
-      <form
+      <form id="panel-komponenten-beschlussvorschlag-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -91,11 +91,6 @@ function HandDialog({ dealId, text, onSchliessen }: { dealId: string; text: stri
       >
         <FehlerHinweis fehler={aendern.error} />
         <Textbereich label={b.text} rows={10} value={wert} onChange={(e) => setWert(e.target.value)} />
-        <div>
-          <Button type="submit" disabled={aendern.isPending}>
-            {b.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

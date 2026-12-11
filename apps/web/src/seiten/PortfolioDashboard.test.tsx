@@ -34,7 +34,7 @@ describe("Portfolio-Dashboard", () => {
     spieleApi({ "/api/v1/portfolio/dashboard": { koerper: dashboard } });
     rendereApp("/portfolio");
     const nutzer = userEvent.setup();
-    expect(await screen.findByRole("heading", { level: 1, name: "Portfolio-Dashboard" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Alle Fonds" })).toBeTruthy();
     const kennzahlen = await screen.findByRole("region", { name: "Kennzahlen über alle Fonds" });
     expect(kennzahlen.textContent).toContain("2,4 Mio.");
     expect(screen.getByText("Ein Anteil an einem eigenen Zielfonds ist herausgerechnet.")).toBeTruthy();
@@ -57,6 +57,15 @@ describe("Portfolio-Dashboard", () => {
 });
 
 describe("Zielfonds eines Dachfonds", () => {
+  it("zeigt keine zweite Liste der Freigaben, nur einen Link auf Heute (Entscheidung 531)", async () => {
+    const wartend = { id: "v1", fundId: FONDS_ID, fundName: "Beispielfonds I", company: "Alpha GmbH", asOfDate: "2026-06-30" };
+    spieleApi({ "/api/v1/portfolio/dashboard": { koerper: { ...dashboard, pendingValuations: [wartend] } } });
+    rendereApp("/portfolio");
+    const link = await screen.findByRole("link", { name: "1 Bewertung wartet auf Ihre Freigabe: zu Heute" });
+    expect(link.getAttribute("href")).toBe("/today");
+    expect(screen.queryByText(/Alpha GmbH · Beispielfonds I/)).toBeNull();
+  });
+
   it("listet Zielfonds mit Wert und Wertansatz", async () => {
     const metrik = (value: string | null) => ({ value, steps: [] });
     spieleApi({

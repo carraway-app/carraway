@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Formulargruppe, Kontrollfeld, Auswahl, Button, Feld, Hinweis, Seitenpanel, Segment, Tabelle, type TabelleSpalte } from "@carraway/ui";
+import { Abschnitt, Formulargruppe, Kontrollfeld, Auswahl, Button, Feld, Hinweis, Randnotiz, Seitenpanel, Segment, Tabelle, type TabelleSpalte } from "@carraway/ui";
 import { fondsListe } from "../api/abfragen";
 import {
   benutzerListe,
@@ -25,13 +25,11 @@ import { FehlerHinweis } from "./FehlerHinweis";
  * Nutzergruppen (Personen, Stufe, Fondszugriff, Rollen, auf Wunsch Bereiche je Fonds). Rollen begrenzen auf Wunsch die Stufe je Bereich. Die Ausnahme je Person und Fonds pflegt „Rollen je Fonds“. Die API prüft jede Anfrage selbst.
  */
 export default function RechteVerwaltung() {
-  const t = useT();
-  const v = t.verwaltung.rechte;
   const { data, error } = useQuery(rechteStand());
   const [rolle, setRolle] = useState<RechteRolle | "neu" | null>(null);
   const [gruppe, setGruppe] = useState<RechteGruppe | "neu" | null>(null);
-  if (error) return <section className="app-karte"><FehlerHinweis fehler={error} /></section>;
-  if (!data) return <section className="app-karte" aria-busy="true" />;
+  if (error) return <FehlerHinweis fehler={error} />;
+  if (!data) return <div aria-busy="true" />;
   return (
     <>
       <FondsZugriff stand={data} />
@@ -39,7 +37,6 @@ export default function RechteVerwaltung() {
       <Gruppen stand={data} onBearbeiten={setGruppe} />
       {rolle ? <RolleFormular stand={data} rolle={rolle === "neu" ? null : rolle} onSchliessen={() => setRolle(null)} /> : null}
       {gruppe ? <GruppeFormular stand={data} gruppe={gruppe === "neu" ? null : gruppe} onSchliessen={() => setGruppe(null)} /> : null}
-      <p className="app-leer-text">{v.letzteGruppe}</p>
     </>
   );
 }
@@ -49,8 +46,7 @@ function FondsZugriff({ stand }: { stand: RechteStand }) {
   const v = t.verwaltung.rechte;
   const setzen = useFondsOffenSetzen();
   return (
-    <section className="app-karte">
-      <h2 className="cw-t-untertitel app-karte__titel">{v.zugriffTitel}</h2>
+    <Abschnitt titel={v.zugriffTitel}>
       <p className="app-leer-text">{v.einleitung}</p>
       <Segment
         aria-label={v.zugriffTitel}
@@ -63,7 +59,7 @@ function FondsZugriff({ stand }: { stand: RechteStand }) {
       />
       <p className="app-leer-text">{v.zugriffHilfe}</p>
       <FehlerHinweis fehler={setzen.error} />
-    </section>
+    </Abschnitt>
   );
 }
 
@@ -94,13 +90,14 @@ function Rollen({ stand, onBearbeiten }: { stand: RechteStand; onBearbeiten: (r:
     { schluessel: "bereiche", kopf: v.spalten.bereiche, zelle: (r) => bereicheMitGrenze(t, r) },
   ];
   return (
-    <section className="app-karte">
-      <div className="app-aktionen">
-        <h2 className="cw-t-untertitel app-karte__titel">{v.rollenTitel}</h2>
+    <Abschnitt
+      titel={v.rollenTitel}
+      aktionen={
         <Button variante="sekundaer" onClick={() => onBearbeiten("neu")}>
           {v.rolleAnlegen}
         </Button>
-      </div>
+      }
+    >
       <FehlerHinweis fehler={loeschen.error} />
       <Tabelle
         beschriftung={v.rollenTitel}
@@ -114,7 +111,7 @@ function Rollen({ stand, onBearbeiten }: { stand: RechteStand; onBearbeiten: (r:
           { id: "loeschen", label: v.loeschen, gefahr: true, onClick: () => { if (window.confirm(v.loeschenFrage(r.name))) loeschen.mutate(r.id); } },
         ]}
       />
-    </section>
+    </Abschnitt>
   );
 }
 
@@ -145,13 +142,15 @@ function Gruppen({ stand, onBearbeiten }: { stand: RechteStand; onBearbeiten: (g
     { schluessel: "mitglieder", kopf: v.spalten.mitglieder, zahl: true, zelle: (g) => g.mitglieder.length },
   ];
   return (
-    <section className="app-karte">
-      <div className="app-aktionen">
-        <h2 className="cw-t-untertitel app-karte__titel">{v.gruppenTitel}</h2>
+    <Abschnitt
+      titel={v.gruppenTitel}
+      rand={<Randnotiz>{v.letzteGruppe}</Randnotiz>}
+      aktionen={
         <Button variante="sekundaer" onClick={() => onBearbeiten("neu")}>
           {v.gruppeAnlegen}
         </Button>
-      </div>
+      }
+    >
       <FehlerHinweis fehler={loeschen.error} />
       <Tabelle
         beschriftung={v.gruppenTitel}
@@ -165,7 +164,7 @@ function Gruppen({ stand, onBearbeiten }: { stand: RechteStand; onBearbeiten: (g
           { id: "loeschen", label: v.loeschen, gefahr: true, onClick: () => { if (window.confirm(v.loeschenFrage(g.name))) loeschen.mutate(g.id); } },
         ]}
       />
-    </section>
+    </Abschnitt>
   );
 }
 
@@ -196,9 +195,9 @@ function RolleFormular({ stand, rolle, onSchliessen }: { stand: RechteStand; rol
   const [grenzen, setGrenzen] = useState<Partial<Record<string, FondsRolle>>>((rolle?.bereichStufen as Partial<Record<string, FondsRolle>> | undefined) ?? {});
   const titel = rolle ? rolle.name : v.rolleNeu;
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-rechteverwaltung-1" disabled={speichern.isPending || !name.trim()}>{v.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
-      <form
+      <form id="panel-rechteverwaltung-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -237,9 +236,7 @@ function RolleFormular({ stand, rolle, onSchliessen }: { stand: RechteStand; rol
           </Formulargruppe>
         ) : null}
         <div className="app-aktionen__knoepfe">
-          <Button type="submit" disabled={speichern.isPending || !name.trim()}>
-            {v.speichern}
-          </Button>
+          
           <Button variante="ruhig" onClick={onSchliessen}>
             {v.abbrechen}
           </Button>
@@ -270,9 +267,9 @@ function GruppeFormular({ stand, gruppe, onSchliessen }: { stand: RechteStand; g
   // Je Fonds wählbar sind die Bereiche der gewählten Rollen, in der festen Reihenfolge der Bereiche.
   const rollenBereiche = stand.bereiche.filter((b) => stand.rollen.some((r) => rollenIds.includes(r.id) && r.bereiche.includes(b)));
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-rechteverwaltung-2" disabled={speichern.isPending || !name.trim()}>{v.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
-      <form
+      <form id="panel-rechteverwaltung-2"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -331,9 +328,7 @@ function GruppeFormular({ stand, gruppe, onSchliessen }: { stand: RechteStand; g
         ) : null}
         <Haken legende={v.mitgliederLegende} optionen={waehlbar.map((p) => ({ id: p.id, label: p.name }))} gewaehlt={mitglieder} onChange={setMitglieder} />
         <div className="app-aktionen__knoepfe">
-          <Button type="submit" disabled={speichern.isPending || !name.trim()}>
-            {v.speichern}
-          </Button>
+          
           <Button variante="ruhig" onClick={onSchliessen}>
             {v.abbrechen}
           </Button>

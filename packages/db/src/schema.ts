@@ -304,9 +304,10 @@ export const fondsKostenAnteil = pgTable("fonds_kosten_anteil", {
 ]);
 
 /**
- * Entwürfe von Kapitalbuchungen (Issue #611): Abruf, Ausschüttung, Zahlungseingang, Kosten und deren Storno. Erst die letzte Freigabe
- * durch andere Personen als die Urheber bucht die Zeile in `fonds_bewegung`, `lp_zahlung` oder `fonds_kosten`; vorher zählt nichts davon
- * im Kapitalkonto, in Kennzahlen oder im Export. `eingabe` hält die geprüfte Eingabe, die die Freigabe erneut prüft und bucht.
+ * Entwürfe von Kapitalbuchungen (Issue #611): Abruf, Ausschüttung, Zahlungseingang, Kosten, Ausgleich bei einem weiteren Closing
+ * (Issue #615) und deren Storno. Erst die letzte Freigabe durch andere Personen als die Urheber bucht die Zeile in `fonds_bewegung`,
+ * `lp_zahlung`, `fonds_kosten` oder `fonds_ausgleich`; vorher zählt nichts davon im Kapitalkonto, in Kennzahlen oder im Export.
+ * `eingabe` hält die geprüfte Eingabe, die die Freigabe erneut prüft und bucht.
  */
 export const kapitalbuchungArt = pgEnum("kapitalbuchung_art", [
   "fondsbewegung",
@@ -315,6 +316,8 @@ export const kapitalbuchungArt = pgEnum("kapitalbuchung_art", [
   "lp_zahlung_storno",
   "fonds_kosten",
   "fonds_kosten_storno",
+  "fonds_ausgleich",
+  "fonds_ausgleich_storno",
 ]);
 export const kapitalbuchungStatus = pgEnum("kapitalbuchung_status", ["entwurf", "freigegeben", "verworfen"]);
 
@@ -335,7 +338,13 @@ export const kapitalbuchungEntwurf = pgTable(
      * Was die Freigebenden sehen: Valuta, Betrag und Aufteilung je Investor aus der Probe beim Anlegen oder Ändern. Die letzte Freigabe
      * bucht nur, wenn die Buchung genau diese Werte ergibt (sonst 409 `capital_draft_outdated`).
      */
-    pruefwerte: jsonb("pruefwerte").$type<{ valuta: string; betrag: string | null; aufteilung: { organisationId: string; betrag: string }[] }>().notNull(),
+    pruefwerte: jsonb("pruefwerte").$type<{
+      valuta: string;
+      betrag: string | null;
+      aufteilung: { organisationId: string; betrag: string }[];
+      /** Nur beim Ausgleich (Issue #615): Kapital, umverteilte Kosten und Zins je Investor; die Freigabe vergleicht auch diese. */
+      ausgleich?: { organisationId: string; ausgleichKapital: string; ausgleichKosten: string; ausgleichszins: string }[];
+    }>().notNull(),
     erstelltVon: text("erstellt_von").notNull(),
     entwurfUrheber: jsonb("entwurf_urheber").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     freigaben: jsonb("freigaben").$type<{ von: string; am: string }[]>().notNull().default(sql`'[]'::jsonb`),
@@ -1981,7 +1990,8 @@ export const fondsClosing = pgTable(
 /**
  * Zusage eines Investors in einem Closing (Beitritt oder Aufstockung: `zusage` ist der Zuwachs; bei Verringerung und Austritt, Issue #132,
  * der Betrag, um den die Zusage sinkt, beim Austritt ohne Abruf die ganze Zusage). Der vertraglich vereinbarte Ausgleich (Equalisation) bzw.
- * die Abfindung ist ein eigener Betrag mit Datum; er dokumentiert nur und geht in keine Verteilung und kein Kapitalkonto ein.
+ * die Abfindung ist ein eigener Betrag mit Datum; er dokumentiert die Vereinbarung und geht selbst in keine Verteilung und kein
+ * Kapitalkonto ein. Gebucht wird der Ausgleich eines Closings als errechneter Vorgang in `fonds_ausgleich` (Issue #615).
  */
 export const fondsClosingZusage = pgTable(
   "fonds_closing_zusage",
@@ -2044,7 +2054,100 @@ export const fondsClosingStorno = pgTable(
   },
 );
 
-// LP-Portal (Etappe 12) ------------------------------------------------------------------------------------------
+/**
+ * Gebuchter Ausgleich zu einem weiteren Closing (Issue #615, Equalisation): Die Investoren nach dem Closing werden so gestellt, als wären
+ * sie vom ersten Closing an mit ihren neuen Zusagen dabei gewesen (Rechnung `berechneAusgleich` im Rechenkern). Entsteht wie jede
+ * Kapitalbuchung als Entwurf und bucht erst mit der letzten Freigabe. Unveränderlich (Trigger); Korrektur = Storno mit negierten Anteilen
+ * (`storniert_ausgleich_id`). Die Anteile mindern das abgerufene und eingezahlte Kapital der bisherigen Investoren und erhöhen es bei den
+ * nachzahlenden; Kosten werden ohne Zahlung umverteilt, der Ausgleichszins geht von den Zahlenden an die Empfänger.
+ */
+export const fondsAusgleich = pgTable(
+  "fonds_ausgleich",
+  {
+    id: id(),
+    fondsId: uuid("fonds_id").notNull().references(() => fonds.id),
+    closingId: uuid("closing_id").notNull().references(() => fondsClosing.id),
+    /** Tag der Ausgleichszahlungen; nicht vor dem Wirksamkeitsdatum des Closings. */
+    valuta: date("valuta").notNull(),
+    /** Ausgleichszins: Jahressatz als Bruch, Zinsmethode, Beginn (optional), Ende und Basis; alle leer ohne Zins. */
+    zinsSatz: numeric("zins_satz", { precision: 9, scale: 6 }),
+    zinsMethode: text("zins_methode"),
+    zinsAb: date("zins_ab"),
+    zinsBis: date("zins_bis"),
+    zinsBasis: text("zins_basis"),
+    /** Summe der Zahlungen der Nachzahlenden (Kapital und Zins); beim Storno negiert. */
+    betrag: betrag("betrag").notNull(),
+    /** Rechenweg der Rechnung zum Zeitpunkt der Buchung (Schritte); beim Storno leer. */
+    rechenweg: jsonb("rechenweg").$type<{ zeichen: string; bezeichnung: string; wert: string; quellen?: string[] }[]>(),
+    bemerkung: text("bemerkung"),
+    storniertAusgleichId: uuid("storniert_ausgleich_id").references((): AnyPgColumn => fondsAusgleich.id),
+    erfasstAm: zeitstempel("erfasst_am").notNull().defaultNow(),
+  },
+  (t) => [
+    index("fonds_ausgleich_fonds_valuta_idx").on(t.fondsId, t.valuta),
+    index("fonds_ausgleich_closing_idx").on(t.closingId),
+    uniqueIndex("fonds_ausgleich_storno_uq").on(t.storniertAusgleichId),
+    check("fonds_ausgleich_zins", sql`(${t.zinsSatz} IS NULL) = (${t.zinsMethode} IS NULL) AND (${t.zinsSatz} IS NULL) = (${t.zinsBis} IS NULL) AND (${t.zinsSatz} IS NULL) = (${t.zinsBasis} IS NULL) AND (${t.zinsSatz} IS NOT NULL OR ${t.zinsAb} IS NULL)`),
+    check("fonds_ausgleich_zins_werte", sql`(${t.zinsSatz} IS NULL OR (${t.zinsSatz} > 0 AND ${t.zinsSatz} < 1)) AND (${t.zinsMethode} IS NULL OR ${t.zinsMethode} IN ('30E/360', 'act/360', 'act/365', 'act/act')) AND (${t.zinsBasis} IS NULL OR ${t.zinsBasis} IN ('abrufe', 'abrufe_und_kosten'))`),
+    check("fonds_ausgleich_vorzeichen", sql`(${t.storniertAusgleichId} IS NULL AND ${t.betrag} >= 0) OR (${t.storniertAusgleichId} IS NOT NULL AND ${t.betrag} <= 0)`),
+  ],
+);
+
+/**
+ * Anteile eines Ausgleichs je früherem Posten (Abruf oder Kostenbuchung vor dem Closing) und Investor: `betrag` ist die Differenz der
+ * Neuverteilung (neu minus bisher, Summe je Posten 0), `zins` der Ausgleichszins (Summe je Posten 0). Ein zweites Closing liest die
+ * Aufteilung je Posten samt dieser Differenzen und zählt den ersten Ausgleich damit genau einmal.
+ */
+export const fondsAusgleichAnteil = pgTable(
+  "fonds_ausgleich_anteil",
+  {
+    ausgleichId: uuid("ausgleich_id").notNull().references(() => fondsAusgleich.id),
+    postenArt: text("posten_art").notNull(),
+    /** Der Abruf (`fonds_bewegung`) oder die Kostenbuchung (`fonds_kosten`). */
+    postenId: uuid("posten_id").notNull(),
+    organisationId: uuid("organisation_id").notNull().references(() => organisation.id),
+    betrag: betrag("betrag").notNull(),
+    zins: betrag("zins").notNull(),
+    erfasstAm: zeitstempel("erfasst_am").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.ausgleichId, t.postenId, t.organisationId] }),
+    index("fonds_ausgleich_anteil_posten_idx").on(t.postenId),
+    index("fonds_ausgleich_anteil_organisation_idx").on(t.organisationId),
+    check("fonds_ausgleich_anteil_art", sql`${t.postenArt} IN ('abruf', 'kosten')`),
+  ],
+);
+
+/**
+ * Mitteilung zu einem gebuchten Ausgleich für einen Investor (PDF, Issue #615): Kapital, umverteilte Kosten, Ausgleichszins und Zahlung
+ * mit Rechenweg je Posten. Wie `fonds_mitteilung` mit der Freigabe erzeugt und unveränderlich gespeichert (SHA-256); `betrag` ist die
+ * Zahlung des Investors (positiv: er überweist, negativ: er bekommt).
+ */
+export const fondsAusgleichMitteilung = pgTable(
+  "fonds_ausgleich_mitteilung",
+  {
+    id: id(),
+    ausgleichId: uuid("ausgleich_id").notNull().references(() => fondsAusgleich.id),
+    fondsId: uuid("fonds_id").notNull().references(() => fonds.id),
+    organisationId: uuid("organisation_id").notNull().references(() => organisation.id),
+    valuta: date("valuta").notNull(),
+    betrag: betrag("betrag").notNull(),
+    sprache: text("sprache").notNull(),
+    dateiName: text("datei_name").notNull(),
+    dateiSchluessel: text("datei_schluessel").notNull(),
+    dateiSha256: text("datei_sha256").notNull(),
+    dateiGroesse: integer("datei_groesse").notNull(),
+    freigegebenVon: text("freigegeben_von").notNull(),
+    freigegebenAm: zeitstempel("freigegeben_am").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("fonds_ausgleich_mitteilung_ausgleich_organisation_uq").on(t.ausgleichId, t.organisationId),
+    index("fonds_ausgleich_mitteilung_organisation_idx").on(t.organisationId, t.valuta),
+    check("fonds_ausgleich_mitteilung_sprache", sql`${t.sprache} IN ('de', 'en')`),
+  ],
+);
+
+// LP-Portal (Etappe 12)------------------------------------------------------------------------------------------
 
 /** Rolle eines Investor-Zugangs; getrennt von den Fondsrollen (`fonds_rolle`), die ein Investor-Benutzer nie bekommt. */
 export const investorRolle = pgEnum("investor_rolle", ["investor_lesen"]);

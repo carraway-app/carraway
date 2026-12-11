@@ -11,13 +11,15 @@ import { zeitanteil, type Zinsmethode } from "./zinsmethoden.js";
  *
  * 1. **Kapital:** Jeder frühere Abruf wird nach den Zusagen nach dem Closing neu verteilt (größter Rest). Die Differenz zur bisherigen
  *    Aufteilung zahlen neue oder aufstockende Investoren nach; bisherige Investoren bekommen sie zurück. Die Differenzen je Abruf ergeben 0.
- * 2. **Gebühren und Kosten:** ebenso für jede frühere Kostenbuchung (Verwaltungsvergütung, Fondskosten).
+ * 2. **Gebühren und Kosten:** ebenso für jede frühere Kostenbuchung (Verwaltungsvergütung, Fondskosten). Das ist eine Umverteilung ohne
+ *    Zahlung: Kosten sind keine Zahlungen zwischen Fonds und Investoren (siehe `kapitalkontenMitKosten`), und die früheren Abrufe, deren
+ *    Nachzahlung unter 1. fließt, haben die Kosten bereits finanziert. Die Umverteilung ändert nur, welches Kapitalkonto sie mindern.
  * 3. **Ausgleichszins:** auf die Nachzahlung je Posten, vom Datum des Postens (oder dem vereinbarten Beginn) bis zum Zinsende, mit Satz und
  *    Zinsmethode aus der Vereinbarung. Basis sind die Abrufe oder Abrufe und Kosten. Die Zahler tragen den Zins, die Empfänger bekommen ihn
  *    im Verhältnis ihrer Rückzahlung; die Summe ist 0. Der Zins ändert keine Zusage und kein abgerufenes Kapital.
  *
  * `posten` trägt die bisherige Aufteilung je Investor, also nach einem früheren Ausgleich bereits die ausgeglichene. So zählt ein zweites
- * Closing den ersten Ausgleich genau einmal.
+ * Closing den ersten Ausgleich genau einmal. Investoren mit Zusage null (ausgetreten) behalten ihre Teile; sie zahlen und bekommen nichts.
  */
 
 export interface AusgleichsPosten {
@@ -55,12 +57,12 @@ export interface AusgleichJeInvestor {
   organisationId: string;
   /** Positiv: Nachzahlung des Investors; negativ: Rückzahlung an ihn. Erhöht bzw. mindert das abgerufene Kapital. */
   kapital: Decimal;
-  /** Nachzahlung (positiv) oder Erstattung (negativ) von Gebühren und Kosten; mindert bzw. erhöht das Kapitalkonto. */
+  /** Mehr (positiv) oder weniger (negativ) getragene Gebühren und Kosten; mindert bzw. erhöht das Kapitalkonto, ohne Zahlung. */
   kosten: Decimal;
   /** Zu zahlender (positiv) oder zu erhaltender (negativ) Ausgleichszins. */
   zins: Decimal;
-  /** Summe aus Kapital, Kosten und Zins: was der Investor zahlt (positiv) oder bekommt (negativ). */
-  summe: Decimal;
+  /** Zahlung aus Kapital und Zins: was der Investor überweist (positiv) oder bekommt (negativ). Die Kosten fließen nicht. */
+  zahlung: Decimal;
 }
 
 export interface AusgleichPostenErgebnis {
@@ -97,7 +99,10 @@ export function berechneAusgleich(e: AusgleichEingabe): MitHerkunft<AusgleichErg
     const bisher = ids.map((id) => new Decimal(p.teile[id] ?? 0));
     const summeBisher = bisher.reduce((s, b) => s.plus(b), NULL);
     if (!summeBisher.equals(p.betrag)) throw new Error(`Ausgleich: Aufteilung von Posten ${p.id} ergibt nicht den Betrag`);
-    const ziel = verteileAnteilig(p.betrag, gewichte);
+    // Investoren ohne Gewicht (ausgetreten) behalten ihre bisherigen Teile; nur der Rest wird nach den neuen Zusagen verteilt.
+    const fest = ids.map((_, i) => (gewichte[i]!.isZero() ? bisher[i]! : NULL));
+    const verteilt = verteileAnteilig(new Decimal(p.betrag).minus(fest.reduce((s, f) => s.plus(f), NULL)), gewichte);
+    const ziel = verteilt.map((v, i) => v.plus(fest[i]!));
     const differenz = ids.map((_, i) => ziel[i]!.minus(bisher[i]!));
 
     // Zins: Zahler auf den Cent, die Summe geht nach dem größten Rest an die Empfänger. So ergibt der Zins je Posten genau 0.
@@ -141,16 +146,15 @@ export function berechneAusgleich(e: AusgleichEingabe): MitHerkunft<AusgleichErg
 
   const investoren = ids.map((organisationId) => {
     const s = summen.get(organisationId)!;
-    return { organisationId, kapital: s.kapital, kosten: s.kosten, zins: s.zins, summe: s.kapital.plus(s.kosten).plus(s.zins) };
+    return { organisationId, kapital: s.kapital, kosten: s.kosten, zins: s.zins, zahlung: s.kapital.plus(s.zins) };
   });
-  const zahler = investoren.filter((i) => i.summe.greaterThan(0));
-  const summe = (feld: "kapital" | "kosten" | "zins") => zahler.reduce((s, i) => s.plus(i[feld]), NULL).toFixed(2);
+  const positiv = (feld: "kapital" | "kosten" | "zins" | "zahlung") => investoren.reduce((s, i) => (i[feld].greaterThan(0) ? s.plus(i[feld]) : s), NULL).toFixed(2);
   const schritte: Rechenschritt[] = [
     { zeichen: "", bezeichnung: `Ausgleich zum Closing vom ${e.wirksamAm}: Posten vor dem Closing`, wert: String(e.posten.length) },
-    { zeichen: "", bezeichnung: "Nachzahlung Kapital (neu verteilte Abrufe minus bisherige Anteile)", wert: summe("kapital"), quellen: e.posten.filter((p) => p.art === "abruf").map((p) => p.id) },
-    { zeichen: "+", bezeichnung: "Nachzahlung Gebühren und Kosten", wert: summe("kosten"), quellen: e.posten.filter((p) => p.art === "kosten").map((p) => p.id) },
-    { zeichen: "+", bezeichnung: e.zins ? `Ausgleichszins ${new Decimal(e.zins.satz).times(100).toString()} % p. a., ${e.zins.methode}, bis ${e.zins.bis}` : "Ausgleichszins (nicht vereinbart)", wert: summe("zins") },
-    { zeichen: "=", bezeichnung: "Zahlungen der nachzahlenden Investoren, verteilt an die bisherigen", wert: zahler.reduce((s, i) => s.plus(i.summe), NULL).toFixed(2) },
+    { zeichen: "", bezeichnung: "Nachzahlung Kapital (neu verteilte Abrufe minus bisherige Anteile)", wert: positiv("kapital"), quellen: e.posten.filter((p) => p.art === "abruf").map((p) => p.id) },
+    { zeichen: "+", bezeichnung: e.zins ? `Ausgleichszins ${new Decimal(e.zins.satz).times(100).toString()} % p. a., ${e.zins.methode}, bis ${e.zins.bis}` : "Ausgleichszins (nicht vereinbart)", wert: positiv("zins") },
+    { zeichen: "=", bezeichnung: "Zahlungen der nachzahlenden Investoren, verteilt an die bisherigen", wert: positiv("zahlung") },
+    { zeichen: "", bezeichnung: "Umverteilte Gebühren und Kosten (ohne Zahlung, mindern die Kapitalkonten der Nachzahlenden)", wert: positiv("kosten"), quellen: e.posten.filter((p) => p.art === "kosten").map((p) => p.id) },
   ];
   return { wert: { investoren, posten }, schritte };
 }

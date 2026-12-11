@@ -82,7 +82,7 @@ export const kennzahlenDe = {
     keineKennzahlen: "Für diesen Zeitraum sind keine Kennzahlen angefordert. Prüfen Sie den Fondsstandard und den Kennzahlensatz des Unternehmens.",
     spalten: { unternehmen: "Unternehmen", angefordert: "Angefordert", eingereicht: "Eingereicht", bestaetigt: "Bestätigt", fehlend: "Fehlt noch", anfrage: "Anfrage", aktion: "Aktion" },
     summe: (a: number, e: number, b: number) => `Gesamt: ${a} angefordert, ${e} eingereicht, ${b} bestätigt.`,
-    keineAnfrage: "keine Anfrage",
+    keineAnfrage: "Keine Anfrage",
     abfrageStatus: { offen: "Offen", eingereicht: "Eingereicht", bestaetigt: "Bestätigt", widerrufen: "Zurückgezogen" } as Record<string, string>,
     abgelaufen: "Link abgelaufen",
     faellig: (datum: string) => `fällig ${datum}`,

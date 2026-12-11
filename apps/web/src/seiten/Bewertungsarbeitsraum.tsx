@@ -13,6 +13,7 @@ import { Skelettzeilen } from "../komponenten/Skelett";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { letztesQuartal, zeitraum } from "../lib/kennzahlen";
 import { useRechte } from "../lib/rechte";
+import { firmaZiel } from "../lib/firma";
 
 const route = getRouteApi("/funds/$fundId/valuation-round");
 const OffeneRunde = lazy(() => import("./Bewertungsrunde").then((m) => ({ default: m.OffeneRunde })));
@@ -63,14 +64,15 @@ function ArbeitsraumTabelle({ fondsId, datum, freigabe }: { fondsId: string; dat
   });
   const erlaubteAuswahl = auswahl.filter((id) => zeilen.some((z) => z.beteiligungId === id && kannFortschreiben(z)));
   const spalten: TabelleSpalte<Zeile>[] = [
-    ...(schreiben ? [{
+    // Die Auswahlspalte erscheint nur, wenn sich mindestens eine Zeile fortschreiben lässt (sonst bliebe die erste Spalte leer).
+    ...(zeilen.some(kannFortschreiben) ? [{
       schluessel: "auswahl", kopf: <span className="cw-nur-lesen">{w.auswahl}</span>, className: "app-bewertungsraum-auswahl", zelle: (z: Zeile) => kannFortschreiben(z)
         ? <Kontrollfeld aria-label={w.auswahlFuer(z.organisation)} checked={auswahl.includes(z.beteiligungId)}
             onChange={(e) => setAuswahl((alt) => e.target.checked ? [...alt, z.beteiligungId] : alt.filter((id) => id !== z.beteiligungId))} />
         : null,
     }] : []),
     { schluessel: "unternehmen", kopf: t.runde.spalten.unternehmen, umbruch: "voll", zeilenkopf: true, zelle: (z) =>
-      <Link to="/investments/$id" params={{ id: z.beteiligungId }} search={{ stichtag: datum }}>{z.organisation}</Link> },
+      <Link {...firmaZiel({ beteiligungId: z.beteiligungId, organisationId: z.organisationId, fondsId }, { stichtag: datum })}>{z.organisation}</Link> },
     { schluessel: "naechsterSchritt", kopf: w.naechsterSchritt, umbruch: "voll", className: "app-bewertungsraum-aktion",
       zelle: (z) => <NaechsterSchritt eintrag={eintraege(z)[0]} /> },
     { schluessel: "stand", kopf: w.stand, umbruch: "voll", zelle: (z) => <><Zeilenstand z={z} />
@@ -110,7 +112,7 @@ function ArbeitsraumTabelle({ fondsId, datum, freigabe }: { fondsId: string; dat
     {meldung ? <p role="status">{meldung}</p> : null}
     <FehlerHinweis fehler={error ?? anlegen.error ?? ablauf.aktion.error} />
     {isPending ? <Skelettzeilen anzahl={4} /> : null}
-    {data && zeilen.length ? <Tabelle dicht className="app-bewertungsraum-tabelle" aktionen={(z) => eintraege(z).slice(1)} beschriftung={w.tabelle} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.beteiligungId} /> : null}
+    {data && zeilen.length ? <Tabelle dicht className="app-bewertungsraum-tabelle" {...(zeilen.some((z) => eintraege(z).length > 1) ? { aktionen: (z: Zeile) => eintraege(z).slice(1) } : {})} beschriftung={w.tabelle} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.beteiligungId} /> : null}
     {data && !zeilen.length ? <Leer kompakt titel={w.leer} beschreibung={filter === "alle" ? w.leerKeine : w.leerFilter} /> : null}
     {ablauf.dialogElement}
   </section>;

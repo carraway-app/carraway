@@ -5,7 +5,7 @@ import { AufgabenAbschnitt, Datensatzpanel, VerknuepftAbschnitt } from "../kompo
 import { useState, type ReactNode } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Auswahl, Button, CalendarCheckIcon, ChartLineIcon, ClockIcon, FileTextIcon, Hinweis, HouseIcon, LinkSimpleIcon, ListChecksIcon, Markdown, ScalesIcon, UsersIcon, Seitenkopf, Seitenpanel, Status, Tabelle, formatBetrag, formatDatum, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
+import { Abschnitt as RasterAbschnitt, Auswahl, Button, Seitenraster, CalendarCheckIcon, ChartLineIcon, ClockIcon, FileTextIcon, Hinweis, HouseIcon, LinkSimpleIcon, ListChecksIcon, Markdown, ScalesIcon, UsersIcon, Seitenkopf, Seitenpanel, Status, Tabelle, formatBetrag, formatDatum, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
 import { dealDetail, fondsListe, type DealDetail } from "../api/abfragen";
 import { useDealAendern, useDealWiederaufnehmen, usePhaseAendern, type DealPhase } from "../api/mutationen";
 import { AktivitaetDialog, AktivitaetenListe } from "../komponenten/Aktivitaeten";
@@ -28,6 +28,7 @@ import { aktiverEintrag, type InhaltsEintrag } from "../lib/tabs";
 import { PHASEN, STATUS_VARIANTE } from "./Dealflow";
 import { alle } from "../erweiterung";
 import { Datensatzlink } from "../komponenten/crm/Datensatzlink";
+import { firmaZiel } from "../lib/firma";
 
 const route = getRouteApi("/deals/$id");
 
@@ -142,7 +143,7 @@ export function DealSeite() {
         aktiv={aktiv}
         zurueck={{ label: t.nav.dealflow, ziel: { to: "/dealflow" } }}
         kopf={{ titel: d.titel, titelSprache: DATENSPRACHE, untertitel: `${org.name} · ${aufzaehlung(t.dealStatus, d.status)}` }}
-        pfad={[{ label: t.nav.dealflow, ziel: { to: "/dealflow" } }, { label: d.titel }]}
+        pfad={[{ label: t.nav.gruppen.beziehungen }, { label: t.nav.dealflow, ziel: { to: "/dealflow" } }, { label: d.titel }]}
         gruppen={mitZielen([
           {
             id: "deal",
@@ -154,8 +155,9 @@ export function DealSeite() {
                 label: t.tabs.uebersicht,
                 inhalt: () => (
                   <>
-      <section className="app-karte" aria-label={s.stammdaten}>
-        <dl className="app-fakten">
+      <Seitenraster>
+      <RasterAbschnitt titel={s.stammdaten}>
+        <dl className="app-fakten app-fakten--lesend">
           <div>
             <dt>{s.phase}</dt>
             <dd>{aufzaehlung(t.dealPhase, d.phase)}</dd>
@@ -215,11 +217,9 @@ export function DealSeite() {
             <Button variante="sekundaer" onClick={() => setOffen("dealtyp")}>{dealtypTexte[sprache].bearbeiten}</Button>
           </div>
         ) : null}
-      </section>
+      </RasterAbschnitt>
 
-
-      <section className="app-karte" aria-label={s.aktionen}>
-        <h2 className="cw-t-untertitel app-karte__titel">{s.aktionen}</h2>
+      <RasterAbschnitt titel={s.aktionen}>
         <FehlerHinweis fehler={phaseAendern.error ?? wiederaufnehmen.error} />
         <div className="app-aktionen">
           <Auswahl
@@ -255,10 +255,10 @@ export function DealSeite() {
             {grund}
           </Hinweis>
         ) : null}
-      </section>
+      </RasterAbschnitt>
 
-
-      {mitPanel ? <Datensatzpanel objekt="deal" id={d.id} darfSchreiben={schreiben && istOffen} titel={d.titel} doppelt={DEAL_IN_UEBERSICHT} /> : null}
+      {mitPanel ? <Datensatzpanel abschnitt objekt="deal" id={d.id} darfSchreiben={schreiben && istOffen} titel={d.titel} doppelt={DEAL_IN_UEBERSICHT} /> : null}
+      </Seitenraster>
 
       {d.beteiligungen.length > 0 ? (
         <Abschnitt titel={t.organisation.beteiligungen}>
@@ -269,7 +269,7 @@ export function DealSeite() {
                   {b.fonds.name}
                 </Link>{" "}
                 ·{" "}
-                <Link to="/investments/$id" params={{ id: b.id }} search={{}}>
+                <Link {...firmaZiel({ beteiligungId: b.id, organisationId: b.organisationId, fondsId: b.fonds.id })}>
                   {aufzaehlung(t.instrument, b.instrument)}
                 </Link>{" "}
                 · {formatDatum(b.erstinvestment, sprache)}
@@ -410,17 +410,14 @@ function DealtypDialog({ id, dealtyp, onSchliessen }: { id: string; dealtyp: Dea
   const titel = dealtypTexte[sprache].bearbeiten;
 
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
-      <form className="app-formular" onSubmit={(e) => {
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-deal-1" disabled={wert === dealtyp || aendern.isPending}>{t.crm.speichern}</Button>}>
+      <form id="panel-deal-1" className="app-formular" onSubmit={(e) => {
         e.preventDefault();
         if (wert !== dealtyp && !aendern.isPending) aendern.mutate({ dealtyp: wert }, { onSuccess: onSchliessen });
       }}>
         <h2 className="cw-t-untertitel">{titel}</h2>
         <FehlerHinweis fehler={aendern.error} bekannt={["dealtyp"]} />
         <DealtypAuswahl wert={wert} onWechsel={setWert} fehler={feldText(t, aendern.error, "dealtyp")} deaktiviert={aendern.isPending} />
-        <div>
-          <Button type="submit" disabled={wert === dealtyp || aendern.isPending}>{t.crm.speichern}</Button>
-        </div>
       </form>
     </Seitenpanel>
   );

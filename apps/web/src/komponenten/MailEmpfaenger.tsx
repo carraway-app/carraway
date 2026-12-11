@@ -43,11 +43,11 @@ export function PerMailDialog({ name, organisationId, abfrageId, onFertig, onSch
   const [auswahl, setAuswahl] = useState<string | null>(null);
   const personId = auswahl ?? kontakte[0]?.id ?? "";
   return (
-    <Seitenpanel titel={a.dialogTitel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={a.dialogTitel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-mailempfaenger-1" disabled={senden.isPending || !personId}>{a.senden}</Button>}>
       <h2 className="cw-t-untertitel">
         {a.dialogTitel}: {name}
       </h2>
-      <form
+      <form id="panel-mailempfaenger-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -58,11 +58,6 @@ export function PerMailDialog({ name, organisationId, abfrageId, onFertig, onSch
         <FehlerHinweis fehler={senden.error} />
         <EmpfaengerAuswahl organisationId={organisationId} wert={personId} onChange={setAuswahl} pflicht />
         <p className="app-leer-text">{a.hilfe}</p>
-        <div>
-          <Button type="submit" disabled={senden.isPending || !personId}>
-            {a.senden}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

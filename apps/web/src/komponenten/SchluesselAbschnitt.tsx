@@ -11,6 +11,7 @@ import { useRechte } from "../lib/rechte";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { useFormular, textOderNull } from "./formular";
 import { Skelettzeilen } from "./Skelett";
+import { firmaZiel } from "../lib/firma";
 
 /**
  * „Förderung und Buchhaltung“ an der Beteiligung: die einzige Stelle, an der Förderprogramm, Projekt-, Vertrags- und Partnernummer sowie Buchungskreis
@@ -96,7 +97,7 @@ function SchluesselFormular({ daten, beteiligungId, fondsId, lesend }: { daten: 
       <p className="app-leer-text">
         {s.stammdaten.titel}: {s.stammdaten.land} {daten.sitzland ?? s.stammdaten.keine}, {s.stammdaten.region} {daten.region ?? s.stammdaten.keine}
         {" · "}
-        <Link to="/organizations/$id" params={{ id: daten.organisationId }}>
+        <Link {...firmaZiel({ organisationId: daten.organisationId, fondsId })}>
           {s.stammdaten.beiOrganisation}
         </Link>
       </p>

@@ -358,6 +358,7 @@ const FELDER = {
     zusagen: "commitments",
   },
   report: {
+    naechsterCursor: "nextCursor",
     abschnitte: "sections",
     abweichungen: "variances",
     akteur: "actor",
@@ -432,6 +433,7 @@ const FELDER = {
     waehrung: "currency",
   },
   reporting: {
+    naechsterCursor: "nextCursor",
     kreis: "cycle",
     erlaubt: "allowed",
     erwartet: "expected",

@@ -76,7 +76,7 @@ export async function ladeBekannte(tx: Tx): Promise<Bekannte> {
   const personen = new Map<string, BekanntePerson>();
   for (const p of personenZeilen) if (p.email) personen.set(p.email.trim().toLowerCase(), ziel(p.id));
 
-  const orgs = await tx.select({ id: organisation.id, website: organisation.website, zusammen: organisation.zusammengefuehrtIn }).from(organisation);
+  const orgs = await tx.select({ id: organisation.id, website: organisation.website, zusammen: organisation.zusammengefuehrtIn, archiviert: organisation.archiviertAm }).from(organisation);
   const orgNachId = new Map(orgs.map((o) => [o.id, o]));
   const domains = new Map<string, string>();
   for (const o of orgs) {
@@ -84,6 +84,8 @@ export async function ladeBekannte(tx: Tx): Promise<Bekannte> {
     if (!d || istUnzulaessigeOrganisationsDomain(d)) continue;
     let ziel = o;
     for (let i = 0; i < 5 && ziel.zusammen; i++) ziel = orgNachId.get(ziel.zusammen) ?? ziel;
+    // Archivierte Organisationen ziehen keine neuen Mails an.
+    if (ziel.archiviert) continue;
     domains.set(d, ziel.id);
   }
   return { personen, domains };

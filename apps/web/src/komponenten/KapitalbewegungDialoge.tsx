@@ -28,7 +28,7 @@ function Aufteilung({ daten }: { daten: BewegungsAufteilung }) {
     return (
       <Hinweis>
         {k.keine}
-        {darf("verwalter", fondsId, "fondsverwaltung") ? <> <Link to="/funds" search={{ fondsId, tab: "investoren" }}>{k.zeichnungenOeffnen}</Link></> : null}
+        {darf("verwalter", fondsId, "fondsverwaltung") ? <> <Link to="/funds/$fundId/investors" params={{ fundId: fondsId }}>{k.zeichnungenOeffnen}</Link></> : null}
       </Hinweis>
     );
   }
@@ -104,9 +104,12 @@ export function KapitalbewegungAnlegen({ fondsId, art, waehrung, onSchliessen }:
   const titel = k.anlegen[art];
 
   return (
-    <Seitenpanel breit titel={titel} onSchliessen={onSchliessen}>
+    <Seitenpanel breit titel={titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-kapitalbewegungdialoge-1" disabled={vorschau.isPending || anlegen.isPending}>{buchbar ? k.buchen[art] : k.vorschau}</Button>
+    </>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
-      <form
+      <form id="panel-komponenten-kapitalbewegungdialoge-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -158,9 +161,6 @@ export function KapitalbewegungAnlegen({ fondsId, art, waehrung, onSchliessen }:
         {geprueft ? <Aufteilung daten={geprueft} /> : null}
         {vorschau.isPending ? <p role="status">{t.gemeinsam.laedt}</p> : null}
         {buchbar ? <Hinweis>{k.entwuerfe.alsEntwurf}</Hinweis> : null}
-        <div>
-          <Button type="submit" disabled={vorschau.isPending || anlegen.isPending}>{buchbar ? k.buchen[art] : k.vorschau}</Button>
-        </div>
       </form>
     </Seitenpanel>
   );

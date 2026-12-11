@@ -3,8 +3,8 @@ import { berechneAusgleich, Decimal, type AusgleichEingabe, type AusgleichJeInve
 
 /** Ausgleich bei weiteren Closings (Issue #615). Beträge und Investoren sind erfunden. */
 
-const je = (liste: AusgleichJeInvestor[], feld: "kapital" | "kosten" | "zins" | "summe") => Object.fromEntries(liste.map((i) => [i.organisationId, i[feld].toFixed(2)]));
-const summe = (liste: AusgleichJeInvestor[], feld: "kapital" | "kosten" | "zins" | "summe") => liste.reduce((s, i) => s.plus(i[feld]), new Decimal(0)).toFixed(2);
+const je = (liste: AusgleichJeInvestor[], feld: "kapital" | "kosten" | "zins" | "zahlung") => Object.fromEntries(liste.map((i) => [i.organisationId, i[feld].toFixed(2)]));
+const summe = (liste: AusgleichJeInvestor[], feld: "kapital" | "kosten" | "zins" | "zahlung") => liste.reduce((s, i) => s.plus(i[feld]), new Decimal(0)).toFixed(2);
 
 const erstesClosing: AusgleichEingabe = {
   wirksamAm: "2025-07-01",
@@ -27,10 +27,12 @@ describe("Ausgleich bei einem weiteren Closing", () => {
     expect(je(wert.investoren, "kosten")).toEqual({ A: "-3000.00", B: "-2000.00", C: "5000.00" });
     // 50.000 × 5 % × 181 / 365 = 1.239,73; die Empfänger im Verhältnis ihrer Rückzahlung (30 : 20), größter Rest
     expect(je(wert.investoren, "zins")).toEqual({ A: "-743.84", B: "-495.89", C: "1239.73" });
-    expect(je(wert.investoren, "summe")).toEqual({ A: "-33743.84", B: "-22495.89", C: "56239.73" });
-    for (const feld of ["kapital", "kosten", "zins", "summe"] as const) expect(summe(wert.investoren, feld)).toBe("0.00");
+    // Gezahlt werden Kapital und Zins; die Kosten werden nur umverteilt (die früheren Abrufe haben sie bereits finanziert).
+    expect(je(wert.investoren, "zahlung")).toEqual({ A: "-30743.84", B: "-20495.89", C: "51239.73" });
+    for (const feld of ["kapital", "kosten", "zins", "zahlung"] as const) expect(summe(wert.investoren, feld)).toBe("0.00");
     expect(wert.posten[0]!.zinsFormel).toBe("181 / 365 × 0.05");
-    expect(schritte.at(-1)).toMatchObject({ zeichen: "=", wert: "56239.73" });
+    expect(schritte.find((s) => s.zeichen === "=")).toMatchObject({ wert: "51239.73" });
+    expect(schritte.at(-1)).toMatchObject({ wert: "5000.00", quellen: ["kosten-1"] });
   });
 
   it("der Zins ändert weder Kapital noch Kosten; mit Basis Abrufe und Kosten trägt auch die Kostennachzahlung Zins", () => {
@@ -78,6 +80,31 @@ describe("Ausgleich bei einem weiteren Closing", () => {
     for (const id of ["A", "B", "C", "D"] as const) expect(abgerufen[id] / zusagen[id]).toBeCloseTo(0.12, 10);
     // Zins für D: 20.000 × 4 % × 365 / 360 + 40.000 × 4 % × 122 / 360
     expect(je(zweiter.investoren, "zins").D).toBe(new Decimal(811.11).plus(542.22).toFixed(2));
+  });
+
+  it("ausgetretene Investoren behalten ihre Teile; der Rest wird auf den Cent nach den neuen Zusagen verteilt", () => {
+    const { wert } = berechneAusgleich({
+      wirksamAm: "2025-07-01",
+      zusagenNach: [
+        { organisationId: "A", zusage: "1" },
+        { organisationId: "B", zusage: "1" },
+        { organisationId: "C", zusage: "1" },
+        { organisationId: "X", zusage: "0" },
+      ],
+      posten: [{ id: "abruf-1", art: "abruf", valuta: "2025-01-01", betrag: "1000.00", teile: { A: "450.00", B: "450.00", X: "100.00" } }],
+      zins: null,
+    });
+    // 900,00 auf drei gleiche Zusagen: 300,00 je Investor; X behält seine 100,00
+    expect(je(wert.investoren, "kapital")).toEqual({ A: "-150.00", B: "-150.00", C: "300.00", X: "0.00" });
+    const ungerade = berechneAusgleich({
+      wirksamAm: "2025-07-01",
+      zusagenNach: [{ organisationId: "A", zusage: "1" }, { organisationId: "B", zusage: "1" }, { organisationId: "C", zusage: "1" }],
+      posten: [{ id: "abruf-1", art: "abruf", valuta: "2025-01-01", betrag: "100.00", teile: { A: "50.00", B: "50.00" } }],
+      zins: { satz: "0.05", methode: "act/365", bis: "2025-07-01", basis: "abrufe" },
+    }).wert;
+    // 100,00 / 3: 33,34 + 33,33 + 33,33 nach dem größten Rest in der Reihenfolge der Zusagen
+    expect(je(ungerade.investoren, "kapital")).toEqual({ A: "-16.66", B: "-16.67", C: "33.33" });
+    for (const feld of ["kapital", "zins", "zahlung"] as const) expect(summe(ungerade.investoren, feld)).toBe("0.00");
   });
 
   it("lehnt Posten ab dem Closing, fremde Investoren und unvollständige Aufteilungen ab", () => {

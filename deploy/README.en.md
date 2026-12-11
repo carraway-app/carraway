@@ -155,7 +155,7 @@ All routes run through the application and appear in the change log; none needs 
   available only after signing in (session or API key) by default; otherwise the API answers 401. `PUBLIC_API_DOCS=1` deliberately makes
   both reachable without signing in (default `0`; check this before updating if tools have read the description without a key). Writing calls accept `Idempotency-Key` (24 hours),
   `POST /api/v1/stapel` combines up to 100 operations in one transaction, `GET /api/v1/changes` returns changes since a point in time.
-- **Fonts:** the interface serves Instrument Sans and IBM Plex Mono itself; opening the page sends no requests to third parties.
+- **Fonts:** the interface serves Newsreader, Inter Tight and IBM Plex Mono itself; opening the page sends no requests to third parties.
 
 ## Database privileges
 

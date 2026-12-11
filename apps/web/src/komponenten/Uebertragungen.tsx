@@ -127,10 +127,15 @@ function UebertragungDialog({ beteiligungId, organisationId, onSchliessen }: { b
   }
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-uebertragungen-1" disabled={anlegen.isPending || !kaeufer || !quelle}>
+            {f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
-      <form
+      <form id="panel-komponenten-uebertragungen-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -179,11 +184,6 @@ function UebertragungDialog({ beteiligungId, organisationId, onSchliessen }: { b
         <BetragFeld label={f.preis} hilfe={f.preisHilfe} {...feld("preis", fehler("pricePerShare"))} />
         <BetragFeld label={f.kaufpreisFonds} hilfe={f.kaufpreisFondsHilfe} {...feld("kaufpreisFonds", fehler("purchasePriceFundCurrency"))} />
         <Feld label={f.bemerkung} {...feld("bemerkung", fehler("note"))} />
-        <div>
-          <Button type="submit" disabled={anlegen.isPending || !kaeufer || !quelle}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -205,10 +205,15 @@ function UebertragungStornoDialog({ organisationId, zeile, onSchliessen }: { org
   const storno = useUebertragungStorno(organisationId);
   const { werte, feld } = useFormular({ grund: "" });
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-uebertragungen-2" variante="gefahr" disabled={storno.isPending}>
+            {f.stornieren}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung(formatDatum(zeile.date, sprache), formatAnzahl(zeile.shares, sprache))}</p>
-      <form
+      <form id="panel-komponenten-uebertragungen-2"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -218,11 +223,6 @@ function UebertragungStornoDialog({ organisationId, zeile, onSchliessen }: { org
       >
         <FehlerHinweis fehler={storno.error} bekannt={["reason"]} />
         <Feld label={f.grund} {...feld("grund")} fehler={feldText(t, storno.error, "reason")} />
-        <div>
-          <Button type="submit" variante="gefahr" disabled={storno.isPending}>
-            {f.stornieren}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

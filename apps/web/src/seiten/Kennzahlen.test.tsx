@@ -375,7 +375,7 @@ describe("Fonds: Kennzahlen-Abfragen", () => {
     expect(alpha.textContent).toContain("fällig 15.10.2026");
     expect(alpha.textContent).toContain("Umsatz, EBITDA");
     expect(within(alpha).getByRole("link", { name: "Alpha Energie" }).getAttribute("href")).toBe(`/investments/${BET_ID}?tab=metrics`);
-    expect(tabelle.getByRole("row", { name: /Beta Medizin/ }).textContent).toContain("keine Anfrage");
+    expect(tabelle.getByRole("row", { name: /Beta Medizin/ }).textContent).toContain("Keine Anfrage");
     expect(screen.getByText("Gesamt: 4 angefordert, 3 eingereicht, 2 bestätigt.")).toBeTruthy();
     // Der Zeitraum geht als Kurzform an die API.
     const q = letztesQuartal();
@@ -539,7 +539,7 @@ describe("Verwaltung: Kennzahlenkatalog", () => {
     rendereApp("/administration?section=metrics");
     const nutzer = userEvent.setup();
     const tabelle = within(await screen.findByRole("region", { name: "Kennzahlenkatalog" }));
-    expect(tabelle.getByRole("row", { name: /umsatz/ }).textContent).toContain("Umsatz");
+    expect((await tabelle.findByRole("row", { name: /umsatz/ })).textContent).toContain("Umsatz");
     expect(tabelle.getByRole("row", { name: /esg_verstoesse_ungc/ }).textContent).toContain("Ja/Nein");
     expect(api.anfragen("GET", "/api/v1/kennzahlen/katalog")[0]!.query.get("alle")).toBe("false");
     await nutzer.click(screen.getByRole("checkbox", { name: "Alle Versionen zeigen" }));

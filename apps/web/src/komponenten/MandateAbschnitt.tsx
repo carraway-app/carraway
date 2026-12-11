@@ -10,6 +10,7 @@ import { useFormular } from "./formular";
 import type { Treffer } from "./KontaktAuswahl";
 import { PersonSuchfeld } from "./NeuAnlegenFelder";
 import { Skelettzeilen } from "./Skelett";
+import { firmaZiel } from "../lib/firma";
 
 const GREMIEN = ["beirat", "aufsichtsrat", "board", "sonstiges"] as const satisfies readonly Gremium[];
 const ROLLEN = ["vorsitz", "stellvertretender_vorsitz", "mitglied", "beobachter"] as const satisfies readonly MandatRolle[];
@@ -92,7 +93,7 @@ export function FondsMandate({ fondsId }: { fondsId: string }) {
       schluessel: "unternehmen",
       kopf: g.spalten.unternehmen,
       zelle: (m) => (
-        <Link to="/investments/$id" params={{ id: m.beteiligungId }} search={{ tab: "ablage", unter: "gremien" }}>
+        <Link {...firmaZiel({ beteiligungId: m.beteiligungId, organisationId: m.organisation.id, fondsId }, { tab: "ablage", unter: "gremien" })}>
           {m.organisation.name}
         </Link>
       ),
@@ -156,9 +157,14 @@ function MandatDialog({ beteiligungId, mandat, onSchliessen }: { beteiligungId: 
   }
 
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-mandateabschnitt-1" disabled={mutation.isPending || !person || werte.beginn === ""}>
+            {f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
-      <form
+      <form id="panel-komponenten-mandateabschnitt-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -186,11 +192,6 @@ function MandatDialog({ beteiligungId, mandat, onSchliessen }: { beteiligungId: 
         <Feld type="date" label={f.beginn} {...feld("beginn")} fehler={feldText(t, mutation.error, "beginn")} />
         <Feld type="date" label={f.ende} hilfe={f.endeHilfe} {...feld("ende")} fehler={feldText(t, mutation.error, "ende")} />
         <Feld label={f.bemerkung} {...feld("bemerkung")} fehler={feldText(t, mutation.error, "bemerkung")} />
-        <div>
-          <Button type="submit" disabled={mutation.isPending || !person || werte.beginn === ""}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

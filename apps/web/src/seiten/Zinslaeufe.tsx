@@ -14,21 +14,21 @@ import { datumRegel } from "../lib/feldpruefung";
 import { feldText } from "../i18n/fehler";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { ZinsReiter } from "../komponenten/FondsBereiche";
-import { wirksamerFonds } from "../lib/fonds";
 import { useRechte } from "../lib/rechte";
 import { formatBetragCent } from "../lib/zahl";
 import { formatZeitpunkt } from "../lib/zeit";
 import { merkeFonds } from "../zustand";
+import { firmaZiel } from "../lib/firma";
 
-const route = getRouteApi("/interest-runs");
+const route = getRouteApi("/funds/$fundId/interest-runs");
 
 export const LAUF_STATUS: Record<string, StatusVariante> = { berechnet: "entwurf", geprueft: "pruefung", freigegeben: "pruefung", gebucht: "freigegeben", verworfen: "fehlt" };
 
 export function ZinslaeufeSeite() {
   const t = useT();
   const { data: fonds } = useSuspenseQuery(fondsListe());
-  const { fondsId } = route.useSearch();
-  const gewaehlt = wirksamerFonds(fonds, fondsId);
+  const { fundId } = route.useParams();
+  const gewaehlt = fonds.find((f) => f.id === fundId);
   if (!gewaehlt) return <KeinFonds titel={t.zinslaeufe.titel} />;
   return <ZinslaeufeFuerFonds key={gewaehlt.id} fondsId={gewaehlt.id} fondsName={gewaehlt.name} />;
 }
@@ -91,9 +91,15 @@ function NeuerLaufDialog({ fondsId, onSchliessen }: { fondsId: string; onSchlies
   const { werte, feld, pruefeAlle } = useFormular({ stichtag: heuteIso() }, { stichtag: datumRegel({ pflicht: true }) });
   const uebersicht = useQuery(fondsUebersicht(fondsId));
   const angelegt = anlegen.data as unknown as Angelegt | undefined;
-  const name = (id: string) => uebersicht.data?.beteiligungen.find((b) => b.id === id)?.organisation.name ?? id;
+  const position = (id: string) => uebersicht.data?.beteiligungen.find((b) => b.id === id);
+  const name = (id: string) => position(id)?.organisation.name ?? id;
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      {!angelegt ? <Button type="submit" form="panel-seiten-zinslaeufe-1" disabled={anlegen.isPending}>
+                {f.berechnen}
+              </Button> : null}
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       {angelegt ? (
         <>
@@ -104,7 +110,7 @@ function NeuerLaufDialog({ fondsId, onSchliessen }: { fondsId: string; onSchlies
               {angelegt.hinweise.ohneKonditionen.map((id, i) => (
                 <span key={id}>
                   {i > 0 ? ", " : ""}
-                  <Link to="/investments/$id" params={{ id }} search={{}}>
+                  <Link {...firmaZiel({ beteiligungId: id, organisationId: position(id)?.organisation.id, fondsId })}>
                     {name(id)}
                   </Link>
                 </span>
@@ -120,7 +126,7 @@ function NeuerLaufDialog({ fondsId, onSchliessen }: { fondsId: string; onSchlies
       ) : (
         <>
           <p className="app-leer-text">{f.beschreibung}</p>
-          <form
+          <form id="panel-seiten-zinslaeufe-1"
             className="app-formular"
             noValidate
             onSubmit={(e) => {
@@ -131,11 +137,6 @@ function NeuerLaufDialog({ fondsId, onSchliessen }: { fondsId: string; onSchlies
           >
             <FehlerHinweis fehler={anlegen.error} bekannt={["stichtag", "fondsId"]} />
             <Feld label={f.stichtag} type="date" hilfe={f.stichtagHilfe} {...feld("stichtag", feldText(t, anlegen.error, "stichtag"))} />
-            <div>
-              <Button type="submit" disabled={anlegen.isPending}>
-                {f.berechnen}
-              </Button>
-            </div>
           </form>
         </>
       )}

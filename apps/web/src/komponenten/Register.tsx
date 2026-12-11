@@ -21,6 +21,7 @@ import { formatZeitpunkt } from "../lib/zeit";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { useRechte } from "../lib/rechte";
 import { FehlerHinweis } from "./FehlerHinweis";
+import { firmaZiel } from "../lib/firma";
 
 type Eintrag = NonNullable<RegisterDaten["aktuell"]>;
 type Person = { name: string; funktion: string; art?: string | null };
@@ -196,11 +197,11 @@ export function RegisterAbschnitt({ organisationId }: { organisationId: string }
               <li key={`${h.ereignisId}-${h.beteiligungId}`}>
                 {r.hinweise.zeile(h.fondsName, aufzaehlung(r.hinweise.art, h.art), formatDatum(h.datum, sprache))} ·{" "}
                 {h.aktion === "runde" ? (
-                  <Link to="/organizations/$id" params={{ id: organisationId }} search={{ tab: "runden" }}>
+                  <Link {...firmaZiel({ beteiligungId: h.beteiligungId, organisationId, fondsId: h.fondsId }, { tab: "kapitaltabelle" })}>
                     {aufzaehlung(r.hinweise.aktion, h.aktion)}
                   </Link>
                 ) : (
-                  <Link to="/investments/$id" params={{ id: h.beteiligungId }} search={{}} hash={h.aktion === "insolvenz" ? "abschnitt-instrument" : undefined}>
+                  <Link {...firmaZiel({ beteiligungId: h.beteiligungId, organisationId, fondsId: h.fondsId })} hash={h.aktion === "insolvenz" ? "abschnitt-instrument" : undefined}>
                     {aufzaehlung(r.hinweise.aktion, h.aktion)}
                   </Link>
                 )}
@@ -410,7 +411,7 @@ export function RegisterHinweise({ beteiligungId, organisationId }: { beteiligun
           {h.aktion === "insolvenz" ? (
             <a href="#abschnitt-instrument">{aufzaehlung(r.aktion, h.aktion)}</a>
           ) : h.aktion === "runde" ? (
-            <Link to="/organizations/$id" params={{ id: organisationId }} search={{ tab: "runden" }}>
+            <Link {...firmaZiel({ beteiligungId: h.beteiligungId, organisationId, fondsId: h.fondsId }, { tab: "kapitaltabelle" })}>
               {aufzaehlung(r.aktion, h.aktion)}
             </Link>
           ) : null}{" "}

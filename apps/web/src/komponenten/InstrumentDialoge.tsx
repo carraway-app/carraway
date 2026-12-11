@@ -73,10 +73,15 @@ export function KonditionDialog({ beteiligungId, instrumentId, konditionen, onSc
   }
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-instrumentdialoge-1" disabled={anlegen.isPending}>
+            {f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
-      <form
+      <form id="panel-komponenten-instrumentdialoge-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -115,11 +120,6 @@ export function KonditionDialog({ beteiligungId, instrumentId, konditionen, onSc
           <Feld label={k.stundung} type="date" {...feld("stundungBis", fehler("stundungBis"))} />
         </div>
         <JaNein label={k.kapitalisieren} wert={kapitalisieren} onWahl={setKapitalisieren} ja={k.ja} nein={k.nein} />
-        <div>
-          <Button type="submit" disabled={anlegen.isPending}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -133,10 +133,15 @@ export function ErfuelltDialog({ tranche, onSchliessen }: { tranche: { id: strin
   const { werte, feld, pruefeAlle } = useFormular({ datum: heuteIso(), nachweis: "" }, { datum: datumRegel() });
   const fehler = (name: string) => feldText(t, erfuellt.error, name);
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-instrumentdialoge-2" disabled={erfuellt.isPending}>
+            {f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{tranche.bezeichnung}</p>
-      <form
+      <form id="panel-komponenten-instrumentdialoge-2"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -148,11 +153,6 @@ export function ErfuelltDialog({ tranche, onSchliessen }: { tranche: { id: strin
         <FehlerHinweis fehler={erfuellt.error} bekannt={["datum", "nachweis"]} />
         <Feld label={f.datum} type="date" {...feld("datum", fehler("datum"))} />
         <Feld label={f.nachweis} {...feld("nachweis")} fehler={fehler("nachweis")} />
-        <div>
-          <Button type="submit" disabled={erfuellt.isPending}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -170,9 +170,14 @@ export function UeberschussDialog({ beteiligungId, jahr, betrag, onSchliessen }:
   );
   const fehler = (name: string) => feldText(t, speichern.error, name);
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-instrumentdialoge-3" disabled={speichern.isPending}>
+            {f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
-      <form
+      <form id="panel-komponenten-instrumentdialoge-3"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -184,11 +189,6 @@ export function UeberschussDialog({ beteiligungId, jahr, betrag, onSchliessen }:
         <FehlerHinweis fehler={speichern.error} bekannt={["jahr", "betrag"]} />
         <BetragFeld label={f.jahr} inputMode="numeric" readOnly={jahr !== undefined} {...feld("jahr", fehler("jahr"))} />
         <BetragFeld label={f.betrag} hilfe={f.betragHilfe} {...feld("betrag", fehler("betrag"))} />
-        <div>
-          <Button type="submit" disabled={speichern.isPending}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -200,10 +200,15 @@ export function ForderungDialog({ forderungId, onSchliessen }: { forderungId: st
   const erfuellen = useForderungErfuellt();
   const { werte, feld, pruefeAlle } = useFormular({ datum: heuteIso() }, { datum: datumRegel() });
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-instrumentdialoge-4" disabled={erfuellen.isPending}>
+            {f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <Hinweis>{f.hilfe}</Hinweis>
-      <form
+      <form id="panel-komponenten-instrumentdialoge-4"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -214,11 +219,6 @@ export function ForderungDialog({ forderungId, onSchliessen }: { forderungId: st
       >
         <FehlerHinweis fehler={erfuellen.error} bekannt={["datum"]} />
         <Feld label={f.datum} type="date" {...feld("datum", feldText(t, erfuellen.error, "datum"))} />
-        <div>
-          <Button type="submit" disabled={erfuellen.isPending}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

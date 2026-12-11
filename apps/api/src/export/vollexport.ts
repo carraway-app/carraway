@@ -57,6 +57,8 @@ export const EXPORT_TABELLEN: readonly Tabelle[] = [
   { name: "lp_zahlung", ordnung: ["id"] },
   { name: "fonds_kosten", ordnung: ["id"] },
   { name: "fonds_kosten_anteil", ordnung: ["kosten_id", "organisation_id"] },
+  { name: "fonds_ausgleich", ordnung: ["id"] },
+  { name: "fonds_ausgleich_anteil", ordnung: ["ausgleich_id", "posten_id", "organisation_id"] },
   { name: "kapitalbuchung_entwurf", ordnung: ["id"] },
   { name: "fonds_offenlegung", ordnung: ["id"] },
   { name: "periodensperre", ordnung: ["fonds_id"] },
@@ -113,6 +115,7 @@ export const EXPORT_TABELLEN: readonly Tabelle[] = [
   { name: "investor_zugang", ordnung: ["benutzer_id", "organisation_id"] },
   { name: "unternehmen_zugang", ordnung: ["beteiligung_id", "person_id"] },
   { name: "fonds_mitteilung", ordnung: ["id"] },
+  { name: "fonds_ausgleich_mitteilung", ordnung: ["id"] },
   { name: "api_schluessel", ordnung: ["id"], nur: ["id", "name", "benutzer_id", "scopes", "mcp_umfang", "ablauf", "vorschau", "erstellt_von", "erstellt_am", "zuletzt_genutzt", "widerrufen_am"] },
   { name: "aenderung", ordnung: ["am", "id"] },
   { name: "import_lauf", ordnung: ["id"], ohne: ["datei"] },
@@ -329,8 +332,10 @@ async function* eintraege(db: Db, speicher: Speicher | null, zeit: Date): AsyncG
         yield { name: r.datei_schluessel, daten: [daten], zeit };
         aufnehmen(r.datei_schluessel, hash, daten.length, null);
       }
-      // Mitteilungen an die Investoren (Etappe 12): ebenfalls unverändert, Prüfsumme wie bei den Berichten.
-      const mitteilungen = await client.query<{ datei_schluessel: string; datei_sha256: string }>(`SELECT datei_schluessel, datei_sha256 FROM fonds_mitteilung ORDER BY id`);
+      // Mitteilungen an die Investoren (Etappe 12, Ausgleich Issue #615): ebenfalls unverändert, Prüfsumme wie bei den Berichten.
+      const mitteilungen = await client.query<{ datei_schluessel: string; datei_sha256: string }>(
+        `SELECT datei_schluessel, datei_sha256 FROM (SELECT id, datei_schluessel, datei_sha256 FROM fonds_mitteilung UNION ALL SELECT id, datei_schluessel, datei_sha256 FROM fonds_ausgleich_mitteilung) m ORDER BY id`,
+      );
       for (const r of mitteilungen.rows) {
         const daten = await speicher.lese(r.datei_schluessel);
         const hash = createHash("sha256").update(daten);

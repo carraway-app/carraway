@@ -1,0 +1,38 @@
+/* Arbeit (Entscheidung 531): Heute, Quartal und Dokumente über alle Fonds. Nur mit diesen Seiten geladen. */
+.app-arbeit__einleitung { margin: 0; max-width: 72ch; color: var(--cw-text-muted); font-size: 13px; line-height: 1.45; }
+.app-arbeit__hinweis { margin: 0; color: var(--cw-text-muted); font-size: 13px; line-height: 1.4; }
+
+/* Quartal: Wahl des Quartals, Stufen als Karten, Tabelle je Fonds. */
+.app-quartal__wahl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); }
+.app-quartal__aktuell { color: var(--cw-text-muted); }
+.app-quartal__aktuell strong { color: var(--cw-text); }
+.app-quartal__stufen { list-style: none; margin: var(--s-1h) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--s-2); }
+.app-quartal__stufe { display: flex; flex-direction: column; gap: var(--s-1); }
+.app-quartal__kopf { display: flex; align-items: center; gap: var(--s-1); }
+.app-quartal__name { margin: 0; }
+.app-quartal__zahl { margin: 0; font-size: 20px; font-weight: 600; }
+.app-quartal__einheit, .app-quartal__fertig { color: var(--cw-text-muted); font-size: 13px; font-weight: 400; }
+.app-quartal__aktion { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); margin-top: auto; }
+.app-quartal__fonds { display: flex; flex-direction: column; gap: var(--s-1h); }
+.app-heute__abschnitt { display: flex; flex-direction: column; gap: var(--s-1h); }
+.app-heute__liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.app-heute__zeile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  padding: var(--s-1) 0;
+  border-top: 1px solid var(--cw-line);
+}
+.app-heute__zeile:first-child { border-top: 0; }
+.app-heute__text { display: flex; flex-direction: column; min-width: 0; }
+.app-heute__titel { font-weight: 600; overflow-wrap: anywhere; }
+.app-heute__zusatz { color: var(--cw-text-muted); font-size: 13px; overflow-wrap: anywhere; }
+.app-heute__datum { display: flex; align-items: center; gap: var(--s-1); white-space: nowrap; }
+.app-heute__einstiege { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); }
+
+@media (max-width: 640px) {
+  .app-heute__zeile { grid-template-columns: minmax(0, 1fr) auto; }
+  .app-heute__datum { grid-column: 1; grid-row: 2; }
+  .app-heute__zeile > :last-child { grid-column: 2; grid-row: 1 / span 2; }
+}

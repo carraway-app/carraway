@@ -13,17 +13,16 @@ import { StichtagMenue } from "../komponenten/StichtagMenue";
 import { FONDS_SICHT, istWaehrungscode, sichtAnfrage, WaehrungssichtWahl, type SichtZustand } from "../komponenten/WaehrungssichtWahl";
 import { useSprache, useT } from "../i18n";
 import { fondsberichtUrl, gremienvorlageUrl, portfoliolisteUrl, quartalsberichtUrl } from "../lib/berichteUrl";
-import { wirksamerFonds } from "../lib/fonds";
 import { useTabs } from "../lib/tabs";
 import { formatWissensstand } from "../lib/wissensstand";
 
-const route = getRouteApi("/reports");
+const route = getRouteApi("/funds/$fundId/reports");
 
 export function BerichteSeite() {
   const t = useT();
   const { data: fonds } = useSuspenseQuery(fondsListe());
-  const { fondsId } = route.useSearch();
-  const gewaehlt = wirksamerFonds(fonds, fondsId);
+  const { fundId } = route.useParams();
+  const gewaehlt = fonds.find((f) => f.id === fundId);
   if (!gewaehlt) return <KeinFonds titel={t.berichte.titel} />;
   return <BerichteFuerFonds key={gewaehlt.id} fondsId={gewaehlt.id} fondsName={gewaehlt.name} />;
 }
@@ -135,7 +134,7 @@ function BerichteFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName:
         ) : null}
         aktionen={tab === "liste" ? (
           <>
-            {darf("verwalter", fondsId, "berichte") ? <Link to="/reports/templates" search={{ fondsId }} className="cw-button cw-button--sekundaer">{t.vorlagen.link}</Link> : null}
+            {darf("verwalter", fondsId, "berichte") ? <Link to="/funds/$fundId/reports/templates" params={{ fundId: fondsId }} className="cw-button cw-button--sekundaer">{t.vorlagen.link}</Link> : null}
             {darf("bearbeiter", fondsId, "berichte") ? <Button onClick={() => setNeu(true)}>{t.bericht.liste.anlegen}</Button> : null}
           </>
         ) : null}

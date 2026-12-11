@@ -124,6 +124,13 @@ describe("Adressen und Bereiche", () => {
     expect(bereicheFuerPfad("/reports/abc")).toEqual(["berichte", "stamm", "onboarding", "fehlertexte"]);
     expect(bereicheFuerPfad("/funds/abc")).toContain("kennzahlen");
     expect(bereicheFuerPfad("/funds/abc/journal")).toEqual(["buchhaltung", "instrumente", "journal", "stamm", "onboarding", "fehlertexte"]);
+    // Seiten eines Fonds unter /funds/$fundId/… laden die Bereiche ihrer früheren Adresse.
+    expect(bereicheFuerPfad("/funds/abc/reports")).toEqual(bereicheFuerPfad("/reports"));
+    expect(bereicheFuerPfad("/funds/abc/reports/templates")).toEqual(bereicheFuerPfad("/reports/templates"));
+    expect(bereicheFuerPfad("/funds/abc/vouchers")).toEqual(bereicheFuerPfad("/vouchers"));
+    expect(bereicheFuerPfad("/funds/abc/interest-runs")).toEqual(bereicheFuerPfad("/interest-runs"));
+    expect(bereicheFuerPfad("/funds/abc/accounting")).toEqual(bereicheFuerPfad("/accounting"));
+    for (const teil of ["settings", "capital", "investors", "documents"]) expect(bereicheFuerPfad(`/funds/abc/${teil}`)).toEqual(bereicheFuerPfad("/funds"));
     expect(bereicheFuerPfad("/administration")).toContain("verwaltung");
     expect(bereicheFuerPfad("/gibt-es-nicht")).toEqual(["onboarding", "fehlertexte"]);
   });

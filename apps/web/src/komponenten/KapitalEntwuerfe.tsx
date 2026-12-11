@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Feld, Hinweis, Seitenpanel, Status, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
 import { kapitalEntwuerfe, useKapitalEntwurfFreigeben, useKapitalEntwurfVerwerfen, type KapitalEntwurf } from "../api/kapitalbewegungen";
-import { useSprache } from "../i18n";
+import { useSprache, useT } from "../i18n";
 import { kapitalTexte } from "../i18n/kapitalbewegung";
 import { DATENSPRACHE } from "../lib/datensprache";
 import { useRechte } from "../lib/rechte";
@@ -96,14 +96,18 @@ function EntwurfDetails({ entwurf, waehrung }: { entwurf: KapitalEntwurf; waehru
 function VerwerfenDialog({ fondsId, entwurf, onSchliessen }: { fondsId: string; entwurf: KapitalEntwurf; onSchliessen: () => void }) {
   const sprache = useSprache();
   const t = kapitalTexte[sprache].entwuerfe;
+  const gemeinsam = useT().gemeinsam;
   const verwerfen = useKapitalEntwurfVerwerfen(fondsId);
   const [grund, setGrund] = useState("");
   return (
-    <Seitenpanel titel={t.verwerfenTitel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={t.verwerfenTitel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-kapitalentwuerfe-1" variante="gefahr" disabled={verwerfen.isPending}>{t.verwerfen}</Button>
+    </>}>
       <h2 className="cw-t-untertitel">{t.verwerfenTitel}</h2>
       <p className="app-leer-text">{entwurfBezeichnung(entwurf, sprache)} · {formatDatum(entwurf.valuta, sprache)}</p>
       <Hinweis>{t.verwerfenText}</Hinweis>
-      <form
+      <form id="panel-komponenten-kapitalentwuerfe-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -113,9 +117,6 @@ function VerwerfenDialog({ fondsId, entwurf, onSchliessen }: { fondsId: string; 
       >
         <FehlerHinweis fehler={verwerfen.error} />
         <Feld label={t.grund} maxLength={500} value={grund} onChange={(e) => setGrund(e.target.value)} />
-        <div>
-          <Button type="submit" variante="gefahr" disabled={verwerfen.isPending}>{t.verwerfen}</Button>
-        </div>
       </form>
     </Seitenpanel>
   );

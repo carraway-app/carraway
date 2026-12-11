@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { BET_ID, fehler, ichDaten, rendereApp, spieleApi } from "../test/hilfen";
+import { BET_ID, FONDS_ID, ORG_A, fehler, ichDaten, rendereApp, spieleApi } from "../test/hilfen";
 
 const huelle = vi.hoisted(() => {
   let freigeben = () => {};
@@ -16,6 +16,8 @@ vi.mock("../komponenten/AnwendungsHuelle", async (original) => {
 });
 
 const ziel = `/investments/${BET_ID}?tab=financing`;
+/** Die frühere Adresse der Beteiligung führt nach der Anmeldung in die Unternehmensakte, an dieselbe Stelle (Entscheidung 529). */
+const ankunft = `/companies/${ORG_A}?fund=${FONDS_ID}&tab=financing`;
 
 describe("Rückleitung nach der Anmeldung", () => {
   it.each(["Authenticator", "Wiederherstellungscode", "SSO mit zweitem Faktor"])(
@@ -61,7 +63,7 @@ describe("Rückleitung nach der Anmeldung", () => {
 
         const ueberschrift = await screen.findByRole("heading", { name: "Alpha Energie", level: 1 });
         expect(ueberschrift.closest("main")).toBe(screen.getByRole("main"));
-        expect(router.state.location.href).toBe(ziel);
+        expect(router.state.location.href).toBe(ankunft);
       } finally {
         huelle.freigeben();
       }

@@ -8,6 +8,7 @@ import { artRang } from "../lib/instrumente";
 import { useRechte } from "../lib/rechte";
 import { formatAnzahl, formatBetragCent } from "../lib/zahl";
 import { FehlerHinweis } from "./FehlerHinweis";
+import { firmaZiel } from "../lib/firma";
 
 type RundeKurz = Rundentransaktionen["runden"][number];
 /** Eine Zeile der Tabelle; `runde` ist die Runde der Zuordnung (`null` ohne Runde), wird in der Liste „Alle“ als Spalte gezeigt. */
@@ -61,7 +62,7 @@ export function TransaktionenKarte({
       zelle: (z) =>
         durchgestrichen(
           z,
-          <Link to="/investments/$id" params={{ id: z.beteiligungId }} search={{ tab: "zahlungen", unter: "instrumente" }} aria-label={f.zumInstrument(z.instrument.bezeichnung)}>
+          <Link {...firmaZiel({ beteiligungId: z.beteiligungId, organisationId: z.organisationId, fondsId: z.fonds.id }, { tab: "zahlungen", unter: "instrumente" })} aria-label={f.zumInstrument(z.instrument.bezeichnung)}>
             {z.instrument.bezeichnung}
           </Link>,
         ),
@@ -121,10 +122,15 @@ function RundeAendernDialog({ zeile, runden, onSchliessen }: { zeile: Transaktio
   const [wahl, setWahl] = useState(zeile.runde?.id ?? "");
   const geaendert = wahl !== (zeile.runde?.id ?? "");
   return (
-    <Seitenpanel titel={d.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={d.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-rundentransaktionen-1" disabled={aendern.isPending || !geaendert}>
+            {d.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{d.titel}</h2>
       <p className="app-leer-text">{d.beschreibung(aufzaehlung(t.vorgangArt, zeile.art), formatDatum(zeile.valuta, sprache), formatBetragCent(zeile.betrag, sprache))}</p>
-      <form
+      <form id="panel-komponenten-rundentransaktionen-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -141,11 +147,6 @@ function RundeAendernDialog({ zeile, runden, onSchliessen }: { zeile: Transaktio
             </option>
           ))}
         </Auswahl>
-        <div>
-          <Button type="submit" disabled={aendern.isPending || !geaendert}>
-            {d.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

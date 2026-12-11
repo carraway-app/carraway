@@ -40,7 +40,7 @@ describe("Dealflow", () => {
     expect((boardAnfragen(api).at(-1)!.koerper as { filter: unknown }).filter).toEqual({ verknuepfung: "und", elemente: [{ feld: "status", operator: "ist", wert: "abgesagt" }] });
 
     await nutzer.click(screen.getByRole("button", { name: "Liste" }));
-    const tabelle = await screen.findByRole("region", { name: "Deals in der Pipeline" });
+    const tabelle = await screen.findByRole("grid", { name: "Deals in der Pipeline" });
     expect(within(tabelle).getByRole("link", { name: "Beta, Serie A" })).toBeTruthy();
     expect(within(tabelle).queryByRole("link", { name: "Alpha, Wachstum" })).toBeNull();
     expect(router.state.location.pathname).toBe("/dealflow");
@@ -406,23 +406,15 @@ describe("Persönliche Pipeline und Dealtyp-Gruppen", () => {
     const spaltenIds = [...erstesBoard.querySelectorAll("[aria-labelledby]"), ...anschlussBoard.querySelectorAll("[aria-labelledby]")]
       .map((e) => e.getAttribute("aria-labelledby"));
     expect(new Set(spaltenIds).size).toBe(12);
+    // Weitere Deals stehen in der Liste: dieselbe Tabelle wie im CRM, gruppiert nach Dealtyp, je Gruppe mit dem Filter der Pipeline.
     await nutzer.click(screen.getByRole("button", { name: "1 weiterer Deal in der Liste" }));
-    const liste = await screen.findByRole("region", { name: "Deals in der Pipeline · Erstinvestment" });
-    expect(within(liste).queryByRole("link", { name: "Erst 51" })).toBeNull();
-    await nutzer.click(screen.getByRole("button", { name: "Nächste Seite" }));
-    expect(await screen.findByRole("link", { name: "Erst 51" })).toBeTruthy();
-    const naechsteSeite = screen.getByRole("region", { name: "Deals in der Pipeline · Erstinvestment" });
-    expect(within(naechsteSeite).queryByRole("link", { name: "Anschluss Nord" })).toBeNull();
-    expect(screen.getByText("51–51 von 51 Deals")).toBeTruthy();
-    expect(api.anfragen("POST", "/api/v1/crm/objekte/deal/abfrage").map((a) => a.koerper)).toContainEqual(expect.objectContaining({
-      limit: 50, offset: 50, filter: { verknuepfung: "und", elemente: [
+    expect(await screen.findByRole("grid", { name: "Deals in der Pipeline: Erstinvestment" })).toBeTruthy();
+    await waitFor(() => expect(api.anfragen("POST", "/api/v1/crm/objekte/deal/abfrage").map((a) => a.koerper)).toContainEqual(expect.objectContaining({
+      filter: { verknuepfung: "und", elemente: [
         { feld: "status", operator: "ist", wert: "offen" },
         { feld: "dealtyp", operator: "ist", wert: "erstinvestment" },
       ] },
-    }));
-    await nutzer.click(screen.getByRole("button", { name: "Ohne Dealtyp 1 Deal" }));
-    const ohne = await screen.findByRole("region", { name: "Deals in der Pipeline · Ohne Dealtyp" });
-    expect(within(ohne).getByRole("link", { name: "Ungetypt" })).toBeTruthy();
+    })));
   });
 
   it("behält Suche, Status, Scope und Schnellfilter für Board, Liste und Gruppenzähler", async () => {

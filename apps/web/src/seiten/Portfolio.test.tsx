@@ -12,7 +12,7 @@ describe("Portfolio", () => {
     rendereApp(url);
 
     expect(await screen.findByRole("heading", { level: 1, name: "Beispielfonds I" })).toBeTruthy();
-    const kennzahlen = screen.getByRole("region", { name: "Kennzahlen" });
+    const kennzahlen = screen.getByRole("region", { name: "Fondskennzahlen" });
     for (const titel of ["NAV", "TVPI", "DPI", "RVPI", "IRR"]) expect(within(kennzahlen).getByText(titel)).toBeTruthy();
     const text = ohneGeschuetztesLeerzeichen(kennzahlen.textContent);
     expect(text).toContain("25,8 Mio. €");
@@ -23,7 +23,7 @@ describe("Portfolio", () => {
     const tabelle = screen.getAllByRole("table")[0]!;
     const zeilen = within(tabelle).getAllByRole("row");
     expect(zeilen).toHaveLength(4); // Kopf plus drei Beteiligungen
-    expect(within(tabelle).getByRole("link", { name: "Alpha Energie" }).getAttribute("href")).toBe("/investments/b1");
+    expect(within(tabelle).getByRole("link", { name: "Alpha Energie" }).getAttribute("href")).toBe(`/companies/${ORG_A}?fund=${FONDS_ID}`);
     expect(ohneGeschuetztesLeerzeichen(zeilen[1]!.textContent)).toContain("2.000.000 €");
     expect(zeilen[1]!.textContent).toContain("Wandeldarlehen");
     expect(zeilen[1]!.textContent).toContain("2,00x");
@@ -74,7 +74,7 @@ describe("Portfolio", () => {
     const dialog = within(screen.getByRole("dialog", { name: "Beteiligung anlegen" }));
     await nutzer.type(dialog.getByRole("combobox", { name: "Beteiligungsunternehmen" }), "Alpha");
     await nutzer.click(await dialog.findByRole("option", { name: /Alpha Energie/ }));
-    expect(dialog.getByRole("link", { name: "Vorhandene Beteiligung öffnen" }).getAttribute("href")).toBe(`/investments/${BET_ID}`);
+    expect(dialog.getByRole("link", { name: "Vorhandene Beteiligung öffnen" }).getAttribute("href")).toBe(`/companies/${ORG_A}?fund=${FONDS_ID}`);
     expect((dialog.getByRole("button", { name: "Speichern" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -90,7 +90,7 @@ describe("Portfolio", () => {
       ...uebersichtDaten, kennzahlen: { ...uebersichtDaten.kennzahlen, nav: { wert: null, schritte: [] } },
     } } });
     rendereApp(url);
-    const k = within(await screen.findByRole("region", { name: "Kennzahlen" }));
+    const k = within(await screen.findByRole("region", { name: "Fondskennzahlen" }));
     expect(k.getByText("Salden fehlen")).toBeTruthy();
     expect(k.getByText("Portfoliowert")).toBeTruthy();
   });
@@ -98,7 +98,7 @@ describe("Portfolio", () => {
   it("zeigt NAV und Beteiligungsbeträge in der Fondswährung", async () => {
     spieleApi({ "/api/v1/fonds": { koerper: { daten: fondsDaten.daten.map((fonds) => ({ ...fonds, waehrung: "USD" })) } } });
     rendereApp(url);
-    const kennzahlen = await screen.findByRole("region", { name: "Kennzahlen" });
+    const kennzahlen = await screen.findByRole("region", { name: "Fondskennzahlen" });
     expect(ohneGeschuetztesLeerzeichen(kennzahlen.textContent)).toContain("25,8 Mio. $");
     const tabelle = screen.getAllByRole("table")[0]!;
     expect(ohneGeschuetztesLeerzeichen(tabelle.textContent)).toContain("2.000.000 $");
@@ -134,7 +134,7 @@ describe("Portfolio", () => {
     expect(localStorage.getItem("carraway.sprache")).toBe("en");
     expect(screen.getByRole("region", { name: "Holdings" })).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeTruthy();
-    const text = ohneGeschuetztesLeerzeichen(screen.getByRole("region", { name: "Key figures" }).textContent);
+    const text = ohneGeschuetztesLeerzeichen(screen.getByRole("region", { name: "Fund performance" }).textContent);
     expect(text).toContain("€25.8m");
     expect(text).toContain("1.11x");
     expect(text).toContain("2.3%");
@@ -268,11 +268,11 @@ describe("Portfolio", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Es ist ein unbekannter Fehler aufgetreten.");
   });
 
-  it("leitet die Startseite auf den ersten Fonds um", async () => {
+  it("die Startseite führt ohne eigene Wahl auf Heute (Entscheidung 532)", async () => {
     spieleApi();
     const { router } = rendereApp("/");
-    expect(await screen.findByRole("heading", { level: 1, name: "Beispielfonds I" })).toBeTruthy();
-    expect(router.state.location.pathname).toBe(url);
+    expect(await screen.findByRole("heading", { level: 1, name: "Heute" })).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/today");
   });
 });
 

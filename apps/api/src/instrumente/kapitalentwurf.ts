@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { fonds, fondsKostenAnteil, kapitalbuchungEntwurf, type kapitalbuchungArt } from "@carraway/db";
+import { ausgleichJeInvestor, bucheAusgleich, pruefePostenOhneAusgleich, pruefeValutaNachAusgleich, storniereAusgleich, type AusgleichsEingabe } from "../kapital/ausgleich";
 import { bucheKosten, storniereKosten, type KostenEingabe } from "../kapital/fondskosten";
 import { Fachfehler } from "../fehler";
 import type { Protokollant } from "../schreiben";
@@ -9,8 +10,8 @@ import { bucheFondsbewegung, ladeGebuchteBewegungsaufteilung, sperreFonds, storn
 import { bucheLpZahlung } from "./lp-zahlung";
 
 /**
- * Vier-Augen-Freigabe für Kapitalbuchungen (Issue #611). Abruf, Ausschüttung, Zahlungseingang, Kosten und jedes Storno entstehen als
- * Entwurf. Beim Anlegen prüft eine Probebuchung (in einem Savepoint, danach zurückgerollt) dieselben Regeln wie die Buchung selbst:
+ * Vier-Augen-Freigabe für Kapitalbuchungen (Issue #611). Abruf, Ausschüttung, Zahlungseingang, Kosten, Ausgleich bei weiteren Closings
+ * (Issue #615) und jedes Storno entstehen als Entwurf. Beim Anlegen prüft eine Probebuchung (in einem Savepoint, danach zurückgerollt) dieselben Regeln wie die Buchung selbst:
  * Periodensperre, Zeichnungskapital, offene Zahlungen. Die letzte Freigabe bucht mit derselben Funktion; dabei gelten die Regeln erneut.
  * Freigeben dürfen nur Personen, die den Entwurf weder angelegt noch geändert haben; mit zwei Freigaben zusätzlich zwei verschiedene.
  * Vor der letzten Freigabe zählt ein Entwurf nirgends: Kapitalkonten, Kennzahlen, Mitteilungen und Exporte lesen nur die Buchungstabellen.
@@ -27,24 +28,36 @@ export type EntwurfEingabe =
   | { art: "lp_zahlung"; bezugId: string; eingabe: ZahlungEingabe }
   | { art: "lp_zahlung_storno"; bezugId: string; eingabe: ZahlungsStornoEingabe & { bewegungId: string } }
   | { art: "fonds_kosten"; bezugId?: null; eingabe: KostenEingabe }
-  | { art: "fonds_kosten_storno"; bezugId: string; eingabe: StornoEingabe };
+  | { art: "fonds_kosten_storno"; bezugId: string; eingabe: StornoEingabe }
+  /** Ausgleich bei einem weiteren Closing (Issue #615); `bezugId` ist das Closing. */
+  | { art: "fonds_ausgleich"; bezugId: string; eingabe: AusgleichsEingabe }
+  | { art: "fonds_ausgleich_storno"; bezugId: string; eingabe: StornoEingabe };
 
 /** `zeile`: das Ergebnis der Buchungsfunktion (gebuchte Zeile oder Storno mit Original). */
 type Ergebnis = { id: string; valuta: string; betrag: string; zeile: unknown };
 /** Valuta, Betrag und Aufteilung je Investor einer Buchung: was die Freigebenden sehen und was die letzte Freigabe buchen muss. */
-export type Pruefwerte = { valuta: string; betrag: string | null; aufteilung: { organisationId: string; betrag: string }[] };
+export type Pruefwerte = {
+  valuta: string;
+  betrag: string | null;
+  aufteilung: { organisationId: string; betrag: string }[];
+  /** Ausgleich (Issue #615): Kapital, umverteilte Kosten und Zins je Investor; die Aufteilung ist dort die Zahlung (Kapital und Zins). */
+  ausgleich?: { organisationId: string; ausgleichKapital: string; ausgleichKosten: string; ausgleichszins: string }[];
+};
 type Entwurf = typeof kapitalbuchungEntwurf.$inferSelect;
 
-const STORNO_ARTEN = new Set<KapitalbuchungArt>(["fondsbewegung_storno", "lp_zahlung_storno", "fonds_kosten_storno"]);
+const STORNO_ARTEN = new Set<KapitalbuchungArt>(["fondsbewegung_storno", "lp_zahlung_storno", "fonds_kosten_storno", "fonds_ausgleich_storno"]);
 
 /** Führt die Buchung aus, die der Entwurf beschreibt (bei der Probe und bei der letzten Freigabe). */
 async function fuehreAus(tx: Tx, protokoll: Protokollant, fondsId: string, e: EntwurfEingabe): Promise<Ergebnis> {
   switch (e.art) {
     case "fondsbewegung": {
       const z = await bucheFondsbewegung(tx, protokoll, fondsId, e.eingabe);
+      if (z.art === "abruf") await pruefeValutaNachAusgleich(tx, fondsId, z.valuta);
       return { id: z.id, valuta: z.valuta, betrag: z.betrag, zeile: z };
     }
     case "fondsbewegung_storno": {
+      // Ein Abruf, den ein gebuchter Ausgleich neu verteilt hat, bleibt stehen (Issue #615).
+      await pruefePostenOhneAusgleich(tx, e.bezugId);
       const z = await storniereFondsbewegung(tx, protokoll, e.bezugId, e.eingabe.grund, e.eingabe.valuta, fondsId);
       return { id: z.storno.id, valuta: z.storno.valuta, betrag: z.storno.betrag, zeile: z };
     }
@@ -54,15 +67,28 @@ async function fuehreAus(tx: Tx, protokoll: Protokollant, fondsId: string, e: En
     }
     case "lp_zahlung_storno": {
       const { bewegungId, ...storno } = e.eingabe;
+      // Zahlungen auf einen ausgeglichenen Abruf bleiben stehen; das Eingezahlte der Empfänger wurde bereits gemindert (Issue #615).
+      await pruefePostenOhneAusgleich(tx, bewegungId);
       const z = await bucheLpZahlung(tx, protokoll, bewegungId, storno, fondsId);
       return { id: z.id, valuta: z.valuta, betrag: z.betrag, zeile: z };
     }
     case "fonds_kosten": {
       const z = await bucheKosten(tx, protokoll, fondsId, e.eingabe);
+      await pruefeValutaNachAusgleich(tx, fondsId, z.valuta);
       return { id: z.id, valuta: z.valuta, betrag: z.betrag, zeile: z };
     }
     case "fonds_kosten_storno": {
+      await pruefePostenOhneAusgleich(tx, e.bezugId);
       const z = await storniereKosten(tx, protokoll, fondsId, e.bezugId, e.eingabe.grund, e.eingabe.valuta);
+      return { id: z.storno.id, valuta: z.storno.valuta, betrag: z.storno.betrag, zeile: z };
+    }
+    case "fonds_ausgleich": {
+      if (e.eingabe.closingId !== e.bezugId) throw new Error("Ausgleich: Closing des Entwurfs passt nicht");
+      const z = await bucheAusgleich(tx, protokoll, fondsId, e.eingabe);
+      return { id: z.id, valuta: z.valuta, betrag: z.betrag, zeile: z };
+    }
+    case "fonds_ausgleich_storno": {
+      const z = await storniereAusgleich(tx, protokoll, fondsId, e.bezugId, e.eingabe.grund, e.eingabe.valuta);
       return { id: z.storno.id, valuta: z.storno.valuta, betrag: z.storno.betrag, zeile: z };
     }
   }
@@ -88,6 +114,18 @@ async function pruefwerteVon(tx: Tx, e: EntwurfEingabe, ergebnis: Ergebnis): Pro
     case "fonds_kosten_storno":
       aufteilung = await tx.select({ organisationId: fondsKostenAnteil.organisationId, betrag: fondsKostenAnteil.betrag }).from(fondsKostenAnteil).where(eq(fondsKostenAnteil.kostenId, ergebnis.id));
       break;
+    case "fonds_ausgleich":
+    case "fonds_ausgleich_storno": {
+      // Je Investor die Zahlung (Kapital und Zins) als Aufteilung, dazu Kapital, Kosten und Zins einzeln: auch eine Verschiebung zwischen
+      // ihnen bei gleicher Zahlung lässt die Freigabe scheitern.
+      const je = await ausgleichJeInvestor(tx, ergebnis.id);
+      return {
+        valuta: ergebnis.valuta,
+        betrag: ergebnis.betrag,
+        aufteilung: je.map((a) => ({ organisationId: a.organisationId, betrag: a.zahlung })),
+        ausgleich: je.map((a) => ({ organisationId: a.organisationId, ausgleichKapital: a.kapital, ausgleichKosten: a.kosten, ausgleichszins: a.zins })),
+      };
+    }
   }
   aufteilung.sort((a, b) => (a.organisationId < b.organisationId ? -1 : a.organisationId > b.organisationId ? 1 : 0));
   return { valuta: ergebnis.valuta, betrag: ergebnis.betrag, aufteilung };
@@ -95,7 +133,13 @@ async function pruefwerteVon(tx: Tx, e: EntwurfEingabe, ergebnis: Ergebnis): Pro
 
 const gleich = (a: Pruefwerte, b: Pruefwerte) =>
   a.valuta === b.valuta && a.betrag === b.betrag && a.aufteilung.length === b.aufteilung.length &&
-  a.aufteilung.every((x, i) => x.organisationId === b.aufteilung[i]!.organisationId && x.betrag === b.aufteilung[i]!.betrag);
+  a.aufteilung.every((x, i) => x.organisationId === b.aufteilung[i]!.organisationId && x.betrag === b.aufteilung[i]!.betrag) &&
+  // Feldweise, denn jsonb ordnet die Schlüssel beim Speichern um.
+  (a.ausgleich ?? []).length === (b.ausgleich ?? []).length &&
+  (a.ausgleich ?? []).every((x, i) => {
+    const y = b.ausgleich![i]!;
+    return x.organisationId === y.organisationId && x.ausgleichKapital === y.ausgleichKapital && x.ausgleichKosten === y.ausgleichKosten && x.ausgleichszins === y.ausgleichszins;
+  });
 
 class Probe extends Error {
   constructor(readonly ergebnis: Ergebnis & { pruefwerte: Pruefwerte }) {
@@ -131,9 +175,17 @@ async function pruefeOffenesStorno(tx: Tx, e: EntwurfEingabe, ausser?: string) {
   if (offen.some((o) => o.id !== ausser)) throw new Fachfehler(409, "reversal_draft_exists", "A reversal of this booking is already waiting for approval.");
 }
 
+/** Höchstens ein offener Entwurf eines Ausgleichs je Closing (Issue #615). */
+async function pruefeOffenenAusgleich(tx: Tx, e: EntwurfEingabe) {
+  if (e.art !== "fonds_ausgleich") return;
+  const [offen] = await tx.select({ id: kapitalbuchungEntwurf.id }).from(kapitalbuchungEntwurf)
+    .where(and(eq(kapitalbuchungEntwurf.art, "fonds_ausgleich"), eq(kapitalbuchungEntwurf.bezugId, e.bezugId), eq(kapitalbuchungEntwurf.status, "entwurf"))).limit(1);
+  if (offen) throw new Fachfehler(409, "equalization_draft_exists", "An equalization for this closing is already waiting for approval.");
+}
+
 /** Hält die bei der Probe ermittelte Valuta eines Stornos fest, damit eine spätere Freigabe nicht mit einem anderen Tag bucht. */
 function festgeschrieben(e: EntwurfEingabe, probe: Ergebnis): EntwurfEingabe {
-  if (e.art === "fondsbewegung_storno" || e.art === "fonds_kosten_storno") return { ...e, eingabe: { ...e.eingabe, valuta: probe.valuta } };
+  if (e.art === "fondsbewegung_storno" || e.art === "fonds_kosten_storno" || e.art === "fonds_ausgleich_storno") return { ...e, eingabe: { ...e.eingabe, valuta: probe.valuta } };
   return e;
 }
 
@@ -141,6 +193,7 @@ function festgeschrieben(e: EntwurfEingabe, probe: Ergebnis): EntwurfEingabe {
 export async function legeKapitalentwurfAn(tx: Tx, protokoll: Protokollant, fondsId: string, e: EntwurfEingabe) {
   await sperreFonds(tx, fondsId);
   await pruefeOffenesStorno(tx, e);
+  await pruefeOffenenAusgleich(tx, e);
   const probe = await probiere(tx, protokoll.akteur, fondsId, e);
   const fest = festgeschrieben(e, probe);
   const [neu] = await tx.insert(kapitalbuchungEntwurf).values({

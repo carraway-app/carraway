@@ -717,10 +717,10 @@ function ZuteilungDialog({ organisationId, pool, zuteilung, onSchliessen }: { or
     else anlegen.mutate({ poolId: pool.id, ...koerper }, { onSuccess: onSchliessen });
   }
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-mitarbeiterabschnitt-1" disabled={mutation.isPending}>{f.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <p className="app-leer-text">{pool.bezeichnung}</p>
-      <form
+      <form id="panel-mitarbeiterabschnitt-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -792,9 +792,7 @@ function ZuteilungDialog({ organisationId, pool, zuteilung, onSchliessen }: { or
           <Button variante="sekundaer" onClick={onSchliessen}>
             {f.abbrechen}
           </Button>
-          <Button type="submit" disabled={mutation.isPending}>
-            {f.speichern}
-          </Button>
+          
         </div>
       </form>
       {zuteilung ? <AustritteAbschnitt organisationId={organisationId} pool={pool} zuteilung={zuteilung} /> : <p className="app-leer-text">{f.austritteSpaeter}</p>}

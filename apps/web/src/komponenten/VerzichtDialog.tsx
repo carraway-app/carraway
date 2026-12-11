@@ -37,9 +37,9 @@ export default function VerzichtDialog({ instrument, beteiligungId, onSchliessen
   const [grund, setGrund] = useState("");
   const plan = JSON.stringify(vorschau.variables) === JSON.stringify(eingabe) ? vorschau.data?.result : undefined;
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-verzicht-1" disabled={vorschau.isPending || buchen.isPending}>{plan ? f.buchen : f.vorschau}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel} · {instrument.bezeichnung}</h2>
-      <form className="app-formular" onSubmit={(e) => {
+      <form id="panel-verzicht-1" className="app-formular" onSubmit={(e) => {
         e.preventDefault();
         if (!pruefeAlle()) return;
         if (plan) buchen.mutate(eingabe, { onSuccess: onSchliessen });
@@ -63,7 +63,6 @@ export default function VerzichtDialog({ instrument, beteiligungId, onSchliessen
           ]} />
           <Rechenweg titel={f.rechenweg} stichtag={werte.date} schritte={plan.steps.map((s) => ({ zeichen: s.sign, bezeichnung: s.label, wert: s.value, quellen: s.sources }))} />
         </> : null}
-        <Button type="submit" disabled={vorschau.isPending || buchen.isPending}>{plan ? f.buchen : f.vorschau}</Button>
       </form>
       <FehlerHinweis fehler={bestand.error ?? storno.error} />
       {bestand.data?.data.map((w) => <div key={w.id}>

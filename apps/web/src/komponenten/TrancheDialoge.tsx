@@ -41,10 +41,15 @@ export function TrancheAnlegenDialog({ instrumente, instrumentId, onSchliessen }
   const nummer = (instrument?.tranchen.length ?? 0) + 1;
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-tranchedialoge-1" disabled={anlegen.isPending || !instrument}>
+            {f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
-      <form
+      <form id="panel-komponenten-tranchedialoge-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -82,11 +87,6 @@ export function TrancheAnlegenDialog({ instrumente, instrumentId, onSchliessen }
             {erhoehen ? <Feld label={f.zusageValuta} type="date" {...feld("zusageValuta")} fehler={fehler("zusageValuta")} /> : null}
           </>
         ) : null}
-        <div>
-          <Button type="submit" disabled={anlegen.isPending || !instrument}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -101,9 +101,14 @@ export function TrancheBearbeitenDialog({ tranche, onSchliessen }: { tranche: Tr
   const { werte, feld, pruefeAlle } = useFormular({ bezeichnung: tranche.bezeichnung, betrag: betragFuerFeld(tranche.betrag), geplantAm: tranche.geplantAm ?? "", bedingung: tranche.bedingung ?? "" }, { betrag: betragRegel({ vorzeichen: "positiv", pflicht: true }), geplantAm: datumRegel() });
   const fehler = (name: string) => feldText(t, aendern.error, name);
   return (
-    <Seitenpanel titel={f.titelBearbeiten} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titelBearbeiten} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-tranchedialoge-2" disabled={aendern.isPending}>
+            {f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titelBearbeiten}</h2>
-      <form
+      <form id="panel-komponenten-tranchedialoge-2"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -120,11 +125,6 @@ export function TrancheBearbeitenDialog({ tranche, onSchliessen }: { tranche: Tr
         <BetragFeld label={f.betrag} required {...feld("betrag", fehler("betrag"))} />
         <Feld label={f.geplantAm} type="date" {...feld("geplantAm", fehler("geplantAm"))} />
         <Feld label={f.bedingung} {...feld("bedingung")} fehler={fehler("bedingung")} />
-        <div>
-          <Button type="submit" disabled={aendern.isPending}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -227,10 +227,15 @@ export function InstrumentAnlegenDialog({ beteiligungId, organisationId, onSchli
   }
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-tranchedialoge-3" disabled={anlegen.isPending || tranche.isPending}>
+            {f.anlegen}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
-      <form
+      <form id="panel-komponenten-tranchedialoge-3"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -275,11 +280,6 @@ export function InstrumentAnlegenDialog({ beteiligungId, organisationId, onSchli
           <Feld label={f.geplantAm} type="date" {...feld("geplantAm")} />
           <Feld label={f.bedingung} {...feld("bedingung")} />
         </Formulargruppe>
-        <div>
-          <Button type="submit" disabled={anlegen.isPending || tranche.isPending}>
-            {f.anlegen}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -323,9 +323,14 @@ export function InstrumentBearbeitenDialog({ instrument, organisationId, artGesp
   const rundenAngebot = angeboteneRunden(runden, werte.art);
   const rundeId = rundenAngebot.some((r) => r.id === werte.rundeId) ? werte.rundeId : "";
   return (
-    <Seitenpanel titel={f.titelBearbeiten} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titelBearbeiten} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-tranchedialoge-4" disabled={aendern.isPending}>
+            {f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titelBearbeiten}</h2>
-      <form
+      <form id="panel-komponenten-tranchedialoge-4"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -402,11 +407,6 @@ export function InstrumentBearbeitenDialog({ instrument, organisationId, artGesp
           </Formulargruppe>
         ) : null}
         {optionsschein ? <OptionsscheinFelder feld={(name, f) => (feld as (n: string, f?: string) => object)(name, f)} fehler={fehler} /> : null}
-        <div>
-          <Button type="submit" disabled={aendern.isPending}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

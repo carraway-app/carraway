@@ -209,7 +209,7 @@ async function ladeBeteiligungswerte(tx: Abfrage, fondsId: string, stichtag: str
     const status = w?.status ?? z.status;
     const ausgeschieden = status === "exit" && (z.exit_valuta !== null || w?.austritt?.durchVerkauf === true);
     const bewertet = ausgeschieden || z.bewertung_wert === null ? new Decimal(0) : new Decimal(z.bewertung_wert);
-    if (z.bewertung_id && z.bewertung_stichtag && !ausgeschieden) portfolio.push({ beteiligungId: z.id, bewertungId: z.bewertung_id, bezeichnung: z.organisation_name, datum: z.bewertung_stichtag, wert: bewertet.toFixed(2) });
+    if (z.bewertung_id && z.bewertung_stichtag && !ausgeschieden) portfolio.push({ beteiligungId: z.id, organisationId: z.organisation_id, bewertungId: z.bewertung_id, bezeichnung: z.organisation_name, datum: z.bewertung_stichtag, wert: bewertet.toFixed(2) });
     return { z, status, bewertet };
   });
   return { zeilen, portfolio };

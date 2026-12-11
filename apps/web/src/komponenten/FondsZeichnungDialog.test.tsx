@@ -9,7 +9,7 @@ import { FONDS_ID, fondsDaten, rendereApp, spieleApi } from "../test/hilfen";
 /** LP-Zusagen schrittweise erfassen und Abdeckung des Zeichnungskapitals (Issue #275), ohne Erweiterungen. Alle Daten sind erfunden. */
 
 const PFAD = `/api/v1/fonds/${FONDS_ID}/investorenzugaenge`;
-const URL = `/funds?fundId=${FONDS_ID}&tab=investors`;
+const URL = `/funds/${FONDS_ID}/investors`;
 const v = de.verwaltung.investoren;
 const z = v.fonds.zeichnungen;
 const abdeckung = de.portfolio.zusagen;
@@ -112,7 +112,7 @@ describe("LP-Zusagen schrittweise erfassen", () => {
     });
     rendereApp(`/funds/${FONDS_ID}`);
     expect(await hinweisText()).toContain(abdeckung.abdeckung(formatProzent(25, "de"), formatBetragCent("15000000", "de"), formatBetragCent("60000000", "de")));
-    expect(screen.getByRole("link", { name: abdeckung.zumVervollstaendigen }).getAttribute("href")).toContain("tab=investors");
+    expect(screen.getByRole("link", { name: abdeckung.zumVervollstaendigen }).getAttribute("href")).toBe(`/funds/${FONDS_ID}/investors`);
   });
 
   it("zeigt keinen Hinweis bei vollständigen Zusagen", async () => {

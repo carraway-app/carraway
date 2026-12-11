@@ -27,11 +27,9 @@ export function RunwayKarte({ runway, vorquartal }: { runway: RunwayWert | null;
   const zahl = (wert: number) => new Intl.NumberFormat(sprache === "de" ? "de-DE" : "en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(wert);
   if (!runway) {
     return (
-      <section className="app-karte app-runway" aria-labelledby="runway-titel">
-        <div>
-          <h2 id="runway-titel" className="cw-t-beschriftung app-runway__titel">{r.titel}</h2>
-          <p className="app-runway__offen">{r.offen}</p>
-        </div>
+      <section className="app-karte app-runway app-runway--offen" aria-labelledby="runway-titel">
+        <h2 id="runway-titel" className="cw-t-beschriftung app-runway__titel">{r.titel}</h2>
+        <p className="app-runway__offen">{r.offen}</p>
         <p className="app-leer-text">{r.offenHilfe}</p>
       </section>
     );
@@ -110,9 +108,11 @@ export function SchwellenDiagramm({ reihe, aktion }: { reihe: Reihe; aktion?: Re
   const rand = (groesste - kleinste) * 0.08;
   kleinste = kleinste >= 0 && kleinste - rand < 0 ? 0 : kleinste - rand;
   groesste += rand;
+  const achse = (wert: number) => formatAchsenwert(reihe.typ, wert, reihe.einheit, sprache);
   const B = 320;
   const H = 150;
-  const L = 56;
+  // Linker Rand nach der längsten Achsenbeschriftung (Monospace, 10 px), damit nichts abgeschnitten wird.
+  const L = Math.max(56, Math.ceil(Math.max(achse(groesste).length, achse(kleinste).length) * 6.2) + 10);
   const R = 8;
   const O = 12;
   const U = 124;
@@ -133,7 +133,6 @@ export function SchwellenDiagramm({ reihe, aktion }: { reihe: Reihe; aktion?: Re
   };
   const warnung = flaeche(band?.warnung ?? null);
   const kritisch = flaeche(band?.kritisch ?? null);
-  const achse = (wert: number) => formatAchsenwert(reihe.typ, wert, reihe.einheit, sprache);
   return (
     <figure className="app-kz-diagramm">
       <figcaption className="app-kz-diagramm__kopf">

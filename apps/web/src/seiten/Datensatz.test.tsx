@@ -14,10 +14,12 @@ describe("Datensatzseiten (CRM)", () => {
       [`/api/v1/crm/datensaetze/organisation/${ORG_A}`]: { koerper: orgMitEigenemFeld },
       [`PATCH /api/v1/crm/datensaetze/organisation/${ORG_A}`]: { koerper: { id: ORG_A } },
     });
-    rendereApp(`/organizations/${ORG_A}`);
+    // Eine Firma: Attribute in den Stammdaten der Unternehmensakte (Entscheidung 529).
+    rendereApp(`/companies/${ORG_A}?tab=stammdaten`);
     const nutzer = userEvent.setup();
     await screen.findByText("Temperatur");
-    const attribute = screen.getByRole("region", { name: "Attribute" });
+    // Die Sprungmarke der Stammdaten und das Panel tragen beide den Namen; das Panel ist das innere.
+    const attribute = screen.getAllByRole("region", { name: "Attribute" }).at(-1)!;
     expect(within(attribute).getByText("Hamburg")).toBeTruthy();
     // Art und Sektor stehen im Kopf und deshalb nicht noch einmal in den Attributen (keine doppelten Felder)
     expect(within(attribute).queryByText("Sektor")).toBeNull();
@@ -229,9 +231,11 @@ describe("Datensatzseiten auf Englisch", () => {
     localStorage.setItem("carraway.sprache", "en");
     spieleApi();
     rendereApp(`/organizations/${ORG_A}?tab=tasks`);
-    await waitFor(() => expect(within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).getByRole("link", { name: "Tasks" }).getAttribute("aria-current")).toBe("page"));
-    expect(within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).getByRole("link", { name: "Linked" })).toBeTruthy();
-    expect(within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).getByRole("button", { name: "Collaboration" })).toBeTruthy();
+    // Eine Firma: Aufgaben als Sicht des Abschnitts „Kontakte und Zusammenarbeit“ der Unternehmensakte, Verknüpft in der Ablage.
+    const leiste = () => within(screen.getByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ }));
+    await waitFor(() => expect(leiste().getByRole("link", { name: /^Contacts and collaboration/ }).getAttribute("aria-current")).toBe("page"));
+    expect(screen.getByRole("tab", { name: /^Tasks/ }).getAttribute("aria-selected")).toBe("true");
+    expect(leiste().getByRole("link", { name: /^Files/ })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Create task" })).toBeTruthy();
     expect(screen.getByText("No tasks.")).toBeTruthy();
   });

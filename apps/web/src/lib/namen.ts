@@ -18,3 +18,9 @@ export function useNamen(ids: readonly (string | null | undefined)[]): (id: stri
     return abfrage.isPending ? t.gemeinsam.keinWert : t.rechte.unbekanntePerson;
   };
 }
+
+/** Gibt einen Anzeigenamen nur zurück, wenn er wirklich ein Name ist (nicht der Platzhalter für nicht sichtbare Personen), sonst `null`; so lassen sich Sätze ohne Namen formulieren. */
+export function useSichtbarerName(): (name: string | null | undefined) => string | null {
+  const t = useT();
+  return (name) => (name && name !== t.rechte.unbekanntePerson && name !== t.gemeinsam.keinWert ? name : null);
+}

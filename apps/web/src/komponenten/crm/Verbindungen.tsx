@@ -197,9 +197,9 @@ function VerknuepfenDialog({ seite, id, bearbeiten, vorhanden = [], onOeffnen, o
   }
 
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-verbindungen-1" disabled={laeuft}>{bearbeiten ? t.crm.speichern : t.crm.verknuepfen}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
-      <form className="app-formular" noValidate onSubmit={(e) => void senden(e)}>
+      <form id="panel-verbindungen-1" className="app-formular" noValidate onSubmit={(e) => void senden(e)}>
         <FehlerHinweis fehler={anlegen.error ?? aendern.error ?? rolleAnlegen.error} />
         {bearbeiten ? null : (
           art === "person" ? (
@@ -242,11 +242,6 @@ function VerknuepfenDialog({ seite, id, bearbeiten, vorhanden = [], onOeffnen, o
             ))}
           </Auswahl>
         )}
-        <div>
-          <Button type="submit" disabled={laeuft}>
-            {bearbeiten ? t.crm.speichern : t.crm.verknuepfen}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -261,9 +256,9 @@ function RolleFestDialog({ seite, id, z, onSchliessen }: { seite: Props["seite"]
   const [bis, setBis] = useState("");
   const titel = t.crm.rolleHinzufuegenTitel(z.name);
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-verbindungen-2" disabled={anlegen.isPending}>{t.rollen.form.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
-      <form
+      <form id="panel-verbindungen-2"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -284,11 +279,6 @@ function RolleFestDialog({ seite, id, z, onSchliessen }: { seite: Props["seite"]
         </Auswahl>
         <Eingabe label={t.rollen.form.von} type="date" value={von} onChange={(e) => setVon(e.target.value)} />
         <Eingabe label={t.rollen.form.bis} type="date" value={bis} onChange={(e) => setBis(e.target.value)} />
-        <div>
-          <Button type="submit" disabled={anlegen.isPending}>
-            {t.rollen.form.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

@@ -49,7 +49,7 @@ describe("Gremienmandate", () => {
     });
     rendereApp(`/funds?fundId=${FONDS_ID}&tab=boards`);
     const region = within(await screen.findByRole("region", { name: "Gremienmandate im Portfolio" }));
-    expect((await region.findByRole("link", { name: "Alpha Energie" })).getAttribute("href")).toBe(`/investments/${BET_ID}?tab=records&subtab=boards`);
+    expect((await region.findByRole("link", { name: "Alpha Energie" })).getAttribute("href")).toBe(`/companies/${ORG_A}?fund=${FONDS_ID}&tab=records&subtab=boards`);
     // Vorgabe: nur die heute laufenden (mit Stichtag); ohne Haken alle.
     expect(api.anfragen("GET", `/api/v1/fonds/${FONDS_ID}/mandate`).some((a) => a.query.has("stichtag"))).toBe(true);
     await userEvent.setup().click(region.getByLabelText("Nur heute laufende"));

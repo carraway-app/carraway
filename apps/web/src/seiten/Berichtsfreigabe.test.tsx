@@ -29,7 +29,7 @@ const kontrolleRot = { [`/api/v1/reports/${BERICHT_ID}/checks`]: { koerper: beri
 describe("Berichte mit Freigabe: Liste und Anlegen", () => {
   it("listet die Berichte des Fonds mit Status und aktueller Stufe", async () => {
     const api = spieleApi();
-    rendereApp("/reports");
+    rendereApp(`/funds/${FONDS_ID}/reports`);
     const tabelle = within(await screen.findByRole("region", { name: "Berichte mit Freigabe" }));
     const zeilen = tabelle.getAllByRole("row");
     expect(zeilen).toHaveLength(3);
@@ -47,7 +47,7 @@ describe("Berichte mit Freigabe: Liste und Anlegen", () => {
 
   it("legt einen LP-Bericht an und öffnet ihn", async () => {
     const api = spieleApi({ "POST /api/v1/reports": { status: 201, koerper: berichtZeile } });
-    rendereApp("/reports");
+    rendereApp(`/funds/${FONDS_ID}/reports`);
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Bericht anlegen" }));
     const dialog = within(screen.getByRole("dialog"));
@@ -61,7 +61,7 @@ describe("Berichte mit Freigabe: Liste und Anlegen", () => {
 
   it("Währungssicht: Vergleich braucht einen Währungscode, gesendet wird nur für Berichte mit Zeilen je Beteiligung", async () => {
     const api = spieleApi({ "POST /api/v1/reports": { status: 201, koerper: berichtZeile } });
-    rendereApp("/reports");
+    rendereApp(`/funds/${FONDS_ID}/reports`);
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Bericht anlegen" }));
     const dialog = within(screen.getByRole("dialog"));
@@ -79,7 +79,7 @@ describe("Berichte mit Freigabe: Liste und Anlegen", () => {
 
   it("verlangt für den Quartalsbericht eine Beteiligung und sendet keinen Wissensstand aus der Zukunft", async () => {
     const api = spieleApi({ "POST /api/v1/reports": { status: 201, koerper: { ...berichtZeile, art: "quartalsbericht" } } });
-    rendereApp("/reports");
+    rendereApp(`/funds/${FONDS_ID}/reports`);
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Bericht anlegen" }));
     const dialog = within(screen.getByRole("dialog"));
@@ -100,7 +100,7 @@ describe("Berichte mit Freigabe: Liste und Anlegen", () => {
 
   it("macht aus einem früheren Tag das Tagesende (Europe/Berlin) als Wissensstand", async () => {
     const api = spieleApi({ "POST /api/v1/reports": { status: 201, koerper: berichtZeile } });
-    rendereApp("/reports");
+    rendereApp(`/funds/${FONDS_ID}/reports`);
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Bericht anlegen" }));
     const dialog = within(screen.getByRole("dialog"));
@@ -112,7 +112,7 @@ describe("Berichte mit Freigabe: Liste und Anlegen", () => {
 
   it("blendet das Anlegen für Betrachter aus", async () => {
     spieleApi({ "/api/v1/me": alsRolle("betrachter") });
-    rendereApp("/reports");
+    rendereApp(`/funds/${FONDS_ID}/reports`);
     await screen.findByRole("region", { name: "Berichte mit Freigabe" });
     expect(screen.queryByRole("button", { name: "Bericht anlegen" })).toBeNull();
   });

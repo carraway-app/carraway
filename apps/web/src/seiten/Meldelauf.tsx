@@ -9,7 +9,7 @@ import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { MeldeHerkunftDialog } from "../komponenten/MeldeHerkunft";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { formatMeldeWert } from "../lib/meldewerte";
-import { useNamen } from "../lib/namen";
+import { useNamen, useSichtbarerName } from "../lib/namen";
 import { useRechte } from "../lib/rechte";
 import { formatZeitpunkt } from "../lib/zeit";
 import { alle } from "../erweiterung";
@@ -43,6 +43,7 @@ export function MeldelaufSeite() {
   const fondsName = fonds.find((f) => f.id === lauf.fondsId)?.name ?? "";
   const waehrung = fonds.find((f) => f.id === lauf.fondsId)?.waehrung ?? "EUR";
   const person = useNamen([lauf.erstelltVon, ...lauf.protokoll.map((p) => p.akteur), ...lauf.werte.map((w) => w.geaendertVon), ...lauf.befunde.map((b) => b.kommentar?.von)]);
+  const sichtbar = useSichtbarerName();
   const { darf } = useRechte();
   const zusatz = darf("betrachter", lauf.fondsId, "meldewesen") ? alle("meldelaufReiter") : [];
   const { tab, setzeTab } = useTabs(route.useSearch(), route.useNavigate(), ["freigabe", "inhalt", "datei", "protokoll", ...zusatz.map((z) => z.id)]);
@@ -92,7 +93,7 @@ export function MeldelaufSeite() {
             </div>
           ) : null}
         </dl>
-        <p className="app-leer-text">{l.angelegt(person(lauf.erstelltVon) ?? "", formatZeitpunkt(lauf.erstelltAm, sprache))}</p>
+        <p className="app-leer-text">{l.angelegt(sichtbar(person(lauf.erstelltVon)), formatZeitpunkt(lauf.erstelltAm, sprache))}</p>
         <p className="app-leer-text">{l.standText(formatZeitpunkt(lauf.stand, sprache))}</p>
         {darf("bearbeiter", lauf.fondsId, "meldewesen") ? (
           <div className="app-meldelauf__aktion">
@@ -163,6 +164,7 @@ export function MeldelaufSeite() {
 type Namen = (id: string | null | undefined) => string | null;
 
 function Stufen({ lauf, person }: { lauf: MeldeLauf; person: Namen }) {
+  const sichtbar = useSichtbarerName();
   const t = useT();
   const sprache = useSprache();
   const s = t.melde.lauf.stufen;
@@ -192,7 +194,9 @@ function Stufen({ lauf, person }: { lauf: MeldeLauf; person: Namen }) {
             : letzte && ohneKommentar.length > 0
               ? s.warnungenOffen
               : null;
-  const ausgeschlossen = [...new Set([lauf.erstelltVon, ...bearbeiter, ...aktiv.map((p) => p.akteur)])].map((x) => person(x) ?? "").filter(Boolean);
+  const ausgeschlosseneIds = [...new Set([lauf.erstelltVon, ...bearbeiter, ...aktiv.map((p) => p.akteur)])];
+  const ausgeschlossen = ausgeschlosseneIds.map((x) => sichtbar(person(x))).filter((x): x is string => Boolean(x));
+  const weitereAusgeschlossen = ausgeschlosseneIds.filter((x) => x && !sichtbar(person(x))).length;
 
   const schritte = [
     ...stufen.map((stufe, i) => ({
@@ -227,7 +231,7 @@ function Stufen({ lauf, person }: { lauf: MeldeLauf; person: Namen }) {
       ) : (
         <div className="app-formular">
           {sperrgrund ? <Hinweis>{sperrgrund}</Hinweis> : null}
-          {ausgeschlossen.length > 0 ? <p className="app-leer-text">{s.ausgeschlossen(ausgeschlossen.join(", "))}</p> : null}
+          {ausgeschlossen.length + weitereAusgeschlossen > 0 ? <p className="app-leer-text">{s.ausgeschlossen(ausgeschlossen.join(", "), weitereAusgeschlossen)}</p> : null}
           <Textbereich label={s.kommentar} value={kommentar} onChange={(e) => setKommentar(e.target.value)} fehler={lokal ?? undefined} rows={2} />
           {aktion.error ? <FehlerHinweis fehler={aktion.error} /> : null}
           <div className="app-knoepfe">
@@ -261,6 +265,7 @@ function befundText(t: ReturnType<typeof useT>, b: MeldeLauf["befunde"][number])
 }
 
 function Befunde({ lauf, person }: { lauf: MeldeLauf; person: Namen }) {
+  const sichtbar = useSichtbarerName();
   const t = useT();
   const sprache = useSprache();
   const b = t.melde.lauf.befunde;
@@ -280,7 +285,7 @@ function Befunde({ lauf, person }: { lauf: MeldeLauf; person: Namen }) {
             <Status variante={x.schwere === "fehler" ? "fehlt" : "pruefung"}>{x.schwere === "fehler" ? b.fehler : b.warnung}</Status> <strong>{x.meldung[sprache]}</strong> <span className="app-leer-text">{befundText(t, x)}</span>
             {x.kommentar ? (
               <p className="app-leer-text">
-                {x.kommentar.text} · {b.kommentarVon(person(x.kommentar.von) ?? "")}
+                {x.kommentar.text} · {b.kommentarVon(sichtbar(person(x.kommentar.von)))}
               </p>
             ) : null}
             {x.schwere === "warnung" && darfSchreiben ? (

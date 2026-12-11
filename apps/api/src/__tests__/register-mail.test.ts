@@ -5,6 +5,7 @@ import * as s from "@carraway/db";
 import { Schluesselring } from "../geheimnis/krypto";
 import { verarbeiteMailAuftraege } from "../mail/auftraege";
 import type { MailKonfiguration } from "../mail/konfiguration";
+import { registerLink } from "../mail/benachrichtigung";
 import { FakeMailer } from "../mail/mailer";
 import { TestAnbieter, type RegisterAbruf } from "../register/anbieter";
 import { pruefeBeobachtung } from "../register/beobachtung";
@@ -93,7 +94,8 @@ describe("Registerereignisse per Mail", () => {
     expect(m.an).toBe(mitOptIn.email);
     expect(m.betreff).toBe("Register event: Alpha Beispiel");
     expect(m.text).toContain("Insolvency");
-    expect(m.text).toContain(`${TESTORIGIN}/organizations/${ID.orgA}`);
+    // Link in die Unternehmensakte, Abschnitt Runden und Anteile, Sicht Handelsregister.
+    expect(m.text).toContain(`${TESTORIGIN}/companies/${ID.orgA}?tab=cap-table&subtab=register`);
     for (const geheim of ["99 IN 999", "Beispiel, Aktenzeichen", "HRB 99001", "Erika", "25000", "Beispielstadt"]) expect(m.text + m.html).not.toContain(geheim);
     // Zweiter Lauf: kein neues Ereignis, keine zweite Mail.
     await pruefeBeobachtung(db, anbieter, { mail: { konfig: MAIL, ring, appBasis: TESTORIGIN } });
@@ -120,5 +122,12 @@ describe("Registerereignisse per Mail", () => {
     await verarbeite(mailer);
     expect(mailer.gesendet.map((m) => m.an)).toEqual([mitOptIn.email]);
     expect(mailer.gesendet[0]!.betreff).toBe("Register event: Alpha Beispiel");
+  });
+});
+
+describe("Link der Registermeldung", () => {
+  it("führt bei einem Unternehmen in die Unternehmensakte, sonst auf die Organisation, jeweils zum Handelsregister", () => {
+    expect(registerLink("https://app.example.org", "o1", "unternehmen")).toBe("https://app.example.org/companies/o1?tab=cap-table&subtab=register");
+    expect(registerLink("https://app.example.org", "o1", "investor")).toBe("https://app.example.org/organizations/o1?tab=register");
   });
 });

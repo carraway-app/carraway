@@ -8,6 +8,7 @@ import { Skelettzeilen } from "../komponenten/Skelett";
 import { StichtagMenue } from "../komponenten/StichtagMenue";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { formatSatz } from "../lib/zahl";
+import { firmaZiel } from "../lib/firma";
 
 const route = getRouteApi("/funds/$fundId/interest");
 
@@ -33,7 +34,7 @@ export function FondsZinsenSeite() {
       schluessel: "unternehmen",
       kopf: z.spalten.unternehmen,
       zelle: (r) => (
-        <Link to="/investments/$id" params={{ id: r.beteiligungId }} search={{ tab: "zahlungen", unter: "zinsen", ...(data ? { stichtag: data.stichtag } : {}) }} aria-label={z.zurBeteiligung(r.organisation.name)}>
+        <Link {...firmaZiel({ beteiligungId: r.beteiligungId, organisationId: r.organisation.id, fondsId }, { tab: "zahlungen", unter: "zinsen", ...(data ? { stichtag: data.stichtag } : {}) })} aria-label={z.zurBeteiligung(r.organisation.name)}>
           {r.organisation.name}
         </Link>
       ),
@@ -65,7 +66,7 @@ export function FondsZinsenSeite() {
           stand={stand}
           onStand={(neu) => void navigate({ search: (alt) => ({ ...alt, stand: neu }), replace: true })}
         />
-        <Link to="/interest-runs" search={{ fondsId }}>
+        <Link to="/funds/$fundId/interest-runs" params={{ fundId: fondsId }}>
           {z.zinslaeufe}
         </Link>
       </Bereichskopf>

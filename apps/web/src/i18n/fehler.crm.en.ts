@@ -28,7 +28,8 @@ export const crmFehlerEn: typeof crmFehlerDe = {
   task_not_found: "This task does not exist.",
   employment_not_found: "This link between contact and company does not exist.",
   record_not_found: "This record does not exist or is archived.",
-  record_referenced: "The company has holdings, deals or access and cannot be archived.",
+  record_referenced: "The company has holdings, deals or investor portal access and cannot be archived. Archiving is only possible without these links.",
+  organization_archived: "The organisation is archived. An administrator can restore it.",
   bulk_action_invalid: "This action is not possible here.",
   crm_import_invalid: "The file or the column mapping cannot be processed.",
 };

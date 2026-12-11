@@ -1,6 +1,7 @@
 import { formatBetrag, formatDatum, type Sprache } from "@carraway/ui";
 import type { Feld, Objekt, Option, Zeile } from "../../api/crm";
 import type { Texte } from "../../i18n";
+import { firmaZiel, type FirmenZiel } from "../../lib/firma";
 
 /** Zeile der Phase im Board: Reihenfolge der Spalten ist die der Pipeline. */
 export const PHASEN = ["anfrage", "erstgespraech", "pruefung", "due_diligence", "investitionsausschuss", "closing"] as const;
@@ -67,8 +68,10 @@ export function zellText(feld: Feld, wert: unknown, bezuege: Record<string, stri
   }
 }
 
-export function recordLink(objekt: Objekt, id: string): { to: "/organizations/$id" | "/people/$id" | "/deals/$id"; params: { id: string } } {
-  return { to: objekt === "organisation" ? "/organizations/$id" : objekt === "person" ? "/people/$id" : "/deals/$id", params: { id } };
+export function recordLink(objekt: Objekt, id: string): FirmenZiel | { to: "/people/$id" | "/deals/$id"; params: { id: string } } {
+  // Organisationen führen über den einzigen Weg zu einer Firma (`lib/firma.ts`).
+  if (objekt === "organisation") return firmaZiel({ organisationId: id });
+  return { to: objekt === "person" ? "/people/$id" : "/deals/$id", params: { id } };
 }
 
 /** Das Feld, dessen Zelle den Datensatz öffnet (Name bzw. Titel). */

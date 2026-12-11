@@ -110,6 +110,18 @@ der Fonds-NAV bleibt der Wert aus der Saldenliste. Je Investor: NAV-Anteil = NAV
 getragener Betrag der Investoren mit Gewicht, nach den Gewichten verteilt, minus eigener Anteil). Netto-IRR des Investors = XIRR aus seinen
 Zahlungseingängen (negativ), seinen Ausschüttungsanteilen und dem NAV-Anteil als Endwert.
 
+## Ausgleich bei weiteren Closings
+
+Ein gebuchter Ausgleich (\`fonds_ausgleich\`, Anteile in \`fonds_ausgleich_anteil\`) stellt die Investoren nach einem Closing so, als wären sie
+vom ersten Closing an mit ihren neuen Zusagen dabei gewesen. Jeder Abruf und jede Kostenbuchung vor dem Wirksamkeitsdatum wird mit den
+Gewichten der Verteilungsgrundlage am Wirksamkeitsdatum neu verteilt (größter Rest); Investoren mit Gewicht null behalten ihre Teile. Die
+Differenz zur bisherigen Aufteilung (samt früherer Ausgleiche) steht je Posten und Investor in \`betrag\`, Summe je Posten null. Bei Abrufen
+ändert sie abgerufenes und eingezahltes Kapital des Investors ab der Valuta des Ausgleichs (Zahlung zur Valuta), bei Kostenbuchungen nur
+den getragenen Anteil (keine Zahlung). Ausgleichszins je Posten = Nachzahlung × Satz × Zeitanteil der Zinsmethode vom Datum des Postens
+(oder dem vereinbarten Beginn) bis zum Zinsende, kaufmännisch auf Cent; die Summe der Zahlenden geht nach dem größten Rest an die Empfänger
+im Verhältnis ihrer Rückzahlung. Der Zins steht neben dem Kapitalkonto und zählt im Netto-IRR des Investors als Zahlung. Fondssummen ändern
+sich nicht. Ein Storno negiert Betrag und Anteile.
+
 ## Wandlung
 
 Ein Wandeldarlehen wird in zwei Tilgungen getilgt (Wandlung und Spitzenbetrag); das Ziel bekommt Zusage und Auszahlung über

@@ -17,6 +17,7 @@ import { Rechenweg } from "./Rechenweg";
 import { AnpassungDialog, InsolvenzDialog, VerkaufDialog, VerkaufStornoDialog } from "./VerkaufDialoge";
 import type { VorgangVorgabe } from "./VorgangDialoge";
 import { heuteIso } from "../api/datum";
+import { firmaZiel } from "../lib/firma";
 
 type Forderung = Instrumentdaten["forderungen"][number];
 type Verkauf = Instrumentdaten["verkaeufe"][number];
@@ -193,11 +194,11 @@ function Inhalt({ daten, schreibgeschuetzt, onWahl, onHerkunft, children }: { da
               <BelegKnopf art="wandlung" bezugArt="wandlung" bezugId={daten.wandlung.id} fondsId={daten.beteiligung.fondsId} />
               {/* Das Ziel ist ein neues Instrument derselben Beteiligung; nur bei Altdaten liegt es in einer anderen Beteiligung. */}
               {daten.wandlung.zielBeteiligungId && daten.wandlung.zielBeteiligungId !== daten.wandlung.darlehenBeteiligungId ? (
-                <Link to="/investments/$id" params={{ id: daten.wandlung.zielBeteiligungId }} search={{}}>
+                <Link {...firmaZiel({ beteiligungId: daten.wandlung.zielBeteiligungId })}>
                   {t.inst.wandlung.ziel}
                 </Link>
               ) : daten.wandlung.zielInstrumentId ? (
-                <Link to="/investments/$id" params={{ id: daten.beteiligung.id }} search={{ tab: "zahlungen", unter: "instrumente" }} hash={`instrument-${daten.wandlung.zielInstrumentId}`}>
+                <Link {...firmaZiel({ beteiligungId: daten.beteiligung.id, organisationId: daten.beteiligung.organisationId, fondsId: daten.beteiligung.fondsId }, { tab: "zahlungen", unter: "instrumente" })} hash={`instrument-${daten.wandlung.zielInstrumentId}`}>
                   {t.inst.wandlung.zumInstrument}
                 </Link>
               ) : null}

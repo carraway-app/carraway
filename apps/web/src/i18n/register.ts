@@ -109,7 +109,7 @@ export const registerDe = {
     gelesenFuer: (text: string) => `Als gelesen markieren: ${text}`,
   },
   uebersicht: {
-    nav: "Register",
+    nav: "Handelsregister",
     etikett: "Handelsregister",
     titel: "Register: Meldungen, Datei und Suche",
     beschreibung: "Meldungen aus dem Register über alle Unternehmen, Sammelaktualisierung aus einer Datei und die Suche bei einer eingerichteten Schnittstelle. Carraway ruft die Registerportale nicht automatisch ab.",

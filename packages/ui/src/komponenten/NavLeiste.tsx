@@ -14,6 +14,8 @@ export interface NavEintrag {
   zaehler?: number | undefined;
   /** Stand als Punkt hinter dem Namen (offen, Warnung, kritisch); `label` nennt ihn für Screenreader und als Tooltip. */
   status?: NavStatus | undefined;
+  /** Tastenfolge zum Eintrag (zum Beispiel „G T“): als `aria-keyshortcuts`, im Tooltip und bei Zeiger oder Fokus sichtbar. */
+  taste?: string | undefined;
   onClick?: MouseEventHandler<HTMLAnchorElement>;
   /** Wird beim Überfahren und bei Fokus aufgerufen, z. B. um die Zielseite vorzuladen. */
   onVorladen?: () => void;
@@ -83,7 +85,8 @@ export function NavLeiste({ gruppen, eingeklappt = [], onGruppe, schmal, zeilenu
                     className="cw-nav__eintrag"
                     href={i.href}
                     aria-current={i.aktiv ? "page" : undefined}
-                    title={schmal ? i.label : undefined}
+                    title={schmal ? (i.taste ? `${i.label} (${i.taste})` : i.label) : i.taste ? `${i.label} (${i.taste})` : undefined}
+                    aria-keyshortcuts={i.taste ? i.taste.toLowerCase() : undefined}
                     onClick={i.onClick}
                     onPointerEnter={i.onVorladen}
                     onFocus={i.onVorladen}
@@ -92,6 +95,7 @@ export function NavLeiste({ gruppen, eingeklappt = [], onGruppe, schmal, zeilenu
                     <span className="cw-nav__text">{i.label}</span>
                     {i.status ? <span className={`cw-nav__status cw-nav__status--${i.status.art}`} title={i.status.label}><span className="cw-nur-lesen">, {i.status.label}</span></span> : null}
                     {i.zaehler !== undefined && !schmal ? <span className="cw-nav__zaehler">{i.zaehler}</span> : null}
+                    {i.taste && !schmal && i.zaehler === undefined ? <kbd className="cw-nav__taste" aria-hidden="true">{i.taste}</kbd> : null}
                   </a>
                 </li>
               ))}

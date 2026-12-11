@@ -20,6 +20,7 @@ import { verlangeAnderenAkteur } from "../instrumente/bewertung";
 import { geaendertSeitBedingung, geaendertSeitEingabe } from "../geaendert";
 import { heute, idParam, optionalerText, protokolliereLesen, schreibe, SCHREIB_LOCK_TIMEOUT_MS, textEingabe } from "../schreiben";
 import { fondsSichtbar } from "../rechte/sichtbarkeit";
+import { dekodiereCursor, seite, seitenFelder } from "../seitenweise";
 import { lese, type Tx } from "../zeitlimit";
 import { berichtPruefung } from "../berichte-pruefung";
 import { berichtAnApi, berichtWertAnApi } from "../berichte-vertrag";
@@ -51,7 +52,8 @@ const neuerBericht = z.object({
   /** Währungssicht der Listenberichte (Fondsbericht, LP-Bericht, Portfolioliste, Exitliste): Fondswährung (Standard), lokal je Beteiligung oder Vergleich in `vergleichswaehrung`. */
   ...sichtEingabe,
 });
-const listenAbfrage = z.object({ fondsId: z.uuid().optional(), art: z.enum(berichtArt.enumValues).optional(), status: z.enum(["entwurf", "geprueft", "freigegeben"]).optional(), geaendertSeit: geaendertSeitEingabe });
+/** Liste je Fonds oder über alle sichtbaren Fonds (Entscheidung 530); mit `limit` seitenweise (Sortierwerte Anlage und Bericht). */
+const listenAbfrage = z.object({ fondsId: z.uuid().optional(), stichtag: z.iso.date().optional(), art: z.enum(berichtArt.enumValues).optional(), status: z.enum(["entwurf", "geprueft", "freigegeben"]).optional(), geaendertSeit: geaendertSeitEingabe, ...seitenFelder(["zeit", "uuid"]) });
 const stufeEingabe = z.object({
   stufe: textEingabe(100),
   ergebnis: z.enum(["ok", "zurueck"]),
@@ -262,15 +264,25 @@ export function berichtFreigabeRouten(db: Db, speicher: Speicher = erstelleStand
       return c.json(anApi(entwurf), 201);
     })
     .get("/", pruefeApi("query", listenAbfrage), async (c) => {
-      const { fondsId, art, status, geaendertSeit } = c.req.valid("query");
-      const daten = await lese(db, (tx) =>
+      const { fondsId, stichtag, art, status, geaendertSeit, limit, cursor } = c.req.valid("query");
+      const nach = cursor ? dekodiereCursor(cursor, ["zeit", "uuid"]) : null;
+      const zeilen = await lese(db, (tx) =>
         tx
-          .select()
+          // Der Zeitpunkt als Text der Datenbank (Mikrosekunden), damit der Cursor genau hinter der letzten Zeile ansetzt.
+          .select({ b: bericht, zeit: sql<string>`${bericht.erstelltAm}::text` })
           .from(bericht)
-          .where(and(fondsSichtbar(c, bericht.fondsId), fondsId ? eq(bericht.fondsId, fondsId) : undefined, art ? eq(bericht.art, art) : undefined, status ? eq(bericht.status, status) : undefined, geaendertSeitBedingung("bericht", bericht.id, bericht.erstelltAm, geaendertSeit)))
-          .orderBy(desc(bericht.erstelltAm), asc(bericht.id)),
+          .where(and(
+            fondsSichtbar(c, bericht.fondsId), fondsId ? eq(bericht.fondsId, fondsId) : undefined, stichtag ? eq(bericht.stichtag, stichtag) : undefined, art ? eq(bericht.art, art) : undefined, status ? eq(bericht.status, status) : undefined,
+            geaendertSeitBedingung("bericht", bericht.id, bericht.erstelltAm, geaendertSeit),
+            nach ? sql`(${bericht.erstelltAm} < ${nach[0]}::timestamptz OR (${bericht.erstelltAm} = ${nach[0]}::timestamptz AND ${bericht.id} > ${nach[1]}::uuid))` : undefined,
+          ))
+          .orderBy(desc(bericht.erstelltAm), asc(bericht.id))
+          .limit(limit === undefined ? Number.MAX_SAFE_INTEGER : limit + 1),
       );
-      return c.json(anApi({ daten }), 200);
+      // Ohne `limit` wie bisher alle Zeilen ohne Cursor (bestehende Aufrufer).
+      const { daten: treffer, naechsterCursor } = seite(zeilen, limit, (z) => [z.zeit, z.b.id]);
+      const daten = treffer.map((z) => z.b);
+      return c.json(anApi(limit === undefined ? { daten } : { daten, naechsterCursor }), 200);
     })
     .get("/:id", pruefeApi("param", idParam), async (c) => {
       const { id } = c.req.valid("param");

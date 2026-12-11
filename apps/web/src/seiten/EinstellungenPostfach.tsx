@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getRouteApi } from "@tanstack/react-router";
-import { Kontrollfeld, Auswahl, Button, Etikett, Feld, Hinweis, Segment, Status } from "@carraway/ui";
+import { useSearch } from "@tanstack/react-router";
+import { Abschnitt, Kontrollfeld, Auswahl, Button, Etikett, Feld, Hinweis, Randnotiz, Segment, Seitenraster, Status } from "@carraway/ui";
 import {
   kalenderLinkStatus,
   mailEinstellungen,
@@ -18,61 +18,66 @@ import {
   type PostfachVerbindung,
 } from "../api/mail";
 import { alle } from "../erweiterung";
+import { STARTSEITEN, setzeStartseite, startseite } from "../lib/startseite";
 import { Seitenpanel } from "@carraway/ui";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import SicherheitKarten from "../komponenten/SicherheitKarten";
 import { KontakteTeilnahmeKarte } from "../komponenten/KontakteAusPostfach";
 import { ThemaWahl } from "../komponenten/ThemaWahl";
 import { EinstellungenKopf } from "../komponenten/EinstellungenKopf";
-import { eigeneSeite, useEinstellungenReiterListe } from "../komponenten/einstellungenReiter";
+import type { KernReiter } from "../komponenten/einstellungenReiter";
 import { Skelettzeilen } from "../komponenten/Skelett";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { navigation } from "../lib/navigation";
-import { useTabs } from "../lib/tabs";
+import { setzeTastenfolgen, tastenfolgenAn } from "../lib/tastenfolgen";
+import { useRechte } from "../lib/rechte";
 import { formatZeitpunkt } from "../lib/zeit";
 
-const route = getRouteApi("/settings/mailbox");
 
-/** Persönliche Einstellungen (Etappe 17): Mails von Carraway, Anbindung von Postfach und Kalender, Kalenderabonnement. Alles gilt nur für die angemeldete Person. */
-export function EinstellungenPostfachSeite() {
-  const suche = route.useSearch();
-  const navigate = route.useNavigate();
-  // Nach der Rückkehr von der Anbieterseite steht das Postfach im Mittelpunkt.
-  const erlaubt = useEinstellungenReiterListe().filter((id) => !eigeneSeite(id));
-  const { tab, setzeTab } = useTabs(suche.tab || !(suche.ergebnis || suche.fehler) ? suche : { ...suche, tab: "postfach" }, navigate, erlaubt);
-  return (
-    <EinstellungenKopf
-      aktiv={tab}
-      vorReitern={<Rueckkehr />}
-      onWechsel={(id) => {
-        const ziel = eigeneSeite(id);
-        if (ziel) void navigate({ to: ziel as never, search: {} as never });
-        else setzeTab(id);
-      }}
-      inhalte={{
-        benachrichtigungen: () => <MailEinstellungenKarte />,
-        postfach: () => (
-          <>
-            <PostfachKarte />
-            <KontakteTeilnahmeKarte />
-            {alle("postfachEinstellungen").map((E, i) => (
-              <E key={i} />
-            ))}
-          </>
-        ),
-        kalender: () => <KalenderKarte />,
-        darstellung: () => <DarstellungKarte />,
-        sicherheit: () => <SicherheitKarten />,
-      }}
-    />
-  );
+/**
+ * Persönliche Einstellungen (Etappe 17): Mails von Carraway, Anbindung von Postfach und Kalender, Kalenderabonnement. Alles gilt nur für die
+ * angemeldete Person. Inhalt je Bereich; jeder Bereich hat seine Adresse (`/settings/<bereich>`), die Reiter führen dorthin.
+ */
+const INHALT: Record<KernReiter, () => ReactNode> = {
+  benachrichtigungen: () => (
+    <Seitenraster>
+      <MailEinstellungenKarte />
+    </Seitenraster>
+  ),
+  postfach: () => (
+    <Seitenraster>
+      <PostfachKarte />
+      <KontakteTeilnahmeKarte />
+      {alle("postfachEinstellungen").map((E, i) => (
+        <E key={i} />
+      ))}
+    </Seitenraster>
+  ),
+  kalender: () => (
+    <Seitenraster>
+      <KalenderKarte />
+    </Seitenraster>
+  ),
+  darstellung: () => <DarstellungKarte />,
+  sicherheit: () => <SicherheitKarten />,
+};
+
+function Einstellungen({ bereich }: { bereich: KernReiter }) {
+  // Nach der Rückkehr von der Anbieterseite (OAuth, auf `/settings/mailbox`) steht die Meldung über dem Postfach; ohne Bereich Postfach über dem Kalender.
+  return <EinstellungenKopf aktiv={bereich} vorReitern={bereich === "postfach" || bereich === "kalender" ? <Rueckkehr /> : undefined} inhalte={{ [bereich]: INHALT[bereich] }} />;
 }
+
+export const EinstellungenBenachrichtigungenSeite = () => <Einstellungen bereich="benachrichtigungen" />;
+export const EinstellungenPostfachSeite = () => <Einstellungen bereich="postfach" />;
+export const EinstellungenKalenderSeite = () => <Einstellungen bereich="kalender" />;
+export const EinstellungenDarstellungSeite = () => <Einstellungen bereich="darstellung" />;
+export const EinstellungenSicherheitSeite = () => <Einstellungen bereich="sicherheit" />;
 
 /** Meldung nach der Rückkehr von der Anbieterseite (Adresse trägt nur Codes, nie Tokens). */
 function Rueckkehr() {
   const t = useT();
   const r = t.mail.einstellungen.postfach.rueckkehr;
-  const { ergebnis, bereich, fehler, grund } = route.useSearch();
+  const { ergebnis, bereich, fehler, grund } = useSearch({ strict: false }) as { ergebnis?: string; bereich?: string; fehler?: string; grund?: string };
   if (ergebnis === "verbunden") return <Hinweis>{r.verbunden(aufzaehlung(t.mail.einstellungen.postfach.bereich, bereich ?? "mail"))}</Hinweis>;
   if (!fehler) return null;
   const text = fehler === "mailbox_state_invalid" ? r.zustand : fehler === "mailbox_provider_disabled" ? r.anbieterAus : r.fehlgeschlagen;
@@ -86,19 +91,48 @@ function Rueckkehr() {
 
 /** Darstellung: Thema der Oberfläche (System, Hell, Dunkel), je Person gespeichert; dieselbe Wahl wie im Kontomenü. */
 function DarstellungKarte() {
-  const d = useT().konto.thema;
+  const t = useT();
+  const d = t.konto.thema;
+  const h = t.onboarding.hilfeSeite;
+  const { ich } = useRechte();
+  const [folgen, setFolgen] = useState(() => tastenfolgenAn(ich?.id));
+  const [start, setStart] = useState(() => startseite(ich?.id));
   return (
-    <section className="app-karte" aria-labelledby="einst-thema">
-      <h2 id="einst-thema" className="cw-t-untertitel app-karte__titel">
-        {d.beschriftung}
-      </h2>
-      <div className="app-formular">
-        <div className="app-gruppe">
-          <ThemaWahl texte={d} aria-labelledby="einst-thema" />
+    <Seitenraster>
+      <Abschnitt titel={h.startTitel} rand={<Randnotiz>{h.startHilfe}</Randnotiz>}>
+        <div className="app-formular">
+          <Segment
+            aria-label={h.startTitel}
+            value={start}
+            options={STARTSEITEN.map((id) => ({ wert: id, label: h.startOptionen[id] }))}
+            onChange={(wert) => {
+              if (!ich) return;
+              setzeStartseite(ich.id, wert);
+              setStart(wert);
+            }}
+          />
         </div>
-        <p className="app-leer-text">{d.hilfe}</p>
-      </div>
-    </section>
+      </Abschnitt>
+      <Abschnitt titel={d.beschriftung} rand={<Randnotiz>{d.hilfe}</Randnotiz>}>
+        <div className="app-formular">
+          <div className="app-gruppe">
+            <ThemaWahl texte={d} />
+          </div>
+        </div>
+      </Abschnitt>
+      <Abschnitt titel={h.folgenTitel} rand={<Randnotiz>{h.folgenHilfe}</Randnotiz>}>
+        <div className="app-formular">
+          <label className="app-schalter">
+            <Kontrollfeld checked={folgen} disabled={!ich} onChange={(ev) => {
+              if (!ich) return;
+              setzeTastenfolgen(ich.id, ev.target.checked);
+              setFolgen(ev.target.checked);
+            }} />
+            <span>{h.folgenAn}</span>
+          </label>
+        </div>
+      </Abschnitt>
+    </Seitenraster>
   );
 }
 
@@ -113,10 +147,7 @@ function MailEinstellungenKarte() {
     aendern.mutate(werte, { onSuccess: () => setGespeichert(true) });
   };
   return (
-    <section className="app-karte" aria-labelledby="einst-mails">
-      <h2 id="einst-mails" className="cw-t-untertitel app-karte__titel">
-        {m.titel}
-      </h2>
+    <Abschnitt titel={m.titel}>
       {abfrage.isPending ? <Skelettzeilen /> : null}
       <FehlerHinweis fehler={abfrage.error ?? aendern.error} />
       {abfrage.data ? (
@@ -149,7 +180,7 @@ function MailEinstellungenKarte() {
           <p role="status">{gespeichert ? m.gespeichert : ""}</p>
         </div>
       ) : null}
-    </section>
+    </Abschnitt>
   );
 }
 
@@ -163,11 +194,7 @@ function PostfachKarte() {
   const [trennen, setTrennen] = useState<PostfachVerbindung | null>(null);
   const daten = abfrage.data;
   return (
-    <section className="app-karte" aria-labelledby="einst-postfach">
-      <h2 id="einst-postfach" className="cw-t-untertitel app-karte__titel">
-        {p.titel}
-      </h2>
-      <p>{p.einleitung}</p>
+    <Abschnitt titel={p.titel} rand={<Randnotiz>{p.einleitung}</Randnotiz>}>
       <Hinweis titel={p.datenschutz.titel}>
         <ul>
           {p.datenschutz.punkte.map((x) => (
@@ -200,7 +227,7 @@ function PostfachKarte() {
         </>
       ) : null}
       {trennen ? <TrennenDialog verbindung={trennen} onSchliessen={() => setTrennen(null)} /> : null}
-    </section>
+    </Abschnitt>
   );
 }
 
@@ -319,10 +346,10 @@ function ImapDialog({ onSchliessen }: { onSchliessen: () => void }) {
   const [werte, setWerte] = useState({ host: "", port: "993", sicherheit: "tls" as "tls" | "starttls" | "keine", benutzer: "", passwort: "", adresse: "", ordner: "INBOX", inhaltSpeichern: false });
   const setze = (name: keyof typeof werte) => (ev: { target: { value: string } }) => setWerte((w) => ({ ...w, [name]: ev.target.value }));
   return (
-    <Seitenpanel titel={i.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={i.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-einstellungenpostfach-1" disabled={verbinden.isPending}>{i.verbinden}</Button>}>
       <h2 className="cw-t-untertitel">{i.titel}</h2>
       <Hinweis>{i.hinweis}</Hinweis>
-      <form
+      <form id="panel-einstellungenpostfach-1"
         className="app-formular"
         noValidate
         onSubmit={(ev) => {
@@ -357,11 +384,6 @@ function ImapDialog({ onSchliessen }: { onSchliessen: () => void }) {
         <Feld label={i.passwort} type="password" value={werte.passwort} onChange={setze("passwort")} autoComplete="new-password" />
         <Feld label={i.adresse} type="email" value={werte.adresse} onChange={setze("adresse")} />
         <Feld label={i.ordner} hilfe={i.ordnerHilfe} value={werte.ordner} onChange={setze("ordner")} />
-        <div>
-          <Button type="submit" disabled={verbinden.isPending}>
-            {i.verbinden}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -377,11 +399,7 @@ function KalenderKarte() {
   const [link, setLink] = useState<KalenderLinkErgebnis | null>(null);
   const aktiv = status.data?.aktiv ?? false;
   return (
-    <section className="app-karte" aria-labelledby="einst-kalender">
-      <h2 id="einst-kalender" className="cw-t-untertitel app-karte__titel">
-        {k.titel}
-      </h2>
-      <p>{k.beschreibung}</p>
+    <Abschnitt titel={k.titel} rand={<Randnotiz>{k.beschreibung}</Randnotiz>}>
       <FehlerHinweis fehler={status.error ?? erzeugen.error ?? widerrufen.error} />
       {status.data ? (
         <>
@@ -408,7 +426,7 @@ function KalenderKarte() {
         </>
       ) : null}
       {link ? <KalenderLinkDialog link={link} onSchliessen={() => setLink(null)} /> : null}
-    </section>
+    </Abschnitt>
   );
 }
 

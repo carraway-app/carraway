@@ -7,6 +7,7 @@ import { kontaktimportBereichDe } from "./bereich.kontaktimport";
 import { rundenBereichDe } from "./bereich.runden";
 import { zusatzBereichDe } from "./bereich.zusatz";
 import { waehrungBereichDe } from "./bereich.waehrung";
+import { arbeitBereichDe } from "./bereich.arbeit";
 import { onboardingBereichDe } from "./bereich.onboarding";
 import { kontoBereichDe } from "./bereich.konto";
 import { stammBereichDe } from "./bereich.stamm";
@@ -42,6 +43,7 @@ export const de = {
   ...crmBereichDe,
   ...zusatzBereichDe,
   ...waehrungBereichDe,
+  ...arbeitBereichDe,
   ...onboardingBereichDe,
   datenuebernahme: datenuebernahmeDe,
   kennzahlen: kennzahlenDe,

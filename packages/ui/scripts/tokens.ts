@@ -47,11 +47,12 @@ export function erzeugeTokensCss(tokens: Tokens): string {
   for (const t of tokens.spacing.tokens) variable(t.name, t.value);
   for (const t of tokens.radius.tokens) variable(t.name, t.value);
   for (const t of tokens.hoehe.tokens) variable(t.name, t.value);
-  // Schriftgröße und Zeilenhöhe jeder Schriftstufe als Variable, damit Komponenten nie eine eigene Größe schreiben.
+  // Schriftgröße, Zeilenhöhe und Gewicht jeder Schriftstufe als Variable, damit Komponenten nie eine eigene Größe schreiben.
   for (const gruppe of tokens.type.groups) {
     for (const s of gruppe.styles) {
       variable(`fs-${s.name}`, s.fontSize);
       variable(`lh-${s.name}`, String(s.lineHeight));
+      variable(`fw-${s.name}`, String(s.fontWeight));
     }
   }
 

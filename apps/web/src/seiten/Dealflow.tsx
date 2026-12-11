@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { Kontrollfeld, Auswahl, Button, Popover, Segment, Seitenkopf, Status, XIcon } from "@carraway/ui";
 import { dealListe, fondsListe, type Deal } from "../api/abfragen";
-import { crmAbfrage, useDealVerschieben, type AbfrageEingabe, type Gruppe, type Option, type Zeile } from "../api/crm";
+import { crmAbfrage, crmListen, useDealVerschieben, type AbfrageEingabe, type Gruppe, type Option, type Zeile } from "../api/crm";
 import { dealArbeitsliste, dealKartenfelder, type Arbeitsdeal } from "../api/dealflow";
 import type { DealPhase } from "../api/mutationen";
 import { DealArbeitslisten, istUnzugeordnet } from "../komponenten/DealArbeitslisten";
@@ -13,6 +13,7 @@ import { DealflowReiter } from "../komponenten/DealflowReiter";
 import { DealKartenfelderDialog, DealKartenwerte, kartenUnternehmen, STANDARD_KARTENFELDER, waehlbareKartenfelder } from "../komponenten/DealKartenfelderDialog";
 import { DealZuordnungDialog } from "../komponenten/DealZuordnungDialog";
 import { DealPipelineErgebnisse, STATUS_VARIANTE, type PipelineDealtyp } from "../komponenten/DealPipelineErgebnisse";
+import { CrmGitter } from "../komponenten/crm/CrmGitter";
 import { Datensatzlink } from "../komponenten/crm/Datensatzlink";
 import { Werkzeuge } from "../komponenten/crm/Werkzeuge";
 import { PHASEN, optionenVon } from "../komponenten/crm/typen";
@@ -72,6 +73,11 @@ export function DealflowSeite() {
     void navigate({ search: (alt) => ({ ...alt, deal: treffer[1] }), resetScroll: false });
   };
   const schliesseDetail = () => void navigate({ search: (alt) => ({ ...alt, deal: undefined }), resetScroll: false });
+  // Zeile der Liste geöffnet (Tastatur oder Klick in die Zeile): wie ein Klick auf den Namen.
+  const oeffne = (id: string, ausloeser: HTMLElement | null) => {
+    merkeAusloeser(ausloeser);
+    void navigate({ search: (alt) => ({ ...alt, deal: id }), resetScroll: false });
+  };
 
   return (
     <div className="app-seite app-dealflow">
@@ -82,7 +88,7 @@ export function DealflowSeite() {
           <div className="app-dealflow__ergebnisse">
             {bereich === "pipeline" ? (
               <DealPipeline arbeitsdeals={arbeitsdealNachId} darfBearbeiten={darfZuordnen}
-                onNeu={darfAnlegen ? setNeu : undefined} fehler={arbeitsliste.error} />
+                onNeu={darfAnlegen ? setNeu : undefined} fehler={arbeitsliste.error} onOeffnen={oeffne} />
             ) : (
               <DealArbeitslisten key={bereich} bereich={bereich} deals={deals} benutzerId={arbeitsliste.data?.benutzerId}
                 darfZuordnen={darfZuordnen} laedt={arbeitsliste.isPending} fehler={arbeitsliste.error} />
@@ -102,19 +108,22 @@ export function DealflowSeite() {
 
 const OHNE_WERT = "-";
 
-function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler }: {
+function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler, onOeffnen }: {
   arbeitsdeals: Map<string, Arbeitsdeal>;
   darfBearbeiten: (id: string) => boolean;
   onNeu?: (eingabe: DealAnlage) => void;
   fehler: Error | null;
+  onOeffnen: (id: string, ausloeser: HTMLElement | null) => void;
 }) {
   const t = useT();
   const f = t.dealflow;
   const sprache = useSprache();
   const { status = "offen", ansicht, suche: sucheParam, umfang = "alle", darstellung = "board", gruppe,
-    fondsId = "", investmentmanagerId = "", projektleiterId = "" } = route.useSearch();
+    fondsId = "", investmentmanagerId = "", projektleiterId = "", liste: listeId } = route.useSearch();
   const navigate = route.useNavigate();
-  const { ich } = useRechte();
+  const { ich, darf } = useRechte();
+  // Die Liste der Deals ist die Tabelle des CRM (eine Liste je Objekt, Entscheidung 530): mit Spalten, Listen, Sammelaktionen und Bearbeiten.
+  const alsListe = darstellung === "liste";
   const [eingabe, setEingabe] = useState(sucheParam ?? "");
   const entprellt = useEntprellt(eingabe.trim().slice(0, 200), 250);
   useEffect(() => {
@@ -127,7 +136,9 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler }: {
   const [zuordnen, setZuordnen] = useState<Arbeitsdeal | null>(null);
   const [meldung, setMeldung] = useState("");
   const verschieben = useDealVerschieben();
-  const z = useAnsicht("deal", undefined, ansicht);
+  const z = useAnsicht("deal", alsListe ? listeId : undefined, ansicht);
+  const listen = useQuery({ ...crmListen("deal"), enabled: alsListe });
+  const aktuelleListe = listen.data?.find((l) => l.id === listeId);
   const fonds = useQuery(fondsListe());
   const liste = useQuery({ ...dealListe(), enabled: status !== "offen" });
   const kartenfelder = useQuery(dealKartenfelder());
@@ -203,12 +214,7 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler }: {
   ];
 
   function setzeDarstellung(wert: "board" | "liste") {
-    void navigate({ search: (alt) => ({ ...alt, darstellung: wert === "board" ? undefined : wert }), replace: true });
-  }
-
-  function sortiere(feld: string) {
-    const aktuell = z.konfig.sortierung[0];
-    z.setzeKonfig({ sortierung: [{ feld, richtung: aktuell?.feld === feld && aktuell.richtung === "auf" ? "ab" : "auf" }] });
+    void navigate({ search: (alt) => ({ ...alt, darstellung: wert === "board" ? undefined : wert, ...(wert === "liste" ? {} : { liste: undefined }) }), replace: true });
   }
 
   function karte(k: Zeile, bezuege: Record<string, string | null>) {
@@ -245,8 +251,18 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler }: {
         onSuche={setEingabe}
         onAnsicht={(id) => void navigate({ search: (alt) => ({ ...alt, ansicht: id ?? "keine" }), replace: true })}
         istVerwalter={Boolean(ich?.globalVerwalter)}
-        mitSpalten={false}
-        exportEingabe={{ ...basis, spalten: ["titel", "unternehmen", "dealtyp", "phase", "status", "ticket", "investmentmanager", "projektleiter", "quelle", "betreuung", "aktualisiertAm"].map((feld) => ({ feld })) }}
+        mitSpalten={alsListe}
+        listeId={alsListe ? listeId : undefined}
+        listenwahl={alsListe ? (
+          <Auswahl kompakt labelVersteckt label={t.crm.liste} value={listeId ?? ""} onChange={(e) => void navigate({ search: (alt) => ({ ...alt, liste: e.target.value || undefined, ansicht: undefined }), replace: true })} className="app-crm__listenwahl">
+            <option value="">{t.crm.alleDatensaetze(t.crm.objekte.deal)}</option>
+            {(listen.data ?? []).map((l) => <option key={l.id} value={l.id}>{`${l.name} (${l.eintraege})`}</option>)}
+          </Auswahl>
+        ) : undefined}
+        // In der Liste exportiert die Ansicht (Spalten, Liste); auf dem Board die festen Felder der Pipeline.
+        exportEingabe={alsListe
+          ? { ...basis, spalten: z.konfig.spalten.map((sp) => ({ feld: sp.feld })), ...(listeId ? { listeId } : {}) }
+          : { ...basis, spalten: ["titel", "unternehmen", "dealtyp", "phase", "status", "ticket", "investmentmanager", "projektleiter", "quelle", "betreuung", "aktualisiertAm"].map((feld) => ({ feld })) }}
         vorne={
           <Popover className="app-dealflow__auswahl" kante="links" aria-label={f.auswahl} ausloeserLabel={chips.length > 0 ? `${f.auswahl} · ${chips.length}` : f.auswahl} ausloeser={<>{f.auswahl}{chips.length > 0 ? ` · ${chips.length}` : ""}</>} aktiv={chips.length > 0}>
             <div className="app-dealflow__filter" ref={filterLeiste} tabIndex={-1}>
@@ -320,11 +336,26 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler }: {
       <div className="cw-nur-lesen" role="status">{meldung}</div>
       <FehlerHinweis fehler={verschieben.error ?? fehler ?? (darstellung === "board" ? kartenfelder.error : null) ?? fonds.error ?? liste.error} />
 
-      <DealPipelineErgebnisse
+      {alsListe ? (
+        bereit ? (
+          <CrmGitter
+            objekt="deal"
+            z={z}
+            vorfilter={schnellfilter}
+            suche={entprellt || undefined}
+            listeId={listeId}
+            listen={listen.data ?? []}
+            darfSchreiben={darf("bearbeiter", null, "dealflow")}
+            darfListenfelder={Boolean(aktuelleListe && (ich?.globalVerwalter || aktuelleListe.besitzerId === ich?.id))}
+            gruppierung={gruppe === "dealtyp" ? "dealtyp" : undefined}
+            beschriftung={t.crm.pipelineListenname}
+            onOeffnen={onOeffnen}
+          />
+        ) : null
+      ) : <DealPipelineErgebnisse
         basis={basis}
-        darstellung={darstellung}
         gruppiert={gruppe === "dealtyp"}
-        bereit={bereit && (darstellung === "liste" || !kartenfelder.isPending)}
+        bereit={bereit && !kartenfelder.isPending}
         board={{
           optionen,
           summe: true,
@@ -336,8 +367,7 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler }: {
         }}
         onNeu={onNeu ? (phase, dealtyp) => onNeu({ phase: phase as DealPhase | undefined, dealtyp }) : undefined}
         onListe={() => setzeDarstellung("liste")}
-        onSortieren={sortiere}
-      />
+      />}
       {felderOffen ? <DealKartenfelderDialog katalog={feldkatalog} aktiv={felder.map((feld) => feld.schluessel)} vorschauId={vorschau.data?.daten[0]?.id}
         onSchliessen={() => setFelderOffen(false)} onGespeichert={() => {
           setFelderOffen(false);

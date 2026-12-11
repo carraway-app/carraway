@@ -454,7 +454,7 @@ describe("Beschlüsse und Deal-Detail", () => {
     expect(d.aktivitaeten).toHaveLength(1);
     expect(d.beschluesse).toHaveLength(1);
     expect(d.beteiligungen).toHaveLength(1);
-    expect(d.beteiligungen[0]).toMatchObject({ instrument: "offene_beteiligung", fonds: { id: FONDS } });
+    expect(d.beteiligungen[0]).toMatchObject({ instrument: "offene_beteiligung", organisationId, fonds: { id: FONDS } });
 
     expect((await hole(`/deals/${FREMD}`)).status).toBe(404);
     expect((await hole("/deals/keine-id")).status).toBe(400);

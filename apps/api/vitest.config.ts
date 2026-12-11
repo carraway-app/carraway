@@ -7,7 +7,7 @@ import { testDbWorkerAnzahl } from "./src/__tests__/worker-db";
 const dbWorker = testDbWorkerAnzahl();
 // Leistungstests messen Zeiten und taugen nicht für parallele Worker (sie scheitern an der Last der anderen). Mit Workern laufen
 // sie nicht mit; `pnpm --filter @carraway/api test:leistung` führt sie seriell aus (Workflow volle-suite.yml).
-const LEISTUNG = ["src/__tests__/crm-leistung.test.ts", "src/__tests__/import-leistung.test.ts", "src/__tests__/referenzdatensatz.test.ts"];
+const LEISTUNG = ["src/__tests__/crm-leistung.test.ts", "src/__tests__/import-leistung.test.ts", "src/__tests__/referenzdatensatz.test.ts", "src/__tests__/fondsuebergreifend-leistung.test.ts", "src/__tests__/heute-leistung.test.ts", "src/__tests__/quartal-leistung.test.ts"];
 
 export default defineConfig({
   test: {

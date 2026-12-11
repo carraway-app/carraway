@@ -111,7 +111,7 @@ export const registerEn: typeof registerDe = {
     gelesenFuer: (text) => `Mark as read: ${text}`,
   },
   uebersicht: {
-    nav: "Register",
+    nav: "Commercial register",
     etikett: "Commercial register",
     titel: "Register: notices, file and search",
     beschreibung: "Notices from the register across all companies, bulk update from a file and the search at a configured interface. Carraway does not query the register portals automatically.",

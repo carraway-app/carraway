@@ -3,13 +3,14 @@ import { portfolioAnApi } from "../portfolio-vertrag";
 import { pruefe } from "../pruefung";
 import { pruefePortfolio } from "../portfolio-pruefung";
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
-import { Hono } from "hono";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { Hono, type Context } from "hono";
 import { z } from "zod";
 import {
   beteiligung,
   beteiligungKennzahlAuswahl,
   beteiligungKennzahlSchwellen,
+  fonds,
   fondsKennzahl,
   kennzahlAbfrage,
   kennzahlAbfragePosition,
@@ -35,8 +36,10 @@ import { pruefeSchwellen, schwellenSchema, schwellenStatus } from "../kpi/schwel
 import { verdichteZeitreihe } from "../kpi/verdichtung";
 import type { MailKontext } from "../mail/auftraege";
 import { kennzahlEmpfaenger, sendeKennzahlLink } from "../mail/benachrichtigung";
-import { heute, idParam, ladeFonds, optionalerText, schreibe } from "../schreiben";
+import { heute, idParam, ladeFonds, optionalerText, schreibe, type Protokollant } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
+import { fondsSichtbar } from "../rechte/sichtbarkeit";
+import { dekodiereCursor, seite, seitenFelder } from "../seitenweise";
 
 /**
  * Kennzahlen der Portfoliounternehmen: Katalog, Auswahl je Fonds, Werte mit Bestätigung, Zeitreihen mit Abweichungen, Anfragen an
@@ -127,6 +130,10 @@ async function planAnApi(tx: Tx, p: typeof kennzahlAbfragePlan.$inferSelect) {
 const perMailSchema = z.object({ personId: z.uuid() });
 const uebersichtAbfrage = z.object({ periode: z.string().max(10) });
 const abfrageListeAbfrage = z.object({ status: z.enum(["offen", "eingereicht", "bestaetigt", "widerrufen"]).optional() });
+const ABFRAGE_CURSOR = ["datum", "text", "uuid"] as const;
+type AbfrageStatus = NonNullable<z.infer<typeof abfrageListeAbfrage>["status"]>;
+/** Fondsübergreifende Liste: zusätzlich Fonds und Seite (Sortierwerte Periodenende, Unternehmen, Abfrage). */
+const uebergreifendAbfrage = abfrageListeAbfrage.extend({ fondsId: z.uuid().optional(), stichtag: z.iso.date().optional(), ...seitenFelder(ABFRAGE_CURSOR) });
 
 // Hilfen ----------------------------------------------------------------------------------------------------------
 
@@ -202,6 +209,12 @@ export const linkAntwort = (token: string, ablauf: Date) => ({ token, pfad: `/ex
 
 export function kennzahlRouten(db: Db) {
   return new Hono()
+    /** Kennzahlenabfragen aller Fonds mit dem Bereich Kennzahlen (Entscheidung 530), neueste Periode zuerst, je Seite höchstens `limit` (Standard 50). */
+    .get("/metric-requests", pruefePortfolio("query", uebergreifendAbfrage), async (c) => {
+      const { fondsId, stichtag, status, limit = 50, cursor } = c.req.valid("query");
+      const daten = await lese(db, (tx) => abfrageListeUebergreifend(tx, c, { fondsId, stichtag, status, limit, nach: cursor ? dekodiereCursor(cursor, ABFRAGE_CURSOR) : null }));
+      return c.json(portfolioAnApi(daten), 200);
+    })
     /** Katalog: je Kennzahl die heute gültige Version, mit `alle=true` jede Version. */
     .get("/catalog", pruefePortfolio("query", katalogAbfrage), async (c) => {
       const { alle, date } = c.req.valid("query");
@@ -406,15 +419,18 @@ export function kennzahlRouten(db: Db) {
     /** Bestätigt alle eingereichten Werte der Anfrage. */
     .post("/metric-requests/:id/confirm", pruefePortfolio("param", idParam), async (c) => {
       const { id } = c.req.valid("param");
-      const nachher = await schreibe(db, c, async (tx, protokoll) => {
-        const a = await ladeAbfrageGesperrt(tx, id);
-        if (a.status !== "eingereicht") throw new Fachfehler(409, "metric_request_status_invalid", "Only a submitted request can be confirmed.", { status: a.status });
-        const werte = await tx.select().from(kennzahlWert).where(and(eq(kennzahlWert.abfrageId, id), eq(kennzahlWert.status, "eingereicht"), isNull(kennzahlWert.verworfenAm))).for("update");
-        await bestaetigeKennzahlWerte(tx, protokoll, werte);
-        return (await schliesseAbfrageAb(tx, protokoll, id)) ?? a;
-      });
+      const nachher = await schreibe(db, c, (tx, protokoll) => bestaetigeAbfrage(tx, protokoll, id));
       return c.json(portfolioAnApi(ohneToken(nachher)), 200);
     });
+}
+
+/** Bestätigt die eingereichten Werte einer Anfrage und schließt sie ab (Einzelaktion und Sammelaktion auf Quartal nutzen dieselbe Regel). */
+export async function bestaetigeAbfrage(tx: Tx, protokoll: Protokollant, id: string) {
+  const a = await ladeAbfrageGesperrt(tx, id);
+  if (a.status !== "eingereicht") throw new Fachfehler(409, "metric_request_status_invalid", "Only a submitted request can be confirmed.", { status: a.status });
+  const werte = await tx.select().from(kennzahlWert).where(and(eq(kennzahlWert.abfrageId, id), eq(kennzahlWert.status, "eingereicht"), isNull(kennzahlWert.verworfenAm))).for("update");
+  await bestaetigeKennzahlWerte(tx, protokoll, werte);
+  return (await schliesseAbfrageAb(tx, protokoll, id)) ?? a;
 }
 
 async function ladeAbfrageGesperrt(tx: Tx, id: string) {
@@ -759,21 +775,54 @@ type AbfrageBedingung = SQL | undefined;
 /** Anfragen mit Unternehmen, Zahl der Kennzahlen und Erinnerung (`ueberfaellig` oder `bald` innerhalb von sieben Tagen) für offene. */
 export async function abfrageListe(tx: Tx, bedingung: AbfrageBedingung) {
   const zeilen = await tx
-    .select({ a: kennzahlAbfrage, organisation: organisation.name, anzahl: sql<number>`(SELECT count(*)::int FROM kennzahl_abfrage_position p WHERE p.abfrage_id = ${kennzahlAbfrage.id})` })
+    .select({ a: kennzahlAbfrage, organisation: organisation.name, anzahl: ANZAHL_KENNZAHLEN })
     .from(kennzahlAbfrage)
     .innerJoin(beteiligung, eq(beteiligung.id, kennzahlAbfrage.beteiligungId))
     .innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
     .where(bedingung)
     .orderBy(desc(kennzahlAbfrage.periodeEnde), asc(organisation.name), asc(kennzahlAbfrage.id));
+  return zeilen.map(abfrageZeile());
+}
+
+const ANZAHL_KENNZAHLEN = sql<number>`(SELECT count(*)::int FROM kennzahl_abfrage_position p WHERE p.abfrage_id = ${kennzahlAbfrage.id})`;
+
+/** Eine Zeile der Liste ohne Token, mit Ablauf und Erinnerung zum heutigen Tag. */
+function abfrageZeile() {
   const tag = heuteIso();
   const inSiebenTagen = new Date(Date.parse(`${tag}T00:00:00Z`) + 7 * TAGE_MS).toISOString().slice(0, 10);
-  return zeilen.map((z) => ({
-    ...ohneToken(z.a),
-    organisation: z.organisation,
-    anzahlKennzahlen: z.anzahl,
-    abgelaufen: z.a.status === "offen" && z.a.tokenAblauf.getTime() < Date.now(),
-    erinnerung: z.a.status !== "offen" ? null : z.a.faelligAm < tag ? ("ueberfaellig" as const) : z.a.faelligAm <= inSiebenTagen ? ("bald" as const) : null,
-  }));
+  return <Z extends { a: typeof kennzahlAbfrage.$inferSelect; organisation: string; anzahl: number }>({ a, anzahl, ...rest }: Z) => ({
+    ...ohneToken(a),
+    ...rest,
+    anzahlKennzahlen: anzahl,
+    abgelaufen: a.status === "offen" && a.tokenAblauf.getTime() < Date.now(),
+    erinnerung: a.status !== "offen" ? null : a.faelligAm < tag ? ("ueberfaellig" as const) : a.faelligAm <= inSiebenTagen ? ("bald" as const) : null,
+  });
+}
+
+/**
+ * Anfragen über alle Fonds, an denen die Person den Bereich Kennzahlen hat (Entscheidung 530), mit Fonds und Organisation der Zeile; seitenweise mit den
+ * Sortierwerten Periodenende, Unternehmen und Abfrage. Ohne Recht an einem Fonds erscheinen seine Anfragen nicht.
+ */
+export async function abfrageListeUebergreifend(tx: Tx, c: Context, filter: { fondsId?: string | undefined; stichtag?: string | undefined; status?: AbfrageStatus | undefined; limit: number; nach: string[] | null }) {
+  const { fondsId, stichtag, status, limit, nach } = filter;
+  const zeilen = await tx
+    .select({ a: kennzahlAbfrage, organisation: organisation.name, organisationId: organisation.id, fondsId: beteiligung.fondsId, fondsName: fonds.name, kurzname: fonds.kurzname, anzahl: ANZAHL_KENNZAHLEN })
+    .from(kennzahlAbfrage)
+    .innerJoin(beteiligung, eq(beteiligung.id, kennzahlAbfrage.beteiligungId))
+    .innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
+    .innerJoin(fonds, eq(fonds.id, beteiligung.fondsId))
+    .where(and(
+      fondsSichtbar(c, beteiligung.fondsId, "kennzahlen"),
+      fondsId ? eq(beteiligung.fondsId, fondsId) : undefined,
+      // Stichtag = Ende des abgefragten Zeitraums (Quartal, Entscheidung 533).
+      stichtag ? eq(kennzahlAbfrage.periodeEnde, stichtag) : undefined,
+      status ? eq(kennzahlAbfrage.status, status) : undefined,
+      nach ? or(lt(kennzahlAbfrage.periodeEnde, nach[0]!), and(eq(kennzahlAbfrage.periodeEnde, nach[0]!), or(gt(organisation.name, nach[1]!), and(eq(organisation.name, nach[1]!), gt(kennzahlAbfrage.id, nach[2]!))))) : undefined,
+    ))
+    .orderBy(desc(kennzahlAbfrage.periodeEnde), asc(organisation.name), asc(kennzahlAbfrage.id))
+    .limit(limit + 1);
+  const { daten, naechsterCursor } = seite(zeilen, limit, (z) => [z.a.periodeEnde, z.organisation, z.a.id]);
+  return { daten: daten.map(abfrageZeile()), naechsterCursor };
 }
 
 // Unter /fonds/:id ---------------------------------------------------------------------------------------------------------------

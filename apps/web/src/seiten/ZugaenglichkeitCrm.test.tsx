@@ -70,14 +70,15 @@ describe("Zugänglichkeit der CRM-Seiten (axe)", () => {
       await screen.findByRole("region", { name: deutsch ? "Deals nach Phase · Anschlussinvestment" : "Deals by stage · Follow-on investment" });
       expect(await pruefe()).toEqual([]);
       fireEvent.click(screen.getByRole("button", { name: deutsch ? "Liste" : "List" }));
-      await screen.findByRole("region", { name: deutsch ? "Deals in der Pipeline · Erstinvestment" : "Deals in the pipeline · Initial investment" });
+      await screen.findByRole("grid", { name: deutsch ? "Deals in der Pipeline: Erstinvestment" : "Deals in the pipeline: Initial investment" });
       expect(await pruefe()).toEqual([]);
     });
 
     it(`Datensatzseiten (${sprache})`, async () => {
       localStorage.setItem("carraway.sprache", sprache);
       spieleApi();
-      const { unmount } = rendereApp(`/organizations/${ORG_A}`);
+      // Eine Firma: Unternehmensakte mit den Attributen in den Stammdaten (Entscheidung 529).
+      const { unmount } = rendereApp(`/companies/${ORG_A}?tab=stammdaten`);
       await screen.findByRole("heading", { level: 1 });
       await screen.findByText("Hamburg", { selector: "dd *, dd" });
       expect(await pruefe()).toEqual([]);

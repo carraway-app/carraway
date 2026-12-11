@@ -21,6 +21,7 @@ import { kontoSicherheitRouten } from "./routen/konto-sicherheit";
 import { fondsInvestorRouten } from "./routen/investoren";
 import { bewegungRouten } from "./routen/bewegungen";
 import { fondsKostenRouten } from "./routen/fondskosten";
+import { ausgleichRouten } from "./routen/ausgleich";
 import { kapitalentwurfRouten } from "./routen/kapitalentwuerfe";
 import { berichteFuerFonds, berichteRouten } from "./routen/berichte";
 import { berichtFreigabeRouten } from "./routen/berichtsfreigabe";
@@ -44,6 +45,8 @@ import { kennzahlDokumentRouten } from "./routen/kennzahl-dokumente";
 import { kennzahlRouten } from "./routen/kennzahlen";
 import { beteiligungRouten } from "./routen/beteiligungen";
 import { aktivitaetRouten, wiedervorlageRouten } from "./routen/aktivitaeten";
+import { heuteRouten } from "./routen/heute";
+import { quartalRouten } from "./routen/quartal";
 import { dealflowRouten } from "./routen/dealflow";
 import { dataRoutes } from "./data-providers/routes";
 import { crmRouten } from "./routen/crm";
@@ -55,6 +58,7 @@ import { beziehungRouten } from "./routen/organisationsbeziehungen";
 import { organisationVehikelRouten, vehikelRouten } from "./routen/vehikel";
 import { beteiligungMandatRouten, fondsMandatRouten } from "./routen/mandate";
 import { sucheRouten } from "./routen/suche";
+import { unternehmensakteRouten } from "./routen/unternehmensakte";
 import { betriebBelegt, imLaufendenBetrieb } from "./betriebssperre";
 import { betriebRouten, workerAnApi } from "./routen/betrieb";
 import { dokumentRouten } from "./routen/dokumente";
@@ -272,6 +276,7 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
     .route("/funds", fondsRouten(db))
     .route("/funds", bewegungRouten(db, dateiSpeicher))
     .route("/funds", fondsKostenRouten(db))
+    .route("/funds", ausgleichRouten(db, dateiSpeicher))
     .route("/funds", kapitalentwurfRouten(db))
     .route("/funds", fondsBuchungRouten(db))
     .route("/funds/:id", freigabestufenRouten(db))
@@ -315,11 +320,14 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
     .route("/vehicles", vehikelRouten(db))
     .route("/contact-import", kontaktimportRouten(db))
     .route("/search", sucheRouten(db))
+    .route("/companies", unternehmensakteRouten(db))
     .route("/documents", dokumentRouten(db, dateiSpeicher, konfig.dokumentAufbewahrungTage))
     .route("/resolution-templates", beschlussvorlageRouten(db))
     .route("/activities", aktivitaetRouten(db))
     .route("/activities", anhangRouten(anhaenge))
     .route("/follow-ups", wiedervorlageRouten(db))
+    .route("/quarter", quartalRouten(db))
+    .route("/today", heuteRouten(db, erweiterungen.flatMap((e) => (e.heute ? [e.heute] : []))))
     .route("/dealflow", dealflowRouten(db))
     .route("/", dataRoutes(db, konfig.schluessel, erweiterungen.flatMap(e => e.dataProviders ?? []), providerHttp))
     .route("/integrations", connections(db, konfig.schluessel, erweiterungen.some(e => e.name === "crm-sync")))

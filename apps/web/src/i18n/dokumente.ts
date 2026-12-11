@@ -3,6 +3,20 @@
 const num = (n: number, sprache: "de" | "en") => n.toLocaleString(sprache === "de" ? "de-DE" : "en-GB");
 
 export const dokumenteDe = {
+  uebergreifend: {
+    titel: "Dokumente",
+    beschreibung: "Dokumente aller Fonds und Datensätze, die Sie sehen dürfen. Hochladen und Bearbeiten geschieht am Datensatz.",
+    filter: "Filter der Liste",
+    ziel: "Ziel",
+    jedesZiel: "Jedes Ziel",
+    fonds: "Fonds",
+    alleFonds: "Alle Fonds",
+    art: "Art",
+    jedeArt: "Jede Art",
+    tabelle: "Dokumente aller Fonds",
+    keine: "Kein Dokument passt zu den Filtern.",
+    gekuerzt: (anzahl: number) => `Die Liste zeigt die neuesten ${anzahl} Dokumente. Grenzen Sie mit den Filtern ein.`,
+  },
   titel: "Dokumente",
   beschreibung: "Verträge, Beschlüsse und Belege zu diesem Datensatz. Wer ein verknüpftes Ziel sehen darf, sieht das Dokument.",
   keine: "Noch keine Dokumente.",
@@ -55,6 +69,7 @@ export const dokumenteDe = {
     betrachterHinweis: "Die Seite wird ohne Textebene gezeichnet; zum Markieren oder Durchsuchen hilft der Download.",
     rahmenHinweis: "Zeigt der Browser das Dokument hier nicht an, hilft der Download.",
     metadaten: "Angaben",
+    vorschau: "Vorschau",
     hochgeladenVon: (name: string, am: string) => `Hochgeladen von ${name} am ${am}`,
     ersetztDurch: "Es gibt eine neuere Version.",
     neuereVersion: "Zur neueren Version",

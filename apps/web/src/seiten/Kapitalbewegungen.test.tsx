@@ -107,7 +107,7 @@ describe("Kapitalbewegungen und Mitteilungen", () => {
     const abschnitt = within(await screen.findByRole("region", { name: "Kapitalabrufe und Ausschüttungen" }));
     expect(await abschnitt.findByText("Nicht freigegeben")).toBeTruthy();
     expect(within(abschnitt.getByRole("region", { name: "Kapitalbewegungen des Fonds" })).getAllByText(/\$/)).toHaveLength(2);
-    expect(screen.getByText("Kapitaltransaktionen zeigen den aktuellen Buchungsstand.")).toBeTruthy();
+    expect(screen.getByText("Kapitalkonten zeigen den aktuellen Buchungsstand.")).toBeTruthy();
     expect(abschnitt.queryByRole("button", { name: knopf })).toBeNull();
     expect(abschnitt.queryByRole("link", { name: /Journal/ })).toBeNull();
     expect(abschnitt.queryByRole("button", { name: "Kapitalabruf anlegen" })).toBeNull();
@@ -183,7 +183,7 @@ describe("Kapitalbewegungen und Mitteilungen", () => {
     await nutzer.type(dialog.getByRole("textbox", { name: "Betrag (EUR)" }), "500");
     await nutzer.click(dialog.getByRole("button", { name: "Aufteilung prüfen" }));
     expect(await dialog.findByText(/keine Zeichnungen hinterlegt/)).toBeTruthy();
-    expect(dialog.getByRole("link", { name: "Fondszeichnungen verwalten" }).getAttribute("href")).toContain("tab=investors");
+    expect(dialog.getByRole("link", { name: "Fondszeichnungen verwalten" }).getAttribute("href")).toBe(`/funds/${FONDS_ID}/investors`);
     expect(dialog.queryByRole("button", { name: "Kapitalabruf erfassen" })).toBeNull();
     expect(api.anfragen("POST", buchungPfad)).toHaveLength(0);
   });
@@ -211,7 +211,7 @@ describe("Kapitalbewegungen und Mitteilungen", () => {
     const dialog = within(await screen.findByRole("dialog"));
     expect(await dialog.findByText("Beträge aus den freigegebenen Mitteilungen.")).toBeTruthy();
     expect(dialog.getByText("Investor Am Park")).toBeTruthy();
-    expect(dialog.getByText("Kapitaltransaktionen zeigen den aktuellen Buchungsstand.")).toBeTruthy();
+    expect(dialog.getByText("Kapitalkonten zeigen den aktuellen Buchungsstand.")).toBeTruthy();
     expect(dialog.queryByRole("columnheader", { name: "Zusage" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Ausschüttung anlegen" })).toBeNull();
   });

@@ -79,6 +79,18 @@ export async function legeDateienAn(url: string, speicher: string, berichtPdf?: 
       [mitteilungId, bewegungId, fondsId, organisationId, mitteilung.schluessel, mitteilung.hash, mitteilung.groesse],
     );
 
+    const closingId = randomUUID();
+    await client.query("INSERT INTO fonds_closing (id, fonds_id, wirksam_am, erfasst_von) VALUES ($1, $2, '2026-02-01', 'system')", [closingId, fondsId]);
+    const ausgleichId = randomUUID();
+    await client.query("INSERT INTO fonds_ausgleich (id, fonds_id, closing_id, valuta, betrag) VALUES ($1, $2, $3, '2026-02-01', '10.00')", [ausgleichId, fondsId, closingId]);
+    const ausgleichMitteilungId = randomUUID();
+    const ausgleichMitteilung = await datei((h) => `mitteilungen/${ausgleichMitteilungId}/${h}.pdf`, "Ausgleichsmitteilung");
+    await client.query(
+      `INSERT INTO fonds_ausgleich_mitteilung (id, ausgleich_id, fonds_id, organisation_id, valuta, betrag, sprache, datei_name, datei_schluessel, datei_sha256, datei_groesse, freigegeben_von)
+       VALUES ($1, $2, $3, $4, '2026-02-01', '10.00', 'de', 'ausgleich.pdf', $5, $6, $7, 'system')`,
+      [ausgleichMitteilungId, ausgleichId, fondsId, organisationId, ausgleichMitteilung.schluessel, ausgleichMitteilung.hash, ausgleichMitteilung.groesse],
+    );
+
     const berichtId = randomUUID();
     const bericht = await datei((h) => `berichte/${berichtId}/${h}.pdf`, "Bericht", berichtPdf);
     await client.query(

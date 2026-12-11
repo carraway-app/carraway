@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Kontrollfeld, Auswahl, Button, Feld, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { Abschnitt, Kontrollfeld, Auswahl, Button, Feld, Randnotiz, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
 import { fondsListe } from "../api/abfragen";
 import { heuteIso } from "../api/datum";
 import { kennzahlKatalog, useAusserKraft, useDefinitionAnlegen, useVersionAnlegen, type KatalogEintrag } from "../api/kennzahlen";
@@ -74,23 +74,24 @@ export function KennzahlenBereich() {
 
   return (
     <>
-      <section className="app-karte">
-      <div className="app-karte__kopf">
-        <h2 className="cw-t-untertitel app-karte__titel">{c.titel}</h2>
-        <div className="app-verlauf__steuerung">
-          <label className="app-kz-schalter">
-            <Kontrollfeld checked={alle} onChange={(e) => setAlle(e.target.checked)} /> {c.alleVersionen}
-          </label>
-          {kannAendern ? <Button onClick={() => setDialog({})}>{c.neu}</Button> : null}
-        </div>
-      </div>
-      <p className="app-leer-text">{c.einleitung}</p>
+      <Abschnitt
+        titel={c.titel}
+        rand={<Randnotiz>{c.einleitung}</Randnotiz>}
+        aktionen={
+          <>
+            {kannAendern ? <Button onClick={() => setDialog({})}>{c.neu}</Button> : null}
+            <label className="app-kz-schalter">
+              <Kontrollfeld checked={alle} onChange={(e) => setAlle(e.target.checked)} /> {c.alleVersionen}
+            </label>
+          </>
+        }
+      >
       {error ? <FehlerHinweis fehler={error} /> : null}
       {ausserKraft.error ? <FehlerHinweis fehler={ausserKraft.error} /> : null}
       {katalog ? <Tabelle beschriftung={c.beschriftung} spalten={spalten} zeilen={katalog} zeilenSchluessel={(d) => d.id} /> : null}
-      </section>
+      </Abschnitt>
 
-      <section className="app-karte">
+      <Abschnitt titel={t.kennzahlen.auswahl.titel}>
         {fondsliste && fondsliste.length > 0 ? (
           <>
             <Auswahl label={c.auswahlFonds} value={gewaehlterFonds} onChange={(e) => setFondsId(e.target.value)}>
@@ -105,7 +106,7 @@ export function KennzahlenBereich() {
         ) : (
           <p className="app-leer-text">{c.keinFonds}</p>
         )}
-      </section>
+      </Abschnitt>
 
       {dialog ? <DefinitionDialog {...(dialog.version ? { version: dialog.version } : {})} onSchliessen={() => setDialog(null)} /> : null}
     </>
@@ -153,10 +154,10 @@ function DefinitionDialog({ version, onSchliessen }: { version?: KatalogEintrag;
   }
 
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-kennzahlkatalog-1" disabled={neu.isPending || neueVersion.isPending}>{t.kennzahlen.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       {version ? <p className="app-leer-text">{c.versionHinweis}</p> : null}
-      <form
+      <form id="panel-kennzahlkatalog-1"
         className="app-formular"
         onSubmit={(e) => {
           e.preventDefault();
@@ -206,9 +207,7 @@ function DefinitionDialog({ version, onSchliessen }: { version?: KatalogEintrag;
         </label>
         <Feld label={f.gueltigAb} type="date" value={werte.gueltigAb} onChange={(e) => setze("gueltigAb", e.target.value)} required />
         {fehler ? <FehlerHinweis fehler={fehler} /> : null}
-        <Button type="submit" disabled={neu.isPending || neueVersion.isPending}>
-          {t.kennzahlen.speichern}
-        </Button>
+        
       </form>
     </Seitenpanel>
   );

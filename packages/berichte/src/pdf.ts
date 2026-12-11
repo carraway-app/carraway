@@ -123,7 +123,7 @@ export function quartalsberichtQuelle(d: QuartalsberichtDaten, sprache: Sprache,
       { label: t.kennzahlen.rueckfluesse, wert: betrag(k.rueckfluesse.wert), hinweis: null, dunkel: false },
       { label: t.kennzahlen.bewertung, wert: betrag(k.bewertung.wert), hinweis: null, dunkel: false },
       { label: t.kennzahlen.multiple, wert: formatMultiple(k.multiple.wert, sprache), hinweis: null, dunkel: true },
-      { label: t.kennzahlen.irr, wert: k.irr.wert === null ? t.nichtDefiniert : formatProzent(k.irr.wert, sprache), hinweis: null, dunkel: false },
+      { label: t.kennzahlen.irr, wert: k.irr.wert === null ? t.nichtDefiniert : formatProzent(k.irr.wert, sprache), hinweis: null, dunkel: false, leise: k.irr.wert === null },
     ],
     balken: verlauf.map((w, i) => ({
       v: Number(w.wert),
@@ -155,7 +155,7 @@ export function quartalsberichtQuelle(d: QuartalsberichtDaten, sprache: Sprache,
   return quelle(daten, QUARTALSBERICHT);
 }
 
-/** Wert und Kachelart der Fondskennzahlen; gemeinsam für Fonds- und LP-Bericht. */
+/** Wert und Kachelart der Fondskennzahlen; gemeinsam für Fonds- und LP-Bericht. `leise`: Status statt Zahl (kleiner gesetzt). */
 function fondsKennzahlen(d: FondsberichtDaten, sprache: Sprache, einheit: Einheit) {
   const t = nachSprache(sprache);
   const k = d.kennzahlen;
@@ -163,12 +163,12 @@ function fondsKennzahlen(d: FondsberichtDaten, sprache: Sprache, einheit: Einhei
   const nd = (w: string | null, f: (x: string | null) => string) => (w === null ? t.nichtDefiniert : f(w));
   const mult = (x: string | null) => formatMultiple(x, sprache);
   const proz = (x: string | null) => formatProzent(x, sprache);
-  const eintraege: Record<string, { label: string; wert: string; dunkel: boolean; herkunft: Kennzahl | null }> = {
-    nav: { label: t.kennzahlen.nav, wert: k.nav.wert === null ? t.navSaldenFehlen : betrag(k.nav.wert), dunkel: true, herkunft: k.nav },
-    tvpi: { label: t.kennzahlen.tvpi, wert: nd(k.tvpi.wert, mult), dunkel: false, herkunft: k.tvpi },
-    dpi: { label: t.kennzahlen.dpi, wert: nd(k.dpi.wert, mult), dunkel: false, herkunft: k.dpi },
-    rvpi: { label: t.kennzahlen.rvpi, wert: nd(k.rvpi.wert, mult), dunkel: false, herkunft: k.rvpi },
-    irr: { label: t.kennzahlen.irr, wert: nd(k.irr.wert, proz), dunkel: false, herkunft: k.irr },
+  const eintraege: Record<string, { label: string; wert: string; dunkel: boolean; leise?: boolean; herkunft: Kennzahl | null }> = {
+    nav: { label: t.kennzahlen.nav, wert: k.nav.wert === null ? t.navSaldenFehlen : betrag(k.nav.wert), dunkel: true, leise: k.nav.wert === null, herkunft: k.nav },
+    tvpi: { label: t.kennzahlen.tvpi, wert: nd(k.tvpi.wert, mult), dunkel: false, leise: k.tvpi.wert === null, herkunft: k.tvpi },
+    dpi: { label: t.kennzahlen.dpi, wert: nd(k.dpi.wert, mult), dunkel: false, leise: k.dpi.wert === null, herkunft: k.dpi },
+    rvpi: { label: t.kennzahlen.rvpi, wert: nd(k.rvpi.wert, mult), dunkel: false, leise: k.rvpi.wert === null, herkunft: k.rvpi },
+    irr: { label: t.kennzahlen.irr, wert: nd(k.irr.wert, proz), dunkel: false, leise: k.irr.wert === null, herkunft: k.irr },
     abgerufen: { label: t.kennzahlen.abgerufen, wert: betrag(k.abgerufen.wert), dunkel: false, herkunft: k.abgerufen },
     ausschuettungen: { label: t.kennzahlen.ausschuettungen, wert: betrag(k.ausschuettungen.wert), dunkel: false, herkunft: k.ausschuettungen },
     zeichnungskapital: { label: t.kennzahlen.zeichnungskapital, wert: betrag(d.fonds.zeichnungskapital), dunkel: false, herkunft: null },
@@ -241,7 +241,7 @@ export function fondsberichtQuelle(d: FondsberichtDaten, sprache: Sprache, optio
     zeichnungskapital: formatBetrag(d.fonds.zeichnungskapital, sprache, d.fonds.waehrung, konfiguration.einheit),
     anzahlBeteiligungen: String(d.beteiligungen.length),
     abschnitte: konfiguration.abschnitte,
-    kacheln: gewaehlt.map((k) => ({ label: kennzahlen[k]!.label, wert: kennzahlen[k]!.wert, dunkel: kennzahlen[k]!.dunkel })),
+    kacheln: gewaehlt.map((k) => ({ label: kennzahlen[k]!.label, wert: kennzahlen[k]!.wert, dunkel: kennzahlen[k]!.dunkel, leise: kennzahlen[k]!.leise === true })),
     ...portfolioTabelle(d, sprache, konfiguration),
     ...realisierungen(d, sprache, konfiguration.einheit),
     herkunft: gewaehlt.filter((k) => kennzahlen[k]!.herkunft).map((k) => herkunftsEintrag(kennzahlen[k]!.label, kennzahlen[k]!.herkunft!, kennzahlen[k]!.wert, sprache)),
@@ -324,7 +324,7 @@ export function lpBerichtQuelle(d: LpBerichtDaten, sprache: Sprache, optionen: B
     anzahlBeteiligungen: String(d.beteiligungen.length),
     abschnitte: konfiguration.abschnitte,
     freitexte: { vorwort: freitext("vorwort"), marktumfeld: freitext("marktumfeld"), ausblick: freitext("ausblick") },
-    kacheln: gewaehlt.map((k) => ({ label: kennzahlen[k]!.label, wert: kennzahlen[k]!.wert, dunkel: kennzahlen[k]!.dunkel })),
+    kacheln: gewaehlt.map((k) => ({ label: kennzahlen[k]!.label, wert: kennzahlen[k]!.wert, dunkel: kennzahlen[k]!.dunkel, leise: kennzahlen[k]!.leise === true })),
     kapitalkontenKopf: [t.lp.investor, t.kennzahlen.anteil, t.kennzahlen.zusage, t.kennzahlen.abgerufen, t.kennzahlen.ausschuettungen, t.kennzahlen.offeneZusage, ...(mitKosten ? [t.lp.kostenSpalte] : []), `${t.kennzahlen.nav} ${t.kennzahlen.anteil.toLowerCase()}`],
     zahlungenKopf: [t.lp.investor, t.kennzahlen.abgerufen, t.kennzahlen.eingezahlt, t.kennzahlen.offen, t.kennzahlen.ueberfaellig],
     zahlungen: konten.filter((k) => k.eingezahlt !== undefined).map((k) => [k.investor, betrag(k.abgerufen), betrag(k.eingezahlt ?? null), betrag(k.offen ?? null), betrag(k.ueberfaellig ?? null)]),

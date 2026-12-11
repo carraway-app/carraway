@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { anzeigeAus, pruefeManuellenWert, type Feld } from "@carraway/berichte";
@@ -10,6 +10,7 @@ import { aktiveFreigaben, bisherigeBearbeiter, interneDateiOhneEntwurf, laufBefu
 import { sendeBerichtFreigegeben } from "../mail/benachrichtigung";
 import { geaendertSeitBedingung, geaendertSeitEingabe } from "../geaendert";
 import { fondsSichtbar } from "../rechte/sichtbarkeit";
+import { dekodiereCursor, seite, seitenFelder } from "../seitenweise";
 import { idParam, protokolliereLesen, schreibe, textEingabe } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
 import { legeLaufAn } from "../melde/anlegen";
@@ -39,7 +40,8 @@ const neuerLauf = z.object({
   stand: z.iso.datetime({ offset: true }).optional(),
   reuseUnchanged: z.boolean().optional(),
 });
-const listenAbfrage = z.object({ fondsId: z.uuid().optional(), definition: z.string().optional(), status: z.enum(["entwurf", "geprueft", "freigegeben"]).optional(), geaendertSeit: geaendertSeitEingabe });
+/** Liste je Fonds oder über alle sichtbaren Fonds (Entscheidung 530); mit `limit` seitenweise (Sortierwerte Periodenende, Anlage, Lauf). */
+const listenAbfrage = z.object({ fondsId: z.uuid().optional(), stichtag: z.iso.date().optional(), definition: z.string().optional(), status: z.enum(["entwurf", "geprueft", "freigegeben"]).optional(), geaendertSeit: geaendertSeitEingabe, ...seitenFelder(["datum", "zeit", "uuid"]) });
 const eingabeKoerper = z.object({ schluessel: z.string().min(1).max(200), wert: z.string().max(10_000).nullable() });
 const kommentarParam = z.object({ id: z.uuid(), regelId: z.string().min(1).max(100) });
 const kommentarKoerper = z.object({ text: textEingabe(2000) });
@@ -100,16 +102,25 @@ export function meldelaufRouten(db: Db, speicher: Speicher = erstelleStandardSpe
       return c.json(anApi(detail), 201);
     })
     .get("/", pruefeApi("query", listenAbfrage), async (c) => {
-      const { fondsId, definition, status, geaendertSeit } = c.req.valid("query");
-      const daten = await lese(db, async (tx) => {
-        const zeilen = await tx
-          .select()
+      const { fondsId, stichtag, definition, status, geaendertSeit, limit, cursor } = c.req.valid("query");
+      const nach = cursor ? dekodiereCursor(cursor, ["datum", "zeit", "uuid"]) : null;
+      const zeilen = await lese(db, (tx) =>
+        tx
+          // Der Zeitpunkt als Text der Datenbank (Mikrosekunden), damit der Cursor genau hinter der letzten Zeile ansetzt.
+          .select({ l: meldeLauf, zeit: sql<string>`${meldeLauf.erstelltAm}::text` })
           .from(meldeLauf)
-          .where(and(fondsSichtbar(c, meldeLauf.fondsId), fondsId ? eq(meldeLauf.fondsId, fondsId) : undefined, definition ? eq(meldeLauf.definitionSchluessel, definition) : undefined, status ? eq(meldeLauf.status, status) : undefined, geaendertSeitBedingung("melde_lauf", meldeLauf.id, meldeLauf.erstelltAm, geaendertSeit)))
-          .orderBy(desc(meldeLauf.periodeEnde), desc(meldeLauf.erstelltAm), asc(meldeLauf.id));
-        return zeilen.map(listenzeile);
-      });
-      return c.json(anApi({ daten }), 200);
+          .where(and(
+            fondsSichtbar(c, meldeLauf.fondsId), fondsId ? eq(meldeLauf.fondsId, fondsId) : undefined, stichtag ? eq(meldeLauf.periodeEnde, stichtag) : undefined, definition ? eq(meldeLauf.definitionSchluessel, definition) : undefined, status ? eq(meldeLauf.status, status) : undefined,
+            geaendertSeitBedingung("melde_lauf", meldeLauf.id, meldeLauf.erstelltAm, geaendertSeit),
+            nach ? sql`(${meldeLauf.periodeEnde} < ${nach[0]}::date OR (${meldeLauf.periodeEnde} = ${nach[0]}::date AND (${meldeLauf.erstelltAm} < ${nach[1]}::timestamptz OR (${meldeLauf.erstelltAm} = ${nach[1]}::timestamptz AND ${meldeLauf.id} > ${nach[2]}::uuid))))` : undefined,
+          ))
+          .orderBy(desc(meldeLauf.periodeEnde), desc(meldeLauf.erstelltAm), asc(meldeLauf.id))
+          .limit(limit === undefined ? Number.MAX_SAFE_INTEGER : limit + 1),
+      );
+      // Ohne `limit` wie bisher alle Zeilen ohne Cursor (bestehende Aufrufer).
+      const { daten: treffer, naechsterCursor } = seite(zeilen, limit, (z) => [z.l.periodeEnde, z.zeit, z.l.id]);
+      const daten = treffer.map((z) => listenzeile(z.l));
+      return c.json(anApi(limit === undefined ? { daten } : { daten, naechsterCursor }), 200);
     })
     .get("/:id", pruefeApi("param", idParam), async (c) => {
       const { id } = c.req.valid("param");
@@ -146,7 +157,7 @@ export function meldelaufRouten(db: Db, speicher: Speicher = erstelleStandardSpe
         type H = { schritte: unknown[]; filter: unknown[]; beteiligungen: string[]; vorgaenge: string[]; kennzahlWerte: string[]; bewegungen: string[]; operanden?: unknown[] };
         const h = (w.herkunft ?? { schritte: [], filter: [], beteiligungen: [], vorgaenge: [], kennzahlWerte: [], bewegungen: [] }) as H;
         const MAX = 500;
-        const bs = h.beteiligungen.length ? await tx.select({ id: beteiligung.id, name: organisation.name, instrument: beteiligung.instrument }).from(beteiligung).innerJoin(organisation, eq(organisation.id, beteiligung.organisationId)).where(inArray(beteiligung.id, h.beteiligungen)).orderBy(asc(organisation.name)) : [];
+        const bs = h.beteiligungen.length ? await tx.select({ id: beteiligung.id, organisationId: beteiligung.organisationId, fondsId: beteiligung.fondsId, name: organisation.name, instrument: beteiligung.instrument }).from(beteiligung).innerJoin(organisation, eq(organisation.id, beteiligung.organisationId)).where(inArray(beteiligung.id, h.beteiligungen)).orderBy(asc(organisation.name)) : [];
         const vs = h.vorgaenge.length ? await tx.select({ id: vorgang.id, beteiligungId: vorgang.beteiligungId, art: vorgang.art, valuta: vorgang.valuta, betrag: vorgang.betrag }).from(vorgang).where(inArray(vorgang.id, h.vorgaenge.slice(0, 5000))).orderBy(asc(vorgang.valuta), asc(vorgang.id)).limit(MAX) : [];
         const ks = h.kennzahlWerte.length ? await tx.select({ id: kennzahlWert.id, beteiligungId: kennzahlWert.beteiligungId, schluessel: kennzahlDefinition.schluessel, szenario: kennzahlWert.szenario, periodeBeginn: kennzahlWert.periodeBeginn, periodeEnde: kennzahlWert.periodeEnde, wert: kennzahlWert.wert }).from(kennzahlWert).innerJoin(kennzahlDefinition, eq(kennzahlDefinition.id, kennzahlWert.definitionId)).where(inArray(kennzahlWert.id, h.kennzahlWerte)).orderBy(asc(kennzahlWert.periodeBeginn)).limit(MAX) : [];
         const bw = h.bewegungen.length ? await tx.select({ id: fondsBewegung.id, art: fondsBewegung.art, valuta: fondsBewegung.valuta, betrag: fondsBewegung.betrag }).from(fondsBewegung).where(inArray(fondsBewegung.id, h.bewegungen)).orderBy(asc(fondsBewegung.valuta)).limit(MAX) : [];

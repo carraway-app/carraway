@@ -155,9 +155,9 @@ const VORLAGE = String.raw`
 #linebreak()
 #text(size: 10pt, fill: grau)[#data.untertitel]
 #v(1 * u)
-#grid(columns: (1fr, 1fr), column-gutter: u,
-  kachel(data.t.fonds, data.fonds),
-  kachel(data.t.szenario.basisStichtag, data.basis),
+#kacheln(2,
+  (label: data.t.fonds, wert: data.fonds),
+  (label: data.t.szenario.basisStichtag, wert: data.basis),
 )
 #abschnitt(data.t.szenario.kennzahlenTitel)
 #tabelle2(data.kennzahlenKopf, data.kennzahlen, data.kennzahlenAusrichtung, data.kennzahlenBreiten)

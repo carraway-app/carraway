@@ -107,7 +107,7 @@ export function FondsZeichnungDialog({ fondsId, zeichnungskapital, waehrung, zei
   }
 
   return (
-    <Seitenpanel titel={z.anlegen} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={z.anlegen} onSchliessen={onSchliessen} hauptaktion={vollstaendig ? undefined : <Button type="submit" form="panel-zeichnung-neu" disabled={anlegen.isPending}>{z.hinzufuegen}</Button>}>
       <h2 className="cw-t-untertitel">{z.anlegen}</h2>
       <p>{z.verteilung}</p>
       {/* Hinweise der Erweiterungen (z. B. Wirkung auf Konten im LP-Portal); ohne Erweiterung erscheint nichts. */}
@@ -186,6 +186,7 @@ export function FondsZeichnungDialog({ fondsId, zeichnungskapital, waehrung, zei
       <h3 className="cw-t-untertitel">{z.neu}</h3>
       {vollstaendig ? null : (
         <form
+          id="panel-zeichnung-neu"
           className="app-formular"
           noValidate
           aria-label={z.neu}
@@ -210,9 +211,6 @@ export function FondsZeichnungDialog({ fondsId, zeichnungskapital, waehrung, zei
             fehler={versucht && organisation === null ? pruefungText(sprache, { code: "pflicht" }) : feldText(t, anlegen.error, "zeichnungen.0.organisationId")}
           />
           <BetragFeld label={z.zusage} required name="zusage-neu" value={zusage} onChange={(e) => setZusage(e.target.value)} onBlur={() => setBeruehrt(true)} fehler={zusageFehler} />
-          <div className="app-knoepfe">
-            <Button type="submit" disabled={anlegen.isPending}>{z.hinzufuegen}</Button>
-          </div>
         </form>
       )}
     </Seitenpanel>

@@ -87,12 +87,17 @@ export function VorgangDialog({ daten, vorgabe, onTrancheAnlegen, onSchliessen }
   }
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      {gebucht === null ? <Button type="submit" form="panel-komponenten-vorgangdialoge-1" disabled={anlegen.isPending || gesperrt || instrumentId === "" || alleArten.length === 0} aria-describedby={gesperrt ? "tranche-gesperrt" : undefined}>
+              {f.erfassen}
+            </Button> : null}
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       {gebucht !== null ? (
         <Hinweis>{f.buchwertNachher(formatBetragCent(gebucht, sprache))}</Hinweis>
       ) : (
-        <form
+        <form id="panel-komponenten-vorgangdialoge-1"
           className="app-formular"
           noValidate
           onSubmit={(e) => {
@@ -168,11 +173,6 @@ export function VorgangDialog({ daten, vorgabe, onTrancheAnlegen, onSchliessen }
           ) : null}
           <Feld label={f.bemerkung} {...feld("bemerkung")} fehler={fehler("bemerkung")} />
           <FelderEingabe objekt="vorgang" onChange={setEigeneFelder} />
-          <div>
-            <Button type="submit" disabled={anlegen.isPending || gesperrt || instrumentId === "" || alleArten.length === 0} aria-describedby={gesperrt ? "tranche-gesperrt" : undefined}>
-              {f.erfassen}
-            </Button>
-          </div>
         </form>
       )}
     </Seitenpanel>
@@ -195,10 +195,15 @@ export function StornoDialog({ vorgang, onSchliessen }: { vorgang: StornoZiel; o
   const { werte, feld, pruefeAlle } = useFormular({ grund: "", valuta: "" }, { grund: pflichtRegel(), valuta: datumRegel({ min: vorgang.valuta }) });
   const fehler = (name: string) => feldText(t, storno.error, name);
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-vorgangdialoge-2" variante="gefahr" disabled={storno.isPending}>
+            {f.stornieren}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung(aufzaehlung(t.vorgangArt, vorgang.art), formatDatum(vorgang.valuta, sprache), formatBetrag(vorgang.betrag, sprache))}</p>
-      <form
+      <form id="panel-komponenten-vorgangdialoge-2"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -210,11 +215,6 @@ export function StornoDialog({ vorgang, onSchliessen }: { vorgang: StornoZiel; o
         <FehlerHinweis fehler={storno.error} bekannt={["grund", "valuta"]} />
         <Feld label={f.grund} required {...feld("grund", fehler("grund"))} />
         <Feld label={f.valuta} type="date" min={vorgang.valuta} hilfe={f.valutaHilfe} {...feld("valuta", fehler("valuta"))} />
-        <div>
-          <Button type="submit" variante="gefahr" disabled={storno.isPending}>
-            {f.stornieren}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

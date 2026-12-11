@@ -31,7 +31,7 @@ export function DealKontakteAbschnitt({ dealId, schreiben }: { dealId: string; s
       <FehlerHinweis fehler={abfrage.error ?? hinzufuegen.error} />
       {abfrage.data && zeilen.length === 0 ? <p className="app-leer-text">{t.crm.keineDealKontakte}</p> : null}
       {abfrage.isPending || zeilen.length > 0 ? (
-        <Tabelle dicht beschriftung={t.crm.tabKontakte} festeSpalten={0} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(k) => k.personId} laedt={abfrage.isPending} />
+        <Tabelle beschriftung={t.crm.tabKontakte} festeSpalten={0} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(k) => k.personId} laedt={abfrage.isPending} />
       ) : null}
       {schreiben ? (
         <form

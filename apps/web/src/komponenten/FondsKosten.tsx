@@ -206,9 +206,9 @@ function KostenAnlegen({ fondsId, waehrung, onSchliessen }: { fondsId: string; w
   const fehler = buchen.error ?? vorschau.error;
 
   return (
-    <Seitenpanel breit titel={k.anlegen} onSchliessen={onSchliessen}>
+    <Seitenpanel breit titel={k.anlegen} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-fondskosten-1" disabled={vorschau.isPending || buchen.isPending || !passt}>{geprueft ? f.buchen : f.vorschau}</Button>}>
       <h2 className="cw-t-untertitel">{k.anlegen}</h2>
-      <form
+      <form id="panel-fondskosten-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -265,7 +265,7 @@ function KostenAnlegen({ fondsId, waehrung, onSchliessen }: { fondsId: string; w
         {vorschau.isPending ? <p role="status">{t.gemeinsam.laedt}</p> : null}
         <div>
           {geprueft ? <Hinweis>{kapitalTexte[sprache].entwuerfe.alsEntwurf}</Hinweis> : null}
-          <Button type="submit" disabled={vorschau.isPending || buchen.isPending || !passt}>{geprueft ? f.buchen : f.vorschau}</Button>
+          
         </div>
       </form>
     </Seitenpanel>
@@ -278,10 +278,10 @@ function KostenStorno({ fondsId, buchung, waehrung, onSchliessen }: { fondsId: s
   const storno = useKostenStorno(fondsId);
   const [grund, setGrund] = useState("");
   return (
-    <Seitenpanel titel={k.stornieren} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={k.stornieren} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-fondskosten-2" variante="gefahr" disabled={storno.isPending || !grund.trim()}>{k.stornoBuchen}</Button>}>
       <h2 className="cw-t-untertitel">{k.stornieren}</h2>
       <p>{k.art[buchung.art]} · {formatDatum(buchung.valuta, sprache)} · {formatBetragCent(buchung.betrag, sprache, waehrung)}</p>
-      <form
+      <form id="panel-fondskosten-2"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -294,7 +294,7 @@ function KostenStorno({ fondsId, buchung, waehrung, onSchliessen }: { fondsId: s
         <Feld label={k.grund} required maxLength={500} value={grund} onChange={(e) => setGrund(e.target.value)} />
         <div>
           <Hinweis>{kapitalTexte[sprache].entwuerfe.alsEntwurf}</Hinweis>
-          <Button type="submit" variante="gefahr" disabled={storno.isPending || !grund.trim()}>{k.stornoBuchen}</Button>
+          
         </div>
       </form>
     </Seitenpanel>

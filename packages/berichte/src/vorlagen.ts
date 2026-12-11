@@ -19,6 +19,31 @@ const GRUNDLAGE = String.raw`
 #let mono = "IBM Plex Mono"
 #let anzeige = "Instrument Sans"
 
+// Wörter eines Textes, an denen umbrochen werden darf (geschützte Leerzeichen verbinden), die längsten zuerst.
+#let lange-woerter(x) = if type(x) == str {
+  let w = x.split(" ").filter(s => s != "").sorted(key: s => -s.clusters().len())
+  if w.len() == 0 { ("",) } else { w.slice(0, calc.min(5, w.len())) }
+} else { (x,) }
+
+// Setzt x im größten Grad aus stufen, bei dem es in breite passt: ab einzeilig-ab in einer Zeile, sonst bis
+// mehrzeilig-bis so, dass jedes Wort in die Breite passt (Umbruch an Leerzeichen). Passt nichts, wird der kleinste
+// Grad auf die Breite verkleinert. So bleibt jeder Inhalt in seinem Rahmen, auch bei langen Beträgen und Namen.
+#let passend(x, satz, stufen, breite, einzeilig-ab: none, mehrzeilig-bis: none) = {
+  let w(g, y) = measure(satz(g, y)).width
+  if einzeilig-ab != none {
+    let g = stufen.find(g => g >= einzeilig-ab and w(g, x) <= breite)
+    if g != none { return satz(g, x) }
+  }
+  let woerter = lange-woerter(x)
+  let kandidaten = if mehrzeilig-bis == none { stufen } else { stufen.filter(g => g <= mehrzeilig-bis) }
+  let g = kandidaten.find(g => woerter.all(y => w(g, y) <= breite))
+  if g != none { return satz(g, x) }
+  let g = stufen.last()
+  let natur = calc.max(..woerter.map(y => w(g, y)))
+  let f = breite / natur * 100%
+  scale(x: f, y: f, reflow: true, block(width: natur, satz(g, x)))
+}
+
 #set document(title: data.titel, author: "Carraway")
 #set text(font: anzeige, size: 9pt, fill: basalt, lang: data.sprache, region: if data.sprache == "de" { "DE" } else { "GB" })
 #set par(leading: 0.6em)
@@ -31,7 +56,8 @@ const GRUNDLAGE = String.raw`
   background: if data.entwurf { place(center + horizon, rotate(-35deg, text(font: anzeige, weight: 700, size: 120pt, fill: basalt.transparentize(94%), tracking: 0.05em, data.t.wasserzeichen))) } else { none },
   header: [
     #grid(
-      columns: (1fr, auto),
+      columns: (auto, 1fr),
+      column-gutter: 2 * u,
       align: (left + horizon, right + horizon),
       if data.at("briefkopf", default: none) != none {
         // Briefkopf des Fonds (Mitteilungen): Name und Anschrift statt der Produktmarke.
@@ -45,7 +71,8 @@ const GRUNDLAGE = String.raw`
           text(font: anzeige, weight: 650, size: 11pt, tracking: -0.02em)[Carraway],
         )
       },
-      text(font: mono, size: 7pt, fill: grau, tracking: 0.1em, upper(data.kopf)),
+      // Lange Kopfzeilen (z. B. Dateinamen) brechen um oder werden kleiner, statt in die Marke zu laufen.
+      layout(g => passend(data.kopf, (s, y) => text(font: mono, size: s, fill: grau, tracking: 0.1em, upper(y)), (7pt, 6.5pt, 6pt), g.width)),
     )
     #v(0.5 * u)
     #line(length: 100%, stroke: 2pt + messing)
@@ -71,51 +98,148 @@ const GRUNDLAGE = String.raw`
   v(0.5 * u)
 }
 
-#let kachel(label, wert, hinweis: none, dunkel: false) = block(
+// Großer Titel (Fonds, Unternehmen): Der Grad sinkt, bis das längste Wort in die Zeile passt.
+#let titelzeile(x, groesse, sperrung: -0.01em) = layout(g => passend(x, (s, y) => text(font: anzeige, weight: 700, size: s, tracking: sperrung, upper(y)), (1, 0.85, 0.7, 0.6, 0.5).map(f => f * groesse), g.width))
+
+// Kachel mit Beschriftung und Wert. Lange Werte werden schrittweise kleiner gesetzt (Beträge bleiben in einer Zeile),
+// leise Werte (Status statt Zahl, z. B. „nicht definiert“) stehen kleiner und gedämpft. hoehe gleicht Kacheln einer Reihe an.
+#let kachel(label, wert, hinweis: none, dunkel: false, leise: false, hoehe: auto) = block(
   fill: if dunkel { rgb("#163b33") } else { kalk },
   radius: 4pt,
   inset: (x: 1.5 * u, y: 2 * u),
   width: 100%,
-  {
+  height: hoehe,
+  breakable: false,
+  layout(g => {
+    let gedaempft = if dunkel { rgb("#b9cfc4") } else { grau }
     set text(fill: if dunkel { rgb("#eef3ee") } else { basalt })
-    text(font: mono, size: 6.5pt, tracking: 0.12em, fill: if dunkel { rgb("#b9cfc4") } else { grau }, upper(label))
+    passend(label, (s, y) => text(font: mono, size: s, tracking: 0.12em, fill: gedaempft, upper(y)), (6.5pt, 6pt, 5.5pt), g.width)
     v(0.5 * u)
-    text(font: anzeige, weight: 700, size: 16pt)[#wert]
+    // Mit fester Höhe steht der Wert unten: Die Werte einer Reihe teilen sich die Grundlinie.
+    if hoehe != auto { v(1fr) }
+    if leise {
+      passend(wert, (s, y) => text(font: anzeige, size: s, fill: gedaempft, y), (10pt, 9pt, 8pt), g.width, einzeilig-ab: 8pt)
+    } else {
+      passend(wert, (s, y) => text(font: anzeige, weight: 700, size: s, y), (16pt, 14pt, 12pt, 11pt, 10pt, 9pt), g.width, einzeilig-ab: 11pt, mehrzeilig-bis: 12pt)
+    }
     if hinweis != none {
       linebreak()
-      text(size: 7pt, fill: if dunkel { rgb("#b9cfc4") } else { grau })[#hinweis]
+      text(size: 7pt, fill: gedaempft)[#hinweis]
     }
-  },
+  }),
 )
 
-#let tabelle(kopf, zeilen, ausrichtung, spalten) = table(
-  columns: spalten,
-  align: (col, row) => ausrichtung.at(col),
-  inset: (x: 0.5 * u, y: 0.5 * u),
-  stroke: (x, y) => if y == 0 { (bottom: 0.75pt + basalt) } else { (bottom: 0.5pt + linie) },
-  table.header(..kopf.map(k => beschriftung(k))),
-  ..zeilen.map(z => z.enumerate().map(((i, c)) => if ausrichtung.at(i) == right { text(font: mono, size: 7.5pt)[#c] } else { text(size: 8pt)[#c] })).flatten(),
-)
+// Kacheln in Reihen zu je spalten; die Kacheln einer Reihe sind gleich hoch (die höchste gibt das Maß).
+// Einträge: (label: …, wert: …) mit optional hinweis, dunkel und leise.
+#let kacheln(spalten, ..eintraege) = layout(g => {
+  let breite = (g.width - (spalten - 1) * u) / spalten
+  let karte(e, hoehe: auto) = kachel(e.label, e.wert, hinweis: e.at("hinweis", default: none), dunkel: e.at("dunkel", default: false), leise: e.at("leise", default: false), hoehe: hoehe)
+  grid(
+    columns: (1fr,) * spalten,
+    column-gutter: u,
+    row-gutter: u,
+    ..eintraege.pos().chunks(spalten).map(reihe => {
+      let h = calc.max(..reihe.map(e => measure(width: breite, karte(e)).height))
+      reihe.map(e => karte(e, hoehe: h))
+    }).flatten(),
+  )
+})
 
-#let breiten-aus(b) = b.map(w => if w == none { auto } else { w * 1fr })
 #let ausrichtung-aus(a) = a.map(x => if x == "right" { right } else { left })
 
 // Tabelle mit Spalten aus den Daten; optional ist die letzte Zeile eine Summenzeile (fett, mit Linie darüber).
-#let tabelle2(kopf, zeilen, ausrichtung, breiten, summe: false) = {
+// breiten: Gewicht einer Bruchspalte oder none (Breite nach Inhalt). Die Spaltenbreiten werden vorab gemessen:
+// Beträge (rechtsbündig) brechen nicht um und bekommen ihre volle Breite, Textspalten mindestens ihr längstes Wort.
+// Reicht der Platz nicht, wird die Tabelle schrittweise kleiner gesetzt, zuletzt brechen Beträge vor der Währung um.
+#let tabelle2(kopf, zeilen, ausrichtung, breiten, summe: false) = layout(g => {
   let ausr = ausrichtung-aus(ausrichtung)
   let n = zeilen.len()
+  let innen = 0.5 * u // Innenabstand bei Grad 1; wächst und schrumpft mit dem Grad
+  let stil(fett) = if fett { "bold" } else { "regular" }
+  let zelle(c, i, fett, f) = if ausr.at(i) == right { text(font: mono, size: 7.5pt * f, weight: stil(fett), c) } else { text(size: 8pt * f, weight: stil(fett), c) }
+  let kopfzelle(k, f) = text(font: mono, size: 6.5pt * f, tracking: 0.12em, fill: grau, upper(k))
+  let breite(x) = measure(x).width
+  let umbrochen(c) = if type(c) == str { c.replace("\u{a0}", " ") } else { c }
+  // Zahl mit höchstens einer Einheit dahinter (Betrag, Prozent, „1.234 TEUR“): bricht nicht um.
+  let zahlartig(c) = type(c) == str and {
+    let teile = c.split(" ")
+    let vorn = if teile.len() > 1 { teile.slice(0, -1).join(" ") } else { teile.first() }
+    vorn.match(regex("\\p{L}")) == none or teile.len() == 1 and c.match(regex("\\d")) != none
+  }
+
+  // Spaltenbreiten für Grad f; kappen begrenzt Textspalten nach Inhalt, umbruch erlaubt Umbruch in Beträgen.
+  let plan(f, kappen, umbruch) = {
+    let feste = ()
+    let brueche = ()
+    for i in range(kopf.len()) {
+      let zellen = zeilen.enumerate().map(((r, z)) => (if umbruch { umbrochen(z.at(i)) } else { z.at(i) }, summe and r == n - 1))
+      let kopf-wort = calc.max(..lange-woerter(kopf.at(i)).map(w => breite(kopfzelle(w, f))))
+      let kopf-natur = breite(kopfzelle(kopf.at(i), f))
+      let natur = calc.max(0pt, ..zellen.map(((c, fett)) => breite(zelle(c, i, fett, f))))
+      let wort = calc.max(kopf-wort, ..zellen.map(((c, fett)) => calc.max(..lange-woerter(c).map(w => breite(zelle(w, i, fett, f))))))
+      let ziffern = ausr.at(i) == right
+      // Rechtsbündige Zahlen bleiben ganz; Text in solchen Spalten darf an Leerzeichen umbrechen.
+      let mindest = if ziffern and not umbruch {
+        calc.max(kopf-wort, ..zellen.map(((c, fett)) => if zahlartig(c) { breite(zelle(c, i, fett, f)) } else { calc.max(..lange-woerter(c).map(w => breite(zelle(w, i, fett, f)))) }))
+      } else { wort }
+      if breiten.at(i) == none {
+        let w = if ziffern { mindest } else if kappen { calc.min(calc.max(natur, kopf-natur), calc.max(wort, 15 * u)) } else { calc.max(natur, kopf-natur) }
+        feste.push((i, w + 2 * innen * f))
+      } else {
+        brueche.push((i, breiten.at(i), mindest + 2 * innen * f))
+      }
+    }
+    let rest = g.width - feste.map(((_, w)) => w).sum(default: 0pt)
+    let bedarf = g.width - rest + brueche.map(((_, _, m)) => m).sum(default: 0pt)
+    if bedarf > g.width + 0.01pt {
+      // Passt nicht: alle Spalten im Mindestmaß; der Aufrufer verkleinert dann die ganze Tabelle.
+      let alle = (..feste, ..brueche.map(((i, _, m)) => (i, m)))
+      return (spalten: range(kopf.len()).map(i => alle.find(((j, _)) => j == i).at(1)), f: f, umbruch: umbruch, passt: false, bedarf: bedarf)
+    }
+    // Bruchspalten nach Gewicht; eine Spalte, deren Anteil unter ihrem Mindestmaß läge, bekommt das Mindestmaß.
+    let offen = brueche
+    let fest-br = ()
+    let weiter = true
+    while weiter {
+      let summe-g = offen.map(((_, gw, _)) => gw).sum(default: 0)
+      let zu-schmal = offen.filter(((_, gw, m)) => m > rest * gw / summe-g)
+      weiter = zu-schmal.len() > 0 and summe-g > 0
+      if weiter {
+        for (i, _, m) in zu-schmal { fest-br.push((i, m)); rest -= m }
+        offen = offen.filter(((i, _, _)) => zu-schmal.all(((j, _, _)) => j != i))
+      }
+    }
+    let spalten = range(kopf.len()).map(i => {
+      let fest = (..feste, ..fest-br).find(((j, _)) => j == i)
+      if fest != none { fest.at(1) } else { offen.find(((j, _, _)) => j == i).at(1) * 1fr }
+    })
+    (spalten: spalten, f: f, umbruch: umbruch, passt: true, bedarf: bedarf)
+  }
+
+  let varianten = ((1, false, false), (1, true, false), (0.9, true, false), (0.8, true, false), (0.7, true, false), (0.7, true, true))
+  let wahl = none
+  for (f, kappen, umbruch) in varianten {
+    if wahl == none or not wahl.passt { wahl = plan(f, kappen, umbruch) }
+  }
+  // Immer noch zu breit: Grad im Verhältnis verkleinern (die Breiten wachsen linear mit dem Grad), damit die Tabelle
+  // eine gewöhnliche, über Seiten umbrechende Tabelle bleibt.
+  for _ in range(3) {
+    if not wahl.passt { wahl = plan(wahl.f * g.width / wahl.bedarf * 0.995, true, true) }
+  }
+
+  // Kein Verkleinern der ganzen Tabelle (scale): verkleinerte Inhalte brechen nicht über Seiten um.
   table(
-    columns: breiten-aus(breiten),
+    columns: wahl.spalten,
     align: (col, row) => ausr.at(col),
-    inset: (x: 0.5 * u, y: 0.5 * u),
+    inset: (x: innen * wahl.f, y: innen * wahl.f),
     stroke: (x, y) => if y == 0 { (bottom: 0.75pt + basalt) } else if summe and y == n { (top: 0.75pt + basalt, bottom: 0.5pt + linie) } else { (bottom: 0.5pt + linie) },
-    table.header(..kopf.map(k => beschriftung(k))),
-    ..zeilen.enumerate().map(((r, z)) => z.enumerate().map(((i, c)) => {
-      let fett = summe and r == n - 1
-      if ausr.at(i) == right { text(font: mono, size: 7.5pt, weight: if fett { "bold" } else { "regular" })[#c] } else { text(size: 8pt, weight: if fett { "bold" } else { "regular" })[#c] }
-    })).flatten(),
+    table.header(..kopf.map(k => kopfzelle(k, wahl.f))),
+    ..zeilen.enumerate().map(((r, z)) => z.enumerate().map(((i, c)) => zelle(if wahl.umbruch { umbrochen(c) } else { c }, i, summe and r == n - 1, wahl.f))).flatten(),
   )
-}
+})
+
+// Tabelle mit Ausrichtung als Werte (left/right) und Spalten als auto/1fr; gesetzt wie tabelle2.
+#let tabelle(kopf, zeilen, ausrichtung, spalten) = tabelle2(kopf, zeilen, ausrichtung.map(a => if a == right { "right" } else { "left" }), spalten.map(s => if s == auto { none } else { s / 1fr }))
 
 #let absaetze(liste) = for a in liste [#a #parbreak()]
 
@@ -156,11 +280,10 @@ const GRUNDLAGE = String.raw`
 `;
 
 export const QUARTALSBERICHT = String.raw`
-#text(font: anzeige, weight: 700, size: 26pt, tracking: -0.01em)[#upper(data.organisation)]
-#linebreak()
+#titelzeile(data.organisation, 26pt)
 #text(size: 10pt, fill: grau)[#data.untertitel]
 #v(2 * u)
-#grid(columns: (1fr, 1fr, 1fr), column-gutter: u, row-gutter: u, ..data.kacheln.map(k => kachel(k.label, k.wert, hinweis: k.hinweis, dunkel: k.dunkel)))
+#kacheln(3, ..data.kacheln)
 #let sektionen = (
   bewertungsverlauf: () => [
     #abschnitt(data.t.quartalsbericht.bewertungsverlauf)
@@ -202,15 +325,15 @@ export const FONDSBERICHT = String.raw`
 #v(6 * u)
 #beschriftung(data.t.fondsbericht.titel)
 #v(1 * u)
-#heading(level: 1, text(font: anzeige, weight: 700, size: 44pt, tracking: -0.02em)[#upper(data.fonds)])
+#heading(level: 1, titelzeile(data.fonds, 44pt, sperrung: -0.02em))
 #v(1 * u)
 #text(size: 13pt, fill: grau)[#data.untertitel]
 #v(4 * u)
-#grid(columns: (1fr, 1fr), column-gutter: u, row-gutter: u,
-  kachel(data.t.stichtag, data.stichtag),
-  kachel(data.t.wissensstand, data.wissensstand),
-  kachel(data.t.kennzahlen.zeichnungskapital, data.zeichnungskapital),
-  kachel(data.t.fondsbericht.anzahlBeteiligungen, data.anzahlBeteiligungen),
+#kacheln(2,
+  (label: data.t.stichtag, wert: data.stichtag),
+  (label: data.t.wissensstand, wert: data.wissensstand),
+  (label: data.t.kennzahlen.zeichnungskapital, wert: data.zeichnungskapital),
+  (label: data.t.fondsbericht.anzahlBeteiligungen, wert: data.anzahlBeteiligungen),
 )
 #v(4 * u)
 #if data.entwurf [#text(size: 9pt, fill: grau)[#data.t.entwurfHinweis]]
@@ -219,7 +342,7 @@ export const FONDSBERICHT = String.raw`
 #let sektionen = (
   kennzahlen: () => [
     #abschnitt(data.t.fondsbericht.kennzahlen, ebene: 2)
-    #grid(columns: (1fr, 1fr, 1fr, 1fr), column-gutter: u, row-gutter: u, ..data.kacheln.map(k => kachel(k.label, k.wert, dunkel: k.dunkel)))
+    #kacheln(4, ..data.kacheln)
   ],
   portfolio: () => [
     #abschnitt(data.t.fondsbericht.portfolio, ebene: 2)
@@ -248,15 +371,15 @@ export const LP_BERICHT = String.raw`
 #v(6 * u)
 #beschriftung(data.t.lp.titel)
 #v(1 * u)
-#text(font: anzeige, weight: 700, size: 44pt, tracking: -0.02em)[#upper(data.fonds)]
+#titelzeile(data.fonds, 44pt, sperrung: -0.02em)
 #v(1 * u)
 #text(size: 13pt, fill: grau)[#data.untertitel]
 #v(4 * u)
-#grid(columns: (1fr, 1fr), column-gutter: u, row-gutter: u,
-  kachel(data.t.stichtag, data.stichtag),
-  kachel(data.t.wissensstand, data.wissensstand),
-  kachel(data.t.kennzahlen.zeichnungskapital, data.zeichnungskapital),
-  kachel(data.t.fondsbericht.anzahlBeteiligungen, data.anzahlBeteiligungen),
+#kacheln(2,
+  (label: data.t.stichtag, wert: data.stichtag),
+  (label: data.t.wissensstand, wert: data.wissensstand),
+  (label: data.t.kennzahlen.zeichnungskapital, wert: data.zeichnungskapital),
+  (label: data.t.fondsbericht.anzahlBeteiligungen, wert: data.anzahlBeteiligungen),
 )
 #v(4 * u)
 #if data.entwurf [#text(size: 9pt, fill: grau)[#data.t.entwurfHinweis]]
@@ -276,7 +399,7 @@ export const LP_BERICHT = String.raw`
   ausblick: freitext("ausblick"),
   kennzahlen: () => [
     #abschnitt(data.t.fondsbericht.kennzahlen)
-    #grid(columns: (1fr, 1fr, 1fr, 1fr), column-gutter: u, row-gutter: u, ..data.kacheln.map(k => kachel(k.label, k.wert, dunkel: k.dunkel)))
+    #kacheln(4, ..data.kacheln)
   ],
   kapitalkonten: () => [
     #abschnitt(data.t.lp.kapitalkonten)
@@ -322,10 +445,10 @@ export const LISTE = String.raw`
 #linebreak()
 #text(size: 10pt, fill: grau)[#data.untertitel]
 #v(1 * u)
-#grid(columns: (1fr, 1fr, 1fr), column-gutter: u,
-  kachel(data.t.fonds, data.fonds),
-  kachel(data.t.stichtag, data.stichtag),
-  kachel(data.t.betraegeIn, data.einheit),
+#kacheln(3,
+  (label: data.t.fonds, wert: data.fonds),
+  (label: data.t.stichtag, wert: data.stichtag),
+  (label: data.t.betraegeIn, wert: data.einheit),
 )
 #v(1 * u)
 #if data.zeilen.len() == 0 [#text(fill: grau)[#data.keine]] else [
@@ -342,9 +465,9 @@ export const GREMIENVORLAGE = String.raw`
 #linebreak()
 #text(size: 10pt, fill: grau)[#data.untertitel]
 #v(1 * u)
-#grid(columns: (1fr, 1fr), column-gutter: u,
-  kachel(data.t.gremien.anzahl, data.anzahl),
-  kachel(data.t.stichtag, data.stichtag),
+#kacheln(2,
+  (label: data.t.gremien.anzahl, wert: data.anzahl),
+  (label: data.t.stichtag, wert: data.stichtag),
 )
 #v(1 * u)
 
@@ -416,11 +539,11 @@ export const PAI_ERKLAERUNG = String.raw`
 #linebreak()
 #text(size: 10pt, fill: grau)[#data.untertitel]
 #v(1 * u)
-#grid(columns: (1fr, 1fr, 1fr, 1fr), column-gutter: u,
-  kachel(data.t.fonds, data.fonds),
-  kachel(data.t.pai.berichtsjahr, data.jahr),
-  kachel(data.t.pai.einordnung, data.einordnung),
-  kachel(data.t.pai.katalog, data.katalog),
+#kacheln(4,
+  (label: data.t.fonds, wert: data.fonds),
+  (label: data.t.pai.berichtsjahr, wert: data.jahr),
+  (label: data.t.pai.einordnung, wert: data.einordnung),
+  (label: data.t.pai.katalog, wert: data.katalog),
 )
 #v(0.5 * u)
 #if data.entwurf [#text(size: 8pt, fill: grau)[#data.t.pai.hinweisEntwurf]]

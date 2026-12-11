@@ -26,7 +26,7 @@ describe("Befehlsleiste (Strg+K)", () => {
     fireEvent.keyDown(document, { key: "k", ctrlKey: true });
     dialog = await screen.findByRole("dialog", { name: "Suche" });
     await nutzer.click(within(dialog).getByRole("button", { name: "Beispielfonds I · Finanzen · Zinsen" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/interest-runs"));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/funds/${FONDS_ID}/interest-runs`));
 
     fireEvent.keyDown(document, { key: "k", ctrlKey: true });
     dialog = await screen.findByRole("dialog", { name: "Suche" });
@@ -35,8 +35,8 @@ describe("Befehlsleiste (Strg+K)", () => {
 
     fireEvent.keyDown(document, { key: "k", ctrlKey: true });
     dialog = await screen.findByRole("dialog", { name: "Suche" });
-    await nutzer.click(within(dialog).getByRole("button", { name: "Heute: Aufgaben und Termine" }));
-    await waitFor(() => expect(router.state.location.search).toEqual({ objekt: "heute" }));
+    await nutzer.click(within(dialog).getByRole("button", { name: "Heute" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/today"));
   });
 
   it("filtert beim Tippen und führt mit Eingabe den ersten Eintrag aus, wenn es keinen Treffer gibt", async () => {
@@ -62,6 +62,6 @@ describe("Befehlsleiste (Strg+K)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Search" });
     expect(within(dialog).getByRole("button", { name: "Go to the deal flow board" })).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Create new company" })).toBeNull();
-    expect(within(dialog).getByRole("button", { name: "Deal flow & CRM · Contacts" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Relationships · Contacts" })).toBeTruthy();
   });
 });

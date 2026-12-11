@@ -44,12 +44,12 @@ export function FondsZusageAenderungDialog({ fondsId, zeichnungskapital, waehrun
   const ausgleichPflicht = (wert: string, anderes: string) => (wert.trim() === "" && anderes.trim() !== "" ? { code: "pflicht" as const } : undefined);
 
   return (
-    <Seitenpanel titel={a.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={a.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-fondszusageaenderungdialog-1" disabled={speichern.isPending}>{a.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{a.titel}</h2>
       <p>{a.beschreibung}</p>
       <Hinweis>{art === "austritt" ? a.wirkungAustritt : a.wirkungVerringerung}</Hinweis>
       <p>{c.kapital} <strong>{formatBetragCent(zeichnungskapital, sprache, waehrung)}</strong></p>
-      <form
+      <form id="panel-fondszusageaenderungdialog-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -147,7 +147,7 @@ export function FondsZusageAenderungDialog({ fondsId, zeichnungskapital, waehrun
           >
             {t.verwaltung.investoren.fonds.zeichnungen.weitere}
           </Button>
-          <Button type="submit" disabled={speichern.isPending}>{a.speichern}</Button>
+          
         </div>
       </form>
     </Seitenpanel>

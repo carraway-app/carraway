@@ -1,18 +1,19 @@
 import type { KeyboardEvent, RefObject } from "react";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useNavigate, type NavigateOptions } from "@tanstack/react-router";
-import { ArrowRightIcon, BankIcon, BuildingsIcon, BriefcaseIcon, Button, FileTextIcon, UserCircleIcon } from "@carraway/ui";
+import { ArrowRightIcon, BankIcon, BuildingsIcon, BriefcaseIcon, Button, ChartPieSliceIcon, FileTextIcon, UserCircleIcon } from "@carraway/ui";
 import { suche } from "../api/abfragen";
 import { fondsListe } from "../api/abfragen-kern";
 import { crmListen } from "../api/crm";
 import { useRechte } from "../lib/rechte";
+import { firmaZiel, type FirmenZiel } from "../lib/firma";
 import { aufzaehlung, useT } from "../i18n";
 import { Schnellaktionen } from "./crm/Zelle";
 
-type Ziel = { to: "/organizations/$id" | "/people/$id" | "/deals/$id" | "/documents/$id"; id: string; seite?: number } | { to: "/funds"; fondsId: string };
+type Ziel = { to: "/people/$id" | "/deals/$id" | "/documents/$id"; id: string; seite?: number } | { to: "/funds"; fondsId: string } | { firma: FirmenZiel };
 interface Eintrag {
   schluessel: string;
-  gruppe: "fonds" | "organisationen" | "personen" | "deals" | "dokumente";
+  gruppe: "portfolio" | "fonds" | "organisationen" | "personen" | "deals" | "dokumente";
   label: string;
   info: string;
   ziel: Ziel;
@@ -22,7 +23,8 @@ interface Eintrag {
   kontaktName?: string;
 }
 
-const gruppenIcons = { fonds: BankIcon, organisationen: BuildingsIcon, personen: UserCircleIcon, deals: BriefcaseIcon, dokumente: FileTextIcon };
+// Reihenfolge der Trefferarten: Unternehmen im Portfolio zuerst, danach wie bisher.
+const gruppenIcons = { portfolio: ChartPieSliceIcon, fonds: BankIcon, organisationen: BuildingsIcon, personen: UserCircleIcon, deals: BriefcaseIcon, dokumente: FileTextIcon };
 
 /** Ein Ort der Seitenleiste oder ein Reiter, den die Suche findet (Name, Zusammenhang, Ziel). */
 export interface SuchOrt {
@@ -62,16 +64,28 @@ export default function SuchDialog({ onSchliessen, orte, eingabe, q, aendereEing
   const fondsTreffer = suchbegriff.length >= 2
     ? fonds.data?.filter((f) => [f.name, f.kurzname].some((name) => name.toLowerCase().includes(normalisiert))).slice(0, 8)
     : [];
+  const { darf } = useRechte();
+  const kontakteLesen = darf("betrachter", null, "kontakte");
+  // Unternehmen im Portfolio: die API liefert nur Beteiligungen aus Fonds mit Recht Portfolio. Eine Beteiligung führt direkt dorthin; bei mehreren
+  // steht je Fonds eine Zeile da und (mit Recht Kontakte) eine Zeile für das Unternehmen selbst, das dann nicht noch einmal unter Organisationen erscheint.
+  const proFirma = new Map<string, NonNullable<typeof daten>["beteiligungen"]>();
+  for (const b of daten?.beteiligungen ?? []) proFirma.set(b.organisation.id, [...(proFirma.get(b.organisation.id) ?? []), b]);
+  const firmenZeilen = [...proFirma.values()].flatMap((positionen): Eintrag[] => {
+    const org = positionen[0]!.organisation;
+    const zeilen = positionen.map((b): Eintrag => ({ schluessel: `b${b.id}`, gruppe: "portfolio", label: org.name, info: b.fonds.name, ziel: { firma: firmaZiel({ beteiligungId: b.id, organisationId: b.organisation.id, fondsId: b.fondsId }) } }));
+    if (positionen.length === 1 || !kontakteLesen) return zeilen;
+    return [...zeilen, { schluessel: `bo${org.id}`, gruppe: "portfolio", label: org.name, info: t.suche.unternehmenInFonds(positionen.map((b) => b.fonds.name).join(", ")), ziel: { firma: firmaZiel({ organisationId: org.id, art: "unternehmen" }) } }];
+  });
+  const firmaAlsZeile = new Set(firmenZeilen.flatMap((e) => (e.schluessel.startsWith("bo") ? [e.schluessel.slice(2)] : [])));
   const eintraege: Eintrag[] = [
+    ...firmenZeilen,
     ...(fondsTreffer ?? []).map((f): Eintrag => ({ schluessel: `f${f.id}`, gruppe: "fonds", label: f.name, info: f.kurzname, ziel: { to: "/funds", fondsId: f.id } })),
-    ...(daten?.organisationen ?? []).map((o): Eintrag => ({ schluessel: `o${o.id}`, gruppe: "organisationen", label: o.name, info: [aufzaehlung(t.organisationArt, o.art), o.ort].filter(Boolean).join(" · "), ziel: { to: "/organizations/$id", id: o.id }, kontakt: o, kontaktName: o.name })),
+    ...(daten?.organisationen ?? []).filter((o) => !firmaAlsZeile.has(o.id)).map((o): Eintrag => ({ schluessel: `o${o.id}`, gruppe: "organisationen", label: o.name, info: [aufzaehlung(t.organisationArt, o.art), o.ort].filter(Boolean).join(" · "), ziel: { firma: firmaZiel({ organisationId: o.id, art: o.art }) }, kontakt: o, kontaktName: o.name })),
     ...(daten?.personen ?? []).map((p): Eintrag => ({ schluessel: `p${p.id}`, gruppe: "personen", label: `${p.vorname} ${p.nachname}`, info: p.organisation?.name ?? t.suche.ohneOrganisation, ziel: { to: "/people/$id", id: p.id }, kontakt: p, kontaktName: `${p.vorname} ${p.nachname}` })),
     ...(daten?.deals ?? []).map((d): Eintrag => ({ schluessel: `d${d.id}`, gruppe: "deals", label: d.titel, info: `${d.organisation.name} · ${aufzaehlung(t.dealPhase, d.phase)}`, ziel: { to: "/deals/$id", id: d.id }, kontakt: d.organisation, kontaktName: d.organisation.name })),
     ...(daten?.dokumente ?? []).map((x): Eintrag => ({ schluessel: `x${x.id}-${x.seite}`, gruppe: "dokumente", label: x.dateiname, info: `${t.suche.dokumentSeite(x.seite)}${x.quelle === "ocr" ? ` (${t.suche.dokumentOcr})` : ""} · ${x.ausschnitt.replaceAll("\u27e6", "").replaceAll("\u27e7", "")}`, ziel: { to: "/documents/$id", id: x.id, seite: x.seite } })),
   ];
 
-  const { darf } = useRechte();
-  const kontakteLesen = darf("betrachter", null, "kontakte");
   const dealsLesen = darf("betrachter", null, "dealflow");
   const listen = useQuery({ ...crmListen(), enabled: kontakteLesen });
   const b = t.suche.befehle;
@@ -87,8 +101,7 @@ export default function SuchDialog({ onSchliessen, orte, eingabe, q, aendereEing
     ...(kontakteLesen ? [
       { schluessel: "o", label: b.unternehmen, aktion: () => geheZu({ to: "/contacts", search: {} }) },
       { schluessel: "p", label: b.kontakte, aktion: () => geheZu({ to: "/contacts", search: { objekt: "person" } }) },
-      { schluessel: "h", label: b.heute, aktion: () => geheZu({ to: "/contacts", search: { objekt: "heute" } }) },
-      ...(dealsLesen ? [{ schluessel: "dt", label: b.dealTabelle, aktion: () => geheZu({ to: "/contacts", search: { objekt: "deal" } }) }] : []),
+      ...(dealsLesen ? [{ schluessel: "dt", label: b.dealTabelle, aktion: () => geheZu({ to: "/dealflow", search: { darstellung: "liste" } }) }] : []),
       ...(listen.data ?? []).filter((l) => l.objekt !== "deal" || dealsLesen).map((l) => ({ schluessel: `l${l.id}`, label: b.liste(l.name), aktion: () => geheZu({ to: "/contacts", search: { liste: l.id, ...(l.objekt === "organisation" ? {} : { objekt: l.objekt }) } }) })),
     ] : []),
     ...(dealsLesen ? [{ schluessel: "db", label: b.board, aktion: () => geheZu({ to: "/dealflow", search: {} }) }] : []),
@@ -98,8 +111,10 @@ export default function SuchDialog({ onSchliessen, orte, eingabe, q, aendereEing
   const befehle = [...alleBefehle.filter((x) => x.schluessel.startsWith("ort-") && passt(x)).slice(0, 30), ...alleBefehle.filter((x) => !x.schluessel.startsWith("ort-") && passt(x)).slice(0, 14)];
 
   function oeffne({ ziel }: Eintrag) {
-    if (ziel.to === "/funds") {
-      void (darf("betrachter", ziel.fondsId, "portfolio") ? geheZu({ to: "/funds/$fundId", params: { fundId: ziel.fondsId }, search: {} }) : geheZu({ to: ziel.to, search: { fondsId: ziel.fondsId } }));
+    if ("firma" in ziel) {
+      void geheZu(ziel.firma);
+    } else if (ziel.to === "/funds") {
+      void (darf("betrachter", ziel.fondsId, "portfolio") ? geheZu({ to: "/funds/$fundId", params: { fundId: ziel.fondsId }, search: {} }) : geheZu({ to: "/funds/$fundId/settings", params: { fundId: ziel.fondsId }, search: {} }));
     } else {
       void geheZu({ to: ziel.to, params: { id: ziel.id }, ...(ziel.seite ? { search: { seite: ziel.seite } } : {}) });
     }

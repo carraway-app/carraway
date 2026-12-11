@@ -5,6 +5,7 @@ import { naechsteTermine, type TermineFilter } from "../api/mail";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { formatZeitpunkt } from "../lib/zeit";
 import { QuelleZeichen } from "./QuelleZeichen";
+import { firmaZiel } from "../lib/firma";
 
 /**
  * Nächste Termine aus den angebundenen Kalendern (synchronisierte Termine mit bekannten Kontakten), aufsteigend. Fehlt die Berechtigung oder gibt die API
@@ -44,7 +45,7 @@ export function NaechsteTermine({ filter, mitBezug = false }: { filter: TermineF
                         {x.deal.titel}
                       </Link>
                     ) : x.organisation ? (
-                      <Link to="/organizations/$id" params={{ id: x.organisation.id }}>
+                      <Link {...firmaZiel({ organisationId: x.organisation.id })}>
                         {x.organisation.name}
                       </Link>
                     ) : null}

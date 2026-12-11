@@ -79,7 +79,7 @@ export async function ladeBewertungspruefung(tx: Tx, runde: Runde) {
   const stichtag = runde.stichtag;
   const uebersicht = await berechneFondsUebersicht(tx, runde.fondsId, stichtag);
   const nav = uebersicht.kennzahlen.nav.wert;
-  const kopf = { pruefschwellen: schwellen, pruefpflicht: runde.pruefpflicht, navFehlt: nav === null, navNichtPositiv: nav !== null && new Decimal(nav).lte(0),
+  const kopf = { fondsId: runde.fondsId, pruefschwellen: schwellen, pruefpflicht: runde.pruefpflicht, navFehlt: nav === null, navNichtPositiv: nav !== null && new Decimal(nav).lte(0),
     waehrung: f?.waehrung ?? "EUR", ...zeitraum };
   const bestand = await tx.select().from(beteiligung)
     .where(and(eq(beteiligung.fondsId, runde.fondsId), lte(beteiligung.erstinvestment, stichtag))).orderBy(asc(beteiligung.id));
@@ -131,7 +131,7 @@ export async function ladeBewertungspruefung(tx: Tx, runde: Runde) {
       };
     }
     positionen.push({
-      beteiligungId: b.id, organisation: stand.organisation.name, fairValue, letzteFinanzierungsrunde: neueste?.datum ?? null,
+      beteiligungId: b.id, organisationId: b.organisationId, organisation: stand.organisation.name, fairValue, letzteFinanzierungsrunde: neueste?.datum ?? null,
       aktiv: stand.status === "aktiv", instrumentId: stand.instrumente?.filter((i) => i.status === "aktiv").length === 1
         ? stand.instrumente.find((i) => i.status === "aktiv")!.id : null, ...hinweise, memo, hgb, vergleiche: vergleiche.sort((a, b) => b.datum.localeCompare(a.datum)),
     });

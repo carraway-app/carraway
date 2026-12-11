@@ -19,7 +19,7 @@ describe("Bewertungsarbeitsraum", () => {
   it("listet jede Beteiligung mit Kennzahlenstand und dem nächsten Schritt", async () => {
     spieleApi({ [API]: daten([{ ...erster, abfrage: { id: "a1", status: "eingereicht" } }, zweiter]) });
     rendereApp(URL);
-    const tabelle = within(await screen.findByRole("region", { name: "Bewertungsarbeitsraum" }));
+    const tabelle = within(await screen.findByRole("region", { name: "Bewertungen zum Stichtag" }));
     const zeile = within(await tabelle.findByRole("row", { name: /Unternehmen Eins/ }));
     expect(zeile.getByText("Eingereicht")).toBeTruthy();
     expect(zeile.getByRole("button", { name: "Prüfen" })).toBeTruthy();
@@ -77,7 +77,7 @@ describe("Bewertungsarbeitsraum", () => {
       [API]: daten([{ ...erster, entwurf }, zweiter]),
     });
     rendereApp(`/funds/${FONDS_ID}`);
-    const hinweis = await screen.findByRole("link", { name: /Bewertungsarbeitsraum.*1/ });
+    const hinweis = await screen.findByRole("link", { name: /Bewertungen.*1/ });
     expect(hinweis.getAttribute("href")).toContain("asOf=2026-12-31");
     await userEvent.click(hinweis);
     expect(await screen.findByRole("row", { name: /Unternehmen Eins/ })).toBeTruthy();
@@ -98,13 +98,16 @@ describe("Quartalsablauf außerhalb des Arbeitsraums", () => {
     spieleApi({ [API]: daten([{ ...erster, abfrage: { id: "a1", status: "bestaetigt" } }]) });
     rendereApp("/investments/b1?asOf=2026-12-31");
     const band = within(await screen.findByRole("region", { name: "Quartal Q4 2026" }));
-    const stufen = within(band.getByRole("list", { name: "Stand im Quartal" })).getAllByRole("listitem");
-    expect(stufen.map((s) => s.textContent)).toEqual(["✓Werte da", "✓Werte bestätigt", "3Bewertet", "4Freigegeben", "5Im Meldelauf"]);
+    const liste = band.getByRole("list", { name: "Stand im Quartal" });
+    // Die Zeile scrollt bei schmaler Fläche waagerecht und ist deshalb mit der Tastatur erreichbar (axe: scrollable-region-focusable).
+    expect(liste.tabIndex).toBe(0);
+    const stufen = within(liste).getAllByRole("listitem");
+    expect(stufen.map((s) => s.textContent)).toEqual(["✓Werte vorhanden", "✓Werte bestätigt", "3Bewertet", "4Freigegeben", "5Im Meldelauf"]);
     expect(stufen[2]!.getAttribute("aria-current")).toBe("step");
     expect(band.getByText("Schritt 3 von 5")).toBeTruthy();
     expect(band.getAllByRole("button")).toHaveLength(1);
     expect(band.getByRole("button", { name: "Bewerten" })).toBeTruthy();
-    expect(band.getByRole("link", { name: "Im Bewertungsarbeitsraum öffnen" }).getAttribute("href")).toContain("/valuation-round");
+    expect(band.getByRole("link", { name: "In den Bewertungen zum Stichtag öffnen" }).getAttribute("href")).toContain("/valuation-round");
   });
 
   it("zeigt ohne eigenen Schritt den Stand", async () => {

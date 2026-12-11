@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Hinweis, Tabelle, Textbereich, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { Abschnitt, Auswahl, Button, Feld, Hinweis, Randnotiz, Tabelle, Textbereich, formatDatum, type TabelleSpalte } from "@carraway/ui";
 import { ApiFehler } from "../api/client";
 import { heuteIso } from "../api/datum";
 import {
@@ -58,12 +58,7 @@ export function MeldewesenBereich() {
 
   return (
     <>
-      <section className="app-karte">
-      <div className="app-karte__kopf">
-        <h2 className="cw-t-untertitel app-karte__titel">{v.titel}</h2>
-        {kannAendern ? <Button onClick={() => setEditor({})}>{v.neu}</Button> : null}
-      </div>
-      <p className="app-leer-text">{v.einleitung}</p>
+      <Abschnitt titel={v.titel} rand={<Randnotiz>{v.einleitung}</Randnotiz>} aktionen={kannAendern ? <Button onClick={() => setEditor({})}>{v.neu}</Button> : undefined}>
       {error ? <FehlerHinweis fehler={error} /> : null}
       {data ? <Tabelle className="app-tabelle-passend app-tabelle-passend--definitionen" beschriftung={v.beschriftung} spalten={spalten} zeilen={data} zeilenSchluessel={(d) => d.schluessel}
         aktionen={(d) => [
@@ -71,7 +66,7 @@ export function MeldewesenBereich() {
           ...(kannAendern ? [{ id: "version", label: v.neueVersionFuer(name(d)), onClick: () => setEditor({ version: d }) }] : []),
         ]}
       /> : null}
-      </section>
+      </Abschnitt>
       <ProgrammeBereich kannAendern={kannAendern} />
       {ansicht ? <VersionAnsicht definition={ansicht} onSchliessen={() => setAnsicht(null)} /> : null}
       {editor ? <Editor {...(editor.version ? { version: editor.version } : {})} onSchliessen={() => setEditor(null)} /> : null}
@@ -213,9 +208,9 @@ function Editor({ version, onSchliessen }: { version?: MeldeDefinition; onSchlie
 
   const titel = version ? e.titelVersion(sprache === "de" ? version.bezeichnungDe : version.bezeichnungEn) : e.titelNeu;
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-meldeverwaltung-1" disabled={neu.isPending || neueVersion.isPending}>{e.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
-      <form
+      <form id="panel-meldeverwaltung-1"
         className="app-formular"
         onSubmit={(ev) => {
           ev.preventDefault();
@@ -257,9 +252,7 @@ function Editor({ version, onSchliessen }: { version?: MeldeDefinition; onSchlie
           <Button type="button" variante="sekundaer" onClick={() => void pruefen()}>
             {e.pruefen}
           </Button>
-          <Button type="submit" disabled={neu.isPending || neueVersion.isPending}>
-            {e.speichern}
-          </Button>
+          
           <Button type="button" variante="ruhig" onClick={onSchliessen}>
             {e.abbrechen}
           </Button>
@@ -282,18 +275,13 @@ function ProgrammeBereich({ kannAendern }: { kannAendern: boolean }) {
     { schluessel: "bezeichnung", kopf: p.spalten.bezeichnung, zelle: (x) => x.bezeichnung },
   ];
   return (
-    <section className="app-karte">
-      <div className="app-karte__kopf">
-        <h2 className="cw-t-untertitel app-karte__titel">{p.titel}</h2>
-        {kannAendern ? <Button onClick={() => setOffen(true)}>{p.neu}</Button> : null}
-      </div>
-      <p className="app-leer-text">{p.einleitung}</p>
+    <Abschnitt titel={p.titel} rand={<Randnotiz>{p.einleitung}</Randnotiz>} aktionen={kannAendern ? <Button onClick={() => setOffen(true)}>{p.neu}</Button> : undefined}>
       {error ? <FehlerHinweis fehler={error} /> : null}
       {data && data.length > 0 ? <Tabelle beschriftung={p.beschriftung} spalten={spalten} zeilen={data} zeilenSchluessel={(x) => x.id} /> : <p className="app-leer-text">{p.keine}</p>}
       {offen ? (
-        <Seitenpanel titel={p.neu} onSchliessen={() => setOffen(false)}>
+        <Seitenpanel titel={p.neu} onSchliessen={() => setOffen(false)} hauptaktion={<Button type="submit" form="panel-meldeverwaltung-2" disabled={anlegen.isPending}>{p.speichern}</Button>}>
           <h2 className="cw-t-untertitel">{p.neu}</h2>
-          <form
+          <form id="panel-meldeverwaltung-2"
             className="app-formular"
             onSubmit={(ev) => {
               ev.preventDefault();
@@ -303,12 +291,10 @@ function ProgrammeBereich({ kannAendern }: { kannAendern: boolean }) {
             <Feld label={p.schluessel} value={schluessel} onChange={(x) => setSchluessel(x.target.value)} required pattern="[a-z][a-z0-9_]{1,59}" />
             <Feld label={p.bezeichnung} value={bezeichnung} onChange={(x) => setBezeichnung(x.target.value)} required />
             {anlegen.error ? <FehlerHinweis fehler={anlegen.error} /> : null}
-            <Button type="submit" disabled={anlegen.isPending}>
-              {p.speichern}
-            </Button>
+            
           </form>
         </Seitenpanel>
       ) : null}
-    </section>
+    </Abschnitt>
   );
 }

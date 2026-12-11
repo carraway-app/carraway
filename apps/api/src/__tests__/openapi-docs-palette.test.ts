@@ -41,7 +41,7 @@ describe("Hilfeseite: Palette", () => {
 
   it.each(["dunkel", "hell"] as const)("erreicht im Thema %s den Kontrast der Designregeln", (thema) => {
     const p = DOCS_PALETTE[thema];
-    for (const grund of [p.bg, p.surface]) {
+    for (const grund of [p.bg]) {
       expect(kontrast(p.text, grund)).toBeGreaterThanOrEqual(4.5);
       expect(kontrast(p["text-muted"], grund)).toBeGreaterThanOrEqual(4.5);
       // Der Akzent ist eine Linie (Strich, Fokusring): 3 : 1.

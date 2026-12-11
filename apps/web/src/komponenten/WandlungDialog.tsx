@@ -14,6 +14,7 @@ import { betragFuerFeld, betragOderNichts, textOderNichts, useFormular } from ".
 import { BetragFeld } from "./BetragFeld";
 import { betragRegel, datumRegel, ganzzahlRegel, pflichtRegel, prozentRegel, type Regel } from "../lib/feldpruefung";
 import { Rechenweg } from "./Rechenweg";
+import { firmaZiel } from "../lib/firma";
 
 export interface WandlungRunde {
   id: string;
@@ -89,7 +90,7 @@ export interface WandlungVorbelegung {
  * Wandlung eines Wandeldarlehens oder SAFE (`safe`: ohne Zinsen, Konditionen und Restbehandlung der Zinsen). Die Vorschau rechnet der Server (Rechenkern); gebucht wird nur nach einer Vorschau
  * mit unveränderten Eingaben. Die Oberfläche rechnet nichts, sie zeigt `schritte` und `gebucht` der API.
  */
-export function WandlungDialog({ beteiligungId, organisationId, instrumentId, vorbelegung, safe = false, runden, onSchliessen }: { beteiligungId: string; organisationId: string; instrumentId?: string | undefined; vorbelegung?: WandlungVorbelegung | undefined; safe?: boolean | undefined; runden: WandlungRunde[]; onSchliessen: () => void }) {
+export function WandlungDialog({ beteiligungId, organisationId, fondsId, instrumentId, vorbelegung, safe = false, runden, onSchliessen }: { beteiligungId: string; organisationId: string; fondsId?: string | undefined; instrumentId?: string | undefined; vorbelegung?: WandlungVorbelegung | undefined; safe?: boolean | undefined; runden: WandlungRunde[]; onSchliessen: () => void }) {
   const t = useT();
   const sprache = useSprache();
   const f = t.wandlungForm;
@@ -224,7 +225,7 @@ export function WandlungDialog({ beteiligungId, organisationId, instrumentId, vo
   );
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-wandlungdialog-1" variante="sekundaer" disabled={vorschau.isPending}>{f.vorschau}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       {gebucht ? (
         <>
@@ -232,13 +233,13 @@ export function WandlungDialog({ beteiligungId, organisationId, instrumentId, vo
           {ansicht(gebucht, false)}
           {gebucht.zielBeteiligungId && gebucht.zielBeteiligungId !== beteiligungId ? (
             <p>
-              <Link to="/investments/$id" params={{ id: gebucht.zielBeteiligungId }} search={{}}>
+              <Link {...firmaZiel({ beteiligungId: gebucht.zielBeteiligungId })}>
                 {f.zurZiel}
               </Link>
             </p>
           ) : gebucht.zielInstrumentId ? (
             <p>
-              <Link to="/investments/$id" params={{ id: beteiligungId }} search={{ tab: "zahlungen", unter: "instrumente" }} hash={`instrument-${gebucht.zielInstrumentId}`}>
+              <Link {...firmaZiel({ beteiligungId, organisationId, fondsId }, { tab: "zahlungen", unter: "instrumente" })} hash={`instrument-${gebucht.zielInstrumentId}`}>
                 {f.zumInstrument}
               </Link>
             </p>
@@ -247,7 +248,7 @@ export function WandlungDialog({ beteiligungId, organisationId, instrumentId, vo
       ) : (
         <>
           <p className="app-leer-text">{f.beschreibung}</p>
-          <form
+          <form id="panel-wandlungdialog-1"
             className="app-formular"
             noValidate
             onSubmit={(e) => {
@@ -346,9 +347,7 @@ export function WandlungDialog({ beteiligungId, organisationId, instrumentId, vo
             </Auswahl>
 
             <div className="app-knoepfe">
-              <Button type="submit" variante="sekundaer" disabled={vorschau.isPending}>
-                {f.vorschau}
-              </Button>
+              
               <Button disabled={!aktuell || buchen.isPending} aria-describedby="wandlung-buchen-hinweis" onClick={() => buchen.mutate(eingabe())}>
                 {f.buchen}
               </Button>

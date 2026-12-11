@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { NEUE_ORG_ID, ORG_A, kandidat, aktivitaetDaten, fehler, organisationDaten, rendereApp, spieleApi, wiedervorlageDaten, weitereAktion } from "../test/hilfen";
+import { NEUE_ORG_ID, ORG_A, kandidat, fehler, organisationDaten, rendereApp, spieleApi, unternehmensKopfDaten, weitereAktion } from "../test/hilfen";
 
 const LISTE = { id: "11111111-aaaa-4aaa-8aaa-111111111111", name: "Co-Investoren 2026", objekt: "organisation", beschreibung: null, besitzerId: null, eintraege: 3 };
 const abfragen = (api: ReturnType<typeof spieleApi>, objekt = "organisation") => api.anfragen("POST", `/api/v1/crm/objekte/${objekt}/abfrage`);
@@ -28,7 +28,7 @@ describe("Kontakte: Detailbereich", () => {
 });
 
 describe("Kontakte (CRM)", () => {
-  it("zeigt Unternehmen, Kontakte und Deals als Tabellen in Reitern", async () => {
+  it("zeigt Unternehmen und Kontakte als Tabellen in Reitern; die Tabelle der Deals ist die Liste im Dealflow", async () => {
     spieleApi();
     const { router } = rendereApp("/contacts");
     const nutzer = userEvent.setup();
@@ -36,17 +36,23 @@ describe("Kontakte (CRM)", () => {
     expect(within(unternehmen).getByRole("link", { name: "Alpha Energie" }).getAttribute("href")).toBe(`/organizations/${ORG_A}`);
     expect(within(unternehmen).getByText("Investor")).toBeTruthy();
 
-    await nutzer.click(screen.getByRole("tab", { name: "Kontakte" }));
-    const kontakte = await gitter("Kontakte");
+    await nutzer.click(screen.getByRole("tab", { name: "Personen" }));
+    const kontakte = await gitter("Personen");
     expect(within(kontakte).getByRole("link", { name: "Anna Berger" }).getAttribute("href")).toBe("/people/p1");
     // Verknüpfung zum Unternehmen: Name aus den Bezügen der Antwort, als Link
     expect(within(kontakte).getByRole("link", { name: "Alpha Energie" })).toBeTruthy();
     expect(router.state.location.search).toEqual({ objekt: "person" });
 
-    await nutzer.click(screen.getByRole("tab", { name: "Deals" }));
-    const deals = await gitter("Deals");
+    expect(screen.queryByRole("tab", { name: "Deals" })).toBeNull();
+  });
+
+  it("die frühere Tabelle der Deals führt auf die Liste im Dealflow, dieselbe Tabelle mit Liste, Ansicht und Suche", async () => {
+    spieleApi();
+    const { router } = rendereApp("/contacts?object=deal&search=alpha");
+    const deals = await gitter("Deals in der Pipeline");
+    expect(router.state.location.pathname).toBe("/dealflow");
+    expect(router.state.location.search).toMatchObject({ darstellung: "liste", suche: "alpha" });
     expect(within(deals).getByRole("link", { name: "Alpha, Wachstum" }).getAttribute("href")).toBe("/deals/d1");
-    expect(within(deals).getByText("Due Diligence")).toBeTruthy();
   });
 
   it("sucht serverseitig und trägt die Suche in die URL ein", async () => {
@@ -180,6 +186,17 @@ describe("Kontakte (CRM)", () => {
     expect(api.anfragen("POST", "/api/v1/crm/ansichten")[0]!.koerper).toMatchObject({ objekt: "organisation", name: "Meine Sicht", art: "tabelle", geteilt: true, konfig: { filter: konfig.filter, sortierung: konfig.sortierung } });
   });
 
+  it("die Auswahl gilt nur im Objekt: Der Wechsel zu Personen leert sie", async () => {
+    spieleApi();
+    rendereApp("/contacts");
+    const nutzer = userEvent.setup();
+    await nutzer.click(within(await gitter()).getByRole("checkbox", { name: "Zeile auswählen: Alpha Energie" }));
+    expect(await screen.findByRole("region", { name: "Aktionen für die Auswahl" })).toBeTruthy();
+    await nutzer.click(screen.getByRole("tab", { name: "Personen" }));
+    await gitter("Personen");
+    expect(screen.queryByRole("region", { name: "Aktionen für die Auswahl" })).toBeNull();
+  });
+
   it("wählt Zeilen und fügt sie einer Liste hinzu, mit Rückmeldung", async () => {
     const api = spieleApi({
       "/api/v1/crm/listen": { koerper: { daten: [LISTE] } },
@@ -241,6 +258,17 @@ describe("Kontakte (CRM)", () => {
     });
   });
 
+  it("der ausführliche Import mit Vorlage ist aus den Aktionen der Kontaktliste erreichbar", async () => {
+    spieleApi();
+    const { router } = rendereApp("/contacts");
+    const nutzer = userEvent.setup();
+    await gitter();
+    await nutzer.click(await screen.findByRole("button", { name: /Weitere Aktionen/ }));
+    expect(screen.getByRole("menuitem", { name: "Import mit Vorlage (CSV, Excel)" }).getAttribute("href")).toBe("/contacts/import");
+    await nutzer.click(screen.getByRole("menuitem", { name: "Import mit Vorlage (CSV, Excel)" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/contacts/import"));
+  });
+
   it("importiert CSV mit Zuordnung der Spalten und zeigt Vorschau und Ergebnis", async () => {
     const api = spieleApi({
       "POST /api/v1/crm/import/kopfzeile": { koerper: { spalten: ["Name", "Ort", "Notizen"] } },
@@ -281,6 +309,7 @@ describe("Kontakte (CRM)", () => {
           ? { status: 201, koerper: { ...alpha, id: NEUE_ORG_ID, name: "Alpha Energie GmbH" } }
           : fehler(409, "possible_duplicate", { kandidaten: [kandidat] }),
       [`/api/v1/organisationen/${NEUE_ORG_ID}`]: { koerper: { ...organisationDaten, id: NEUE_ORG_ID, name: "Alpha Energie GmbH" } },
+      [`/api/v1/companies/${NEUE_ORG_ID}`]: { koerper: { ...unternehmensKopfDaten, id: NEUE_ORG_ID, name: "Alpha Energie GmbH", beteiligungen: [] } },
     });
     const { router } = rendereApp("/contacts");
     const nutzer = userEvent.setup();
@@ -298,7 +327,8 @@ describe("Kontakte (CRM)", () => {
 
     await nutzer.click(within(dialog).getByRole("button", { name: "Trotzdem neu anlegen" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Alpha Energie GmbH" })).toBeTruthy();
-    expect(router.state.location.pathname).toBe(`/organizations/${NEUE_ORG_ID}`);
+    // Ein neues Unternehmen öffnet seine Unternehmensakte.
+    expect(router.state.location.pathname).toBe(`/companies/${NEUE_ORG_ID}`);
   });
 
   it("legt einen Kontakt ohne Unternehmen an", async () => {
@@ -314,23 +344,11 @@ describe("Kontakte (CRM)", () => {
     expect(api.anfragen("POST", "/api/v1/personen")[0]!.koerper).toEqual({ vorname: "Mia", nachname: "Muster" });
   });
 
-  it("zeigt im Reiter „Heute“ fällige Wiedervorlagen und meldet sie als erledigt", async () => {
-    let offen = true;
-    const api = spieleApi({
-      "/api/v1/wiedervorlagen": () => ({ koerper: { daten: offen ? [wiedervorlageDaten] : [] } }),
-      "POST /api/v1/aktivitaeten/a1/erledigt": () => {
-        offen = false;
-        return { koerper: { ...aktivitaetDaten, wiedervorlageErledigtAm: "2026-10-02T08:00:00.000Z" } };
-      },
-    });
-    rendereApp("/contacts?object=today");
-    const nutzer = userEvent.setup();
-    expect(await screen.findByText("Erstes Gespräch")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Alpha, Wachstum" }).getAttribute("href")).toBe("/deals/d1");
-    await nutzer.click(screen.getByRole("button", { name: "Wiedervorlage „Erstes Gespräch“ als erledigt melden" }));
-    expect(await screen.findByText("Keine fälligen Wiedervorlagen.")).toBeTruthy();
-    expect(api.anfragen("POST", "/api/v1/aktivitaeten/a1/erledigt")).toHaveLength(1);
-    expect(api.anfragen("GET", "/api/v1/fonds")).toHaveLength(1);
+  it("die frühere Ansicht „Heute“ führt auf Heute (Entscheidung 531); die Kontakte haben nur noch Unternehmen und Personen", async () => {
+    spieleApi();
+    const { router } = rendereApp("/contacts?object=today");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/today"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Heute" })).toBeTruthy();
   });
 
   it("ist auch auf Englisch vollständig", async () => {
@@ -344,8 +362,23 @@ describe("Kontakte (CRM)", () => {
     expect(within(grid).getByText("Investor")).toBeTruthy();
     expect(screen.getByLabelText("Search")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Export as CSV" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Today" })).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Today" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     expect(await screen.findByRole("dialog", { name: "Filter" })).toBeTruthy();
+  });
+});
+
+describe("Kontakte: archivierte Unternehmen", () => {
+  it("nur Verwalter finden sie im Menü, mit Datum und Weg in die Akte", async () => {
+    const api = spieleApi({
+      "/api/v1/organisationen": { koerper: { daten: [{ id: ORG_A, name: "Alpha Energie", art: "unternehmen", sektor: null, ort: null, website: null, archiviertAm: "2026-12-01T10:00:00.000Z" }], naechsterCursor: null } },
+    });
+    rendereApp("/contacts");
+    await gitter();
+    await weitereAktion("Archivierte Unternehmen");
+    const dialog = within(await screen.findByRole("dialog", { name: "Archivierte Unternehmen" }));
+    expect((await dialog.findByRole("link", { name: "Alpha Energie" })).getAttribute("href")).toBe(`/companies/${ORG_A}`);
+    expect(dialog.getByText("01.12.2026")).toBeTruthy();
+    expect(api.anfragen("GET", "/api/v1/organisationen").some((a) => a.query.get("archiviert") === "1")).toBe(true);
   });
 });

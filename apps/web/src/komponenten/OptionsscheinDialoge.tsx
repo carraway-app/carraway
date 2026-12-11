@@ -29,10 +29,15 @@ export function AusuebungDialog({ instrument, onSchliessen }: { instrument: Inst
   );
   const fehler = (name: string) => feldText(t, ausueben.error, name);
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-optionsscheindialoge-1" disabled={ausueben.isPending}>
+            {f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
-      <form
+      <form id="panel-komponenten-optionsscheindialoge-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -54,11 +59,6 @@ export function AusuebungDialog({ instrument, onSchliessen }: { instrument: Inst
         <BetragFeld label={f.anzahl} inputMode="numeric" hilfe={f.anzahlHilfe(formatAnzahl(offen, sprache))} {...feld("shares", fehler("shares"))} />
         <BetragFeld label={f.betrag} hilfe={f.betragHilfe} {...feld("amount", fehler("amount"))} />
         <Feld label={f.bemerkung} {...feld("note", fehler("note"))} />
-        <div>
-          <Button type="submit" disabled={ausueben.isPending}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -72,10 +72,15 @@ export function AusuebungStornoDialog({ instrumentId, ausuebung, onSchliessen }:
   const storno = useAusuebungStorno(instrumentId);
   const { werte, feld } = useFormular({ grund: "" });
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-optionsscheindialoge-2" variante="gefahr" disabled={storno.isPending}>
+            {f.stornieren}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung(formatDatum(ausuebung.datum, sprache), formatAnzahl(ausuebung.anzahl, sprache))}</p>
-      <form
+      <form id="panel-komponenten-optionsscheindialoge-2"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -85,11 +90,6 @@ export function AusuebungStornoDialog({ instrumentId, ausuebung, onSchliessen }:
       >
         <FehlerHinweis fehler={storno.error} bekannt={["reason"]} />
         <Feld label={f.grund} {...feld("grund")} fehler={feldText(t, storno.error, "reason")} />
-        <div>
-          <Button type="submit" variante="gefahr" disabled={storno.isPending}>
-            {f.stornieren}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

@@ -44,7 +44,7 @@ const artGesperrt = (i: InstrumentZeile, konditionen: Kondition[]) =>
 const zahl = (wert: string) => <span className="app-zahl">{wert}</span>;
 
 /** Bereich „Instrumente“: je Instrument eine Karte mit Zusage, Ausgezahltem, Konditionen und den Tranchen; Aktionen zum Anlegen von Tranchen, Ändern und Wandeln. */
-export function InstrumenteAbschnitt({ beteiligungId, organisationId, runden, schreibgeschuetzt, wegenStand }: { beteiligungId: string; organisationId: string; runden: WandlungRunde[]; schreibgeschuetzt: boolean; wegenStand: boolean }) {
+export function InstrumenteAbschnitt({ beteiligungId, organisationId, fondsId, runden, schreibgeschuetzt, wegenStand }: { beteiligungId: string; organisationId: string; fondsId?: string | undefined; runden: WandlungRunde[]; schreibgeschuetzt: boolean; wegenStand: boolean }) {
   const t = useT();
   const a = t.instrumenteAbschnitt;
   const { data, error, isPending } = useQuery(instrumentdaten(beteiligungId));
@@ -76,7 +76,7 @@ export function InstrumenteAbschnitt({ beteiligungId, organisationId, runden, sc
         {offen?.art === "bearbeiten" ? <InstrumentBearbeitenDialog instrument={offen.instrument} organisationId={organisationId} artGesperrt={data ? artGesperrt(offen.instrument, data.konditionen) : true} waehrung={data?.beteiligung.waehrung} onSchliessen={schliessen} /> : null}
         {offen?.art === "trancheBearbeiten" ? <TrancheBearbeitenDialog tranche={offen.tranche} onSchliessen={schliessen} /> : null}
         {offen?.art === "verzicht" ? <VerzichtDialog instrument={offen.instrument} beteiligungId={beteiligungId} onSchliessen={schliessen} /> : null}
-        {offen?.art === "wandlung" ? <WandlungDialog beteiligungId={beteiligungId} organisationId={organisationId} instrumentId={offen.instrument.id} vorbelegung={offen.instrument} safe={offen.instrument.art === "safe"} runden={runden} onSchliessen={schliessen} /> : null}
+        {offen?.art === "wandlung" ? <WandlungDialog beteiligungId={beteiligungId} organisationId={organisationId} fondsId={fondsId} instrumentId={offen.instrument.id} vorbelegung={offen.instrument} safe={offen.instrument.art === "safe"} runden={runden} onSchliessen={schliessen} /> : null}
         {offen?.art === "ausueben" ? <AusuebungDialog instrument={offen.instrument} onSchliessen={schliessen} /> : null}
         {offen?.art === "ausuebungStorno" ? <AusuebungStornoDialog instrumentId={offen.instrumentId} ausuebung={offen.ausuebung} onSchliessen={schliessen} /> : null}
       </Suspense>

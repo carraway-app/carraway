@@ -27,14 +27,15 @@ describe("Navigation nach den Rechten der Sitzung", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Suchen/ }));
     const suche = within(await screen.findByRole("dialog", { name: "Suche" }));
     await suche.findByRole("button", { name: "Zu den Unternehmen" });
-    // Kein Deal-Eintrag; die Gruppe „Dealflow & CRM“ benennt nur den Zusammenhang der Kontakte.
-    expect(suche.queryAllByRole("button", { name: /Deal/ }).filter((b) => !(b.textContent ?? "").startsWith("Dealflow & CRM · "))).toEqual([]);
+    // Kein Deal-Eintrag.
+    expect(suche.queryAllByRole("button", { name: /Deal/ })).toEqual([]);
   });
 
-  it("zeigt mit Leserecht im Dealflow die Deals, auch bei Schreibrecht in Kontakte ohne Anlage", async () => {
+  it("zeigt mit Leserecht im Dealflow die Deals (Liste im Dealflow), auch bei Schreibrecht in Kontakte ohne Anlage", async () => {
     spieleApi({ "/api/v1/me": alsRolle("bearbeiter", { bereiche: ["kontakte", "dealflow"], bereicheJeFonds: { [FONDS_ID]: { kontakte: "bearbeiter", dealflow: "betrachter" } } }) });
-    rendereApp("/contacts?object=deal&new=1");
-    expect((await screen.findByRole("tab", { name: "Deals" })).getAttribute("aria-selected")).toBe("true");
+    const { router } = rendereApp("/contacts?object=deal&new=1");
+    expect(await screen.findByRole("grid", { name: "Deals in der Pipeline" })).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/dealflow");
     expect(screen.queryByRole("button", { name: "Neuer Deal" })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -63,8 +64,8 @@ describe("Navigation nach den Rechten der Sitzung", () => {
     // Ohne Portfolio am Fonds führt der Fonds aus der Liste auf seine Stammdaten.
     await userEvent.click(await within(await screen.findByRole("main")).findByRole("link", { name: fonds.name }));
     await screen.findByRole("heading", { level: 1, name: fonds.name });
-    expect(router.state.location.pathname).toBe("/funds");
-    expect(router.state.location.search).toEqual({ fondsId: fonds.id });
+    expect(router.state.location.pathname).toBe(`/funds/${fonds.id}/settings`);
+    expect(router.state.location.search).toEqual({});
     expect(api.anfragen("GET", `/api/v1/fonds/${fonds.id}/uebersicht`)).toHaveLength(0);
   });
 });

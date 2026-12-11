@@ -271,7 +271,7 @@ export function crmRouten(db: Db) {
                 verlangeDealSchreibrecht(c, d.fondsId);
                 await wechselePhase(sp, protokoll, id, aktion.nachPhase);
               } else if (aktion.art === "archivieren") {
-                await archiviere(sp, protokoll, objekt, id);
+                await archiviere(sp, protokoll, c, objekt, id);
               } else {
                 const system = [...loeseFelder(objekt, [], false).values()].some((f) => f.schluessel === aktion.feld && f.system);
                 await aendereDatensatz(sp, protokoll, c, objekt, id, system ? { system: { [aktion.feld]: aktion.wert } } : { eigene: { [aktion.feld]: aktion.wert } });

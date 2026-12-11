@@ -411,6 +411,7 @@ describe("Berechnung: jede Quelle gegen unabhängige SQL", () => {
     expect(h.art).toBe("vorgang");
     expect(h.wert).toBe("100000.00");
     expect(h.beteiligungen.map((b: { id: string }) => b.id).sort()).toEqual([ID.eigen, ID.darlehen, ID.wandel].sort());
+    expect(h.beteiligungen.find((b: { id: string }) => b.id === ID.eigen)).toMatchObject({ organisationId: ID.orgA, fondsId: ID.fonds });
     expect(h.vorgaenge.map((v: { betrag: string }) => v.betrag).sort()).toEqual(["20000.00", "30000.00", "50000.00"]);
     expect(h.vorgaengeGesamt).toBe(3);
     expect(h.schritte.at(-1)).toMatchObject({ zeichen: "=", wert: "100000" });

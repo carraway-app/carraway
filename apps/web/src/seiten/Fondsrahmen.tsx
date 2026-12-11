@@ -19,6 +19,7 @@ import { formatZeitpunkt } from "../lib/zeit";
 import { formatWissensstand } from "../lib/wissensstand";
 import { merkeFonds } from "../zustand";
 import { alle } from "../erweiterung";
+import { fachseiteAusPfad } from "../lib/fondsseiten";
 
 const NavHerkunft = lazy(() => import("../komponenten/NavHerkunft"));
 
@@ -48,11 +49,20 @@ function tabDerRoute(routeId: string): FondsTab {
 }
 
 /**
- * Rahmen aller Fondsseiten: Fondsname, Kennzahlen und Stand stehen über dem Bereich und bleiben beim Wechsel zwischen den Bereichen
+ * Rahmen aller Fondsseiten. Fachseiten (Finanzen, Berichte, Fondsverwaltung, siehe `lib/fondsseiten.ts`) bringen ihren eigenen Seitenkopf mit und
+ * stehen ohne den Kopf mit den Kennzahlen; diese liest die Übersicht des Fonds und gehört zum Bereich Portfolio.
+ */
+export function Fondsrahmen() {
+  const pfad = useRouterState({ select: (s) => s.location.pathname });
+  return fachseiteAusPfad(pfad) ? <Outlet /> : <FondsrahmenMitKopf />;
+}
+
+/**
+ * Rahmen der Portfolioseiten eines Fonds: Fondsname, Kennzahlen und Stand stehen über dem Bereich und bleiben beim Wechsel zwischen den Bereichen
  * stehen; die Bereiche selbst stehen in der Seitenleiste (Fondskontext). Stichtag, Wissensstand und Währungssicht gelten nur auf der Übersicht; auf den anderen Bereichen
  * zeigen die Kennzahlen den aktuellen Stand (`bewertungsrunde` hat einen eigenen `stichtag`, der hier nicht mitzählt).
  */
-export function Fondsrahmen() {
+function FondsrahmenMitKopf() {
   const t = useT();
   const sprache = useSprache();
   const { fundId: fondsId } = route.useParams();
@@ -161,7 +171,7 @@ export function Fondsrahmen() {
             abgedeckt={fonds.abgedeckt}
             zeichnungskapital={fonds.zeichnungskapital}
             waehrung={fonds.waehrung}
-            aktion={darf("verwalter", fondsId, "fondsverwaltung") ? <Link to="/funds" search={{ fondsId, tab: "investoren" }}>{t.portfolio.zusagen.zumVervollstaendigen}</Link> : undefined}
+            aktion={darf("verwalter", fondsId, "fondsverwaltung") ? <Link to="/funds/$fundId/investors" params={{ fundId: fondsId }}>{t.portfolio.zusagen.zumVervollstaendigen}</Link> : undefined}
           />
         ) : null}
       </section>

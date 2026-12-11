@@ -133,8 +133,8 @@ describe("Beleg: Prüfung und Freigabe", () => {
     const nav = within(await screen.findByRole("navigation", { name: "Hauptnavigation" }));
     expect(nav.getByRole("link", { name: "Journal" }).getAttribute("href")).toBe(`/funds/${FONDS_ID}/journal`);
     await waehleFonds(zweiter.name);
-    await waitFor(() => expect(router.state.location.pathname).toBe("/vouchers"));
-    expect(router.state.location.search).toEqual({ fondsId: zweiter.id });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/funds/${zweiter.id}/vouchers`));
+    expect(router.state.location.search).toEqual({});
   });
 
   it("zeigt Angaben, Mittelherkunft und fehlende Pflichtfelder; die Stufe ist gesperrt, bis nichts mehr fehlt", async () => {
@@ -233,7 +233,7 @@ describe("Beleg stornieren", () => {
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Stornieren …" }));
     const formular = within(await screen.findByRole("form", { name: "Beleg stornieren" }));
-    const knopf = formular.getByRole("button", { name: "Beleg stornieren" }) as HTMLButtonElement;
+    const knopf = within(screen.getByRole("dialog")).getByRole("button", { name: "Beleg stornieren" }) as HTMLButtonElement;
     expect(knopf.disabled).toBe(true);
     await nutzer.type(formular.getByLabelText("Grund der Stornierung"), "Betrag falsch");
     expect(knopf.disabled).toBe(false);

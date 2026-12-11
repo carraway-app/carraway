@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
-import { alsRolle, BET_ID, beteiligungDaten, fehler, rendereApp, spieleApi } from "../test/hilfen";
+import { alsRolle, BET_ID, beteiligungDaten, fehler, FONDS_ID, ORG_A, rendereApp, spieleApi } from "../test/hilfen";
 
 // PDF.js braucht Canvas und Worker, die jsdom nicht hat; hier zählt, mit welcher Adresse und Seite der Betrachter geöffnet wird.
 vi.mock("../komponenten/PdfBetrachter", () => ({
@@ -227,6 +227,59 @@ describe("Herkunft mit Fundstelle", () => {
     expect(document.querySelector("iframe")).toBeNull();
     expect(screen.getByText("Geöffnet auf Seite 2")).toBeTruthy();
     expect(screen.getByRole("link", { name: "wert: 2000000.00 (Seite 2)" }).getAttribute("href")).toBe(`/documents/${DOK_ID}?page=2`);
+  });
+});
+
+describe("Dokument im Kontext seines Ziels", () => {
+  const zeige = (verknuepfungen: unknown[]) =>
+    spieleApi({ [`/api/v1/documents/${DOK_ID}`]: { koerper: { ...dokument({ verknuepfungen }), ersetztDurch: null, vorgaenger: [], fundstellen: [] } } });
+  const kruemel = async () => {
+    const pfad = await screen.findByRole("navigation", { name: "Pfad" });
+    await waitFor(() => expect(within(pfad).getAllByRole("listitem").at(-1)!.textContent).toBe("Dokument"));
+    return within(pfad);
+  };
+
+  it("Dokument einer Beteiligung: Krümel „Unternehmen / Dokumente / Dokument“, Zurück zu den Dokumenten der Beteiligung", async () => {
+    zeige([{ typ: "beteiligung", id: BET_ID, name: "Alpha Energie (BF I)" }]);
+    rendereApp(`/documents/${DOK_ID}`);
+    await screen.findByRole("heading", { level: 1, name: "vertrag.pdf" });
+    const pfad = await kruemel();
+    expect(pfad.getAllByRole("listitem").map((k) => k.textContent)).toEqual(["Alpha Energie (BF I)", "Dokumente", "Dokument"]);
+    expect(pfad.getByRole("link", { name: "Alpha Energie (BF I)" }).getAttribute("href")).toBe(`/investments/${BET_ID}`);
+    expect(pfad.getByRole("link", { name: "Dokumente" }).getAttribute("href")).toBe(`/investments/${BET_ID}?tab=documents`);
+    expect(screen.getByRole("link", { name: "Zurück" }).getAttribute("href")).toBe(`/investments/${BET_ID}?tab=documents`);
+  });
+
+  it("Dokument einer Beteiligung mit Organisation und Fonds: Krümel und Zurück führen direkt in die Unternehmensakte", async () => {
+    zeige([{ typ: "beteiligung", id: BET_ID, name: "Alpha Energie (BF I)", organisationId: ORG_A, fondsId: FONDS_ID, art: null }]);
+    rendereApp(`/documents/${DOK_ID}`);
+    await screen.findByRole("heading", { level: 1, name: "vertrag.pdf" });
+    const pfad = await kruemel();
+    expect(pfad.getByRole("link", { name: "Alpha Energie (BF I)" }).getAttribute("href")).toBe(`/companies/${ORG_A}?fund=${FONDS_ID}`);
+    expect(pfad.getByRole("link", { name: "Dokumente" }).getAttribute("href")).toBe(`/companies/${ORG_A}?fund=${FONDS_ID}&tab=documents`);
+    expect(screen.getByRole("link", { name: "Zurück" }).getAttribute("href")).toBe(`/companies/${ORG_A}?fund=${FONDS_ID}&tab=documents`);
+  });
+
+  it("Dokument eines Fonds: Seitenleiste des Fonds, Krümel „Fonds und Investoren / Dokumente / Dokument“", async () => {
+    zeige([{ typ: "fonds", id: FONDS_ID, name: "Beispielfonds I" }]);
+    rendereApp(`/documents/${DOK_ID}`);
+    await screen.findByRole("heading", { level: 1, name: "vertrag.pdf" });
+    const pfad = await kruemel();
+    expect(pfad.getAllByRole("listitem").map((k) => k.textContent)).toEqual(["Fonds und Investoren", "Dokumente", "Dokument"]);
+    expect(pfad.getByRole("link", { name: "Dokumente" }).getAttribute("href")).toBe(`/funds/${FONDS_ID}/documents`);
+    // Die Leiste steht im Zustand des Fonds: Umschalter mit dem Fonds, Einträge mit Zielen im Fonds.
+    const leiste = within(screen.getByRole("navigation", { name: "Hauptnavigation" }));
+    expect(leiste.getByRole("link", { name: "Belege" }).getAttribute("href")).toBe(`/funds/${FONDS_ID}/vouchers`);
+    expect(screen.getByRole("button", { name: "Beispielfonds I, Fonds auswählen" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Zurück" }).getAttribute("href")).toBe(`/funds/${FONDS_ID}/documents`);
+  });
+  it("Dokument an Beteiligung und Fonds: Leiste und Krümel folgen beide dem Fonds", async () => {
+    zeige([{ typ: "beteiligung", id: BET_ID, name: "Alpha Energie (BF I)" }, { typ: "fonds", id: FONDS_ID, name: "Beispielfonds I" }]);
+    rendereApp(`/documents/${DOK_ID}`);
+    await screen.findByRole("heading", { level: 1, name: "vertrag.pdf" });
+    const pfad = await kruemel();
+    expect(pfad.getAllByRole("listitem").map((k) => k.textContent)).toEqual(["Fonds und Investoren", "Dokumente", "Dokument"]);
+    await waitFor(() => expect(within(screen.getByRole("navigation", { name: "Hauptnavigation" })).getByRole("link", { name: "Belege" })).toBeTruthy());
   });
 });
 

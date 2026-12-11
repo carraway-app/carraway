@@ -54,7 +54,7 @@ export function kontoauszugAus(k: Kapitalkonten, erstelltAm: Date, organisationI
           ["navAnteil", konto.navAnteil],
         ] as const
       ).map(([art, betrag]): { art: string; gruppe: string; betrag: string | null } => ({ art, gruppe: "uebersicht", betrag }))
-        .concat(ausschuettungszeilen(konto)),
+        .concat(ausschuettungszeilen(konto), ausgleichszeilen(konto)),
       rechenweg: konto.fortschreibung.map((s) => ({ zeichen: s.zeichen, bezeichnung: s.bezeichnung, wert: s.wert })),
     })),
   };
@@ -75,6 +75,19 @@ function ausschuettungszeilen(konto: Kapitalkonten["konten"][number]) {
   if (zeilen.length && !rest.isZero()) zeilen.push({ art: "ohneAufschluesselung", gruppe: "ausschuettung", betrag: rest.toFixed(2) });
   if (konto.wiederabrufbar !== "0.00") zeilen.push({ art: "wiederabrufbar", gruppe: "ausschuettung", betrag: konto.wiederabrufbar });
   return zeilen;
+}
+
+/**
+ * Ausgleich bei weiteren Closings (Issue #615): Anteil am Abgerufenen und Eingezahlten, umverteilte Kosten (beide in den Zeilen oben schon
+ * enthalten) und der Ausgleichszins, der neben dem Kapitalkonto steht. Ohne gebuchten Ausgleich entfällt die Gruppe.
+ */
+function ausgleichszeilen(konto: Kapitalkonten["konten"][number]) {
+  const zeilen = [
+    { art: "ausgleichKapital", gruppe: "ausgleich", betrag: konto.ausgleichKapital },
+    { art: "ausgleichKosten", gruppe: "ausgleich", betrag: konto.ausgleichKosten },
+    { art: "ausgleichszins", gruppe: "ausgleich", betrag: konto.ausgleichszins },
+  ];
+  return zeilen.every((z) => z.betrag === "0.00") ? [] : zeilen;
 }
 
 /** Dateiname ohne Sonderzeichen: Auszug, Fonds, Stichtag und beim Einzelauszug der Investor. */

@@ -51,7 +51,7 @@ export function BerichtSeite() {
       <Seitenkopf
         meta={
           <>
-            <Link to="/reports" search={b.fondsId ? { fondsId: b.fondsId } : {}}>
+            <Link {...(b.fondsId ? { to: "/funds/$fundId/reports", params: { fundId: b.fondsId } } as const : { to: "/reports", search: {} } as const)}>
               {d.zurListe}
             </Link>
             {fondsName ? ` · ${fondsName}` : ""}

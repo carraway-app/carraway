@@ -5,7 +5,7 @@ export const verwaltungEn: Texte["verwaltung"] = {
   etikett: "Administration",
   titel: "Users, permissions and locks",
   bereiche: "Areas of administration",
-  reiter: { datenanbieter: "Data providers", integrationen: "CRM integrations", benutzer: "Users", rollen: "Roles per fund", rechte: "Roles and groups", schluessel: "API keys", sperre: "Period lock", kennzahlen: "Key figures", daten: "Export and API", meldewesen: "Reporting", profil: "Manager profile", kurse: "Exchange rates", kontaktabgleich: "Contacts from mailbox", betrieb: "Operations", mail: "Mail delivery" },
+  reiter: { datenanbieter: "Data providers", integrationen: "CRM integrations", benutzer: "Users", rollen: "Roles per fund", rechte: "Roles and groups", schluessel: "API keys", sperre: "Period lock", kennzahlen: "Metric catalogue and valuation policies", daten: "Export and API", meldewesen: "Reporting", profil: "Manager profile", kurse: "Exchange rates", kontaktabgleich: "Contacts from mailbox", betrieb: "Operations", mail: "Mail delivery" },
   orte: { benutzerrechte: "Users and permissions", zugangswege: "Access methods", anmeldung: "Sign-in and email", kennzahlen: "Key figures and reporting", kontakte: "Contacts and integrations", stammdaten: "Master data", betrieb: "Operations" },
   fonds: "Fund",
   einladung: {
@@ -92,7 +92,7 @@ export const verwaltungEn: Texte["verwaltung"] = {
         beitritt: "Admission: new investor in the fund",
         aufstockung: "Increase: existing commitment is raised",
         ausgleich: "Agreed equalisation",
-        ausgleichHilfe: "Optional. Documented only; it does not enter any allocation.",
+        ausgleichHilfe: "Optional. The contractually agreed amount serves as a reference. The equalization itself is booked under capital movements (with calculation and approval).",
         ausgleichDatum: "Equalisation date",
         speichern: "Save closing",
         anlegen: "Further closing",

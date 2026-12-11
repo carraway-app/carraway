@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect } from "react";
-import type { Kontext } from "./navigation";
+import type { NavigateOptions } from "@tanstack/react-router";
+import type { Brotkrume, Kontext } from "./navigation";
 
 /**
  * Objektkontext der Seitenleiste: Detailseiten (Beteiligung, Deal, Organisation, Person) melden ihre Orte, ihren Rückweg und ihren Kopf an,
@@ -27,5 +28,28 @@ export function useObjektKontext(kontext: ObjektKontext | null): void {
   // Absichtlich nur bei geänderter Signatur: Zeichen und Funktionen sind je Render neue Objekte, bedeuten aber dasselbe.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => setze(kontext), [sig, setze]);
+  useLayoutEffect(() => () => setze(null), [setze]);
+}
+
+/** Krümel einer Seite und, wenn sie einen hat, ihr Rückweg für „Zurück“ in der Leiste (ohne Herkunft in der Adresse). */
+export interface SeitenKruemel {
+  krumen: Brotkrume[];
+  zurueck?: { label: string; ziel: NavigateOptions } | undefined;
+}
+
+type KruemelSetzen = (kruemel: SeitenKruemel | null) => void;
+
+export const KruemelKontext = createContext<KruemelSetzen>(() => {});
+
+/**
+ * Meldet die Krümel einer Seite an, deren Heimat nicht in einer Seitenleiste liegt (Einstellungen im Konto, Dokument mit seinem Ziel). Der Rahmen
+ * zeigt sie statt der aus der Leiste abgeleiteten; die Seite folgt dabei ihrer Heimat im Verzeichnis (`sitemap.ts`), nicht dem Weg.
+ */
+export function useKruemel(krumen: Brotkrume[] | null, zurueck?: SeitenKruemel["zurueck"]): void {
+  const setze = useContext(KruemelKontext);
+  const sig = krumen ? JSON.stringify([krumen, zurueck ?? null]) : "";
+  // Absichtlich nur bei geänderter Signatur: Die Ziele sind je Render neue Objekte, bedeuten aber dasselbe.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => setze(krumen ? { krumen, zurueck } : null), [sig, setze]);
   useLayoutEffect(() => () => setze(null), [setze]);
 }

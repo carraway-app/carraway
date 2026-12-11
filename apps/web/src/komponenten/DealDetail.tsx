@@ -14,6 +14,7 @@ import { aufzaehlung, useSprache, useT } from "../i18n";
 import { DATENSPRACHE } from "../lib/datensprache";
 import { useNamen } from "../lib/namen";
 import { useRechte } from "../lib/rechte";
+import { firmaZiel } from "../lib/firma";
 
 /**
  * Deal im Detailbereich des Dealflows: Eckdaten, letzte Aktivität und die häufigen Aktionen sichtbar (Phase ändern, Zuweisen); „Deal öffnen“
@@ -73,7 +74,7 @@ export function DealDetail({ id, arbeitsdeal, darfZuordnen, onSchliessen }: { id
           darstellung="liste"
           eintraege={[
             { label: t.deal.ticket, wert: d.ticket === null ? keinWert : formatBetrag(d.ticket, sprache) },
-            { label: t.beteiligung.organisation, wert: d.organisation ? <Link to="/organizations/$id" params={{ id: d.organisation.id }}>{d.organisation.name}</Link> : keinWert },
+            { label: t.beteiligung.organisation, wert: d.organisation ? <Link {...firmaZiel({ organisationId: d.organisation.id, art: d.organisation.art })}>{d.organisation.name}</Link> : keinWert },
             { label: t.deal.quelle, wert: d.quelle ?? keinWert },
             { label: t.deal.fonds, wert: d.fonds?.name ?? keinWert },
             { label: f.investmentmanager, wert: name(d.investmentmanagerId) ?? keinWert },

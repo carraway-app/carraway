@@ -235,7 +235,7 @@ describe("Zinslauf: Hinweise, Codes, Abgrenzung", () => {
     await put(`/beteiligungen/${ID.darlehen}/jahresueberschuss/2025`, { betrag: "30000" });
     await put(`/beteiligungen/${ID.darlehen}/jahresueberschuss/2026`, { betrag: "30000" });
     const ok = await json(await get(`/fonds/${ID.fonds}/abgrenzung?stichtag=2026-07-01`));
-    expect(ok.darlehen[0]).toMatchObject({ fehler: null, fehlerCode: null, fehlerParams: null });
+    expect(ok.darlehen[0]).toMatchObject({ fehler: null, fehlerCode: null, fehlerParams: null, organisationId: ID.orgB });
   });
 });
 

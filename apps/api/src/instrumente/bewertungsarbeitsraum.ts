@@ -86,7 +86,7 @@ export async function ladeBewertungsarbeitsraum(tx: Tx, fondsId: string, stichta
   };
 }
 
-export async function ausstehendeFreigaben(tx: Tx, akteur: ReturnType<typeof aktuellerAkteur>, fondsId?: string) {
+export async function ausstehendeFreigaben(tx: Tx, akteur: ReturnType<typeof aktuellerAkteur>, fondsId?: string, grenze = 20) {
   if (akteur.technisch) return [];
   const ids = sichtbareFonds(akteur, "freigeber", "portfolio");
   if (ids !== "alle" && (!ids.length || (fondsId && !ids.includes(fondsId)))) return [];
@@ -96,12 +96,12 @@ export async function ausstehendeFreigaben(tx: Tx, akteur: ReturnType<typeof akt
     .where(and(eq(bewertung.status, "entwurf"), ne(bewertung.erstelltVon, akteur.id), fondsId ? eq(fonds.id, fondsId) : ids === "alle" ? undefined : inArray(fonds.id, ids),
       sql`NOT ${bewertung.freigaben} @> ${JSON.stringify([{ von: akteur.id }])}::jsonb`,
       sql`NOT ${bewertung.entwurfUrheber} @> ${JSON.stringify([akteur.id])}::jsonb`))
-    .orderBy(desc(bewertung.stichtag), asc(organisation.name), asc(bewertung.id)).limit(50);
+    .orderBy(desc(bewertung.stichtag), asc(organisation.name), asc(bewertung.id)).limit(Math.max(50, grenze));
   const zeilen = [];
   for (const { b, w, fundName, company } of kandidaten) {
     if (await bewertungIstFreigabebereit(tx, b, w)) {
       zeilen.push({ id: w.id, fundId: b.fondsId, fundName, company, asOfDate: w.stichtag });
-      if (zeilen.length === 20) break;
+      if (zeilen.length === grenze) break;
     }
   }
   return zeilen;

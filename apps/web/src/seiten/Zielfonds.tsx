@@ -110,8 +110,8 @@ function NeuerZielfonds({ fondsId, onFertig }: { fondsId: string; onFertig: () =
     anlegen.mutate({ name: name.trim(), ...(ziel ? { targetFundId: ziel } : {}) }, { onSuccess: onFertig });
   };
   return (
-    <Seitenpanel titel={z.neu} onSchliessen={onFertig}>
-      <form className="app-formular" onSubmit={absenden}>
+    <Seitenpanel titel={z.neu} onSchliessen={onFertig} hauptaktion={<Button type="submit" form="panel-zielfonds-1" disabled={!name.trim() || anlegen.isPending}>{z.anlegen}</Button>}>
+      <form id="panel-zielfonds-1" className="app-formular" onSubmit={absenden}>
         <Feld label={z.name} value={name} onChange={(e) => setName(e.currentTarget.value)} required maxLength={200} />
         <Auswahl label={z.zielfondsWahl} value={ziel} onChange={(e) => setZiel(e.currentTarget.value)}>
           <option value="">{z.keiner}</option>
@@ -122,9 +122,7 @@ function NeuerZielfonds({ fondsId, onFertig }: { fondsId: string; onFertig: () =
           ))}
         </Auswahl>
         {anlegen.error ? <FehlerHinweis fehler={anlegen.error} /> : null}
-        <Button type="submit" disabled={!name.trim() || anlegen.isPending}>
-          {z.anlegen}
-        </Button>
+        
       </form>
     </Seitenpanel>
   );

@@ -6,10 +6,11 @@
 .app-portfolio__bestand {
   display: grid;
   gap: var(--s-1h);
-  padding: var(--s-2);
-  border-radius: var(--r-xl);
-  background: var(--cw-surface);
-  --tabelle-grund: var(--cw-surface);
+  padding: var(--s-1h) 0 0;
+  border-top: 1px solid var(--cw-rule);
+  border-radius: 0;
+  background: transparent;
+  --tabelle-grund: var(--cw-bg);
 }
 
 .app-portfolio__tabellenkopf {
@@ -29,7 +30,7 @@
 
 .app-portfolio__tabellenkopf h2 {
   margin: 0;
-  font: 650 18px/1.25 var(--font-display);
+  font: var(--fw-untertitel) var(--fs-untertitel)/var(--lh-untertitel) var(--font-display);
 }
 
 .app-portfolio__tabellenkopf .app-waehrungsleiste {

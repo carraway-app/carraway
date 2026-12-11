@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { BET_ID, fehler, instrumentDaten, rendereApp, spieleApi, waehleAktion } from "../test/hilfen";
+import { BET_ID, FONDS_ID, ORG_A, fehler, instrumentDaten, rendereApp, spieleApi, waehleAktion } from "../test/hilfen";
 
 const url = `/investments/${BET_ID}`;
 const schmal = (text: string | null) => (text ?? "").replace(/\s/g, " ");
@@ -141,7 +141,7 @@ describe("Wandlung", () => {
     await inst.findByRole("heading", { name: "Wandlung" });
     expect(inst.queryByRole("link", { name: "Zur Zielbeteiligung" })).toBeNull();
     const link = inst.getByRole("link", { name: "Zum Instrument" });
-    expect(link.getAttribute("href")).toBe(`/investments/${BET_ID}?tab=payments&subtab=instruments#instrument-i-ziel`);
+    expect(link.getAttribute("href")).toBe(`/companies/${ORG_A}?fund=${FONDS_ID}&tab=payments&subtab=instruments#instrument-i-ziel`);
   });
 });
 

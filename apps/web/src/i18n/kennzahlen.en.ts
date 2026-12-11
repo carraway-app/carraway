@@ -77,7 +77,7 @@ export const kennzahlenEn: typeof kennzahlenDe = {
     keineKennzahlen: "No key figures are requested for this period. Check the fund defaults and the company's metric set.",
     spalten: { unternehmen: "Company", angefordert: "Requested", eingereicht: "Submitted", bestaetigt: "Confirmed", fehlend: "Still missing", anfrage: "Request", aktion: "Action" },
     summe: (a, e, b) => `Total: ${a} requested, ${e} submitted, ${b} confirmed.`,
-    keineAnfrage: "no request",
+    keineAnfrage: "No request",
     abfrageStatus: { offen: "Open", eingereicht: "Submitted", bestaetigt: "Confirmed", widerrufen: "Withdrawn" },
     abgelaufen: "Link expired",
     faellig: (datum) => `due ${datum}`,

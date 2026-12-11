@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Kontrollfeld, Button, Feld as Eingabe, PencilSimpleIcon, Segment, Status, Textbereich, XIcon, formatDatum } from "@carraway/ui";
+import { Abschnitt, Kontrollfeld, Button, Feld as Eingabe, PencilSimpleIcon, Segment, Status, Textbereich, XIcon, formatDatum } from "@carraway/ui";
 import { crmAufgaben, crmDatensatz, crmVerknuepfungen, useAufgabeAendern, useAufgabeAnlegen, useAufgabeErledigen, useDatensatzAendern, type Aufgabe, type Feld, type Objekt } from "../../api/crm";
 import { FehlerHinweis } from "../FehlerHinweis";
 import { useSprache, useT } from "../../i18n";
@@ -28,7 +28,7 @@ const istTechnisch = (f: Feld) => f.system && /Id$/.test(f.schluessel);
  * Attribute eines Datensatzes als Abschnitt der Seite (keine dauerhafte dritte Spalte). Felder, die die Seite schon zeigt (`doppelt`), stehen
  * hier nicht noch einmal; technische Kennungen liegen eingeklappt unter „Technische Angaben“.
  */
-export function Datensatzpanel({ objekt, id, darfSchreiben, titel, doppelt = [] }: { objekt: Objekt; id: string; darfSchreiben: boolean; titel: string; doppelt?: readonly string[] }) {
+export function Datensatzpanel({ objekt, id, darfSchreiben, titel, doppelt = [], abschnitt = false }: { objekt: Objekt; id: string; darfSchreiben: boolean; titel: string; doppelt?: readonly string[]; abschnitt?: boolean }) {
   const t = useT();
   const abfrage = useQuery(crmDatensatz(objekt, id));
   const aendern = useDatensatzAendern(objekt);
@@ -46,12 +46,8 @@ export function Datensatzpanel({ objekt, id, darfSchreiben, titel, doppelt = [] 
       () => undefined,
     );
 
-  return (
-    <section className="app-attribute" aria-label={t.crm.attribute}>
-      <div className="app-attribute__kopf">
-        <h2 className="cw-t-untertitel">{t.crm.attribute}</h2>
-        <Schnellaktionen werte={schnellWerte(objekt, werte)} name={titel} />
-      </div>
+  const inhalt = (
+    <>
       <FehlerHinweis fehler={aendern.error} />
       {liste(fachlich)}
       {technisch.length > 0 ? (
@@ -60,6 +56,23 @@ export function Datensatzpanel({ objekt, id, darfSchreiben, titel, doppelt = [] 
           {liste(technisch)}
         </details>
       ) : null}
+    </>
+  );
+  // Als Abschnitt eines Seitenrasters steht der Name in der Randspalte, die Schnellaktionen darunter.
+  if (abschnitt) {
+    return (
+      <Abschnitt titel={t.crm.attribute} aktionen={<Schnellaktionen werte={schnellWerte(objekt, werte)} name={titel} />}>
+        <div className="app-attribute app-attribute--abschnitt">{inhalt}</div>
+      </Abschnitt>
+    );
+  }
+  return (
+    <section className="app-attribute" aria-label={t.crm.attribute}>
+      <div className="app-attribute__kopf">
+        <h2 className="cw-t-untertitel">{t.crm.attribute}</h2>
+        <Schnellaktionen werte={schnellWerte(objekt, werte)} name={titel} />
+      </div>
+      {inhalt}
     </section>
   );
 

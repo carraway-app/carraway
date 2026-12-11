@@ -10,6 +10,7 @@ import { formatAnzahl, formatBetragCent } from "../lib/zahl";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { useFormular } from "./formular";
 import { Skelettzeilen } from "./Skelett";
+import { firmaZiel } from "../lib/firma";
 
 type Position = VehikelEintrag["positionen"][number];
 const ARTEN = ["fonds", "gesellschaft", "spv", "sonstige"] as const;
@@ -66,7 +67,7 @@ export function VehikelAbschnitt({ organisationId, schreiben }: { organisationId
       schluessel: "unternehmen",
       kopf: v.positionenSpalten.unternehmen,
       zelle: (p) => (
-        <Link to="/organizations/$id" params={{ id: p.unternehmen.id }} search={{ tab: "runden" }}>
+        <Link {...firmaZiel({ organisationId: p.unternehmen.id, art: "unternehmen" }, { tab: "kapitaltabelle" })}>
           {p.unternehmen.name}
         </Link>
       ),
@@ -143,10 +144,15 @@ function VehikelDialog({ organisationId, vehikel, onSchliessen }: { organisation
   }
 
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-vehikelabschnitt-1" disabled={mutation.isPending || werte.name.trim() === ""}>
+            {f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
-      <form
+      <form id="panel-komponenten-vehikelabschnitt-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -177,11 +183,6 @@ function VehikelDialog({ organisationId, vehikel, onSchliessen }: { organisation
             <span>{f.standard}</span>
           </label>
         )}
-        <div>
-          <Button type="submit" disabled={mutation.isPending || werte.name.trim() === ""}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

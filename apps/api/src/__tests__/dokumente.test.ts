@@ -214,6 +214,8 @@ describe("Rechte folgen den verknüpften Zielen", () => {
     const fuerBearb2 = await json(await t.request(`/documents/${d.id}`, { als: BEARB2 }));
     expect(fuerBearb2.verknuepfungen.map((v: { id: string }) => v.id)).toEqual([w.beteiligung2]);
     expect(fuerBearb2.verknuepfungen[0].name).toContain("Südwind Medizin GmbH");
+    // Die Verknüpfung nennt Organisation und Fonds der Beteiligung (damit der Link direkt in die Unternehmensakte führt).
+    expect(fuerBearb2.verknuepfungen[0]).toMatchObject({ typ: "beteiligung", organisationId: w.org2, fondsId: w.fonds2, art: null });
     // Ändern verlangt Bearbeiter an jedem Ziel: BEARB1 allein darf nicht, ADMIN schon.
     const patch = (als: Testperson) => t.request(`/documents/${d.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ klassifikation: "beschluss" }), als });
     expect((await patch(BEARB1)).status).toBe(403);

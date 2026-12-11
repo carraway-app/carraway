@@ -1,0 +1,208 @@
+import "./Arbeit.css";
+import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getRouteApi, Link } from "@tanstack/react-router";
+import { Button, Fortschrittsring, Hinweis, Leer, Seitenkopf, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { quartalStand, useSammelfreigabe, useWerteBestaetigen, type QuartalFonds, type QuartalStufen, type SammelAntwort } from "../api/quartal";
+import { useRechte } from "../lib/rechte";
+import { FehlerHinweis } from "../komponenten/FehlerHinweis";
+import { Skelettzeilen } from "../komponenten/Skelett";
+import { useSprache, useT } from "../i18n";
+
+/**
+ * Quartal (Entscheidung 533): wie weit die Stufen des Quartalsabschlusses zum Stichtag sind, je Fonds und in Summe. Die Seite liest nur. Jede Summe führt
+ * auf die Liste über alle Fonds mit Stichtag und Status (dieselbe Zahl), jede Zelle auf die Seite des Fonds. Stufen ohne Bereich zeigen „–“.
+ * Sammelaktionen (Entscheidung 536): Werte bestätigen und Sammelfreigabe der Bewertungen; der Server führt je Datensatz die Einzelaktion aus.
+ */
+
+const route = getRouteApi("/quarter");
+
+type Stufe = "requests" | "values" | "valuations" | "reports" | "filings";
+const STUFEN: readonly Stufe[] = ["requests", "values", "valuations", "reports", "filings"];
+
+/** Erledigt und gesamt je Stufe aus den Zählern nach Status; `offen` ist die Zahl, auf die der Link der Summe filtert. */
+function stand(stufen: QuartalStufen, stufe: Stufe): { erledigt: number; gesamt: number; offen: number } | null {
+  const z = (k: keyof QuartalStufen) => stufen[k] as Record<string, number> | undefined;
+  switch (stufe) {
+    case "requests": {
+      const a = z("requests");
+      return a ? { erledigt: (a.submitted ?? 0) + (a.confirmed ?? 0), gesamt: (a.open ?? 0) + (a.submitted ?? 0) + (a.confirmed ?? 0), offen: a.open ?? 0 } : null;
+    }
+    case "values": {
+      const a = z("requests");
+      return a ? { erledigt: a.confirmed ?? 0, gesamt: (a.submitted ?? 0) + (a.confirmed ?? 0), offen: a.submitted ?? 0 } : null;
+    }
+    case "valuations": {
+      const a = z("valuations");
+      return a ? { erledigt: a.approved ?? 0, gesamt: (a.draft ?? 0) + (a.approved ?? 0), offen: a.draft ?? 0 } : null;
+    }
+    case "reports":
+    case "filings": {
+      const a = z(stufe);
+      return a ? { erledigt: a.approved ?? 0, gesamt: (a.draft ?? 0) + (a.reviewed ?? 0) + (a.approved ?? 0), offen: (a.draft ?? 0) + (a.reviewed ?? 0) } : null;
+    }
+  }
+}
+
+/** Quartalsende davor oder danach. */
+export function verschiebeQuartal(stichtag: string, schritte: number): string {
+  const [j, m] = stichtag.split("-").map(Number) as [number, number];
+  const index = j * 4 + Math.floor((m - 1) / 3) + schritte;
+  const jahr = Math.floor(index / 4);
+  const q = index - jahr * 4;
+  return `${jahr}-${["03-31", "06-30", "09-30", "12-31"][q]}`;
+}
+const quartalName = (stichtag: string) => `Q${Math.floor((Number(stichtag.slice(5, 7)) - 1) / 3) + 1} ${stichtag.slice(0, 4)}`;
+
+/** Link der Summe: Liste über alle Fonds mit Stichtag und dem Status, den die offene Zahl zählt. */
+function SummenLink({ stufe, stichtag, children, label }: { stufe: Stufe; stichtag: string; children: ReactNode; label: string }) {
+  switch (stufe) {
+    case "requests":
+      return <Link to="/metric-requests" search={{ stichtag, status: "offen" }} aria-label={label}>{children}</Link>;
+    case "values":
+      return <Link to="/metric-requests" search={{ stichtag, status: "eingereicht" }} aria-label={label}>{children}</Link>;
+    case "valuations":
+      return <Link to="/valuations" search={{ stichtag, status: "offen" }} aria-label={label}>{children}</Link>;
+    case "reports":
+      return <Link to="/reports" search={{ stichtag }} aria-label={label}>{children}</Link>;
+    case "filings":
+      return <Link to="/filings" search={{ stichtag }} aria-label={label}>{children}</Link>;
+  }
+}
+
+/** Link einer Zelle: die Seite der Stufe im Fonds. */
+function FondsLink({ stufe, fundId, stichtag, children, label }: { stufe: Stufe; fundId: string; stichtag: string; children: ReactNode; label: string }) {
+  switch (stufe) {
+    case "requests":
+    case "values":
+      return <Link to="/funds/$fundId/metrics" params={{ fundId }} aria-label={label}>{children}</Link>;
+    case "valuations":
+      return <Link to="/funds/$fundId/valuation-round" params={{ fundId }} search={{ stichtag }} aria-label={label}>{children}</Link>;
+    case "reports":
+      return <Link to="/funds/$fundId/reports" params={{ fundId }} aria-label={label}>{children}</Link>;
+    case "filings":
+      return <Link to="/funds/$fundId/filings" params={{ fundId }} aria-label={label}>{children}</Link>;
+  }
+}
+
+/** Sammelaktion einer Stufe mit Ergebnis je Datensatz als Meldung (erledigt, teilweise, übersprungen). */
+function SammelAktion({ stufe, stichtag, offen }: { stufe: Stufe; stichtag: string; offen: number }) {
+  const t = useT().arbeit.quartal;
+  const { darf } = useRechte();
+  const freigabe = useSammelfreigabe();
+  const bestaetigen = useWerteBestaetigen();
+  const [ergebnis, setErgebnis] = useState<SammelAntwort | null>(null);
+  const aktion = stufe === "valuations" && darf("freigeber", null, "portfolio") ? freigabe : stufe === "values" && darf("bearbeiter", null, "kennzahlen") ? bestaetigen : null;
+  if (!aktion || (offen === 0 && !ergebnis)) return null;
+  const label = stufe === "valuations" ? t.sammelfreigabe : t.alleBestaetigen;
+  return (
+    <div className="app-quartal__aktion">
+      {offen > 0 ? (
+        <Button variante="sekundaer" groesse="s" disabled={aktion.isPending} onClick={() => aktion.mutate(stichtag, { onSuccess: setErgebnis })}>
+          {aktion.isPending ? t.laeuft : label}
+        </Button>
+      ) : null}
+      <div aria-live="polite">
+        {aktion.error ? <Hinweis variante="fehler">{t.fehlgeschlagen}</Hinweis> : null}
+        {ergebnis ? (
+          <p className="app-arbeit__hinweis">
+            {t.ergebnis(ergebnis.done, ergebnis.partial, ergebnis.skipped)}
+            {ergebnis.results.some((r) => r.code === "four_eyes_violated") ? ` ${t.vierAugen}` : ""}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function StufenKarte({ stufe, stufen, stichtag }: { stufe: Stufe; stufen: QuartalStufen; stichtag: string }) {
+  const t = useT().arbeit.quartal;
+  const s = stand(stufen, stufe);
+  if (!s) return null;
+  const name = t.stufen[stufe]!;
+  return (
+    <li className="app-karte app-quartal__stufe">
+      <div className="app-quartal__kopf">
+        <Fortschrittsring wert={s.erledigt} max={Math.max(s.gesamt, 1)} groesse={28} aria-label={t.erledigtVon(s.erledigt, s.gesamt)} />
+        <h3 className="cw-t-untertitel app-quartal__name">{name}</h3>
+      </div>
+      <p className="app-quartal__zahl">
+        <span className="app-zahl">{s.erledigt}</span> / <span className="app-zahl">{s.gesamt}</span> <span className="app-quartal__einheit">{t.erledigt}</span>
+      </p>
+      {s.offen > 0 ? (
+        <SummenLink stufe={stufe} stichtag={stichtag} label={t.offenAnsehenFuer(s.offen, name)}>
+          {t.offenAnsehen(s.offen)}
+        </SummenLink>
+      ) : (
+        <span className="app-quartal__fertig">{s.gesamt > 0 ? t.alleErledigt : t.nichtsAngelegt}</span>
+      )}
+      <SammelAktion stufe={stufe} stichtag={stichtag} offen={s.offen} />
+    </li>
+  );
+}
+
+export function QuartalSeite() {
+  const t = useT();
+  const q = t.arbeit.quartal;
+  const sprache = useSprache();
+  const suche = route.useSearch();
+  const abfrage = useQuery(quartalStand(suche.stichtag));
+  const stichtag = abfrage.data?.asOf ?? suche.stichtag;
+  const daten = abfrage.data;
+  const spalten: TabelleSpalte<QuartalFonds>[] = [
+    { schluessel: "fonds", kopf: q.fonds, zeilenkopf: true, zelle: (f) => f.shortName ?? f.fundName },
+    ...STUFEN.map((stufe): TabelleSpalte<QuartalFonds> => ({
+      schluessel: stufe,
+      kopf: q.stufen[stufe],
+      zahl: true,
+      zelle: (f) => {
+        const s = stand(f.stages, stufe);
+        if (!s || !stichtag) return <span aria-label={q.keinBereich}>{t.gemeinsam.keinWert}</span>;
+        return (
+          <FondsLink stufe={stufe} fundId={f.fundId} stichtag={stichtag} label={q.zelleFuer(q.stufen[stufe]!, f.fundName, s.erledigt, s.gesamt)}>
+            {s.erledigt}/{s.gesamt}
+          </FondsLink>
+        );
+      },
+    })),
+  ];
+  return (
+    <div className="app-seite">
+      <Seitenkopf titel={q.titel} />
+      {/* Die Beschreibung ist länger als eine Kopfzeile: eigener Absatz wie auf Heute, sonst kürzt der Kopf den Titel. */}
+      <p className="app-arbeit__einleitung">{q.beschreibung}</p>
+      {stichtag ? (
+        <nav className="app-quartal__wahl" aria-label={q.wahl}>
+          <Link to="/quarter" search={{ stichtag: verschiebeQuartal(stichtag, -1) }} className="app-quartal__schritt">
+            {q.vorher}
+          </Link>
+          <span className="app-quartal__aktuell" aria-live="polite">
+            <strong>{quartalName(stichtag)}</strong> · {q.stichtag(formatDatum(stichtag, sprache))}
+          </span>
+          <Link to="/quarter" search={{ stichtag: verschiebeQuartal(stichtag, 1) }} className="app-quartal__schritt">
+            {q.danach}
+          </Link>
+        </nav>
+      ) : null}
+      {abfrage.error ? <FehlerHinweis fehler={abfrage.error} /> : null}
+      {abfrage.isPending ? <Skelettzeilen anzahl={5} /> : null}
+      {daten && stichtag && daten.funds.length === 0 ? <Leer titel={q.leer} beschreibung={q.leerText} /> : null}
+      {daten && stichtag && daten.funds.length > 0 ? (
+        <>
+          <section aria-labelledby="quartal-stufen">
+            <h2 id="quartal-stufen" className="cw-t-untertitel">{q.summe}</h2>
+            <ol className="app-quartal__stufen">
+              {STUFEN.map((stufe) => (
+                <StufenKarte key={stufe} stufe={stufe} stufen={daten.total} stichtag={stichtag} />
+              ))}
+            </ol>
+          </section>
+          <section aria-labelledby="quartal-fonds" className="app-karte app-quartal__fonds">
+            <h2 id="quartal-fonds" className="cw-t-untertitel">{q.jeFonds}</h2>
+            <Tabelle dicht beschriftung={q.tabelle} spalten={spalten} zeilen={daten.funds} zeilenSchluessel={(f) => f.fundId} leer={q.leer} />
+          </section>
+        </>
+      ) : null}
+    </div>
+  );
+}

@@ -8,6 +8,7 @@ import { formatBetragCent } from "../lib/zahl";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { HerkunftDialog } from "./HerkunftDialog";
 import { Skelettzeilen } from "./Skelett";
+import { firmaZiel } from "../lib/firma";
 
 type Zeile = Abgrenzung["darlehen"][number];
 type Gerechnet = Extract<Zeile, { gesamt: string }>;
@@ -51,7 +52,7 @@ export function AbgrenzungKachel({ fondsId, waehrung, stichtag, stand }: { fonds
       schluessel: "darlehen",
       kopf: a.spalten.darlehen,
       zelle: (z) => (
-        <Link to="/investments/$id" params={{ id: z.beteiligungId }} search={{ stichtag, stand }}>
+        <Link {...firmaZiel({ beteiligungId: z.beteiligungId, organisationId: z.organisationId, fondsId }, { stichtag, stand })}>
           {z.organisation}
         </Link>
       ),

@@ -60,10 +60,10 @@ export function KennzahlDokumentDialog({ id, hochladen, schliessen }: { id: stri
   const fehlend = vorschau?.ergebnis.missing ?? [];
   const bezeichnung = (key: string) => Object.hasOwn(TITEL, key) ? TITEL[key as Vorschlag["key"]][de ? 0 : 1] : key;
   return (
-    <Seitenpanel titel={tr("Kennzahlen aus Dokument", "Metrics from a document")} onSchliessen={schliessen}>
+    <Seitenpanel titel={tr("Kennzahlen aus Dokument", "Metrics from a document")} onSchliessen={schliessen} hauptaktion={<Button type="submit" form="panel-kennzahldokumente-1" disabled={!documentId || beschaeftigt}>{tr("Vorschläge prüfen", "Review suggestions")}</Button>}>
       <FehlerHinweis fehler={liste.error ?? upload.error ?? lesen.error ?? uebernehmen.error} />
       {angelegt ? <Hinweis>{tr("Entwürfe angelegt. Bestätigen Sie die Werte im Reiter Kennzahlen.", "Drafts created. Confirm the values in the Metrics tab.")}</Hinweis> : null}
-      <form className="app-formular" onSubmit={(e) => {
+      <form id="panel-kennzahldokumente-1" className="app-formular" onSubmit={(e) => {
         e.preventDefault();
         zuruecksetzen();
         lesen.mutate({ documentId, type, periodStart, periodEnd, bankAccounts: type === "trialBalance" ? konten.split(",").map((k) => k.trim()).filter(Boolean) : [] });
@@ -91,7 +91,7 @@ export function KennzahlDokumentDialog({ id, hochladen, schliessen }: { id: stri
           <option value="">{tr("Bitte wählen", "Select a document")}</option>
           {auswahl?.map((d) => <option key={d.id} value={d.id}>{d.dateiname}</option>)}
         </Auswahl>
-        <Button type="submit" disabled={!documentId || beschaeftigt}>{tr("Vorschläge prüfen", "Review suggestions")}</Button>
+        
       </form>
       {status === "pending_text" ? <Hinweis>{tr("Der Dokumenttext wird vorbereitet. Rufen Sie die Vorschläge erneut auf.", "Document text is being prepared. Check again shortly.")}</Hinweis> : null}
       {status === "period_mismatch" ? <Hinweis>{tr("Die Periode konnte nicht eindeutig abgeglichen werden. Bitte manuell prüfen.", "The period could not be verified. Review it manually.")}</Hinweis> : null}

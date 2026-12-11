@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { FONDS_ID, ZL_ID, abgrenzungDaten, alsRolle, fehler, rendereApp, spieleApi, zinslaufDaten, feldImStichtagMenue } from "../test/hilfen";
+import { FONDS_ID, ORG_B, ZL_ID, abgrenzungDaten, alsRolle, fehler, rendereApp, spieleApi, zinslaufDaten, feldImStichtagMenue } from "../test/hilfen";
 
 const schmal = (text: string | null) => (text ?? "").replace(/\s/g, " ");
 const dialog = () => within(screen.getByRole("dialog"));
@@ -48,7 +48,7 @@ describe("Zinsläufe: Liste", () => {
     await nutzer.click(dialog().getByRole("button", { name: "Zinslauf berechnen" }));
     expect(await dialog().findByText("Der Zinslauf ist berechnet.")).toBeTruthy();
     expect(dialog().getByText(/1 aktives Darlehen hat keine Konditionen/)).toBeTruthy();
-    expect(dialog().getByRole("link", { name: "Beta Medizin" }).getAttribute("href")).toBe("/investments/b2");
+    expect(dialog().getByRole("link", { name: "Beta Medizin" }).getAttribute("href")).toBe(`/companies/${ORG_B}?fund=${FONDS_ID}`);
     expect(dialog().getByRole("link", { name: "Zinslauf öffnen" }).getAttribute("href")).toBe("/interest-runs/neu1");
     expect(api.anfragen("POST", "/api/v1/zinslaeufe")[0]!.koerper).toEqual({ fondsId: FONDS_ID, stichtag: "2026-12-31" });
   });
@@ -190,7 +190,8 @@ describe("Abgrenzung auf der Fondsseite", () => {
     const datum = await feldImStichtagMenue();
     expect(datum.value).toBe("2026-09-30");
     fireEvent.change(datum, { target: { value: "2026-06-30" } });
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ fondsId: FONDS_ID, tab: "abgrenzung", stichtag: "2026-06-30", stand }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "abgrenzung", stichtag: "2026-06-30", stand }));
+    expect(router.state.location.pathname).toBe(`/funds/${FONDS_ID}/settings`);
     await waitFor(() => expect(api.anfragen("GET", pfad).some(({ query }) => query.get("stichtag") === "2026-06-30")).toBe(true));
     const link = await screen.findByRole("link", { name: "Alpha Energie" });
     const url = new URL(link.getAttribute("href")!, "https://carraway.test");

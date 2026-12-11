@@ -55,6 +55,8 @@ describe("POST /beteiligungen/:id/verkauf", () => {
 
     // Verkäuferdarlehen: neues Darlehen mit Konditionen, Zusage und Auszahlung
     const [darlehen] = await db.select().from(s.beteiligung).where(eq(s.beteiligung.id, d.verkaeuferdarlehenBeteiligungId));
+    // Die Antwort nennt Organisation und Fonds des neuen Darlehens (direkter Link in die Unternehmensakte).
+    expect(d).toMatchObject({ verkaeuferdarlehenOrganisationId: KAEUFER, verkaeuferdarlehenFondsId: ID.fonds });
     expect(darlehen).toMatchObject({ fondsId: ID.fonds, organisationId: KAEUFER, instrument: "darlehen", status: "aktiv", erstinvestment: "2026-06-30" });
     expect(await summe(darlehen!.id, "auszahlung")).toBe(100000);
     expect(await summe(darlehen!.id, "zusage")).toBe(100000);

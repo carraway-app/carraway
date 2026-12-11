@@ -38,6 +38,8 @@ const ungueltig = (felder: Feldfehler[]) => new Fachfehler(400, "invalid_input",
 const listenAbfrage = z.object({
   zielTyp: z.enum(ZIEL_TYPEN).optional(),
   zielId: z.uuid().optional(),
+  /** Dokumente über alle Fonds (Entscheidung 535): mit einer Verknüpfung zum Fonds oder zu einem Datensatz des Fonds (Beteiligung, Deal, Bewertung, Vorgang). */
+  fondsId: z.uuid().optional(),
   klassifikation: klassifikationEingabe.optional(),
   status: z.enum(["aktiv", "ersetzt", "geloescht", "endgueltig_geloescht", "alle"]).default("aktiv"),
   limit: z.coerce.number().int().min(1).max(200).default(100),
@@ -88,16 +90,23 @@ export async function ladeGeschuetztesDokument(tx: Tx, akteur: Akteur, id: strin
   return d;
 }
 
-interface VerknuepfungAnzeige {
+type VerknuepfungAnzeige = {
   typ: Ziel["typ"];
   id: string;
   name: string | null;
-}
+  /** Bei einer Beteiligung: ihre Organisation und ihr Fonds, bei einer Organisation: ihre Art; damit führt der Link direkt in die Unternehmensakte. */
+  organisationId: string | null;
+  fondsId: string | null;
+  art: string | null;
+};
 
 /** Verknüpfungen eines Dokuments, die die Person sehen darf (mit Namen). */
 async function sichtbareVerknuepfungen(tx: Tx, akteur: Akteur, dokumentId: string, stand?: string): Promise<VerknuepfungAnzeige[]> {
-  const { rows } = await tx.execute<{ typ: Ziel["typ"]; id: string; name: string | null }>(sql`
-    SELECT v.ziel_typ::text AS typ, v.ziel_id AS id, ${zielName(sql`v.ziel_typ::text`, sql`v.ziel_id`)} AS name
+  const { rows } = await tx.execute<VerknuepfungAnzeige>(sql`
+    SELECT v.ziel_typ::text AS typ, v.ziel_id AS id, ${zielName(sql`v.ziel_typ::text`, sql`v.ziel_id`)} AS name,
+      CASE v.ziel_typ::text WHEN 'beteiligung' THEN (SELECT b.organisation_id FROM beteiligung b WHERE b.id = v.ziel_id) END AS "organisationId",
+      CASE v.ziel_typ::text WHEN 'beteiligung' THEN (SELECT b.fonds_id FROM beteiligung b WHERE b.id = v.ziel_id) END AS "fondsId",
+      CASE v.ziel_typ::text WHEN 'organisation' THEN (SELECT o.art::text FROM organisation o WHERE o.id = v.ziel_id) END AS art
     FROM dokument_verknuepfung v
     WHERE v.dokument_id = ${dokumentId} AND ${zielSichtbarFuer(akteur, sql`v.ziel_typ::text`, sql`v.ziel_id`)}
     ${stand ? sql`AND v.erstellt_am <= ${stand}::timestamptz` : sql``}
@@ -202,11 +211,29 @@ function dateiAntwort(d: Dokument, strom: ReadableStream<Uint8Array> | Uint8Arra
 
 export function dokumentRouten(db: Db, speicher: Speicher, aufbewahrungTage = STANDARD_AUFBEWAHRUNG_TAGE) {
   return new Hono()
-    /** Liste der sichtbaren Dokumente, optional zu einem Ziel (`targetType` und `targetId`), mit sichtbaren Verknüpfungen. */
+    /**
+     * Liste der sichtbaren Dokumente, optional zu einem Ziel (`targetType` und `targetId`), mit sichtbaren Verknüpfungen. Über alle Fonds (Entscheidung
+     * 535) filtert `targetType` allein nach der Art des Ziels und `fundId` nach Verknüpfungen zum Fonds oder zu seinen Datensätzen; beide zusammen meinen
+     * dieselbe Verknüpfung.
+     */
     .get("/", pruefeApi("query", listenAbfrage), async (c) => {
       const q = c.req.valid("query");
       const akteur = aktuellerAkteur(c);
-      if ((q.zielTyp === undefined) !== (q.zielId === undefined)) throw ungueltig([{ feld: q.zielTyp === undefined ? "zielTyp" : "zielId", code: "invalid_type", meldung: "targetType and targetId must be supplied together" }]);
+      if (q.zielId !== undefined && q.zielTyp === undefined) throw ungueltig([{ feld: "zielTyp", code: "invalid_type", meldung: "targetType and targetId must be supplied together" }]);
+      if (q.zielId !== undefined && q.fondsId !== undefined) throw ungueltig([{ feld: "fondsId", code: "custom", meldung: "fundId cannot be combined with targetId" }]);
+      const imFonds = (f: string) => sql`(
+        (z.ziel_typ = 'fonds' AND z.ziel_id = ${f}::uuid)
+        OR (z.ziel_typ = 'beteiligung' AND z.ziel_id IN (SELECT id FROM beteiligung WHERE fonds_id = ${f}::uuid))
+        OR (z.ziel_typ = 'deal' AND z.ziel_id IN (SELECT id FROM deal WHERE fonds_id = ${f}::uuid))
+        OR (z.ziel_typ = 'bewertung' AND z.ziel_id IN (SELECT b.id FROM bewertung b JOIN beteiligung p ON p.id = b.beteiligung_id WHERE p.fonds_id = ${f}::uuid))
+        OR (z.ziel_typ = 'vorgang' AND z.ziel_id IN (SELECT v.id FROM vorgang v JOIN beteiligung p ON p.id = v.beteiligung_id WHERE p.fonds_id = ${f}::uuid)))`;
+      // Nur Verknüpfungen, die die Person sehen darf: Filter verraten sonst, ob ein Dokument an einem unsichtbaren Ziel oder Fonds hängt.
+      const sichtbar = zielSichtbarFuer(akteur, sql`z.ziel_typ::text`, sql`z.ziel_id`);
+      const zielBedingung = q.zielTyp && q.zielId
+        ? sql`AND EXISTS (SELECT 1 FROM dokument_verknuepfung z WHERE z.dokument_id = d.id AND z.ziel_typ = ${q.zielTyp}::dokument_ziel_typ AND z.ziel_id = ${q.zielId} AND ${sichtbar})`
+        : q.zielTyp || q.fondsId
+          ? sql`AND EXISTS (SELECT 1 FROM dokument_verknuepfung z WHERE z.dokument_id = d.id AND ${sichtbar} ${q.zielTyp ? sql`AND z.ziel_typ = ${q.zielTyp}::dokument_ziel_typ` : sql``} ${q.fondsId ? sql`AND ${imFonds(q.fondsId)}` : sql``})`
+          : sql``;
       // Weich gelöschte Dokumente listen nur Verwalter; `alle` meint aktive und ersetzte.
       const statusBedingung =
         q.status === "alle"
@@ -220,7 +247,7 @@ export function dokumentRouten(db: Db, speicher: Speicher, aufbewahrungTage = ST
           WHERE ${statusBedingung}
             AND ${dokumentSichtbar(akteur, sql`d.id`)}
             ${q.klassifikation ? sql`AND d.klassifikation = ${q.klassifikation}::dokument_klassifikation` : sql``}
-            ${q.zielTyp && q.zielId ? sql`AND EXISTS (SELECT 1 FROM dokument_verknuepfung z WHERE z.dokument_id = d.id AND z.ziel_typ = ${q.zielTyp}::dokument_ziel_typ AND z.ziel_id = ${q.zielId})` : sql``}
+            ${zielBedingung}
           ORDER BY d.hochgeladen_am DESC, d.id
           LIMIT ${q.limit}`);
         const ergebnis = [];

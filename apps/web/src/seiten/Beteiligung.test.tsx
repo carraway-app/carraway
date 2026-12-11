@@ -1,8 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { BET_ID, FONDS_ID, ORG_A, ORG_B, beteiligungDaten, fehler, rendereApp, spieleApi, feldImStichtagMenue } from "../test/hilfen";
+import { BET_ID, FONDS_ID, ORG_A, ORG_B, beteiligungDaten, fehler, rendereApp, spieleApi, feldImStichtagMenue, unternehmensKopfDaten } from "../test/hilfen";
 
+// Die frühere Adresse der Beteiligung öffnet die Unternehmensakte im Fonds der Position (Entscheidung 529); die Tests prüfen die Abschnitte der
+// Position dort.
 const url = `/investments/${BET_ID}`;
 const verlaufUrl = `${url}?tab=valuation&subtab=history`;
 const vorgaengeUrl = `${url}?tab=financing&subtab=transactions`;
@@ -81,6 +83,7 @@ describe("Beteiligung", () => {
 
   it("wechselt im Kopf der Seitenleiste zu einer anderen Beteiligung desselben Fonds und behält den Ort", async () => {
     spieleApi();
+    spieleApi({ [`/api/v1/companies/${ORG_B}`]: { koerper: { ...unternehmensKopfDaten, id: ORG_B, name: "Beta Medizin", beteiligungen: [{ ...unternehmensKopfDaten.beteiligungen[0]!, id: "b2" }] } } });
     const { router } = rendereApp(`/investments/${BET_ID}?tab=valuation`);
     const nutzer = userEvent.setup();
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
@@ -90,8 +93,8 @@ describe("Beteiligung", () => {
     expect(menue.getAllByRole("menuitemradio").map((e) => e.textContent)).toEqual(["Alpha Energie", "Beta Medizin", "Gamma Logistik"]);
     expect(menue.getByRole("menuitemradio", { name: "Alpha Energie" }).getAttribute("aria-checked")).toBe("true");
     await nutzer.click(menue.getByRole("menuitemradio", { name: "Beta Medizin" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/investments/b2"));
-    expect(router.state.location.search).toMatchObject({ tab: "bewertung" });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/companies/${ORG_B}`));
+    expect(router.state.location.search).toMatchObject({ fonds: FONDS_ID, tab: "bewertung" });
   });
 
   it("gibt dem Diagramm eine Textfassung, endet am Stichtag und lässt sich als Tabelle lesen", async () => {
@@ -118,6 +121,25 @@ describe("Beteiligung", () => {
     expect(zeilen[2]!.textContent).toContain("Runde Serie A");
     expect(screen.queryByRole("img", { name: /Bewertungen, von/ })).toBeNull();
     expect(verlauf.getByRole("button", { name: "Tabelle" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("zeigt Diagramm, Textfassung, Einheit und Tabelle des Bewertungsverlaufs in Fondswährung", async () => {
+    spieleApi({
+      [`/api/v1/beteiligungen/${BET_ID}`]: {
+        koerper: { ...beteiligungDaten, fonds: { ...beteiligungDaten.fonds, waehrung: "CHF" } },
+      },
+    });
+    rendereApp(verlaufUrl);
+    const nutzer = userEvent.setup();
+    const diagramm = await screen.findByRole("img", { name: /Bewertungen, von/ });
+    expect(schmal(diagramm.getAttribute("aria-label"))).toBe("3 Bewertungen, von 1.500.000 CHF am 30.09.2024 bis 2.000.000 CHF am 30.09.2026.");
+    const verlauf = within(screen.getByRole("heading", { level: 2, name: "Bewertungsverlauf" }).closest("section")!);
+    expect(verlauf.getByText("In Mio. CHF")).toBeTruthy();
+    expect(verlauf.queryByText(/€/)).toBeNull();
+    await nutzer.click(verlauf.getByRole("button", { name: "Tabelle" }));
+    const zellen = within(screen.getAllByRole("region", { name: "Bewertungsverlauf" }).at(-1)!).getAllByRole("cell").map((z) => schmal(z.textContent));
+    expect(zellen).toContain("2.000.000 CHF");
+    expect(zellen.some((z) => z.includes("€"))).toBe(false);
   });
 
   it("zeigt die Werte der Bewertungsliste und die ersetzten Werte im Verlauf in Fondswährung", async () => {
@@ -228,7 +250,7 @@ describe("Beteiligung", () => {
     rendereApp(url);
     const deal = await screen.findByRole("link", { name: "Zum Deal: Alpha, Wachstum" });
     expect(deal.getAttribute("href")).toBe("/deals/d1");
-    expect(within(screen.getByRole("main")).getByRole("link", { name: "Alpha Energie" }).getAttribute("href")).toMatch(/^\/organizations\//);
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "Alpha Energie" }).getAttribute("href")).toBe(`/companies/${ORG_A}`);
     // Deal und Organisation stehen auch in der Leiste unter „Verknüpft“.
     expect(verzeichnis().getByRole("link", { name: "Alpha, Wachstum" }).getAttribute("href")).toBe("/deals/d1");
   });
@@ -299,7 +321,7 @@ describe("Beteiligung", () => {
     const { router } = rendereApp(url);
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
     fireEvent.change(await feldImStichtagMenue(), { target: { value: "2026-06-30" } });
-    expect(router.state.location.search).toEqual({ stichtag: "2026-06-30" });
+    expect(router.state.location.search).toEqual({ fonds: FONDS_ID, stichtag: "2026-06-30" });
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
     expect(api.anfragen("GET", `/api/v1/beteiligungen/${BET_ID}`).some((a) => a.query.get("stichtag") === "2026-06-30")).toBe(true);
   });
@@ -310,13 +332,13 @@ describe("Beteiligung", () => {
     rendereApp(url);
     const nutzer = userEvent.setup();
     expect(await screen.findByRole("navigation", { name: "Main navigation" })).toBeTruthy();
-    for (const name of ["Situation", "Value", "KPIs", "Capital", "Payments", "Files", "Master data"]) expect(verzeichnis().getByRole("link", { name: new RegExp(`^${name}`) })).toBeTruthy();
+    for (const name of ["Situation", "Value", "KPIs", "Rounds and shares", "Payments", "Files", "Master data"]) expect(verzeichnis().getByRole("link", { name: new RegExp(`^${name}`) })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Deal" })).toBeTruthy();
     expect(schmal(screen.getByRole("region", { name: "Key figures" }).textContent)).toContain("2.25x");
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.getByRole("menuitem", { name: "Quarterly report (PDF, draft)" })).toBeTruthy();
 
-    await nutzer.click(eintrag(/^Capital/));
+    await nutzer.click(eintrag(/^Rounds and shares/));
     await nutzer.click(await screen.findByRole("tab", { name: /^Financing rounds/ }));
     expect(await screen.findByRole("region", { name: "Record and close rounds" })).toBeTruthy();
     await nutzer.click(eintrag(/^Payments/));
@@ -354,31 +376,33 @@ describe("Beteiligung", () => {
       const kopf = verzeichnis().getAllByRole("link").filter((l) => !l.closest('[id$="verknuepft"]'));
       return kopf.map((l) => l.textContent?.replace(/\d+$/, "")).filter((n) => n && n !== "Alpha, Wachstum" && n !== "Alpha Energie");
     };
-    expect(orte()).toEqual(["Lage", "Wert", "Kennzahlen", "Kapital", "Zahlungen", "Ablage", "Stammdaten"]);
-    // Rückweg zum Fonds oben in der Leiste
-    expect(within(screen.getByRole("complementary", { name: "Seitenleiste" })).getByRole("link", { name: "Beispielfonds I" }).getAttribute("href")).toBe(`/funds/${FONDS_ID}`);
+    // Mit den Abschnitten der Firma (Kontakte und Zusammenarbeit, Engagement) in der Unternehmensakte.
+    expect(orte()).toEqual(["Lage", "Wert", "Kennzahlen", "Runden und Anteile", "Zahlungen", "Kontakte und Zusammenarbeit", "Engagement", "Ablage", "Stammdaten"]);
+    // Rückweg oben in der Leiste zur Liste der Firmen; der Fonds der Position steht im Kopf.
+    expect(within(screen.getByRole("complementary", { name: "Seitenleiste" })).getByRole("link", { name: /Unternehmen/ }).getAttribute("href")).toBe("/companies");
+    expect(within(screen.getByRole("heading", { level: 1 }).closest("header")!).getByRole("link", { name: "Beispielfonds I" }).getAttribute("href")).toBe(`/funds/${FONDS_ID}`);
     const reiterVon = async (ort: string) => {
       await nutzer.click(eintrag(new RegExp(`^${ort}`)));
       return within(await screen.findByRole("tablist", { name: ort })).getAllByRole("tab").map((r) => r.textContent?.replace(/\s*\d+$/, ""));
     };
     expect(await reiterVon("Wert")).toEqual(["Bewertungen", "Bewertungsverlauf", "Währung"]);
-    expect(await reiterVon("Kapital")).toEqual(["Finanzierungsrunden", "Anteile", "Exit-Szenario"]);
+    expect(await reiterVon("Runden und Anteile")).toEqual(["Finanzierungsrunden", "Captable", "Exit-Szenario", "Handelsregister"]);
     // Anteile je Runde: Seed mit 81.000 von 810.000 Anteilen beim Fonds und 40.500 bei Beta Medizin
     const balken = within(await screen.findByRole("region", { name: "Anteile je Runde" }));
     const seed = balken.getAllByRole("listitem")[0]!;
     expect(seed.textContent).toContain("Seed");
     expect(seed.textContent).toContain("Dieser Fonds 10,0 %");
     expect(seed.textContent).toContain("Neue Investoren 5,0 %, frühere Investoren 0,0 %, übrige Anteile 85,0 %.");
-    expect(await reiterVon("Zahlungen")).toEqual(["Instrumente", "Transaktionen", "Zinsen"]);
+    expect(await reiterVon("Zahlungen")).toEqual(["Instrumente", "Transaktionen", "Zinsen des Instruments"]);
     // ESG, Zugang und Hinweise sind Reiter der Erweiterung (ee/web); im Kern hat der Abschnitt Kennzahlen keine Reiter.
-    expect(await reiterVon("Ablage")).toEqual(["Dokumente", "Gremien"]);
+    expect(await reiterVon("Ablage")).toEqual(["Dokumente der Position", "Gremien", "Dokumente der Firma", "Verknüpft"]);
     // Am Ende jedes Abschnitts führt ein Link zum nächsten
     expect(screen.getByRole("link", { name: "Weiter in der Akte: Stammdaten ↓" })).toBeTruthy();
     // Keine Reiter in Reitern
     expect(document.querySelectorAll(".cw-tabs--fest")).toHaveLength(1);
     await nutzer.click(eintrag("Stammdaten"));
     const marken = within(await screen.findByRole("navigation", { name: "Stammdaten" }));
-    expect(marken.getAllByRole("link").map((m) => m.textContent)).toEqual(["Förderung und Buchhaltung", "Zusatzfelder Beteiligung", "Zusatzfelder Instrument"]);
+    expect(marken.getAllByRole("link").map((m) => m.textContent)).toEqual(["Unternehmen", "Förderung und Buchhaltung", "Zusatzfelder Beteiligung", "Zusatzfelder Instrument"]);
   });
 
   it("zeigt bei einem Darlehen (keine Anteile des Fonds aus Runden) keine Kapitaltabelle; deren Adresse führt zu den Runden im Kapital", async () => {
@@ -386,9 +410,11 @@ describe("Beteiligung", () => {
     spieleApi({ [`/api/v1/beteiligungen/${BET_ID}`]: { koerper: ohneAnteile } });
     rendereApp(`${url}?tab=financing&subtab=waterfall`);
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
-    expect(screen.queryByRole("tab", { name: "Anteile" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Captable" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Exit-Szenario" })).toBeNull();
-    expect(aktiv()).toEqual(["Kapital"]);
+    // Die Runden der Firma sind die erste Sicht des Abschnitts.
+    expect(aktiv()).toEqual(["Finanzierungsrunden"]);
+    expect(verzeichnis().getByRole("link", { name: /^Runden und Anteile/ }).getAttribute("aria-current")).toBe("page");
   });
 
   it("zeigt ohne Bewertung, Vorgang, Runde und Deal die Leerzustände", async () => {
@@ -398,7 +424,7 @@ describe("Beteiligung", () => {
     rendereApp(url);
     const nutzer = userEvent.setup();
     expect(await screen.findByText("Zu dieser Beteiligung gibt es keinen Deal.")).toBeTruthy();
-    await nutzer.click(eintrag(/^Kapital/));
+    await nutzer.click(eintrag(/^Runden und Anteile/));
     expect(await screen.findByText(/Noch keine Runde erfasst/)).toBeTruthy();
     await nutzer.click(eintrag(/^Zahlungen/));
     await nutzer.click(await screen.findByRole("tab", { name: "Transaktionen" }));
@@ -430,7 +456,7 @@ describe("Beteiligung", () => {
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
     await nutzer.click(eintrag(/^Zahlungen/));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "zahlungen" }));
-    await nutzer.click(eintrag(/^Kapital/));
+    await nutzer.click(eintrag(/^Runden und Anteile/));
     await nutzer.click(await screen.findByRole("tab", { name: "Exit-Szenario" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "kapitaltabelle", unter: "wasserfall" }));
     await nutzer.click(eintrag("Ablage"));
@@ -441,7 +467,7 @@ describe("Beteiligung", () => {
     await waitFor(() => expect(aktiv()).toEqual(["Exit-Szenario"]));
     // Der erste Abschnitt ist der Standard und steht nicht in der Adresse
     await nutzer.click(eintrag("Lage"));
-    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    await waitFor(() => expect(router.state.location.search).toEqual({ fonds: FONDS_ID }));
   });
 
   it("nimmt alte Adressen an: ?tab=financing öffnet die Runden, subtab=cap-table die Kapitaltabelle", async () => {
@@ -453,8 +479,8 @@ describe("Beteiligung", () => {
     spieleApi();
     rendereApp(`${url}?tab=financing&subtab=cap-table`);
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
-    await waitFor(() => expect(aktiv()).toEqual(["Anteile"]));
-    expect(verzeichnis().getByRole("link", { name: /^Kapital/ }).getAttribute("aria-current")).toBe("page");
+    await waitFor(() => expect(aktiv()).toEqual(["Captable"]));
+    expect(verzeichnis().getByRole("link", { name: /^Runden und Anteile/ }).getAttribute("aria-current")).toBe("page");
     for (const name of ["Anteilsübertragungen", "Anteilsklassen", "Mitarbeiterbeteiligung"]) {
       await screen.findByRole("heading", { name, level: 2 });
       expect(screen.getByRole("region", { name })).toBeTruthy();
@@ -472,17 +498,17 @@ describe("Beteiligung", () => {
   });
 
   it.each([
-    ["tab=financing", "Kapital", "Finanzierungsrunden"],
+    ["tab=financing", "Runden und Anteile", "Finanzierungsrunden"],
     ["tab=financing&subtab=instruments", "Zahlungen", "Instrumente"],
     ["tab=financing&subtab=transactions", "Zahlungen", "Transaktionen"],
     ["tab=financing&subtab=interest", "Zahlungen", "Zinsen"],
-    ["tab=financing&subtab=waterfall", "Kapital", "Exit-Szenario"],
-    ["tab=cap-table&subtab=shares", "Kapital", "Anteile"],
+    ["tab=financing&subtab=waterfall", "Runden und Anteile", "Exit-Szenario"],
+    ["tab=cap-table&subtab=shares", "Runden und Anteile", "Captable"],
     ["tab=company", "Kennzahlen", null],
     ["tab=company&subtab=boards", "Ablage", "Gremien"],
     ["tab=metrics", "Kennzahlen", null],
     ["tab=boards", "Ablage", "Gremien"],
-    ["tab=documents", "Ablage", "Dokumente"],
+    ["tab=documents", "Ablage", "Dokumente der Position"],
     ["tab=funding", "Stammdaten", null],
   ])("führt die alte Adresse %s zum Abschnitt %s", async (adresse, abschnitt, reiter) => {
     spieleApi();

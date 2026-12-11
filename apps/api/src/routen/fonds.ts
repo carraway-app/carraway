@@ -235,7 +235,7 @@ export function fondsRouten(db: Db) {
         await pruefeStichtag(tx, id, stichtag);
         const kontexte = (await ladeZinskontexte(tx, { fondsId: id })).filter((k) => k.beteiligung.status === "aktiv" && k.instrument.status === "aktiv" && k.konditionen.length > 0);
         return kontexte.map((k) => {
-          const kopf = { beteiligungId: k.beteiligung.id, instrumentId: k.instrument.id, organisation: k.organisationName, instrument: k.instrument.art };
+          const kopf = { beteiligungId: k.beteiligung.id, organisationId: k.beteiligung.organisationId, instrumentId: k.instrument.id, organisation: k.organisationName, instrument: k.instrument.art };
           try {
             return { ...kopf, ...berechneAbgrenzung(k, stichtag)!, fehler: null as string | null, fehlerCode: null as string | null, fehlerParams: null as Record<string, unknown> | null };
           } catch (fehler) {

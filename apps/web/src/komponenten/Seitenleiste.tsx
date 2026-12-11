@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, type MouseEvent, type RefObject } from "react";
-import { ArrowLeftIcon, CaretDownIcon, Logo, Menue, NavLeiste, SidebarSimpleIcon, XIcon, type NavGruppe } from "@carraway/ui";
+import { ArrowLeftIcon, BankIcon, CaretDownIcon, Logo, Menue, NavLeiste, SidebarSimpleIcon, XIcon, type NavGruppe } from "@carraway/ui";
 import { Kontomenue } from "./Kontomenue";
 import { Rechtsverweise } from "./Rechtsverweise";
 import { useRechte } from "../lib/rechte";
@@ -22,6 +22,13 @@ export interface LeistenKopf {
   umschalter?: { label: string; optionen: ({ id: string; label: string; aktiv: boolean } & Link)[] } | undefined;
 }
 
+/** Fonds-Umschalter (Entscheidung 530): „Alle Fonds“ oder ein Fonds; `aktuell` ist der Name des gewählten Zustands. */
+export interface FondsUmschalter {
+  label: string;
+  aktuell: string;
+  optionen: ({ id: string; label: string; aktiv: boolean } & Link)[];
+}
+
 export interface SeitenleisteProps {
   gruppen: NavGruppe[];
   schmal: boolean;
@@ -31,6 +38,8 @@ export interface SeitenleisteProps {
   /** Kontext der Leiste; im Fonds und im Objekt stehen Rückweg und Kopf über den Einträgen. */
   kontextArt: "global" | "fonds" | "objekt";
   kopf?: LeistenKopf | undefined;
+  /** Global und im Fonds: der Umschalter ganz oben, in der schmalen Leiste als Zeichen. */
+  fondsUmschalter?: FondsUmschalter | undefined;
   zurueck?: ({ label: string } & Link) | undefined;
   /** Schmale Fenster: Die Leiste liegt als Schublade über dem Inhalt und ist nur offen, solange das Menü offen ist. */
   mobilOffen: boolean;
@@ -39,11 +48,11 @@ export interface SeitenleisteProps {
 }
 
 /**
- * Seitenleiste: klebt am linken Rand über die volle Höhe und scrollt für sich. Sie wechselt in den Kontext: global, im Fonds (Portfolio,
- * Kapital, Finanzen, Fonds) oder im Objekt (Beteiligung, Deal, Organisation, Person). Oben ein Rückweg und der Kopf des Kontexts mit Umschalter,
- * darunter die Orte, unten das Konto. Auf schmalen Fenstern ist sie eine Schublade über dem Inhalt.
+ * Seitenleiste: klebt am linken Rand über die volle Höhe und scrollt für sich. Global und im Fonds steht oben der Fonds-Umschalter, darunter die
+ * Fachgebiete (Portfolio, Fonds und Investoren, Finanzen, Beziehungen, Daten); im Objekt (Beteiligung, Deal, Organisation, Person) ein Rückweg und der
+ * Kopf des Objekts mit Umschalter. Unten das Konto. Auf schmalen Fenstern ist sie eine Schublade über dem Inhalt, mit dem Umschalter oben.
  */
-export function Seitenleiste({ gruppen, schmal, onSchmal, eingeklappt, onGruppe, kontextArt, kopf, zurueck, mobilOffen, mobilAusloeser, onMobilSchliessen }: SeitenleisteProps) {
+export function Seitenleiste({ gruppen, schmal, onSchmal, eingeklappt, onGruppe, kontextArt, kopf, fondsUmschalter, zurueck, mobilOffen, mobilAusloeser, onMobilSchliessen }: SeitenleisteProps) {
   const t = useT();
   const verwalter = useRechte().ich?.globalVerwalter === true;
   const huelle = useRef<HTMLElement>(null);
@@ -106,6 +115,7 @@ export function Seitenleiste({ gruppen, schmal, onSchmal, eingeklappt, onGruppe,
           )}
         </div>
         <div className="app-seitenleiste__mitte">
+          {fondsUmschalter ? <Umschalter umschalter={fondsUmschalter} schmal={schmal} /> : null}
           {zurueck || kopf ? (
             <div className="app-kontext">
               {zurueck ? (
@@ -147,6 +157,24 @@ export function Seitenleiste({ gruppen, schmal, onSchmal, eingeklappt, onGruppe,
         </div>
       </aside>
     </>
+  );
+}
+
+function Umschalter({ umschalter, schmal }: { umschalter: FondsUmschalter; schmal: boolean }) {
+  const eintraege = umschalter.optionen.map((o, i) => ({ id: o.id || "alle", label: o.label, href: o.href, onClick: o.onClick as (e: MouseEvent<HTMLElement>) => void, ausgewaehlt: o.aktiv, trennerDavor: i === 1 }));
+  return (
+    <div className="app-kontext app-kontext--fonds">
+      <Menue
+        className="app-kontext__umschalter"
+        aria-label={umschalter.label}
+        ausloeserLabel={`${umschalter.aktuell}, ${umschalter.label}`}
+        ausloeserKlasse={schmal ? "app-leiste-umschalter" : "app-kontext__kopf"}
+        kante="links"
+        portal
+        ausloeser={schmal ? <BankIcon /> : <KopfText kopf={{ titel: umschalter.aktuell }} mitPfeil />}
+        eintraege={eintraege}
+      />
+    </div>
   );
 }
 

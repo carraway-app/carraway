@@ -5,6 +5,20 @@ import type { dokumenteDe } from "./dokumente";
 const num = (n: number, sprache: "de" | "en") => n.toLocaleString(sprache === "de" ? "de-DE" : "en-GB");
 
 export const dokumenteEn: typeof dokumenteDe = {
+  uebergreifend: {
+    titel: "Documents",
+    beschreibung: "Documents of all funds and records you may see. Uploading and editing happen at the record.",
+    filter: "List filters",
+    ziel: "Target",
+    jedesZiel: "Any target",
+    fonds: "Fund",
+    alleFonds: "All funds",
+    art: "Kind",
+    jedeArt: "Any kind",
+    tabelle: "Documents of all funds",
+    keine: "No document matches the filters.",
+    gekuerzt: (anzahl: number) => `The list shows the newest ${anzahl} documents. Narrow it down with the filters.`,
+  },
   titel: "Documents",
   beschreibung: "Contracts, resolutions and receipts for this record. Anyone who may see a linked target sees the document.",
   keine: "No documents yet.",
@@ -57,6 +71,7 @@ export const dokumenteEn: typeof dokumenteDe = {
     betrachterHinweis: "The page is drawn without a text layer; use the download to select or search text.",
     rahmenHinweis: "If your browser does not show the document here, use the download.",
     metadaten: "Details",
+    vorschau: "Preview",
     hochgeladenVon: (name: string, am: string) => `Uploaded by ${name} on ${am}`,
     ersetztDurch: "There is a newer version.",
     neuereVersion: "Go to the newer version",

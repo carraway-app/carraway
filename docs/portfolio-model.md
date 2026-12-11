@@ -177,7 +177,19 @@ In demo data, LP payments enter the bank balance on their value dates. At quarte
 
 ### Management fees and fund expenses
 
-Expense postings (`fonds_kosten`) record management fees and other fund expenses. No money moves between fund and investors. The posting reduces capital accounts. Enter the amount or calculate it from the annual rate: sum of commitments for investors with a weight at period start × rate × days (both endpoints inclusive) / 365, rounded to cents. Allocate by the basis at value date (largest remainder, as for calls) or by a custom split that adds to the amount exactly. Shares are fixed in `fonds_kosten_anteil` and later closings do not reallocate them. Reversal negates the amount and its shares.
+Expense postings (`fonds_kosten`) record management fees and other fund expenses. No money moves between fund and investors. The posting reduces capital accounts. Enter the amount or calculate it from the annual rate: sum of commitments for investors with a weight at period start × rate × days (both endpoints inclusive) / 365, rounded to cents. Allocate by the basis at value date (largest remainder, as for calls) or by a custom split that adds to the amount exactly. Shares are fixed in `fonds_kosten_anteil`. A later closing changes them only through an equalization (see below). Reversal negates the amount and its shares.
+
+### Equalization at a later closing
+
+A later closing admits new investors or raises commitments after the first call. The equalization (`fonds_ausgleich`) reallocates all calls and expenses dated before the closing's effective date by the commitments after the closing, so every investor has borne them pro rata. It reduces the called capital of existing investors. The reduction is not a recallable repayment.
+
+- **Scope.** Only the most recent non-reversed closing can be equalized, once. Calls are reallocated with payment: new and topped-up investors pay the difference, existing investors receive their excess. Expenses are reallocated without payment and move only between capital accounts. Earlier distributions are not equalized. Withdrawn investors keep their shares.
+- **Calculation.** For each entry: new share = amount × weight at the closing date (largest remainder), difference = new share − current share including earlier equalizations. Optional equalization interest: rate × day count (`act/365`, `act/360`, `act/act` or `30E/360`) from the entry's value date or a fixed start up to the closing's effective date, on the call differences or on calls and expenses. Interest flows from payers to receivers by their share of the received capital and stays outside called capital. New shares use the largest-remainder method, so the differences of each entry sum to zero exactly; payers pay interest to the cent and receivers split the total by largest remainder.
+- **Booking.** Preview (`POST /funds/:id/equalizations/preview`), then a capital draft with four-eyes approval (`POST /funds/:id/equalizations`). Approval recomputes and rejects the draft if the inputs changed (`capital_draft_outdated`). A draft books nothing. Reversal is also a draft (`…/:equalizationId/reverse`) and negates all rows.
+- **Settlement.** The equalization counts as settled on its value date: called and paid-in capital move together. It is rejected while a receiver still has outstanding call amounts (`equalization_open_calls`).
+- **Locks.** A closing with a posted or pending equalization cannot be reversed or corrected. Equalized calls, expenses and their payments cannot be reversed, and new calls or expenses cannot be dated before an equalized closing.
+- **Reports.** Capital accounts and statements show capital, expense and interest equalization per investor. The investor IRR includes equalization payments and interest. Investor notices (`…/notices/preview`, `…/notices/approve`, author excluded) show the calculation per entry. Later call notices include equalized capital in the called amount.
+- **Not covered.** A catch-up fee to the manager, equalization of distributions and invalidation of saved metric snapshots. The agreed equalization amount on the closing is shown only for comparison.
 
 Fund NAV still comes from the trial balance, which already reflects paid costs in cash and unpaid costs in liabilities. Expense postings leave NAV and fund metrics unchanged. For each investor:
 
@@ -423,7 +435,46 @@ The model excludes recallable distributions, target fund fees as a separate move
 
 ### Portfolio dashboard (issue 147)
 
+The overview has two states that follow the fund switcher at the top of the sidebar (decision 530): `/portfolio` is the overview across all funds (titled “All funds”), and `/funds/$fundId` is the overview of one fund. Both are the sidebar entry Overview under Portfolio. The start page leads to Today unless the person chose the overview or the last fund (decision 532). Cross-fund lists for valuations (`/valuations`), metric requests (`/metric-requests`), reports (`/reports`) and filings (`/filings`) are read-only and paginated, filter each fund by area on the server and lead to the per-fund page for every action, so approvals and the four-eyes rule stay on that page.
+
 `/portfolio` shows all visible funds in home currency: deduplicated NAV, paid-in, distributions, TVPI, DPI and RVPI with calculation steps. Allocation groups by sector, country (registered country in regulatory data), stage (label of the last closed financing round through as-of date) and fund. Each group shows invested and fair value (calculation engine `allokation`). History shows NAV and portfolio value per fund and total at recent quarter ends. NAV is available only for dates with an applied trial balance. Missing figures remain missing. Without a knowledge date, history reads stored snapshots. As-of and knowledge dates live in the URL.
+
+### Today: open for me (decision 531)
+
+`/today` lists what the signed-in person can act on now. `GET /today` builds the list on the server, per source, with the same conditions as the domain pages and each person's areas and funds. A source the person has no area for stays empty (no 403). Investor users get 403. API keys get no approvals. Each source returns at most 50 rows and marks when it was cut. Every row has exactly one action: a link to the home page of the item, where approval and the four-eyes rule apply.
+
+| Source | Counts when | Responsible | Date | Action (home page) |
+|---|---|---|---|---|
+| Follow-ups | open follow-up, due today or earlier | the assignee | due date (earlier = overdue) | contact or deal it belongs to |
+| Tasks | open CRM task, due today or earlier or without date | the assignee | due date | `/follow-ups` or the linked record |
+| Appointments | own synced appointment in the next seven days | the attendee | start | appointment link (view only, not counted) |
+| Valuations | draft ready for approval | approver in Portfolio at the fund, not the author, no own approval yet | as-of date | `/funds/$fundId/valuation-round?asOf=…&freigabe=true` |
+| Capital postings | draft waiting for approval | approver in Finances at the fund, not creator or editor, no own approval yet | value date | `/funds/$fundId/capital` (drafts section) |
+| Reports | report in draft or reviewed with a next stage | approver in Reports at the fund, not creator, previous editor or earlier approver | as-of date | `/reports/$id` |
+| Filing runs | run in draft or reviewed with a next stage | approver in Reports at the fund, not creator, previous editor or earlier approver | period end | `/filings/$id` |
+| Vouchers | voucher in draft or reviewed without findings | approver in Finances at the fund, not creator or earlier approver | voucher date | `/vouchers/$id` |
+| Deal inbox | open deals without manager and lead (one row with the number) | anyone with Dealflow | none | `/dealflow?section=inbox` |
+| Morning list (extension Agents) | entries of today's run the person may see | per entry | run date | entry path |
+
+Booking suggestions do not appear: the server computes them on request and stores no open state. The header counter counts the rows without appointments (the deal inbox as one row) for every person of the application and leads to `/today`. The earlier view Contacts › Today redirects to `/today`.
+
+The start page `/` leads to `/today` (decision 532). Under Settings › Display each person can choose the portfolio overview or the last selected fund instead; the choice is stored per user on the device. If it cannot be used (no Portfolio area, no remembered fund or no right at it), `/` leads to `/today`.
+
+### Quarter (decision 533)
+
+`/quarter?asOf=…` shows how far the quarter close is at a quarter end, per fund and in total. `GET /quarter` counts per fund and stage by status with the conditions of the cross-fund list each number links to. A stage is missing at a fund when the person lacks its area there. Investor users get 403. Without `asOf` the server takes the last quarter end on or before today.
+
+| Stage | Counted from | Done of total | Link of the total (same number) | Link per fund |
+|---|---|---|---|---|
+| Requests answered | metric requests with period end = as-of date | submitted + confirmed of open + submitted + confirmed | `/metric-requests?asOf=…&status=open` | `/funds/$fundId/metrics` |
+| Values confirmed | the same requests | confirmed of submitted + confirmed | `/metric-requests?asOf=…&status=submitted` | `/funds/$fundId/metrics` |
+| Valuations approved | valuations at the as-of date (draft, approved) | approved of all | `/valuations?asOf=…&status=open` | `/funds/$fundId/valuation-round?asOf=…` |
+| Reports approved | fund reports at the as-of date | approved of all | `/reports?asOf=…` | `/funds/$fundId/reports` |
+| Filings approved | filing runs with period end = as-of date | approved of all | `/filings?asOf=…` | `/funds/$fundId/filings` |
+
+The four cross-fund lists accept `asOf` as a filter and show it with a remove button.
+
+Bulk actions per stage (decision 536): the stage cards offer "Approve all" for valuations (`POST /quarter/approve-valuations`) and "Confirm all submitted" for values (`POST /quarter/confirm-values`), both with `{ "asOf": "…" }`. The server runs the single-record action per record in its own transaction, in the funds where the person has the stage and area of that action. The result lists each record as `done`, `partial` (first of two approvals) or `skipped` with the error code of the single action. Four-eyes applies unchanged: drafts the person created or edited are skipped (`four_eyes_violated`), and with two required approvals the same person cannot give both. API keys cannot approve. Planning requests and starting filing runs stay on the fund's page, because both need input per fund.
 
 ### Demo portfolio
 
@@ -444,3 +495,28 @@ Sales and waivers can each be reversed as a whole. Reversal checks the period of
 Choose **Add investment** on the portfolio dashboard or fund portfolio. Select a fund, an existing active company and the type and date of the first instrument. The fund's Portfolio editor role grants access to the form. The same company can be held by several funds. The form links to the existing investment if the selected fund already holds the company.
 
 `GET /funds/{id}/investment-companies?q=...` searches company names and includes the investment ID for the selected fund if available. `POST /funds/{id}/investments` takes `organizationId`, `instrument` and `initialInvestment`. A successful request creates the investment and its first instrument in one transaction. A duplicate returns `409 investment_exists` with the existing `investmentId`. Record commitments and other transactions on the investment.
+
+## Company file: data per company and per position
+
+The company file (`/companies/{organizationId}?fund={fundId}`) shows one company with all of its positions. A position is an investment, that is one fund holding the company. A company has at most one investment per fund (`beteiligung_fonds_organisation_uq`), so one company can have positions in several funds. The table records where each kind of data is stored. It decides which sections of the file change with the selected fund and which apply to the company as a whole.
+
+| Data | Stored at | Section of the company file | Changes with the fund |
+|---|---|---|---|
+| Financing rounds, share classes, employee pools, share transfers | company (`organisation_id`); round positions carry the fund or vehicle (`rundenposition.fonds_id`) | Rounds and shares | no; the selected fund marks its own positions |
+| Cap table, exit scenario | computed per investment (`/investments/{id}/cap-table`, waterfall per investment) | Rounds and shares | yes |
+| Commercial register, data providers | company | Rounds and shares | no |
+| Contacts, roles, relationships, activities, meetings, tasks, custom attributes | company | Contacts and collaboration, Master data | no |
+| Deals | company (`deal.organisation_id`) | Deals | no |
+| Instruments, tranches, terms, transactions, interest | investment | Payments | yes |
+| Valuations, valuation forms, valuation history, currency view | investment | Value | yes |
+| Metric values, metric requests, metric selection and thresholds, company portal access | investment | Metrics | yes |
+| Board mandates | investment (`gremienmandat.beteiligung_id`) | Files | yes |
+| Documents | per target (`dokument_verknuepfung.ziel_typ`): company, investment, deal, transaction, valuation, round | Files: company documents always, investment documents with the fund | partly |
+| Funding and accounting keys, custom fields of investment and instrument | investment | Master data | yes |
+| Vehicles | company (investor side) | Master data, only if the company has vehicles | no |
+
+Time axis: as-of date and knowledge date belong to the selected position (`asOf`, `knowledgeDate`), as on the former investment page. Company sections apply to all positions and show the current state or their own dates (financing rounds by round date). Switching the fund keeps the section, the as-of date and the knowledge date. A section that the target position does not have falls back to the first section.
+
+No data moves and no migration is needed: the file reads both levels as they are stored. Rounds of a company without any position stay recordable with a fund selection, as before on the organization page; the existing rights apply (portfolio role at any fund).
+
+Access: the file opens with the contacts area or with the portfolio area at a fund that holds the company. Positions appear only for funds where the person has the portfolio area. Sections of other areas follow the existing rules per section. Organizations of another kind (investor, advisor, other) keep the organization page. A company is an organization of kind `unternehmen` or one with a position the person can see.

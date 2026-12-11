@@ -6,6 +6,7 @@ import { aufzaehlung, useSprache, useT } from "../i18n";
 import { formatSchrittWert, uebersetzeSchritt } from "../i18n/schritte";
 import { Seitenpanel } from "@carraway/ui";
 import { FehlerHinweis } from "./FehlerHinweis";
+import { firmaZiel } from "../lib/firma";
 
 /**
  * Herkunft eines Wertes einer Meldung im Seitenpanel: die Rechenschritte (wie bei den Kennzahlen des Fonds), die angewendeten Filter und die
@@ -55,7 +56,7 @@ export function MeldeHerkunftDialog({ laufId, schluessel, titel, onSchliessen }:
                   schluessel: "name",
                   kopf: h.spalten.name,
                   zelle: (b) => (
-                    <Link to="/investments/$id" params={{ id: b.id }} search={{}} aria-label={h.beteiligungLink(b.name)}>
+                    <Link {...firmaZiel({ beteiligungId: b.id, organisationId: b.organisationId, fondsId: b.fondsId })} aria-label={h.beteiligungLink(b.name)}>
                       {b.name}
                     </Link>
                   ),

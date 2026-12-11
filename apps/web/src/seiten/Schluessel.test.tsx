@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { alsRolle, BET_ID, fehler, ORG_A, rendereApp, spieleApi } from "../test/hilfen";
+import { alsRolle, BET_ID, fehler, FONDS_ID, ORG_A, rendereApp, spieleApi } from "../test/hilfen";
 
 const url = `/investments/${BET_ID}?tab=funding`;
 const SCHLUESSEL = `/api/v1/investments/${BET_ID}/accounting-keys`;
@@ -38,7 +38,7 @@ describe("Förderung und Buchhaltung an der Beteiligung", () => {
     expect(abschnitt.queryByLabelText(/Sitzland/)).toBeNull();
     expect(abschnitt.queryByLabelText(/Region/)).toBeNull();
     expect(schmal(abschnitt.getByText(/Stammdaten des Unternehmens/).textContent)).toContain("Sitzland DE, Region Bayern");
-    expect(abschnitt.getByRole("link", { name: "Sitzland und Region bei der Organisation ändern" }).getAttribute("href")).toBe(`/organizations/${ORG_A}`);
+    expect(abschnitt.getByRole("link", { name: "Sitzland und Region bei der Organisation ändern" }).getAttribute("href")).toBe(`/companies/${ORG_A}?fund=${FONDS_ID}`);
 
     fireEvent.change(abschnitt.getByLabelText("Partnernummer"), { target: { value: "PN-3" } });
     fireEvent.change(abschnitt.getByLabelText("Förderprogramm"), { target: { value: "" } });

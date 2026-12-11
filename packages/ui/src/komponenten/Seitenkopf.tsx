@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import { useLayoutEffect, useRef, type HTMLAttributes, type ReactNode } from "react";
 import { klassen } from "../hilfen";
 import { DotsThreeIcon } from "../icons/DotsThree";
 import { useUiTexte } from "../sprache";
@@ -25,34 +25,82 @@ export interface SeitenkopfProps extends Omit<HTMLAttributes<HTMLElement>, "titl
    * Die Silbentrennung folgt dieser Sprache.
    */
   titelSprache?: string;
+  /** Zugehörigkeit in der Titelzeile, gleich groß wie der Titel, aber leiser (zum Beispiel der Fonds einer Beteiligung). */
+  zusatz?: ReactNode;
+  /**
+   * Zweizeiliger Kopf (Akten): Zeile 1 trägt Titel, Zusatz und rechts den Stichtag, Zeile 2 Status und kurze Angaben in kleinerer Schrift,
+   * rechts daneben die Aktionen.
+   * Der Titel bricht um statt abgekürzt zu werden; der Kopf liegt auf der Fläche und hebt sich vom Grund der Seite ab.
+   */
+  zweizeilig?: boolean;
 }
 
 /**
- * Kontextkopf: eine Zeile mit Titel, Status und kurzen Angaben links, rechts Stichtag-Menü, Hauptaktion und „⋯“.
+ * Kontextkopf: eine Zeile mit Titel, Status und kurzen Angaben links, rechts Stichtag-Menü, Hauptaktion und „⋯“. Angaben, Links und das
+ * Info-Symbol neben dem Titel stehen in kleinerer Schrift auf seiner Grundlinie. Mit `zweizeilig` stehen Status und Angaben in einer zweiten Zeile.
  * In der Anwendung bleibt er beim Scrollen unter der Kopfleiste stehen; Kennzahlen und Erklärungen darunter scrollen weg.
  */
-export function Seitenkopf({ meta, titel, status, zeitbezug, aktionen, mehr, info, titelSprache, className, ...rest }: SeitenkopfProps) {
+export function Seitenkopf({ meta, titel, status, zeitbezug, aktionen, mehr, info, titelSprache, zusatz, zweizeilig, className, ...rest }: SeitenkopfProps) {
   const t = useUiTexte();
   const mitMehr = Boolean(mehr && mehr.length > 0);
-  return (
-    <header className={klassen("cw-seitenkopf", className)} {...rest}>
-      <div className="cw-seitenkopf__text">
-        <h1 className="cw-seitenkopf__titel" lang={titelSprache}>
-          {titel}
-        </h1>
-        {status ? <span className="cw-seitenkopf__status">{status}</span> : null}
-        {info ? (
-          <InfoKnopf>{info}</InfoKnopf>
-        ) : null}
-        {meta ? <div className="cw-seitenkopf__meta">{meta}</div> : null}
+  const kopf = useRef<HTMLElement>(null);
+  // Der Kopf ist unterschiedlich hoch (Titel in der Serifenschrift, Umbruch im zweizeiligen Kopf); stehende Reiter und Sprungmarken darunter
+  // richten sich nach seiner gemessenen Höhe.
+  useLayoutEffect(() => {
+    const el = kopf.current;
+    const eltern = el?.parentElement;
+    if (!el || !eltern || typeof ResizeObserver === "undefined") return;
+    const setze = () => eltern.style.setProperty("--kontextkopf-h", `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    setze();
+    const beobachten = new ResizeObserver(setze);
+    beobachten.observe(el);
+    return () => {
+      beobachten.disconnect();
+      eltern.style.removeProperty("--kontextkopf-h");
+    };
+  }, [zweizeilig]);
+  const angaben = (
+    <>
+      {status ? <span className="cw-seitenkopf__status">{status}</span> : null}
+      {zweizeilig ? null : info ? <InfoKnopf>{info}</InfoKnopf> : null}
+      {meta ? <div className="cw-seitenkopf__meta">{meta}</div> : null}
+    </>
+  );
+  const aktionsleiste = (mitZeit: boolean) =>
+    (mitZeit && zeitbezug) || aktionen || mitMehr ? (
+      <div className="cw-seitenkopf__aktionen">
+        {mitZeit && zeitbezug ? <div className="cw-seitenkopf__zeitbezug">{zeitbezug}</div> : null}
+        {aktionen}
+        {mitMehr ? <Menue aria-label={t.weitereAktionen} title={t.weitereAktionen} ausloeserKlasse="cw-button cw-button--sekundaer cw-button--s cw-seitenkopf__mehr" ausloeser={<DotsThreeIcon size={18} />} eintraege={mehr!} /> : null}
       </div>
-      {zeitbezug || aktionen || mitMehr ? (
-        <div className="cw-seitenkopf__aktionen">
-          {zeitbezug ? <div className="cw-seitenkopf__zeitbezug">{zeitbezug}</div> : null}
-          {aktionen}
-          {mitMehr ? <Menue aria-label={t.weitereAktionen} title={t.weitereAktionen} ausloeserKlasse="cw-button cw-button--sekundaer cw-button--s cw-seitenkopf__mehr" ausloeser={<DotsThreeIcon size={18} />} eintraege={mehr!} /> : null}
-        </div>
-      ) : null}
+    ) : null;
+  const titelzeile = (
+    <div className="cw-seitenkopf__text">
+      <h1 className="cw-seitenkopf__titel" lang={titelSprache}>
+        {titel}
+      </h1>
+      {zusatz ? <div className="cw-seitenkopf__zusatz">{zusatz}</div> : null}
+      {zweizeilig ? (info ? <InfoKnopf>{info}</InfoKnopf> : null) : angaben}
+    </div>
+  );
+  if (!zweizeilig) {
+    return (
+      <header ref={kopf} className={klassen("cw-seitenkopf", className)} {...rest}>
+        {titelzeile}
+        {aktionsleiste(true)}
+      </header>
+    );
+  }
+  return (
+    <header ref={kopf} className={klassen("cw-seitenkopf", "cw-seitenkopf--zweizeilig", className)} {...rest}>
+      <div className="cw-seitenkopf__zeile">
+        {titelzeile}
+        {zeitbezug ? <div className="cw-seitenkopf__zeitbezug">{zeitbezug}</div> : null}
+      </div>
+      <div className="cw-seitenkopf__zeile">
+        {status || meta ? <div className="cw-seitenkopf__unterzeile">{angaben}</div> : <span />}
+        {aktionsleiste(false)}
+      </div>
     </header>
   );
 }

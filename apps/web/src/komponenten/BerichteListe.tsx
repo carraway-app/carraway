@@ -119,10 +119,15 @@ export function BerichtDialog({ fondsId, stichtag, stand, onSchliessen }: { fond
   }
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-berichteliste-1" disabled={anlegen.isPending || (mitBeteiligung && (!beteiligungId || auswahl.isError))}>
+            {f.anlegen}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
-      <form
+      <form id="panel-komponenten-berichteliste-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -192,11 +197,6 @@ export function BerichtDialog({ fondsId, stichtag, stand, onSchliessen }: { fond
           />
         ) : null}
         <Feld label={f.stand} type="date" max={datumDesStands(new Date().toISOString())} hilfe={f.standHilfe} {...feld("stand")} fehler={standFehler ?? fehler("stand")} />
-        <div>
-          <Button type="submit" disabled={anlegen.isPending || (mitBeteiligung && (!beteiligungId || auswahl.isError))}>
-            {f.anlegen}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

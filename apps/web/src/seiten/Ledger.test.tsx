@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it } from "vitest";
-import { alsRolle, BET_ID, FONDS_ID, uebersichtDaten, ORG_A, ORG_B, fehler, fondsDaten, hauptInstrument, instrumentDaten, instrumentZeile, rendereApp, spieleApi, trancheZeile, waehleFonds, zeilenAktion } from "../test/hilfen";
+import { alsRolle, BET_ID, FONDS_ID, uebersichtDaten, ORG_A, ORG_B, fehler, fondsDaten, hauptInstrument, instrumentDaten, instrumentZeile, rendereApp, spieleApi, trancheZeile, unternehmensKopfDaten, waehleFonds, zeilenAktion } from "../test/hilfen";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
 
@@ -344,7 +344,7 @@ describe("Finanzierungsrunden an der Beteiligung", () => {
     rendereApp(`/investments/${BET_ID}?tab=financing`);
     const link = await screen.findByRole("link", { name: "Instrument von Beispielfonds I öffnen" });
     expect(link.getAttribute("href")).toContain("subtab=instruments");
-    expect(link.getAttribute("href")).toContain(`/investments/${BET_ID}`);
+    expect(link.getAttribute("href")).toContain(`/companies/${ORG_A}?fund=${FONDS_ID}`);
   });
 
   it("Zahlung eines Co-Investors erfassen und Wiedereröffnen mit Begründung (Verwalter)", async () => {
@@ -370,6 +370,9 @@ describe("Finanzierungsrunden an der Beteiligung", () => {
     expect(api.anfragen("POST", "/api/v1/finanzierungsrunden/r1/wiedereroeffnen")[0]!.koerper).toEqual({ grund: "Betrag falsch" });
   });
 });
+
+/** Kopf der Unternehmensakte einer Firma ohne sichtbare Position. */
+const OHNE_POSITION = { [`/api/v1/companies/${ORG_A}`]: { koerper: { ...unternehmensKopfDaten, beteiligungen: [] } } };
 
 describe("Rundenentwürfe bearbeiten und Runden an der Organisation", () => {
   it("Entwurf bearbeiten: nur geänderte Felder gehen an die API, ein geleertes Post-Money leitet wieder ab; Abgeschlossene bieten es nicht an", async () => {
@@ -434,7 +437,8 @@ describe("Rundenentwürfe bearbeiten und Runden an der Organisation", () => {
   });
 
   it("die Organisationsseite zeigt dieselbe Liste mit Details wie die Beteiligung, ohne Knopf für Felder", async () => {
-    spieleApi(MIT_RUNDEN([runde("r2", "entwurf"), runde("r1", "abgeschlossen")]));
+    // Eine Firma ohne sichtbare Position: die Unternehmensakte zeigt die Runden mit Wahl des Fonds (Entscheidung 529).
+    spieleApi({ ...MIT_RUNDEN([runde("r2", "entwurf"), runde("r1", "abgeschlossen")]), ...OHNE_POSITION });
     rendereApp(`/organizations/${ORG_A}?tab=rounds`);
     const abschnitt = within(await screen.findByRole("region", { name: de.finanzierungsrunden.titel }));
     const liste = within(await abschnitt.findByRole("tablist", { name: "Runden" }));
@@ -446,7 +450,7 @@ describe("Rundenentwürfe bearbeiten und Runden an der Organisation", () => {
   });
 
   it("die Organisationsseite bietet die Runden mit Fondswahl an; eine 403 der Liste zeigt eine leere Liste statt eines Fehlers", async () => {
-    spieleApi({ [RUNDEN]: fehler(403, "forbidden") });
+    spieleApi({ [RUNDEN]: fehler(403, "forbidden"), ...OHNE_POSITION });
     rendereApp(`/organizations/${ORG_A}?tab=rounds`);
     const abschnitt = within(await screen.findByRole("region", { name: de.finanzierungsrunden.titel }));
     expect(await screen.findByLabelText(de.finanzierungsrunden.fondswahl)).toBeTruthy();
@@ -562,8 +566,8 @@ describe("Journal", () => {
     expect(within(zeilen[2]!).queryByText(/^Beleg [A-Z]-/)).toBeNull();
     const kapitalbewegung = within(zeilen[2]!).getByRole("link", { name: de.journal.kapitalbewegungOeffnen("Abruf") });
     const ziel = new URL(kapitalbewegung.getAttribute("href")!, "http://x");
-    expect(ziel.pathname).toBe("/funds");
-    expect(Object.fromEntries(ziel.searchParams)).toEqual({ fundId: FONDS_ID, tab: "capital", movementId: bewegungId });
+    expect(ziel.pathname).toBe(`/funds/${FONDS_ID}/capital`);
+    expect(Object.fromEntries(ziel.searchParams)).toEqual({ movementId: bewegungId });
     const ausloeser = within(zeilen[2]!).getByRole("button", { name: /Aktionen für Abruf/ });
     const nutzer = userEvent.setup();
     ausloeser.focus();
@@ -825,6 +829,7 @@ describe("Journal", () => {
     expect(screen.queryByRole("button", { name: /Aktionen für/ })).toBeNull();
     const kapital = screen.getByRole("link", { name: de.journal.kapitalbewegungOeffnen("Abruf") });
     const ziel = new URL(kapital.getAttribute("href")!, "http://x");
-    expect(Object.fromEntries(ziel.searchParams)).toEqual({ fundId: FONDS_ID, tab: "capital", movementId: bewegungId, ...(stand ? { knowledgeDate: stand } : {}) });
+    expect(ziel.pathname).toBe(`/funds/${FONDS_ID}/capital`);
+    expect(Object.fromEntries(ziel.searchParams)).toEqual({ movementId: bewegungId, ...(stand ? { knowledgeDate: stand } : {}) });
   });
 });

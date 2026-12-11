@@ -12,7 +12,7 @@ export function NaechsterSchritt({ eintrag }: { eintrag: MenueEintrag | undefine
 }
 
 /**
- * Quartalsband der Beteiligung: fünf Stufen (Werte da, Werte bestätigt, Bewertet, Freigegeben, Im Meldelauf), der Stand in Worten und genau ein
+ * Quartalsband der Beteiligung: fünf Stufen (Werte vorhanden, Werte bestätigt, Bewertet, Freigegeben, Im Meldelauf), der Stand in Worten und genau ein
  * nächster Schritt für die angemeldete Person. `datum` ist ein Quartalsende. Schritte in `umleiten` führen zu einer Stelle der Akte statt in einen
  * Dialog (zum Beispiel Bewerten zum Bogen im Abschnitt Wert). Weitere Schritte und alle Beteiligungen stehen im Bewertungsarbeitsraum.
  */
@@ -35,7 +35,8 @@ export function Quartalsband({ ablauf, fondsId, beteiligungId, datum, umleiten =
     <section className="app-quartalsband" aria-labelledby={titelId}>
       <h2 id={titelId} className="cw-t-beschriftung app-quartalsband__titel">{b.titel(periodeKurz(quartal.beginn, quartal.ende))}</h2>
       {z.aktiv ? (
-        <ol className="app-quartalsband__stufen" aria-label={b.beschriftung}>
+        // Die Stufen stehen in einer Zeile und scrollen bei schmaler Fläche waagerecht; der Fokus macht das auch mit der Tastatur möglich.
+        <ol className="app-quartalsband__stufen" aria-label={b.beschriftung} tabIndex={0}>
           {QUARTALSSTUFEN.map((s, i) => (
             <li key={s} className={i < erreicht ? "app-quartalsband__stufe app-quartalsband__stufe--erledigt" : i === erreicht ? "app-quartalsband__stufe app-quartalsband__stufe--aktuell" : "app-quartalsband__stufe"}
               aria-current={i === erreicht ? "step" : undefined}>

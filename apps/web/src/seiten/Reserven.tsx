@@ -95,9 +95,9 @@ export function ReservenSeite() {
       </section>
 
       {planen && darf("bearbeiter", fondsId, "portfolio") ? (
-        <Seitenpanel titel={z.planen} onSchliessen={() => setPlanen(false)}>
+        <Seitenpanel titel={z.planen} onSchliessen={() => setPlanen(false)} hauptaktion={<Button type="submit" form="panel-reserven-1" disabled={setzen.isPending || !beteiligungId}>{z.speichern}</Button>}>
         <h2 className="cw-t-untertitel">{z.planen}</h2>
-        <form
+        <form id="panel-reserven-1"
           className="app-formular"
           aria-label={z.planen}
           onSubmit={(e) => {
@@ -116,14 +116,9 @@ export function ReservenSeite() {
         >
           <FehlerHinweis fehler={setzen.error} />
           <BeteiligungsWahl label={z.felder.beteiligung} fondsId={fondsId} beteiligungen={aktive} ausschliessen={beendete} wert={beteiligungId} onWahl={setBeteiligungId} leerOption="–" required />
-          <Feld label={z.felder.betrag} value={betrag} inputMode="decimal" onChange={(e) => setBetrag(e.target.value)} zahl required />
-          <Feld label={z.felder.gueltigAb} type="date" value={gueltigAb} onChange={(e) => setGueltigAb(e.target.value)} required />
-          <Feld label={z.felder.bemerkung} value={bemerkung} onChange={(e) => setBemerkung(e.target.value)} />
-          <div>
-            <Button type="submit" disabled={setzen.isPending || !beteiligungId}>
-              {z.speichern}
-            </Button>
-          </div>
+          <Feld label={z.felder.betrag} hilfe={z.hilfe.betrag} value={betrag} inputMode="decimal" onChange={(e) => setBetrag(e.target.value)} zahl required />
+          <Feld label={z.felder.gueltigAb} hilfe={z.hilfe.gueltigAb} type="date" value={gueltigAb} onChange={(e) => setGueltigAb(e.target.value)} required />
+          <Feld label={z.felder.bemerkung} hilfe={z.hilfe.bemerkung} value={bemerkung} onChange={(e) => setBemerkung(e.target.value)} />
         </form>
         </Seitenpanel>
       ) : null}

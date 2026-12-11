@@ -28,6 +28,8 @@ const FELDER = {
   anzahl: "count",
   anzahlEintraege: "entryCount",
   anzeige: "display",
+  archivSperren: "archiveBlockers",
+  archivierbar: "archivable",
   archiviert: "archived",
   archiviertAm: "archivedAt",
   art: "kind",

@@ -16,11 +16,11 @@ import { MIT_GRUNDLAGE } from "./vorlagen";
 
 export type KontoauszugZeilenart =
   | "zusage" | "abgerufen" | "eingezahlt" | "offen" | "offeneZusage" | "ausgeschuettet" | "verwaltungsverguetung" | "fondskosten" | "navAnteil"
-  | "kapitalrueckzahlung" | "gewinn" | "ertraege" | "ohneAufschluesselung" | "wiederabrufbar";
+  | "kapitalrueckzahlung" | "gewinn" | "ertraege" | "ohneAufschluesselung" | "wiederabrufbar" | "ausgleichKapital" | "ausgleichKosten" | "ausgleichszins";
 
 export interface KontoauszugZeile {
   art: KontoauszugZeilenart | (string & {});
-  /** Gruppe der Zeile: `uebersicht` oder `ausschuettung` (Aufteilung der Ausschüttungen, Issue #614). */
+  /** Gruppe der Zeile: `uebersicht`, `ausschuettung` (Aufteilung der Ausschüttungen, Issue #614) oder `ausgleich` (Issue #615). */
   gruppe: string;
   /** Betrag als Dezimalzahl mit Punkt; `null`, wenn er zum Stichtag nicht bestimmbar ist (z. B. NAV-Anteil ohne Bewertung). */
   betrag: string | null;
@@ -62,6 +62,8 @@ const TEXT = {
       ausgeschuettet: "Ausgeschüttet", verwaltungsverguetung: "Verwaltungsvergütung (Anteil)", fondskosten: "Fondskosten (Anteil)", navAnteil: "NAV-Anteil",
       kapitalrueckzahlung: "Ausgeschüttet: Kapitalrückzahlung", gewinn: "Ausgeschüttet: Gewinn", ertraege: "Ausgeschüttet: Erträge", ohneAufschluesselung: "Ausgeschüttet: ohne Aufschlüsselung",
       wiederabrufbar: "Davon wieder abrufbar (in der offenen Zusage enthalten)",
+      ausgleichKapital: "Ausgleich weiterer Closings: Kapital (im Abgerufenen enthalten)", ausgleichKosten: "Ausgleich weiterer Closings: umverteilte Kosten (in den Kosten enthalten)",
+      ausgleichszins: "Ausgleichszins (positiv gezahlt, negativ erhalten)",
     } as Record<string, string>,
     nichtBestimmbar: "nicht bestimmbar",
     hinweis: "Enthalten sind nur freigegebene Buchungen bis zum Stichtag. Beträge sind nach Zusage auf alle Investoren verteilt und auf den Cent gerundet. Gebühren und Kosten mindern das Kapitalkonto, sie werden nicht gesondert eingezahlt.",
@@ -86,6 +88,8 @@ const TEXT = {
       ausgeschuettet: "Distributed", verwaltungsverguetung: "Management fee (share)", fondskosten: "Fund expenses (share)", navAnteil: "NAV share",
       kapitalrueckzahlung: "Distributed: capital return", gewinn: "Distributed: gain", ertraege: "Distributed: income", ohneAufschluesselung: "Distributed: not broken down",
       wiederabrufbar: "Of which recallable (included in the unfunded commitment)",
+      ausgleichKapital: "Equalization for later closings: capital (included in called)", ausgleichKosten: "Equalization for later closings: reallocated expenses (included in expenses)",
+      ausgleichszins: "Equalization interest (positive paid, negative received)",
     } as Record<string, string>,
     nichtBestimmbar: "not available",
     hinweis: "Only approved bookings up to the as-of date are included. Amounts are allocated pro rata to commitments across all investors and rounded to the cent. Fees and expenses reduce the capital account; they are not paid in separately.",
@@ -115,11 +119,11 @@ const SEITE = String.raw`
   #v(0.5 * u)
   #text(size: 11pt, fill: grau)[#data.fonds · #k.investor]
   #v(1 * u)
-  #grid(columns: (1fr, 1fr), column-gutter: u, row-gutter: u,
-    kachel(data.m.investor, k.investor),
-    kachel(data.m.stichtag, data.stichtagText),
-    kachel(data.m.navAnteil, k.navAnteil, dunkel: true),
-    kachel(data.m.anteil, k.anteil),
+  #kacheln(2,
+    (label: data.m.investor, wert: k.investor),
+    (label: data.m.stichtag, wert: data.stichtagText),
+    (label: data.m.navAnteil, wert: k.navAnteil, dunkel: true),
+    (label: data.m.anteil, wert: k.anteil),
   )
   #grid(columns: (1fr, 1fr), column-gutter: u,
     [#abschnitt(data.m.stand)

@@ -28,9 +28,9 @@ function BeziehungDialog({ organisationId, onSchliessen }: { organisationId: str
   const [ohneWahl, setOhneWahl] = useState(false);
   const { werte, feld } = useFormular({ art: "co_investor", fondsId: "", bemerkung: "" });
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-beziehungen-1" disabled={anlegen.isPending}>{f.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
-      <form
+      <form id="panel-beziehungen-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -75,11 +75,6 @@ function BeziehungDialog({ organisationId, onSchliessen }: { organisationId: str
           </Auswahl>
         )}
         <Feld label={f.bemerkung} {...feld("bemerkung")} fehler={feldText(t, anlegen.error, "bemerkung")} />
-        <div>
-          <Button type="submit" disabled={anlegen.isPending}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

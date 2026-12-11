@@ -111,7 +111,7 @@ export function PersonSeite() {
         aktiv={aktiv}
         zurueck={{ label: t.nav.kontakte, ziel: { to: "/contacts", search: { objekt: "person" } } }}
         kopf={{ titel: name, titelSprache: DATENSPRACHE, untertitel: [p.funktion, p.organisation?.name].filter(Boolean).join(" · ") || undefined }}
-        pfad={[{ label: t.nav.kontakte, ziel: { to: "/contacts", search: { objekt: "person" } } }, { label: name }]}
+        pfad={[{ label: t.nav.gruppen.beziehungen }, { label: t.nav.kontakte, ziel: { to: "/contacts", search: { objekt: "person" } } }, { label: name }]}
         gruppen={mitZielen(gruppen, eintraege, { to: "/people/$id", params: { id } })}
       />
 

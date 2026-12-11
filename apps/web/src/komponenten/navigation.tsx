@@ -3,8 +3,12 @@ import type { NavigateOptions } from "@tanstack/react-router";
 import {
   AddressBookIcon,
   BankIcon,
+  BellIcon,
   BookOpenIcon,
+  BuildingsIcon,
   CalculatorIcon,
+  CalendarCheckIcon,
+  ListChecksIcon,
   ChartLineUpIcon,
   ChartPieSliceIcon,
   FileTextIcon,
@@ -18,6 +22,7 @@ import {
   StackIcon,
   UploadSimpleIcon,
   UsersIcon,
+  HandshakeIcon,
   type NavStatus,
 } from "@carraway/ui";
 import { alle } from "../erweiterung";
@@ -25,10 +30,11 @@ import type { Ich } from "../api/anmeldung";
 import type { Texte } from "../i18n";
 import { darf, hatBereich, hatIrgendwoRolle } from "../lib/rechte";
 
-/** Wo die Person gerade ist: Pfad und der Reiter (`tab`) aus der Adresse. */
+/** Wo die Person gerade ist: Pfad, Reiter (`tab`) und der Eintrag der Fondswahl (`seite` unter `/funds`). */
 export interface Ort {
   pfad: string;
   tab?: string | undefined;
+  seite?: string | undefined;
 }
 
 /** Ein Eintrag der Seitenleiste: wohin er führt, wann er aktiv ist und welches Zeichen er trägt. */
@@ -50,6 +56,8 @@ export interface NavGruppeDefinition {
   id: string;
   /** Leer: Gruppe ohne Kopf (nicht einklappbar). */
   label: string;
+  /** Fachgebiet über der Gruppe, wenn die Gruppe nur ein Teil davon ist (Finanzen in „Fonds und Investoren“); für die Krümel. */
+  oben?: string | undefined;
   items: NavDefinition[];
 }
 
@@ -59,73 +67,146 @@ export interface Brotkrume {
 }
 
 /**
- * Kontext der Seitenleiste: global, im Fonds oder im Objekt (Beteiligung, Deal, Organisation, Person). Im Fonds und im Objekt
- * steht oben ein Rückweg und der Kopf des Kontexts mit Umschalter; die Einträge sind die Orte dieses Kontexts.
+ * Kontext der Seitenleiste: global („Alle Fonds“), im Fonds oder im Objekt (Beteiligung, Deal, Organisation, Person). Global und im Fonds sind es dieselben
+ * Einträge (Fachgebiete), nur die Ziele wechseln mit dem Fonds-Umschalter; im Objekt stehen oben ein Rückweg und der Kopf des Objekts.
  */
 export interface Kontext {
   art: "global" | "fonds" | "objekt";
   zurueck?: { label: string; ziel: NavigateOptions };
   kopf?: { titel: string; untertitel?: string | undefined; titelSprache?: string | undefined; umschalter?: { label: string; aktuell: string; optionen: { id: string; label: string; ziel: NavigateOptions }[] } | undefined };
   gruppen: NavGruppeDefinition[];
-  /** Brotkrumen vor dem aktiven Eintrag (zum Beispiel „Fonds / Beispielfonds I“). */
+  /** Brotkrumen vor dem aktiven Eintrag (im Objekt der Weg zum Objekt). */
   pfad: Brotkrume[];
+  /** Vorsilbe der Befehle in der Suche (im Fonds dessen Name), damit gleiche Einträge beider Zustände unterscheidbar bleiben. */
+  suchVorsilbe?: string | undefined;
 }
 
+/** Ein Eintrag der Hauptnavigation mit seinen Zielen in beiden Zuständen des Umschalters. */
+interface Eintrag {
+  id: string;
+  label: string;
+  icon: ReactNode;
+  /** Bereich des Rechtemodells; leer: jede Rolle. */
+  bereich: string;
+  /** Weitere Bereiche, die alle vorausgesetzt sind, oder von denen einer reicht (Erweiterungen). */
+  weitere?: readonly string[] | undefined;
+  einerDer?: readonly string[] | undefined;
+  /** Ziel unter „Alle Fonds“; ohne Angabe gibt es die Seite nur je Fonds und der Eintrag führt auf die Fondswahl. */
+  gesamt?: NavigateOptions;
+  /** Ziel im Fonds; ohne Angabe ist das Ziel in beiden Zuständen gleich (`gesamt`). */
+  jeFonds?: (fondsId: string) => NavigateOptions;
+  /** Aktiv in beiden Zuständen (Adressen über alle Fonds, je Fonds und die Fondswahl). */
+  aktiv: (ort: Ort) => boolean;
+  zaehler?: number | undefined;
+  reiter?: (ziel: (unter: string, search?: Record<string, string>) => NavigateOptions) => { id: string; label: string; ziel: NavigateOptions }[] | undefined;
+  /** Nur mit dieser Bedingung (zum Beispiel Datenübernahme ab Stufe Bearbeiter). */
+  nur?: boolean;
+}
+
+/** Bereiche ohne Fonds (Kontakte, Dealflow, Daten): Sie gelten im Fonds wie unter „Alle Fonds“. */
+const OHNE_FONDS = new Set(["kontakte", "dealflow", "daten"]);
+
+interface Gruppe {
+  id: string;
+  label: string;
+  oben?: string;
+  eintraege: Eintrag[];
+}
+
+const imFonds = (pfad: string, unter: string) => new RegExp(`^/funds/[^/]+/${unter}(/|$)`).test(pfad);
+const fondsWahl = (ort: Ort, id: string) => ort.pfad === "/funds" && ort.seite === id;
+const unterFonds = (fondsId: string, unter: string, search: Record<string, string> = {}): NavigateOptions => ({ to: `/funds/$fundId/${unter}` as never, params: { fundId: fondsId } as never, search: search as never });
+
 /**
- * Bereich je Eintrag der Seitenleiste (Schlüssel wie `BEREICHE` der API). Leer: immer sichtbar. Wer den Bereich nicht hat, sieht den Eintrag
- * nicht; die API lehnt ihn ohnehin ab.
+ * Hauptnavigation nach Fachgebieten (Entscheidung 530): Portfolio, Fonds und Investoren (mit der Gruppe Finanzen), Beziehungen, Daten. `fondsId` ist der Fonds
+ * des Umschalters (`null`: „Alle Fonds“). Ein Eintrag erscheint nur mit seinem Bereich: im Fonds an diesem Fonds, unter „Alle Fonds“ an irgendeinem.
+ * Einträge, die es nur je Fonds gibt, führen unter „Alle Fonds“ auf die Fondswahl (`/funds?seite=<eintrag>`). Detailseiten bleiben flach.
  */
-const NAV_BEREICH: Record<string, string> = {
-  fonds: "",
-  dashboard: "portfolio",
-  dealflow: "dealflow",
-  kontakte: "kontakte",
-  register: "kontakte",
-  import: "daten",
-  uebersicht: "portfolio",
-  kennzahlen: "kennzahlen",
-  planung: "portfolio",
-  bewertungsrunde: "portfolio",
-  zielfonds: "portfolio",
-  investoren: "finanzen",
-  journal: "finanzen",
-  belege: "finanzen",
-  zinsen: "finanzen",
-  buchhaltung: "finanzen",
-  meldungen: "meldewesen",
-  berichte: "berichte",
-  stammdaten: "",
-  dokumente: "dokumente",
-};
-
-const sichtbar = (ich: Ich | undefined, gruppen: NavGruppeDefinition[]) =>
-  gruppen
-    .map((g) => ({ ...g, items: g.items.filter((i) => hatBereich(ich, NAV_BEREICH[i.id] ?? alle("fondsReiter").find((r) => r.id === i.id)?.bereich)) }))
-    .filter((g) => g.items.length > 0);
-
-/** Globale Leiste: Fonds, Dashboard, Dealflow und Kontakte, Daten. Die Bereiche eines Fonds stehen im Fondskontext, Verwaltung und Einstellungen im Kontomenü. */
-export function globaleNavigation(t: Texte, ich: Ich | undefined): NavGruppeDefinition[] {
-  return sichtbar(ich, [
+export function hauptNavigation(t: Texte, ich: Ich | undefined, fondsId: string | null, freigaben = 0, freigabeDatum?: string): NavGruppeDefinition[] {
+  const hat = (bereich: string) => !bereich || (fondsId && !OHNE_FONDS.has(bereich) ? darf(ich, "betrachter", fondsId, bereich) : hatBereich(ich, bereich));
+  const erweiterung = (gruppe: "portfolio" | "finanzen"): Eintrag[] =>
+    alle("fondsReiter").filter((r) => (r.navGruppe ?? "portfolio") === gruppe).map((r) => {
+      const Icon = r.icon ?? ChartLineUpIcon;
+      return { id: r.id, label: r.label(t), icon: <Icon />, bereich: r.bereich ?? "", weitere: r.weitereBereiche, einerDer: r.einerDerBereiche, jeFonds: (f) => unterFonds(f, r.pfad), aktiv: (ort) => imFonds(ort.pfad, r.pfad) || fondsWahl(ort, r.id) };
+    });
+  const gruppen: Gruppe[] = [
+    // Arbeit (Entscheidung 531): Einstiege über alle Bereiche, ohne Kopf über den Fachgebieten; Heute für jede Rolle.
     {
-      id: "uebersicht",
+      id: "arbeit",
       label: "",
-      items: [
-        { id: "fonds", label: t.nav.fonds, icon: <BankIcon />, ziel: { to: "/funds", search: {} }, aktiv: ({ pfad }) => pfad === "/funds" || pfad.startsWith("/funds/") || pfad === "/" },
-        { id: "dashboard", label: t.nav.dashboard, icon: <ChartPieSliceIcon />, ziel: { to: "/portfolio", search: {} }, aktiv: ({ pfad }) => pfad === "/portfolio" },
+      eintraege: [
+        { id: "heute", label: t.nav.heute, icon: <CalendarCheckIcon />, bereich: "", gesamt: { to: "/today" }, aktiv: ({ pfad }) => pfad === "/today" },
+        // Quartal: mit einem der Bereiche der Stufen (Kennzahlen, Portfolio, Berichte, Meldewesen), unter „Alle Fonds“ wie im Fonds dieselbe Seite.
+        { id: "quartal", label: t.nav.quartal, icon: <ListChecksIcon />, bereich: "", einerDer: ["kennzahlen", "portfolio", "berichte", "meldewesen"], gesamt: { to: "/quarter", search: {} }, aktiv: ({ pfad }) => pfad === "/quarter" },
       ],
     },
     {
-      id: "dealflow",
-      label: t.nav.gruppen.dealflow,
-      items: [
+      id: "portfolio",
+      label: t.nav.gruppen.portfolio,
+      eintraege: [
+        { id: "uebersicht", label: t.fondsTabs.uebersicht, icon: <HouseIcon />, bereich: "portfolio", gesamt: { to: "/portfolio", search: {} }, jeFonds: (f) => ({ to: "/funds/$fundId", params: { fundId: f }, search: {} }), aktiv: ({ pfad }) => pfad === "/portfolio" || /^\/funds\/[^/]+\/?$/.test(pfad) },
+        // Unternehmensakte: Liste der Firmen im Portfolio und die Akte je Firma (Entscheidung 529); im Fonds mit dem Fonds als Filter.
+        { id: "unternehmen", label: t.nav.reiter.unternehmen, icon: <BuildingsIcon />, bereich: "portfolio", gesamt: { to: "/companies", search: {} }, jeFonds: (f) => ({ to: "/companies", search: { fondsId: f } }), aktiv: ({ pfad }) => pfad === "/companies" || pfad.startsWith("/companies/") },
         {
-          id: "dealflow",
-          label: t.nav.dealflow,
-          icon: <KanbanIcon />,
-          ziel: { to: "/dealflow" },
+          id: "bewertungen", label: t.fondsTabs.bewertungsrunde, icon: <ScalesIcon />, bereich: "portfolio", zaehler: freigaben || undefined, gesamt: { to: "/valuations", search: {} },
+          jeFonds: (f) => (freigabeDatum ? { to: "/funds/$fundId/valuation-round", params: { fundId: f }, search: { stichtag: freigabeDatum, freigabe: true } } : unterFonds(f, "valuation-round")),
+          aktiv: ({ pfad }) => pfad === "/valuations" || imFonds(pfad, "valuation-round"),
+        },
+        { id: "kennzahlen", label: t.fondsTabs.kennzahlen, icon: <ChartLineUpIcon />, bereich: "kennzahlen", gesamt: { to: "/metric-requests", search: {} }, jeFonds: (f) => unterFonds(f, "metrics"), aktiv: ({ pfad }) => pfad === "/metric-requests" || imFonds(pfad, "metrics") },
+        ...erweiterung("portfolio"),
+        {
+          id: "planung", label: t.nav.planung, icon: <ChartPieSliceIcon />, bereich: "portfolio", jeFonds: (f) => unterFonds(f, "scenarios"), aktiv: (ort) => imFonds(ort.pfad, "scenarios") || imFonds(ort.pfad, "reserves") || fondsWahl(ort, "planung"),
+          reiter: (ziel) => [{ id: "szenarien", label: t.fondsTabs.szenarien, ziel: ziel("scenarios") }, { id: "reserven", label: t.fondsTabs.reserven, ziel: ziel("reserves") }],
+        },
+        { id: "zielfonds", label: t.fondsTabs.zielfonds, icon: <StackIcon />, bereich: "portfolio", jeFonds: (f) => unterFonds(f, "target-funds"), aktiv: (ort) => imFonds(ort.pfad, "target-funds") || fondsWahl(ort, "zielfonds") },
+      ],
+    },
+    {
+      id: "fonds",
+      label: t.nav.gruppen.fonds,
+      eintraege: [
+        { id: "fonds", label: t.nav.fonds, icon: <BankIcon />, bereich: "", gesamt: { to: "/funds", search: {} }, aktiv: (ort) => ort.pfad === "/funds" && !ort.seite },
+        { id: "kapitalkonten", label: t.nav.investoren, icon: <UsersIcon />, bereich: "finanzen", jeFonds: (f) => unterFonds(f, "capital"), aktiv: (ort) => imFonds(ort.pfad, "capital") || imFonds(ort.pfad, "capital-source") || fondsWahl(ort, "kapitalkonten") },
+        { id: "investoren", label: t.nav.reiter.zugaenge, icon: <HandshakeIcon />, bereich: "fondsverwaltung", jeFonds: (f) => unterFonds(f, "investors"), aktiv: (ort) => imFonds(ort.pfad, "investors") || fondsWahl(ort, "investoren") },
+        { id: "berichte", label: t.nav.berichte, icon: <ChartLineUpIcon />, bereich: "berichte", gesamt: { to: "/reports", search: {} }, jeFonds: (f) => unterFonds(f, "reports"), aktiv: ({ pfad }) => pfad === "/reports" || imFonds(pfad, "reports") || /^\/reports\/(?!templates$)[^/]+$/.test(pfad) },
+        { id: "meldungen", label: t.nav.meldungen, icon: <PaperPlaneTiltIcon />, bereich: "meldewesen", gesamt: { to: "/filings", search: {} }, jeFonds: (f) => unterFonds(f, "filings"), aktiv: ({ pfad }) => pfad === "/filings" || imFonds(pfad, "filings") || pfad.startsWith("/filings/") },
+        { id: "stammdaten", label: t.nav.stammdaten, icon: <BankIcon />, bereich: "", jeFonds: (f) => unterFonds(f, "settings"), aktiv: (ort) => imFonds(ort.pfad, "settings") || fondsWahl(ort, "stammdaten") },
+        { id: "dokumente", label: t.nav.dokumente, icon: <FileTextIcon />, bereich: "dokumente", gesamt: { to: "/documents", search: {} }, jeFonds: (f) => unterFonds(f, "documents"), aktiv: (ort) => ort.pfad === "/documents" || imFonds(ort.pfad, "documents") || fondsWahl(ort, "dokumente") },
+      ],
+    },
+    {
+      id: "finanzen",
+      label: t.nav.gruppen.finanzen,
+      oben: t.nav.gruppen.fonds,
+      eintraege: [
+        { id: "journal", label: t.nav.journal, icon: <BookOpenIcon />, bereich: "finanzen", jeFonds: (f) => unterFonds(f, "journal"), aktiv: (ort) => imFonds(ort.pfad, "journal") || fondsWahl(ort, "journal") },
+        ...erweiterung("finanzen"),
+        { id: "belege", label: t.nav.belege, icon: <ReceiptIcon />, bereich: "finanzen", jeFonds: (f) => unterFonds(f, "vouchers"), aktiv: (ort) => imFonds(ort.pfad, "vouchers") || ort.pfad.startsWith("/vouchers/") || fondsWahl(ort, "belege") },
+        {
+          id: "zinsen", label: t.nav.zinsen, icon: <PercentIcon />, bereich: "finanzen", jeFonds: (f) => unterFonds(f, "interest-runs"),
+          aktiv: (ort) => imFonds(ort.pfad, "interest-runs") || ort.pfad.startsWith("/interest-runs/") || imFonds(ort.pfad, "interest") || fondsWahl(ort, "zinsen"),
+          reiter: (ziel) => (fondsId && darf(ich, "betrachter", fondsId, "portfolio") ? [{ id: "zinslaeufe", label: t.nav.zinslaeufe, ziel: ziel("interest-runs") }, { id: "zinsstand", label: t.nav.zinsstand, ziel: ziel("interest") }] : undefined),
+        },
+        {
+          id: "buchhaltung", label: t.nav.buchhaltung, icon: <CalculatorIcon />, bereich: "finanzen", jeFonds: (f) => unterFonds(f, "accounting"), aktiv: (ort) => imFonds(ort.pfad, "accounting") || fondsWahl(ort, "buchhaltung"),
+          reiter: (ziel) => (["saldenlisten", "export", "auswertung", "einstellungen"] as const).map((id) => ({
+            id,
+            label: t.nav.reiter[id === "export" ? "buchungsexport" : id === "auswertung" ? "auswertungen" : id],
+            ziel: ziel("accounting", id === "saldenlisten" ? {} : { tab: id }),
+          })),
+        },
+      ],
+    },
+    {
+      id: "beziehungen",
+      label: t.nav.gruppen.beziehungen,
+      eintraege: [
+        {
+          id: "dealflow", label: t.nav.dealflow, icon: <KanbanIcon />, bereich: "dealflow", gesamt: { to: "/dealflow" },
           aktiv: ({ pfad }) => pfad.startsWith("/dealflow") || pfad.startsWith("/deals") || pfad.startsWith("/decision-proposals"),
-          reiter: [
+          reiter: () => [
             { id: "pipeline", label: t.nav.reiter.pipeline, ziel: { to: "/dealflow", search: {} } },
+            { id: "liste", label: t.nav.reiter.dealListe, ziel: { to: "/dealflow", search: { darstellung: "liste" } } },
             { id: "meine", label: t.nav.reiter.meineDeals, ziel: { to: "/dealflow", search: { bereich: "meine" } } },
             { id: "eingang", label: t.nav.reiter.ohneZuordnung, ziel: { to: "/dealflow", search: { bereich: "eingang" } } },
             { id: "beschluesse", label: t.nav.detail.beschlussvorlagen, ziel: { to: "/decision-proposals", search: {} } },
@@ -133,100 +214,40 @@ export function globaleNavigation(t: Texte, ich: Ich | undefined): NavGruppeDefi
           ],
         },
         {
-          id: "kontakte",
-          label: t.nav.kontakte,
-          icon: <AddressBookIcon />,
-          ziel: { to: "/contacts" },
-          aktiv: ({ pfad }) => pfad.startsWith("/contacts") || pfad.startsWith("/people") || pfad.startsWith("/organizations") || pfad.startsWith("/follow-ups"),
-          reiter: [
+          id: "kontakte", label: t.nav.kontakte, icon: <AddressBookIcon />, bereich: "kontakte", gesamt: { to: "/contacts" },
+          aktiv: ({ pfad }) => pfad.startsWith("/contacts") || pfad.startsWith("/people") || pfad.startsWith("/organizations"),
+          reiter: () => [
             { id: "unternehmen", label: t.nav.reiter.unternehmen, ziel: { to: "/contacts", search: {} } },
             { id: "personen", label: t.nav.reiter.personen, ziel: { to: "/contacts", search: { objekt: "person" } } },
-            ...(hatBereich(ich, "dealflow") ? [{ id: "deals", label: t.nav.reiter.deals, ziel: { to: "/contacts", search: { objekt: "deal" } } as NavigateOptions }] : []),
-            { id: "heute", label: t.nav.reiter.heute, ziel: { to: "/contacts", search: { objekt: "heute" } } },
           ],
         },
+        { id: "wiedervorlagen", label: t.nav.detail.wiedervorlagen, icon: <BellIcon />, bereich: "kontakte", gesamt: { to: "/follow-ups", search: {} }, aktiv: ({ pfad }) => pfad.startsWith("/follow-ups") },
       ],
     },
     {
       id: "daten",
       label: t.nav.gruppen.daten,
-      items: [
-        { id: "register", label: t.nav.register, icon: <ListMagnifyingGlassIcon />, ziel: { to: "/register" }, aktiv: ({ pfad }) => pfad.startsWith("/register") },
-        ...(ich && hatIrgendwoRolle(ich, "bearbeiter") ? [{ id: "import", label: t.nav.import, icon: <UploadSimpleIcon />, ziel: { to: "/import" } as NavigateOptions, aktiv: ({ pfad }: Ort) => pfad.startsWith("/import") }] : []),
+      eintraege: [
+        { id: "import", label: t.nav.import, icon: <UploadSimpleIcon />, bereich: "daten", gesamt: { to: "/import" }, aktiv: ({ pfad }) => pfad.startsWith("/import"), nur: Boolean(ich && hatIrgendwoRolle(ich, "bearbeiter")) },
+        { id: "register", label: t.nav.register, icon: <ListMagnifyingGlassIcon />, bereich: "kontakte", gesamt: { to: "/register" }, aktiv: ({ pfad }) => pfad.startsWith("/register") },
       ],
     },
-  ]);
-}
-
-/** Reiter der Fondsverwaltung (`/funds?fundId=…&tab=…`), die zum Eintrag „Investoren“ bzw. „Dokumente“ gehören; alle übrigen zu „Stammdaten“. */
-export const FONDS_KAPITAL_TABS = ["kapital", "investoren"] as const;
-
-/**
- * Leiste im Fonds: Portfolio, Kapital, Finanzen, Fonds (höchstens etwa 14 Einträge). Die Finanzbereiche hängen am Fonds und stehen deshalb
- * hier; ihre Seiten behalten ihre Adressen (`/vouchers?fundId=…`). Ohne Recht auf das Portfolio des Fonds entfallen dessen Einträge.
- */
-export function fondsNavigation(t: Texte, ich: Ich | undefined, fondsId: string, darfPortfolio: boolean, freigaben = 0, freigabeDatum?: string): NavGruppeDefinition[] {
-  const fp = (unter: string): NavigateOptions => ({ to: `/funds/$fundId/${unter}` as never, params: { fundId: fondsId } as never, search: {} as never });
-  const imFonds = (pfad: string, unter: string) => new RegExp(`^/funds/[^/]+/${unter}(/|$)`).test(pfad);
-  const verwaltung = (tab?: string): NavigateOptions => ({ to: "/funds", search: { fondsId, ...(tab ? { tab } : {}) } });
-  const inVerwaltung = (ort: Ort) => ort.pfad === "/funds";
-  const zusatz = alle("fondsReiter").filter((r) => darfPortfolio && [r.bereich, ...(r.weitereBereiche ?? [])].every((b) => darf(ich, "betrachter", fondsId, b))
-    && (!r.einerDerBereiche || r.einerDerBereiche.some((b) => darf(ich, "betrachter", fondsId, b))));
-  const zusatzNav = (gruppe: "portfolio" | "finanzen") => zusatz.filter((r) => (r.navGruppe ?? "portfolio") === gruppe).map((r) => {
-    const Icon = r.icon ?? ChartLineUpIcon;
-    return { id: r.id, label: r.label(t), icon: <Icon />, ziel: fp(r.pfad), aktiv: ({ pfad }: Ort) => imFonds(pfad, r.pfad) };
-  });
-  const portfolio: NavDefinition[] = darfPortfolio
-    ? [
-        { id: "uebersicht", label: t.fondsTabs.uebersicht, icon: <HouseIcon />, ziel: { to: "/funds/$fundId", params: { fundId: fondsId }, search: {} }, aktiv: ({ pfad }) => /^\/funds\/[^/]+\/?$/.test(pfad) || imFonds(pfad, "capital-source") },
-        { id: "kennzahlen", label: t.fondsTabs.kennzahlen, icon: <ChartLineUpIcon />, ziel: fp("metrics"), aktiv: ({ pfad }) => imFonds(pfad, "metrics") },
-        ...zusatzNav("portfolio"),
-        { id: "planung", label: t.nav.planung, icon: <ChartPieSliceIcon />, ziel: fp("scenarios"), aktiv: ({ pfad }) => imFonds(pfad, "scenarios") || imFonds(pfad, "reserves"), reiter: [{ id: "szenarien", label: t.fondsTabs.szenarien, ziel: fp("scenarios") }, { id: "reserven", label: t.fondsTabs.reserven, ziel: fp("reserves") }] },
-        { id: "bewertungsrunde", label: t.fondsTabs.bewertungsrunde, icon: <ScalesIcon />, zaehler: freigaben || undefined,
-          ziel: freigabeDatum ? { to: "/funds/$fundId/valuation-round", params: { fundId: fondsId }, search: { stichtag: freigabeDatum, freigabe: true } } : fp("valuation-round"), aktiv: ({ pfad }) => imFonds(pfad, "valuation-round") },
-        { id: "zielfonds", label: t.fondsTabs.zielfonds, icon: <StackIcon />, ziel: fp("target-funds"), aktiv: ({ pfad }) => imFonds(pfad, "target-funds") },
-      ]
-    : [];
-  return sichtbar(ich, [
-    { id: "portfolio", label: t.nav.gruppen.portfolio, items: portfolio },
-    {
-      id: "kapital",
-      label: t.nav.gruppen.kapital,
-      items: [{ id: "investoren", label: t.nav.investoren, icon: <UsersIcon />, ziel: verwaltung("kapital"), aktiv: (ort) => inVerwaltung(ort) && FONDS_KAPITAL_TABS.includes(ort.tab as never), reiter: [{ id: "kapital", label: t.nav.reiter.kapital, ziel: verwaltung("kapital") }, { id: "investoren", label: t.nav.reiter.zugaenge, ziel: verwaltung("investoren") }] }],
-    },
-    {
-      id: "finanzen",
-      label: t.nav.gruppen.finanzen,
-      items: [
-        { id: "journal", label: t.nav.journal, icon: <BookOpenIcon />, ziel: fp("journal"), aktiv: ({ pfad }) => imFonds(pfad, "journal") },
-        ...zusatzNav("finanzen"),
-        { id: "belege", label: t.nav.belege, icon: <ReceiptIcon />, ziel: { to: "/vouchers", search: { fondsId } }, aktiv: ({ pfad }) => pfad.startsWith("/vouchers") },
-        { id: "zinsen", label: t.nav.zinsen, icon: <PercentIcon />, ziel: { to: "/interest-runs", search: { fondsId } }, aktiv: ({ pfad }) => pfad.startsWith("/interest-runs") || imFonds(pfad, "interest"), reiter: darfPortfolio ? [{ id: "zinslaeufe", label: t.nav.zinslaeufe, ziel: { to: "/interest-runs", search: { fondsId } } }, { id: "zinsstand", label: t.nav.zinsstand, ziel: fp("interest") }] : undefined },
-        {
-          id: "buchhaltung",
-          label: t.nav.buchhaltung,
-          icon: <CalculatorIcon />,
-          ziel: { to: "/accounting", search: { fondsId } },
-          aktiv: ({ pfad }) => pfad.startsWith("/accounting"),
-          reiter: (["saldenlisten", "export", "auswertung", "einstellungen"] as const).map((id) => ({
-            id,
-            label: t.nav.reiter[id === "export" ? "buchungsexport" : id === "auswertung" ? "auswertungen" : id],
-            ziel: { to: "/accounting", search: { fondsId, ...(id === "saldenlisten" ? {} : { tab: id }) } } as NavigateOptions,
-          })),
-        },
-        { id: "meldungen", label: t.nav.meldungen, icon: <PaperPlaneTiltIcon />, ziel: fp("filings"), aktiv: ({ pfad }) => imFonds(pfad, "filings") || pfad.startsWith("/filings/") },
-        { id: "berichte", label: t.nav.berichte, icon: <ChartLineUpIcon />, ziel: { to: "/reports", search: { fondsId } }, aktiv: ({ pfad }) => pfad.startsWith("/reports") },
-      ],
-    },
-    {
-      id: "fonds",
-      label: t.nav.gruppen.fonds,
-      items: [
-        { id: "stammdaten", label: t.nav.stammdaten, icon: <BankIcon />, ziel: verwaltung(), aktiv: (ort) => inVerwaltung(ort) && !FONDS_KAPITAL_TABS.includes(ort.tab as never) && ort.tab !== "dokumente" },
-        { id: "dokumente", label: t.nav.dokumente, icon: <FileTextIcon />, ziel: verwaltung("dokumente"), aktiv: (ort) => inVerwaltung(ort) && ort.tab === "dokumente" },
-      ],
-    },
-  ]);
+  ];
+  const zeigen = (e: Eintrag) => e.nur !== false && hat(e.bereich) && (e.weitere ?? []).every(hat) && (!e.einerDer || e.einerDer.some(hat));
+  return gruppen
+    .map((g) => ({
+      id: g.id,
+      label: g.label,
+      oben: g.oben,
+      items: g.eintraege.filter(zeigen).map((e): NavDefinition => {
+        const ziel = fondsId && e.jeFonds ? e.jeFonds(fondsId) : (e.gesamt ?? { to: "/funds", search: { seite: e.id } as never });
+        const reiterZiel = (unter: string, search: Record<string, string> = {}) => (fondsId ? unterFonds(fondsId, unter, search) : ziel);
+        // Reiter von Seiten, die es nur je Fonds gibt, stehen nur im Fonds (unter „Alle Fonds“ führte jeder auf dieselbe Fondswahl).
+        const reiter = fondsId || e.gesamt ? e.reiter?.(reiterZiel) : undefined;
+        return { id: e.id, label: e.label, icon: e.icon, ziel, aktiv: e.aktiv, zaehler: e.zaehler, reiter };
+      }),
+    }))
+    .filter((g) => g.items.length > 0);
 }
 
 /** Seiten unterhalb eines Eintrags, in der Reihenfolge der Prüfung (die längere Vorsilbe zuerst). */
@@ -234,35 +255,36 @@ const DETAILS: [RegExp, keyof Texte["nav"]["detail"]][] = [
   [/^\/organizations\//, "organisation"],
   [/^\/deals\//, "deal"],
   [/^\/people\//, "person"],
-  [/^\/reports\/templates/, "vorlagen"],
+  [/^\/funds\/[^/]+\/reports\/templates/, "vorlagen"],
   [/^\/reports\/[^/]+/, "bericht"],
   [/^\/vouchers\/[^/]+/, "beleg"],
   [/^\/interest-runs\/[^/]+/, "zinslauf"],
-  [/^\/filings\//, "meldelauf"],
+  [/^\/filings\/[^/]+/, "meldelauf"],
+  [/^\/funds\/[^/]+\/capital-source\//, "herkunft"],
   [/^\/import\/[^/]+/, "uebernahme"],
   [/^\/documents\//, "dokument"],
   [/^\/dealflow\/analytics/, "auswertung"],
-  [/^\/follow-ups/, "wiedervorlagen"],
   [/^\/decision-proposals/, "beschlussvorlagen"],
   [/^\/contacts\/import/, "kontaktImport"],
   [/^\/funds\/[^/]+\/reserves/, "reserven"],
-  [/^\/funds\/[^/]+\/interest/, "zinsen"],
+  [/^\/funds\/[^/]+\/interest(\/|$)/, "zinsen"],
 ];
 
 /**
- * Pfad zur aktuellen Seite für die Kopfzeile: der Pfad des Kontexts (im Fonds „Fonds / Name“), der aktive Eintrag (mit Link, wenn die Seite
- * darunter liegt) und die Art der Seite. Der Name des Datensatzes steht im Titel der Seite.
+ * Pfad zur aktuellen Seite für die Kopfzeile, nach der Heimat der Seite: „Fachgebiet / Gruppe / Eintrag / Seite“ (Entscheidung
+ * 530). Der Eintrag ist ein Link, wenn die Seite darunter liegt. Im Objekt steht davor der Weg zum Objekt, dahinter nur der aktive Ort.
  */
 export function brotkruemel(t: Texte, ort: Ort, kontext: Kontext): Brotkrume[] {
-  if (ort.pfad.startsWith("/administration")) return [{ label: t.nav.verwaltung }];
-  if (ort.pfad.startsWith("/settings")) return [{ label: t.nav.einstellungen }];
+  // Konto: Einstellungen melden ihre Krümel selbst an (`useKruemel`), das hier ist der Stand vor dem ersten Zeichnen.
+  if (ort.pfad.startsWith("/settings")) return [{ label: t.konto.beschriftung }, { label: t.nav.einstellungen }];
   const kette: Brotkrume[] = [...kontext.pfad];
   for (const g of kontext.gruppen) {
     const eintrag = g.items.find((i) => i.aktiv(ort));
     if (!eintrag) continue;
-    // Im Objekt nennt der Pfad das Objekt schon; dahinter steht nur noch der aktive Ort.
-    const detail = kontext.art === "objekt" ? undefined : DETAILS.find(([muster]) => muster.test(ort.pfad))?.[1];
-    if (kontext.art === "global" && g.label) kette.push({ label: g.label });
+    if (kontext.art === "objekt") return [...kette, { label: eintrag.label }];
+    const detail = DETAILS.find(([muster]) => muster.test(ort.pfad))?.[1];
+    if (g.oben) kette.push({ label: g.oben });
+    if (g.label) kette.push({ label: g.label });
     if (detail) kette.push({ label: eintrag.label, ziel: eintrag.ziel }, { label: t.nav.detail[detail] });
     else kette.push({ label: eintrag.label });
     return kette;
@@ -276,11 +298,12 @@ export function brotkruemel(t: Texte, ort: Ort, kontext: Kontext): Brotkrume[] {
  * „Planung · Reserven“); keine Aktionen.
  */
 export function leistenZiele(kontext: Kontext): { schluessel: string; label: string; ziel: NavigateOptions }[] {
-  const vor = kontext.kopf?.titel ? `${kontext.kopf.titel} · ` : "";
+  const vor = kontext.suchVorsilbe ?? (kontext.kopf?.titel ? kontext.kopf.titel : "");
+  const mit = (text: string) => (vor ? `${vor} · ${text}` : text);
   return kontext.gruppen.flatMap((g) =>
     g.items.flatMap((i) => [
-      { schluessel: `${kontext.art}-${i.id}`, label: `${vor}${g.label ? `${g.label} · ` : ""}${i.label}`, ziel: i.ziel },
-      ...(i.reiter ?? []).map((r) => ({ schluessel: `${kontext.art}-${i.id}-${r.id}`, label: `${vor}${i.label} · ${r.label}`, ziel: r.ziel })),
+      { schluessel: `${kontext.art}-${i.id}`, label: mit(`${g.label ? `${g.label} · ` : ""}${i.label}`), ziel: i.ziel },
+      ...(i.reiter ?? []).map((r) => ({ schluessel: `${kontext.art}-${i.id}-${r.id}`, label: mit(`${i.label} · ${r.label}`), ziel: r.ziel })),
     ]),
   );
 }

@@ -6,6 +6,8 @@ const englisch = new Map<string, string>([
   ["zweiterFaktor", "twoFactor"],
   ["eingerichtet", "configured"],
   ["fondsId", "fundId"],
+  ["fonds", "fund"],
+  ["positionsstatus", "positionStatus"],
   ["bewegungId", "movementId"],
   ["stichtag", "asOf"],
   ["stand", "knowledgeDate"],
@@ -41,6 +43,8 @@ const englisch = new Map<string, string>([
   ["grund", "reason"],
   ["sicht", "currencyView"],
   ["vergleich", "comparison"],
+  // Herkunft für „Zurück“ in der Leiste (Pfad der eigenen Oberfläche); `von` ist schon der Beginn eines Zeitraums.
+  ["herkunft", "back"],
 ]);
 const intern = new Map(Array.from(englisch, ([name, ziel]) => [ziel, name]));
 
@@ -89,6 +93,7 @@ const werte = new Map<string, string>([
   ["fehlend", "missing"],
   ["felder", "fields"],
   ["finanzierung", "financing"],
+  ["firmendokumente", "company-documents"],
   ["foerderung", "funding"],
   ["freigabe", "approval"],
   ["gremien", "boards"],

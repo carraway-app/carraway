@@ -94,8 +94,14 @@ export const kennzahlName = (k: { bezeichnungDe: string; bezeichnungEn: string }
 
 /** Kurzer Achsenwert: Beträge kompakt mit Währung, Zahlen kompakt (z. B. `1,2 Mio. €`, `12 Tsd.`). */
 export function formatAchsenwert(typ: string, wert: number, einheit: string, sprache: Sprache): string {
-  const optionen: Intl.NumberFormatOptions = typ === "betrag" ? { style: "currency", currency: waehrung(einheit), notation: "compact", maximumFractionDigits: 1 } : { notation: "compact", maximumFractionDigits: 1 };
-  const text = new Intl.NumberFormat(LOCALE[sprache], optionen).format(wert);
+  // Die deutsche Kurzschreibweise kürzt erst ab einer Million; Tausender als „Tsd.“, damit die Beschriftung neben die Achse passt.
+  const tausend = sprache === "de" && Math.abs(wert) >= 1000 && Math.abs(wert) < 1_000_000;
+  const stellen = tausend && Math.abs(wert) >= 100_000 ? 0 : 1;
+  const optionen: Intl.NumberFormatOptions = typ === "betrag" ? { style: "currency", currency: waehrung(einheit), notation: "compact", maximumFractionDigits: stellen } : { notation: "compact", maximumFractionDigits: stellen };
+  const format = new Intl.NumberFormat(LOCALE[sprache], optionen);
+  const text = tausend
+    ? format.formatToParts(wert / 1000).map((teil) => (teil.type === "currency" ? `Tsd.\u00a0${teil.value}` : teil.value)).join("") + (typ === "betrag" ? "" : "\u00a0Tsd.")
+    : format.format(wert);
   return typ === "prozent" ? (sprache === "de" ? `${text} %` : `${text}%`) : text;
 }
 

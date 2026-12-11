@@ -65,7 +65,7 @@ describe("Register am Unternehmen", () => {
     expect(diff.getByText("Im Register, nicht in den Stammdaten: Johanna Beispielhalter")).toBeTruthy();
     expect(diff.getByText("In den Stammdaten, nicht im Register: Eva Muster")).toBeTruthy();
     expect(r.getByText(/Beispielfonds I: Insolvenz vom 02\.11\.2026/)).toBeTruthy();
-    expect(r.getByRole("link", { name: "Insolvenz an der Beteiligung erfassen" }).getAttribute("href")).toBe(`/investments/${BET_ID}#abschnitt-instrument`);
+    expect(r.getByRole("link", { name: "Insolvenz an der Beteiligung erfassen" }).getAttribute("href")).toBe(`/companies/${ORG_A}?fund=f#abschnitt-instrument`);
     expect(within(r.getByRole("region", { name: "Bekanntmachungen" })).getByText("Eröffnung des Verfahrens (Beispiel).")).toBeTruthy();
     expect(within(r.getByRole("region", { name: "Verlauf der Registerdaten" })).getByText("Musterhausen")).toBeTruthy();
     expect(r.getByText("Es ist kein Anbieter eingerichtet; die Beobachtung hat derzeit keine Wirkung.")).toBeTruthy();
@@ -185,7 +185,7 @@ describe("Hinweis auf der Beteiligung", () => {
     spieleApi({ [`/api/v1/beteiligungen/${BET_ID}/register-hinweise`]: { koerper: { daten: [{ ...hinweis, art: "kapitalerhoehung", aktion: "runde" }] } } });
     rendereApp(`/investments/${BET_ID}`);
     const link = await screen.findByRole("link", { name: "Runde am Unternehmen erfassen" });
-    expect(link.getAttribute("href")).toMatch(/^\/organizations\/[^?#]+\?tab=rounds$/);
+    expect(link.getAttribute("href")).toBe(`/companies/${ORG_A}?fund=f&tab=cap-table`);
   });
 
   it("zeigt in Englisch den übersetzten Hinweis und ohne Hinweise nichts", async () => {

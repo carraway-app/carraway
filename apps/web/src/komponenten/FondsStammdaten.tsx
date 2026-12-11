@@ -1,7 +1,7 @@
 import { FormularDialog } from "./FormularDialog";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Kontrollfeld, Feld, Karte, Textbereich, Formulargruppe } from "@carraway/ui";
+import { Auswahl, Button, Kontrollfeld, Feld, Textbereich, Formulargruppe } from "@carraway/ui";
 import { DATENSPRACHE } from "../lib/datensprache";
 import { fondsStammdaten, useFondsAendern, useFondsAnlegen, type FondsDaten } from "../api/fonds-stammdaten";
 import { useSprache, useT } from "../i18n";
@@ -54,10 +54,11 @@ function FondsDetails({ fondsId }: { fondsId: string }) {
   const kannBearbeiten = darf("verwalter", fondsId, "fondsverwaltung");
 
   return (
-    <Karte
-      titel={f.titel}
-      aktion={data && kannBearbeiten ? <Button variante="sekundaer" onClick={() => setOffen(true)}>{f.bearbeiten}</Button> : undefined}
-    >
+    <section className="app-karte" aria-labelledby="fonds-stammdaten-titel">
+      <div className="app-karte__kopf">
+        <h2 id="fonds-stammdaten-titel" className="cw-t-untertitel app-karte__titel">{f.titel}</h2>
+        {data && kannBearbeiten ? <Button variante="sekundaer" onClick={() => setOffen(true)}>{f.bearbeiten}</Button> : null}
+      </div>
       {isPending && <p role="status">{t.gemeinsam.laedt}</p>}
       {error && (
         <>
@@ -82,7 +83,7 @@ function FondsDetails({ fondsId }: { fondsId: string }) {
       {data && offen && kannBearbeiten && (
         <FondsFormular fonds={data} onSchliessen={() => setOffen(false)} onGespeichert={() => setOffen(false)} />
       )}
-    </Karte>
+    </section>
   );
 }
 

@@ -26,7 +26,7 @@ describe("Zugänglichkeit (axe)", () => {
         "/api/v1/users/names": { koerper: { daten: [{ id: ICH_ID, name: "Vera Beispiel" }] } },
       });
       rendereApp("/contacts");
-      await screen.findByRole("link", { name: /^(Wiedervorlagen|Follow-ups) \d/ });
+      await screen.findByRole("link", { name: /^(Heute|Today): \d/ });
       expect(await pruefe()).toEqual([]);
     });
   }

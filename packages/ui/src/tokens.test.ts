@@ -12,29 +12,39 @@ describe("tokens.css", () => {
   });
 
   it("enthält die Kerntokens", () => {
-    for (const name of ["--cw-bg", "--cw-surface", "--cw-text", "--cw-accent", "--cw-focus", "--cw-line", "--s-1", "--s-8", "--h-s", "--h-l", "--font-mono"]) {
+    for (const name of ["--cw-bg", "--cw-text", "--cw-accent", "--cw-focus", "--cw-line", "--cw-rule", "--cw-on-accent", "--cw-schatten", "--s-1", "--s-8", "--h-s", "--h-l", "--font-mono", "--font-zahl", "--fw-display", "--randspalte", "--lesebreite"]) {
       expect(css).toContain(`${name}:`);
     }
   });
 
-  it("ordnet Markenfarben und gemeinsame Schrift den Rollen beider Themen zu", () => {
+  it("ordnet die Bogen-Palette und die Schriften den Rollen beider Themen zu", () => {
     const primitive = Object.fromEntries(tokens.color.primitives.map((p) => [p.name, p.value]));
     const farben = (name: string) => {
       const rolle = tokens.color.semantic.find((s) => s.name === name)!;
       return [primitive[rolle["hell"]!], primitive[rolle["dunkel"]!]];
     };
-    expect(farben("bg")).toEqual(["#FAF9F6", "#0E2621"]);
-    expect(farben("text")).toEqual(["#18211D", "#EEF3EE"]);
-    expect(farben("accent")).toEqual(["#096D69", "#7CCFC2"]);
+    // Eine Hauptfläche: Weiß im hellen, fast Schwarz im dunklen Thema; die früheren Aliase surface, field und primary-hover sind entfernt.
+    expect(farben("bg")).toEqual(["#FFFFFF", "#121212"]);
+    for (const alt of ["surface", "field", "primary-hover"]) expect(tokens.color.semantic.some((s) => s.name === alt), alt).toBe(false);
+    expect(farben("text")).toEqual(["#151515", "#EDEDED"]);
+    expect(farben("rule")).toEqual(farben("text"));
+    // Akzent Petrol (Blaugrün), passend zur Marke.
+    expect(farben("accent")).toEqual(["#0B6670", "#70CCD2"]);
     expect(farben("focus")).toEqual(farben("accent"));
-    // Keine Hervorhebung in Gold oder Ocker: Kennzahlen heben sich über Gewicht und Akzent ab.
+    expect(farben("chart-2")).toEqual(farben("accent"));
+    expect(farben("chart-1")).toEqual(farben("text"));
+    // Keine Hervorhebung in Gold oder Ocker: Kennzahlen heben sich über Schrift und Akzent ab.
     expect(tokens.color.semantic.some((s) => s.name === "highlight")).toBe(false);
     expect(css).not.toMatch(/gold|#806429|#C4A25A/i);
-    expect(farben("chart-1")).toEqual(["#18211D", "#F2F5EC"]);
-    expect(farben("chart-2")).toEqual(["#096D69", "#65CEC0"]);
-    expect(farben("neutral")).toEqual(["#505E56", "#BCCAC2"]);
-    expect(tokens.type.families.sans).toContain('"Instrument Sans"');
-    expect(tokens.type.families.display).toBe(tokens.type.families.sans);
+    expect(tokens.type.families.display).toContain('"Newsreader"');
+    expect(tokens.type.families.sans).toContain('"Inter Tight"');
+    expect(tokens.type.families.zahl).toContain('"Inter Tight"');
+    expect(tokens.type.families.mono).toContain('"IBM Plex Mono"');
+  });
+
+  it("Radien: 2 px oder eckig, rund nur für Avatar, Schalter und Punkte", () => {
+    const radien = Object.fromEntries((tokens as unknown as { radius: { tokens: { name: string; value: string }[] } }).radius.tokens.map((r) => [r.name, r.value]));
+    for (const name of ["r-s"]) expect(radien[name], name).toBe("2px");
   });
 
   it("enthält kein Orange, keine Verläufe und den alten Akzent nicht mehr", () => {
@@ -55,7 +65,7 @@ describe("tokens.css", () => {
 
   it("Flächen unter klebenden Zellen sind deckend (keine durchscheinenden Werte)", () => {
     const primitive = new Set(tokens.color.primitives.map((p) => p.name));
-    for (const name of ["bg", "surface", "surface-2", "raised", "field", "hover", "selected", "well"]) {
+    for (const name of ["bg", "surface-2", "raised", "hover", "selected", "well"]) {
       const s = tokens.color.semantic.find((t) => t.name === name)!;
       expect(primitive.has(s["dunkel"]!) && primitive.has(s["hell"]!), name).toBe(true);
     }

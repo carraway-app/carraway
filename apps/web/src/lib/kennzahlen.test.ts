@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { periodenartVon, quartalsendeBis, runwayZone, schwellenband } from "./kennzahlen";
+import { formatAchsenwert, periodenartVon, quartalsendeBis, runwayZone, schwellenband } from "./kennzahlen";
 
 describe("Schwellenband", () => {
   const katalog = { direction: "higher" as const, warning: "1200000", critical: "600000" };
@@ -31,5 +31,16 @@ describe("Schwellenband", () => {
     expect(quartalsendeBis("2026-11-15")).toBe("2026-09-30");
     expect(quartalsendeBis("2026-02-01")).toBe("2025-12-31");
     expect(quartalsendeBis("2026-06-30")).toBe("2026-06-30");
+  });
+});
+
+describe("Achsenbeschriftung", () => {
+  it("kürzt Tausender im Deutschen als Tsd., Millionen kompakt, Englisch unverändert kompakt", () => {
+    expect(formatAchsenwert("betrag", 462_400, "EUR", "de")).toBe("462\u00a0Tsd.\u00a0€");
+    expect(formatAchsenwert("betrag", 51_180, "EUR", "de")).toBe("51,2\u00a0Tsd.\u00a0€");
+    expect(formatAchsenwert("zahl", 2_500, "", "de")).toBe("2,5\u00a0Tsd.");
+    expect(formatAchsenwert("betrag", 4_600_000, "EUR", "de")).toMatch(/^4,6\sMio\.\s€$/);
+    expect(formatAchsenwert("betrag", 462_400, "EUR", "en")).toBe("€462.4k");
+    expect(formatAchsenwert("zahl", 35, "", "de")).toBe("35");
   });
 });

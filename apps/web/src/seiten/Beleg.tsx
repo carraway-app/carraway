@@ -131,7 +131,7 @@ function BelegInhalt({ id }: { id: string }) {
       <Seitenkopf
         meta={
           <>
-            <Link to="/vouchers" search={{ fondsId: b.fondsId }}>
+            <Link to="/funds/$fundId/vouchers" params={{ fundId: b.fondsId }}>
               {d.zurListe}
             </Link>
             {fondsName ? ` · ${fondsName}` : ""}
@@ -260,9 +260,9 @@ function BelegInhalt({ id }: { id: string }) {
           </div>
         ) : null}
         {stornoOffen ? (
-          <Seitenpanel titel={d.stornoTitel} onSchliessen={() => setStornoOffen(false)}>
+          <Seitenpanel titel={d.stornoTitel} onSchliessen={() => setStornoOffen(false)} hauptaktion={<Button type="submit" form="panel-beleg-1" disabled={stornieren.isPending || stornoGrund.trim() === ""}>{d.stornoKnopf}</Button>}>
             <h2 className="cw-t-untertitel">{d.stornoTitel}</h2>
-            <form
+            <form id="panel-beleg-1"
               className="app-formular"
               noValidate
               aria-label={d.stornoTitel}
@@ -283,9 +283,7 @@ function BelegInhalt({ id }: { id: string }) {
               <Textbereich label={d.stornoGrund} rows={3} value={stornoGrund} onChange={(e) => setStornoGrund(e.target.value)} fehler={feldText(t, stornieren.error, "grund")} />
               <FehlerHinweis fehler={stornieren.error} bekannt={["grund"]} />
               <div className="app-aktionen__knoepfe">
-                <Button type="submit" disabled={stornieren.isPending || stornoGrund.trim() === ""}>
-                  {d.stornoKnopf}
-                </Button>
+                
                 <Button type="button" variante="sekundaer" onClick={() => setStornoOffen(false)}>
                   {t.buchhaltung.erzeugen.abbrechen}
                 </Button>

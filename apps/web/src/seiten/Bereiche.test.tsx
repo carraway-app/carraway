@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { BET_ID, DEAL_ID, FONDS_ID, ORG_A, alsRolle, rendereApp, spieleApi } from "../test/hilfen";
+import { BET_ID, DEAL_ID, FONDS_ID, ORG_A, alsRolle, rendereApp, spieleApi, unternehmensKopfDaten } from "../test/hilfen";
 
 /** Demo-Rollen des Rechtemodells (`packages/db/src/demo/zugaenge.ts`) als Antwort von `/me`. */
 const NUR_KONTAKTE = alsRolle("bearbeiter", { bereiche: ["kontakte"], stufeOhneFonds: "bearbeiter" });
@@ -9,25 +9,35 @@ const CONTROLLING = alsRolle("bearbeiter", { bereiche: ["portfolio", "finanzen",
 
 /** Ein Ort in der Leiste, ein Reiter oder eine Sprungmarke mit diesem Namen. */
 const hatEintrag = (name: RegExp) => screen.queryAllByRole("link", { name }).length > 0 || screen.queryAllByRole("tab", { name }).length > 0;
+/** Kopf der Unternehmensakte für eine Rolle ohne Portfolio: der Server liefert keine Positionen (Entscheidung 529). */
+const KOPF_OHNE_POSITIONEN = { [`/api/v1/companies/${ORG_A}`]: { koerper: { ...unternehmensKopfDaten, beteiligungen: [] } } };
 const angefragt = (api: ReturnType<typeof spieleApi>, teil: string) => api.aufrufe.some((a) => a.pfad.includes(teil));
 
 describe("Bereiche in der Oberfläche", () => {
   it("Organisation (nur Kontakte): Deals, Beteiligungen, Runden und Dokumente fehlen, es gibt keine Anfrage und keinen 403", async () => {
-    const api = spieleApi({ "/api/v1/me": NUR_KONTAKTE });
+    const api = spieleApi({ "/api/v1/me": NUR_KONTAKTE, ...KOPF_OHNE_POSITIONEN });
     rendereApp(`/organizations/${ORG_A}`);
     expect(await screen.findByRole("heading", { level: 1, name: "Alpha Energie" })).toBeTruthy();
     expect(hatEintrag(/^Kontakte/)).toBe(true);
     expect(hatEintrag(/^Aufgaben/)).toBe(true);
-    for (const name of [/^Deals/, /^Beteiligungen/, /^Runden/, /^Dokumente/]) expect(hatEintrag(name)).toBe(false);
+    // In der Unternehmensakte: ohne Portfolio keine Abschnitte Engagement, Runden und Anteile, Ablage.
+    // In der Unternehmensakte: ohne Portfolio kein Abschnitt Engagement, keine Finanzierungsrunden und keine Dokumente der Firma. Handelsregister
+    // (unter „Runden und Anteile“) und Verknüpft (in der Ablage) bleiben wie auf der Seite der Organisation.
+    for (const name of [/^Engagement/, /^Deals/, /^Beteiligungen/, /^Finanzierungsrunden/, /^Dokumente/]) expect(hatEintrag(name), String(name)).toBe(false);
+    // Ohne sichtbare Runden trägt der Abschnitt den Namen seines Inhalts.
+    expect(hatEintrag(/^Runden und Anteile/)).toBe(false);
+    expect(hatEintrag(/^Handelsregister/)).toBe(true);
     expect(angefragt(api, "/finanzierungsrunden")).toBe(false);
     expect(angefragt(api, "/meldedaten")).toBe(false);
     expect(angefragt(api, "/api/v1/documents")).toBe(false);
   });
 
-  it("Organisation (nur Kontakte): ?tab=rounds fällt auf den ersten Eintrag zurück", async () => {
-    const api = spieleApi({ "/api/v1/me": NUR_KONTAKTE });
+  it("Organisation (nur Kontakte): ?tab=rounds zeigt keine Runden und fragt sie nicht an", async () => {
+    const api = spieleApi({ "/api/v1/me": NUR_KONTAKTE, ...KOPF_OHNE_POSITIONEN });
     rendereApp(`/organizations/${ORG_A}?tab=rounds`);
-    expect(await screen.findByRole("region", { name: "Kontakte des Unternehmens" })).toBeTruthy();
+    // Die frühere Adresse führt zum Abschnitt „Runden und Anteile“; dort steht ohne Portfolio nur das Handelsregister.
+    expect(await screen.findByRole("heading", { level: 1, name: "Alpha Energie" })).toBeTruthy();
+    expect(hatEintrag(/^Finanzierungsrunden/)).toBe(false);
     expect(angefragt(api, "/finanzierungsrunden")).toBe(false);
   });
 
@@ -46,7 +56,8 @@ describe("Bereiche in der Oberfläche", () => {
     spieleApi();
     rendereApp(`/organizations/${ORG_A}`);
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
-    for (const name of [/^Deals/, /^Beteiligungen/, /^Runden/, /^Dokumente/]) expect(hatEintrag(name)).toBe(true);
+    // Abschnitte der Unternehmensakte (Deals und Beteiligungen unter Engagement, Dokumente in der Ablage).
+    for (const name of [/^Kontakte und Zusammenarbeit/, /^Engagement/, /^Runden und Anteile/, /^Ablage/]) expect(hatEintrag(name)).toBe(true);
   });
 
   it("Beteiligung (Controlling): Dokumente, eigene Felder und Registerhinweise fehlen; Zinsen, Kennzahlen und Beleg bleiben", async () => {

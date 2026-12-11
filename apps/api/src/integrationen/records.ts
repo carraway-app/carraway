@@ -111,6 +111,8 @@ export async function saveRecord(tx: Tx, audit: Protokollant, connectionId: stri
       if (!row.name) throw new ProviderError("missing_name");
       const domain = domainOf(row.domain);
       const data = { name: row.name, website: domain ? "https://" + domain : null };
+      // `archiviertAm: null` hebt nur die Archivierung durch den Abgleich auf (Datensatz taucht beim Anbieter wieder auf): Lokal archivierte
+      // Datensätze ohne Spiegelung lehnt die Prüfung oben ab (`locally_archived`), gespiegelte lassen sich lokal nicht archivieren (Trigger).
       if (existingId) await tx.update(organisation).set({ ...data, felder: fields, archiviertAm: null }).where(eq(organisation.id, id));
       else await tx.insert(organisation).values({ id, art: "unternehmen", ...data, felder: custom });
     } else if (row.resource === "person") {

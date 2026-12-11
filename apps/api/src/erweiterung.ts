@@ -103,6 +103,8 @@ export interface ApiErweiterung {
   berichtsarten?: Record<string, Berichtsart>;
   /** Schritte der Einrichtungsliste für Verwalter (`GET /setup/status`); der Zustand wird aus den Daten abgeleitet. Nur aktive Module melden sie an. */
   einrichtungsschritte?: import("./einrichtung/schritte").ModulSchrittQuelle;
+  /** Zeilen für Heute (`GET /today`, Entscheidung 531), etwa die Morgenliste; nur Zeilen, die die Person sehen darf. */
+  heute?: import("./routen/heute").HeuteBeitrag;
   /**
    * Überschreibt die Verweise auf Impressum, Datenschutz und Nutzungsbedingungen der Anmeldeseiten und der Fußleiste (Vorgabe: `LEGAL_*_URL` aus der Umgebung).
    * Bekommt die bisherigen Werte und gibt die gültigen zurück; sie erscheinen in `GET /environment` und im ausgelieferten HTML.

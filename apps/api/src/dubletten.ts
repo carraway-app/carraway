@@ -17,7 +17,8 @@ export interface DublettenKandidat {
 
 /**
  * Sucht ähnliche Organisationen. Verglichen werden die normalisierten Namen (Funktion
- * `organisation_name_normalisiert`: Kleinbuchstaben, ohne Rechtsform und Satzzeichen) mit pg_trgm.
+ * `organisation_name_normalisiert`: Kleinbuchstaben, ohne Rechtsform und Satzzeichen) mit pg_trgm. Zusammengeführte und archivierte
+ * Organisationen zählen nicht.
  */
 export async function findeDubletten(tx: Tx | Db, name: string, limit = 10): Promise<DublettenKandidat[]> {
   const { rows } = await tx.execute<{ id: string; name: string; art: string; ort: string | null; score: number }>(sql`
@@ -26,6 +27,7 @@ export async function findeDubletten(tx: Tx | Db, name: string, limit = 10): Pro
     FROM organisation o, eingabe e
     WHERE e.n <> ''
       AND o.zusammengefuehrt_in IS NULL
+      AND o.archiviert_am IS NULL
       AND organisation_name_normalisiert(o.name) % e.n
       AND similarity(organisation_name_normalisiert(o.name), e.n) >= ${DUBLETTEN_SCHWELLE}
     ORDER BY score DESC, o.name, o.id

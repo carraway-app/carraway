@@ -14,6 +14,11 @@ export interface TabEintrag {
   /** Zugänglicher Name des Zählers, wenn die Zahl allein nicht genügt (zum Beispiel „2 Deals“). */
   zaehlerLabel?: string;
   deaktiviert?: boolean;
+  /**
+   * Eigene Adresse des Reiters (zum Beispiel `/settings/mailbox`). Dann ist der Reiter ein Link: Mittelklick, Kontextmenü und Strg/⌘-Klick öffnen
+   * ihn in einem neuen Tab, ein einfacher Klick wechselt wie sonst über `onWechsel` (ohne Neuladen der Seite).
+   */
+  href?: string;
   /** Inhalt des Reiters. Er wird nur gebaut und eingehängt, solange der Reiter aktiv ist (träges Laden). */
   inhalt?: () => ReactNode;
 }
@@ -80,7 +85,7 @@ export function TabLaedt() {
 function Reiterleiste({ stufe, tabs, aktiv, onWechsel, laden, children, className, fest, "aria-label": ariaLabel, ...rest }: TabsProps & { stufe: Stufe }) {
   const ui = useUiTexte();
   const basis = useId();
-  const knoepfe = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const knoepfe = useRef<Map<string, HTMLElement>>(new Map());
   const leiste = useRef<HTMLDivElement>(null);
   const mehr = useRef<HTMLDivElement>(null);
   const breiten = useRef<Map<string, number>>(new Map());
@@ -170,35 +175,63 @@ function Reiterleiste({ stufe, tabs, aktiv, onWechsel, laden, children, classNam
     <div className={klassen(p, fest && `${p}--fest`, className)} {...rest}>
       <div ref={leiste} className={`${p}__leiste`}>
         <div role="tablist" aria-label={ariaLabel} className={`${p}__liste`}>
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              ref={(el) => {
+          {tabs.map((tab) => {
+            const gemeinsam = {
+              ref: (el: HTMLElement | null) => {
                 if (el) knoepfe.current.set(tab.id, el);
                 else knoepfe.current.delete(tab.id);
-              }}
-              id={tabId(tab.id)}
-              type="button"
-              role="tab"
-              className={`${p}__tab`}
-              aria-selected={tab.id === aktiv}
-              aria-controls={hatPanel && tab.id === aktiv ? panelId(tab.id) : undefined}
-              disabled={tab.deaktiviert}
-              hidden={versteckt.has(tab.id)}
-              tabIndex={tab.id === stopp ? 0 : -1}
-              onClick={() => {
-                setFokusId(tab.id);
-                if (tab.id !== aktiv) onWechsel(tab.id);
-              }}
-              onFocus={() => setFokusId(tab.id)}
-              onKeyDown={(e) => taste(e, tab.id)}
-            >
-              {tab.icon ? <tab.icon size={16} aria-hidden="true" /> : null}
-              {tab.label}
-              {tab.zaehler !== undefined ? " " : null}
-              {tab.zaehler !== undefined ? <span className="cw-tabs__zaehler" aria-label={tab.zaehlerLabel}>{tab.zaehler}</span> : null}
-            </button>
-          ))}
+              },
+              id: tabId(tab.id),
+              role: "tab",
+              className: `${p}__tab`,
+              "aria-selected": tab.id === aktiv,
+              "aria-controls": hatPanel && tab.id === aktiv ? panelId(tab.id) : undefined,
+              hidden: versteckt.has(tab.id),
+              tabIndex: tab.id === stopp ? 0 : -1,
+              onFocus: () => setFokusId(tab.id),
+              onKeyDown: (e: KeyboardEvent) => taste(e, tab.id),
+            };
+            const kopf = (
+              <>
+                {tab.icon ? <tab.icon size={16} aria-hidden="true" /> : null}
+                {tab.label}
+                {tab.zaehler !== undefined ? " " : null}
+                {tab.zaehler !== undefined ? <span className="cw-tabs__zaehler" aria-label={tab.zaehlerLabel}>{tab.zaehler}</span> : null}
+              </>
+            );
+            if (tab.href && !tab.deaktiviert) {
+              return (
+                <a
+                  key={tab.id}
+                  {...gemeinsam}
+                  href={tab.href}
+                  onClick={(e) => {
+                    // Neuer Tab (Strg/⌘, Umschalt, Mittelklick) bleibt dem Browser überlassen.
+                    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                    e.preventDefault();
+                    setFokusId(tab.id);
+                    if (tab.id !== aktiv) onWechsel(tab.id);
+                  }}
+                >
+                  {kopf}
+                </a>
+              );
+            }
+            return (
+              <button
+                key={tab.id}
+                {...gemeinsam}
+                type="button"
+                disabled={tab.deaktiviert}
+                onClick={() => {
+                  setFokusId(tab.id);
+                  if (tab.id !== aktiv) onWechsel(tab.id);
+                }}
+              >
+                {kopf}
+              </button>
+            );
+          })}
         </div>
         {imMenue.length > 0 ? (
           <div ref={mehr} className={`${p}__mehr`}>

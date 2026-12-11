@@ -129,11 +129,11 @@ const SEITE = String.raw`
 #v(0.5 * u)
 #text(size: 11pt, fill: grau)[#data.untertitel]
 #v(1 * u)
-#grid(columns: (1fr, 1fr), column-gutter: u, row-gutter: u,
-  kachel(data.m.fonds, data.fonds),
-  kachel(data.m.investor, data.investor),
-  kachel(data.m.anteilBetrag, data.betrag, dunkel: true),
-  kachel(data.m.frist, data.valuta),
+#kacheln(2,
+  (label: data.m.fonds, wert: data.fonds),
+  (label: data.m.investor, wert: data.investor),
+  (label: data.m.anteilBetrag, wert: data.betrag, dunkel: true),
+  (label: data.m.frist, wert: data.valuta),
 )
 #grid(columns: (3fr, 2fr), column-gutter: u,
   [#abschnitt(data.m.rechenweg)

@@ -15,6 +15,7 @@ import { BetragFeld } from "./BetragFeld";
 import { betragRegel, ganzzahlRegel, pflichtRegel, prozentRegel } from "../lib/feldpruefung";
 import { MitarbeiterAbschnitt } from "./MitarbeiterAbschnitt";
 import { Skelettzeilen } from "./Skelett";
+import { firmaZiel } from "../lib/firma";
 
 // Übertragungen (Liste und Dialoge) laden erst mit dem Abschnitt der Seite.
 const UebertragungenAbschnitt = lazy(() => import("./Uebertragungen").then((m) => ({ default: m.UebertragungenAbschnitt })));
@@ -69,7 +70,7 @@ export function KapitalAbschnitt({ beteiligungId, organisationId, fondsId, stich
   // Nur echte Rundenpositionen haben eine zuweisbare Klasse; Ausübungen, Übertragungen und Sammelzeilen (Id mit Doppelpunkt) erben sie.
   const positionMitKlasse = (z: KapitalZeile) => (z.halter.art === "fonds" || z.halter.art === "organisation") && !z.id.includes(":");
   const investorLink = (id: string, name: string) => (
-    <Link to="/organizations/$id" params={{ id }} search={{ tab: "engagement", unter: "vehikel" }}>
+    <Link {...firmaZiel({ organisationId: id }, { tab: "engagement", unter: "vehikel" })}>
       {name}
     </Link>
   );
@@ -386,10 +387,15 @@ function KlasseDialog({ organisationId, klasse, onSchliessen }: { organisationId
   }
 
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-kapitalabschnitt-1" disabled={mutation.isPending}>
+            {f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
-      <form
+      <form id="panel-komponenten-kapitalabschnitt-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -418,11 +424,6 @@ function KlasseDialog({ organisationId, klasse, onSchliessen }: { organisationId
           <Kontrollfeld checked={umwandelbar} onChange={(e) => setUmwandelbar(e.target.checked)} />
           <span>{f.umwandelbar}</span>
         </label>
-        <div>
-          <Button type="submit" disabled={mutation.isPending}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

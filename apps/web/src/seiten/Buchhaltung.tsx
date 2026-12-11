@@ -47,13 +47,12 @@ import { BuchungsregelnKarte, GliederungEditor, KontenKarte } from "./Buchhaltun
 import { feldText } from "../i18n/fehler";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { useNamen } from "../lib/namen";
-import { wirksamerFonds } from "../lib/fonds";
 import { useRechte } from "../lib/rechte";
 import { formatBetragCent } from "../lib/zahl";
 import { formatZeitpunkt } from "../lib/zeit";
 import { merkeFonds } from "../zustand";
 
-const route = getRouteApi("/accounting");
+const route = getRouteApi("/funds/$fundId/accounting");
 
 export type Bereich = "saldenlisten" | "auswertung" | "export" | "einstellungen";
 export const BEREICHE: readonly Bereich[] = ["saldenlisten", "auswertung", "export", "einstellungen"];
@@ -66,7 +65,8 @@ export function BuchhaltungSeite() {
   const t = useT();
   const { data: fonds } = useSuspenseQuery(fondsListe());
   const suche = route.useSearch();
-  const gewaehlt = wirksamerFonds(fonds, suche.fondsId);
+  const { fundId } = route.useParams();
+  const gewaehlt = fonds.find((f) => f.id === fundId);
   if (!gewaehlt) return <KeinFonds titel={t.buchhaltung.seite.titel} />;
   if (suche.laufId && suche.konto) return <SaldoQuelle fondsId={gewaehlt.id} waehrung={gewaehlt.waehrung} laufId={suche.laufId} konto={suche.konto} />;
   return <BuchhaltungFuerFonds key={gewaehlt.id} fondsId={gewaehlt.id} fondsName={gewaehlt.name} />;
@@ -119,7 +119,7 @@ function BuchhaltungFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsNa
               aria-label={s.gruppen.einstellungen}
               marken={EINSTELLUNGEN_UNTER.map((u) => ({ id: u, label: t.buchhaltung.einstellungen.unter[u] }))}
               ziel={unterZiel}
-              onWahl={(u) => void navigate({ search: (alt) => ({ ...alt, unter: u === EINSTELLUNGEN_UNTER[0] ? undefined : u }), replace: true })}
+              onWahl={(u) => void navigate({ search: (alt) => ({ ...alt, unter: u === EINSTELLUNGEN_UNTER[0] ? undefined : u }), replace: true, resetScroll: false })}
             />
             {EINSTELLUNGEN_UNTER.map((u) => (
               <SprungAbschnitt key={u} id={u} titel={t.buchhaltung.einstellungen.unter[u]}>

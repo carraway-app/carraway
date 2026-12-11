@@ -86,6 +86,8 @@ export interface SeitenpanelProps {
   breit?: boolean;
   /** Schaltflächen im Fuß; ohne Angabe nur „Schließen“. */
   aktionen?: ReactNode;
+  /** Hauptaktion rechts neben „Schließen“ im Fuß (zum Beispiel „Speichern“ mit `form=` auf das Formular im Inhalt). Gilt nicht zusammen mit `aktionen`. */
+  hauptaktion?: ReactNode;
   children: ReactNode;
 }
 
@@ -103,7 +105,7 @@ export function Dialog(props: DialogProps) {
   return <Dialogfenster {...props} />;
 }
 
-function Dialogfenster({ titel, onSchliessen, breit, aktionen, scrollbarerInhalt, children, titelImInhalt }: DialogProps & { titelImInhalt?: boolean }) {
+function Dialogfenster({ titel, onSchliessen, breit, aktionen, hauptaktion, scrollbarerInhalt, children, titelImInhalt }: DialogProps & { titelImInhalt?: boolean }) {
   const t = useUiTexte();
   const { panel, haltFokus } = useUeberlagerung(onSchliessen);
   const titelId = useId();
@@ -135,7 +137,7 @@ function Dialogfenster({ titel, onSchliessen, breit, aktionen, scrollbarerInhalt
           </>
         )}
         <div className="cw-dialog__fuss">
-          {aktionen ?? <Button variante="sekundaer" onClick={onSchliessen}>{t.schliessen}</Button>}
+          {aktionen ?? <><Button variante="sekundaer" onClick={onSchliessen}>{t.schliessen}</Button>{hauptaktion}</>}
         </div>
       </div>
     </div>,

@@ -6,6 +6,16 @@ import { JOURNAL_TYPEN_AN_API } from "./journal-vertrag";
  */
 const FELDER = {
   anschrift: "address",
+  ausgleiche: "equalizations",
+  ausgleichId: "equalizationId",
+  ausgleichKapital: "capitalEqualization",
+  ausgleichKosten: "costEqualization",
+  ausgleichMoeglich: "canEqualize",
+  ausgleichszins: "equalizationInterest",
+  ausgleichsdifferenz: "equalizationDifference",
+  ausgleichsposten: "equalizationEntries",
+  ausgleichsteile: "investorEqualizations",
+  ausgleichVereinbart: "agreedEqualization",
   ausschuettungsarten: "distributionTypes",
   wiederabrufbar: "recallable",
   wiederabrufErlaubt: "recallAllowed",
@@ -454,6 +464,8 @@ const FELDER = {
   zeitpunkt: "timestamp",
   zeitraumBis: "periodTo",
   zeitraumVon: "periodFrom",
+  zinsFormel: "interestFormula",
+  zinsvorgabe: "interest",
   zinskontext: "interestContext",
   zinslaufId: "interestRunId",
   zinsperiode: "interestPeriod",
@@ -467,8 +479,12 @@ const FELDER = {
 
 const ENUMS = {
   ...JOURNAL_TYPEN_AN_API,
+  abrufe: "calls",
+  abrufe_und_kosten: "calls_and_expenses",
   anlage: "investment",
   ertraege: "income",
+  fonds_ausgleich: "equalization",
+  fonds_ausgleich_storno: "equalization_reversal",
   gewinn: "gain",
   kapitalrueckzahlung: "capital_return",
   BEWERTUNG_ANTEIL_FEHLT: "valuation_share_missing",

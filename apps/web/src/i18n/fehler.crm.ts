@@ -27,7 +27,8 @@ export const crmFehlerDe = {
   task_not_found: "Diese Aufgabe gibt es nicht.",
   employment_not_found: "Diese Verknüpfung zwischen Kontakt und Unternehmen gibt es nicht.",
   record_not_found: "Diesen Datensatz gibt es nicht oder er ist archiviert.",
-  record_referenced: "Das Unternehmen hat Beteiligungen, Deals oder Zugänge und lässt sich nicht archivieren.",
+  record_referenced: "Das Unternehmen hat Beteiligungen, Deals oder Zugänge zum Investorenportal und lässt sich nicht archivieren. Archivieren geht nur ohne diese Verknüpfungen.",
+  organization_archived: "Die Organisation ist archiviert. Eine Verwalterin oder ein Verwalter kann sie wiederherstellen.",
   bulk_action_invalid: "Diese Aktion ist hier nicht möglich.",
   crm_import_invalid: "Die Datei oder die Zuordnung der Spalten lässt sich nicht verarbeiten.",
 };

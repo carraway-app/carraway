@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Kontrollfeld, Button, Hinweis, Segment, Textbereich } from "@carraway/ui";
+import { Abschnitt, Kontrollfeld, Button, Hinweis, Randnotiz, Segment, Textbereich } from "@carraway/ui";
 import {
   kontaktabgleichEinstellung,
   kontaktabgleichTeilnahme,
@@ -39,11 +39,7 @@ export function KontakteTeilnahmeKarte() {
   }, [abfrage.data]);
   const d = abfrage.data;
   return (
-    <section className="app-karte" aria-labelledby="einst-kontakte">
-      <h2 id="einst-kontakte" className="cw-t-untertitel app-karte__titel">
-        {k.titel}
-      </h2>
-      <p>{k.einleitung}</p>
+    <Abschnitt titel={k.titel} rand={<Randnotiz>{k.einleitung}</Randnotiz>}>
       {abfrage.isPending ? <Skelettzeilen /> : null}
       <FehlerHinweis fehler={abfrage.error ?? speichern.error} />
       {d ? (
@@ -75,7 +71,7 @@ export function KontakteTeilnahmeKarte() {
           </form>
         )
       ) : null}
-    </section>
+    </Abschnitt>
   );
 }
 
@@ -97,9 +93,7 @@ export function KontaktabgleichVerwaltung() {
     setSperrliste(abfrage.data.sperrliste.join("\n"));
   }, [abfrage.data]);
   return (
-    <>
-      <h2 className="cw-t-untertitel app-karte__titel">{k.titel}</h2>
-      <p>{v.einleitung}</p>
+    <Abschnitt titel={k.titel} rand={<Randnotiz>{v.einleitung}</Randnotiz>}>
       {abfrage.isPending ? <Skelettzeilen /> : null}
       <FehlerHinweis fehler={abfrage.error ?? speichern.error} />
       {abfrage.data ? (
@@ -128,7 +122,7 @@ export function KontaktabgleichVerwaltung() {
           <p role="status">{gespeichert ? v.gespeichert : ""}</p>
         </form>
       ) : null}
-    </>
+    </Abschnitt>
   );
 }
 

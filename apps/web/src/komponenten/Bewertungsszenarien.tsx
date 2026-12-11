@@ -227,31 +227,31 @@ function FallEditor({ fondsId, detail, beteiligungId, name, onSchliessen }: { fo
   }
 
   return (
-    <Seitenpanel titel={z.bearbeitenFuer(name)} onSchliessen={onSchliessen} breit>
+    <Seitenpanel titel={z.bearbeitenFuer(name)} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-bewertungsszenarien-1" disabled={!ok || aendern.isPending}>{e.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{z.bearbeitenFuer(name)}</h2>
       <p className="app-leer-text">{e.beschreibung}</p>
-      <form className="app-formular" noValidate onSubmit={speichern}>
+      <form id="panel-bewertungsszenarien-1" className="app-formular" noValidate onSubmit={speichern}>
         <FehlerHinweis fehler={aendern.error} />
         {faelle.map((f, i) => (
           <Formulargruppe key={i} className="app-gruppe">
             <legend className="cw-t-beschriftung">{e.fall(i + 1)}</legend>
-            <Feld label={e.schluessel} value={f.schluessel} onChange={(ev) => setze(i, { schluessel: ev.target.value })} maxLength={20} {...pruefe(`schluessel-${i}`, schluesselRegel, f.schluessel)} />
-            <Feld label={e.name} value={f.name} onChange={(ev) => setze(i, { name: ev.target.value })} maxLength={60} />
-            <BetragFeld label={e.wahrscheinlichkeit} value={f.prozent} onChange={(ev) => setze(i, { prozent: ev.target.value })} {...pruefe(`prozent-${i}`, prozentRegel({ pflicht: true }), f.prozent)} />
-            <Auswahl label={e.methode} value={f.art} onChange={(ev) => setze(i, { art: ev.target.value as FallForm["art"] })}>
+            <Feld label={e.schluessel} hilfe={e.hilfe.schluessel} value={f.schluessel} onChange={(ev) => setze(i, { schluessel: ev.target.value })} maxLength={20} {...pruefe(`schluessel-${i}`, schluesselRegel, f.schluessel)} />
+            <Feld label={e.name} hilfe={e.hilfe.name} value={f.name} onChange={(ev) => setze(i, { name: ev.target.value })} maxLength={60} />
+            <BetragFeld label={e.wahrscheinlichkeit} hilfe={e.hilfe.wahrscheinlichkeit} value={f.prozent} onChange={(ev) => setze(i, { prozent: ev.target.value })} {...pruefe(`prozent-${i}`, prozentRegel({ pflicht: true }), f.prozent)} />
+            <Auswahl label={e.methode} hilfe={e.hilfe.methode} value={f.art} onChange={(ev) => setze(i, { art: ev.target.value as FallForm["art"] })}>
               {(["wert", "letzte_runde", "multiple"] as const).map((m) => (
                 <option key={m} value={m}>
                   {z.methoden[m]}
                 </option>
               ))}
             </Auswahl>
-            {f.art === "wert" ? <BetragFeld label={e.betrag} value={f.betrag} onChange={(ev) => setze(i, { betrag: ev.target.value })} {...pruefe(`betrag-${i}`, betragRegel({ pflicht: true }), f.betrag)} /> : null}
+            {f.art === "wert" ? <BetragFeld label={e.betrag} hilfe={e.hilfe.betrag} value={f.betrag} onChange={(ev) => setze(i, { betrag: ev.target.value })} {...pruefe(`betrag-${i}`, betragRegel({ pflicht: true }), f.betrag)} /> : null}
             {f.art === "letzte_runde" ? <BetragFeld label={e.abschlag} hilfe={e.abschlagHilfe} value={f.abschlag} onChange={(ev) => setze(i, { abschlag: ev.target.value })} {...pruefe(`abschlag-${i}`, prozentRegel({ min: -100, max: 99.9999 }), f.abschlag)} /> : null}
             {f.art === "multiple" ? (
               <>
                 <Feld label={e.kennzahl} hilfe={e.kennzahlHilfe} value={f.kennzahl} onChange={(ev) => setze(i, { kennzahl: ev.target.value })} {...pruefe(`kennzahl-${i}`, pflichtRegel(), f.kennzahl)} />
-                <BetragFeld label={e.multiple} value={f.multiple} onChange={(ev) => setze(i, { multiple: ev.target.value })} {...pruefe(`multiple-${i}`, betragRegel({ nachkomma: 4, ganzstellen: 4, pflicht: true }), f.multiple)} />
-                <BetragFeld label={e.abzug} value={f.abzug} onChange={(ev) => setze(i, { abzug: ev.target.value })} {...pruefe(`abzug-${i}`, betragRegel(), f.abzug)} />
+                <BetragFeld label={e.multiple} hilfe={e.hilfe.multiple} value={f.multiple} onChange={(ev) => setze(i, { multiple: ev.target.value })} {...pruefe(`multiple-${i}`, betragRegel({ nachkomma: 4, ganzstellen: 4, pflicht: true }), f.multiple)} />
+                <BetragFeld label={e.abzug} hilfe={e.hilfe.abzug} value={f.abzug} onChange={(ev) => setze(i, { abzug: ev.target.value })} {...pruefe(`abzug-${i}`, betragRegel(), f.abzug)} />
                 <BetragFeld label={e.anteil} hilfe={e.anteilHilfe} value={f.anteil} onChange={(ev) => setze(i, { anteil: ev.target.value })} {...pruefe(`anteil-${i}`, prozentRegel(), f.anteil)} />
               </>
             ) : null}
@@ -274,9 +274,7 @@ function FallEditor({ fondsId, detail, beteiligungId, name, onSchliessen }: { fo
           </Button>
         </div>
         <div className="app-fed__fuss">
-          <Button type="submit" disabled={!ok || aendern.isPending}>
-            {e.speichern}
-          </Button>
+          
           {bisher ? (
             <Button variante="ruhig" disabled={aendern.isPending} onClick={entfernen}>
               {e.entfernen}

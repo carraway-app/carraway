@@ -21,7 +21,8 @@
     "namen:pruefen": "node scripts/ci/alte-namen.mjs",
     "design:kontrast": "node scripts/design/kontrast.mjs",
     "ops:sicherung-test": "tsx scripts/ops/sicherung-test.ts",
-    "ops:dateien-pruefen": "tsx scripts/ops/dateien-pruefen.ts"
+    "ops:dateien-pruefen": "tsx scripts/ops/dateien-pruefen.ts",
+    "links:rundgang": "node scripts/abnahme/link-rundgang.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

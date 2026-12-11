@@ -121,9 +121,14 @@ function KursDialog({ korrektur, onSchliessen }: { korrektur?: Kurs; onSchliesse
   const titel = korrektur ? f.titelKorrektur : f.titelNeu;
   const vorhanden = anlegen.error && "code" in anlegen.error && (anlegen.error as { code: string }).code === "rate_exists" ? String((anlegen.error as { zusatz?: { kurs?: string } }).zusatz?.kurs ?? "") : null;
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-wechselkurse-1" disabled={anlegen.isPending}>
+            {korrektur ? f.korrekturSpeichern : f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
-      <form
+      <form id="panel-komponenten-wechselkurse-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -148,11 +153,6 @@ function KursDialog({ korrektur, onSchliessen }: { korrektur?: Kurs; onSchliesse
         <WaehrungAuswahl label={f.quote} required {...feld("quote", fehler("quote"))} disabled={Boolean(korrektur)} />
         <BetragFeld label={f.kurs} hilfe={f.kursHilfe} required {...feld("kurs", fehler("kurs"))} />
         {korrektur ? <Textbereich label={f.grund} rows={2} required {...feld("grund", fehler("grund"))} /> : null}
-        <div>
-          <Button type="submit" disabled={anlegen.isPending}>
-            {korrektur ? f.korrekturSpeichern : f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

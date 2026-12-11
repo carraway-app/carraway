@@ -3,7 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api, auspacken } from "./client";
 
 /**
- * Abfragen, die die Hülle der Anwendung schon beim Start braucht (Fondsliste, Übersicht, Zähler der Wiedervorlagen). Alles übrige steht in
+ * Abfragen, die die Hülle der Anwendung schon beim Start braucht (Fondsliste, Übersicht, Zähler von Heute). Alles übrige steht in
  * `abfragen.ts` und lädt mit der Seite, die es braucht; `abfragen.ts` führt diese Namen wieder zusammen, damit Seiten von einer Stelle importieren.
  */
 
@@ -30,6 +30,7 @@ export const schluessel = {
   organisationDetail: (id: string) => ["organisationen", "detail", id] as const,
   aktivitaeten: ["aktivitaeten"] as const,
   wiedervorlagen: ["wiedervorlagen"] as const,
+  heute: ["heute"] as const,
   personen: ["personen"] as const,
   beschlussvorlagen: ["beschlussvorlagen"] as const,
   trichter: ["dealflow", "trichter"] as const,
@@ -46,5 +47,5 @@ export const fondsListe = () => queryOptions({ queryKey: schluessel.fonds, query
 /** `stand` ist der Wissensstand (ISO-Zeitstempel); ohne ihn gilt der aktuelle Stand und die Übersicht kommt aus dem Snapshot. */
 export const fondsUebersicht = (fondsId: string, stichtag?: string, stand?: string) =>
   queryOptions({ queryKey: [...schluessel.fonds, fondsId, "uebersicht", stichtag ?? null, stand ?? null], queryFn: () => ladeUebersicht(fondsId, stichtag, stand) });
-/** Zähler der Kopfzeile: fällige und überfällige Wiedervorlagen der angemeldeten Person; alle Minute neu. */
-export const wiedervorlagenAnzahl = queryOptions({ queryKey: [...schluessel.wiedervorlagen, "anzahl"], queryFn: () => auspacken(api.api.v1["follow-ups"].count.$get()), refetchInterval: 60_000 });
+/** Zähler der Kopfzeile: Zeilen von Heute ohne Termine (Entscheidung 531), davon überfällig; alle Minute neu. */
+export const heuteAnzahl = queryOptions({ queryKey: [...schluessel.heute, "anzahl"], queryFn: () => auspacken(api.api.v1.today.count.$get()), refetchInterval: 60_000 });

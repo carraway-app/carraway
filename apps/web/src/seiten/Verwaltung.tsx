@@ -3,7 +3,7 @@ import { ApiFehler } from "../api/client";
 import { lazy, Suspense, useState } from "react";
 import { useQueries, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { AddressBookIcon, ArrowsClockwiseIcon, Auswahl, BuildingsIcon, Button, ButtonLink, ChartLineUpIcon, DownloadSimpleIcon, EnvelopeSimpleIcon, Feld, FileTextIcon, Formulargruppe, GearIcon, GlobeSimpleIcon, Hinweis, KeyIcon, Kontrollfeld, LinkSimpleIcon, LockIcon, MonitorIcon, Seitenkopf, Status, Tabelle, Tabs, TreeStructureIcon, UsersIcon, formatDatum, type IconKomponente, type TabelleSpalte } from "@carraway/ui";
+import { Abschnitt, AddressBookIcon, ArrowsClockwiseIcon, Auswahl, BuildingsIcon, Button, ButtonLink, ChartLineUpIcon, DownloadSimpleIcon, EnvelopeSimpleIcon, Feld, FileTextIcon, Formulargruppe, GearIcon, GlobeSimpleIcon, Hinweis, KeyIcon, Kontrollfeld, LinkSimpleIcon, LockIcon, MonitorIcon, Randnotiz, Seitenkopf, Seitenraster, Status, Tabelle, Tabs, TreeStructureIcon, UsersIcon, formatDatum, type IconKomponente, type TabelleSpalte } from "@carraway/ui";
 import { fondsListe, type FondsEintrag } from "../api/abfragen";
 import { umgebungAbfrage } from "../api/anmeldung";
 import { DOKU_URL, EXPORT_URL } from "../api/import";
@@ -80,10 +80,6 @@ const BEREICH_ICON: Record<Bereich, IconKomponente> = {
 const ORT_DER_GRUPPE: Record<VerwaltungBereich["gruppe"], VerwaltungsOrt> = {
   zugaenge: "zugangswege", vorgaben: "kontakte", betrieb: "betrieb",
 };
-/** Bereiche, deren Inhalt keinen eigenen benannten Abschnitt mitbringt: Die Karte trägt den Namen des Eintrags. */
-const OHNE_EIGENEN_NAMEN: ReadonlySet<string> = new Set(["rollen", "sperre"]);
-/** Bereiche mit mehreren Blöcken: Sie legen jeden Block selbst als Karte an, alle anderen sind eine einzige Karte. */
-const MEHRERE_BLOECKE: ReadonlySet<string> = new Set(["kennzahlen", "meldewesen", "daten", "rechte", "mail"]);
 
 function orteMitErweiterungen(zusatz: VerwaltungBereich[]) {
   const orte = ORTE.map((o) => ({ ...o, bereiche: [...o.bereiche] as string[] }));
@@ -117,7 +113,7 @@ export function VerwaltungSeite() {
     benutzer: () => <BenutzerBereich selbstId={ich.id} />,
     rollen: () => <RollenBereich />,
     rechte: () => (
-      <Suspense fallback={<section className="app-karte" aria-busy="true" />}>
+      <Suspense fallback={<div aria-busy="true" />}>
         <RechteVerwaltung />
       </Suspense>
     ),
@@ -129,11 +125,11 @@ export function VerwaltungSeite() {
     kurse: () => <Wechselkurse />,
     kontaktabgleich: () => <KontaktabgleichVerwaltung />,
     datenanbieter: () => <Suspense fallback={null}><DataProviderSettings /></Suspense>,
-    integrationen: () => <Suspense fallback={<section aria-busy="true" />}><CrmIntegrationen /></Suspense>,
+    integrationen: () => <Suspense fallback={<div aria-busy="true" />}><CrmIntegrationen /></Suspense>,
     daten: () => <DatenBereich />,
     betrieb: () => <BetriebBereich />,
     mail: () => (
-      <Suspense fallback={<section className="app-karte" aria-busy="true" />}>
+      <Suspense fallback={<div aria-busy="true" />}>
         <MailversandBereich />
       </Suspense>
     ),
@@ -143,7 +139,7 @@ export function VerwaltungSeite() {
     const z = zusatz.find((x) => x.id === bereich);
     if (z) {
       const label = z.label(t);
-      return { id: bereich, label, icon: z.icon ?? FileTextIcon, inhalt: () => <section className="app-karte" aria-label={label}>{z.inhalt()}</section> };
+      return { id: bereich, label, icon: z.icon ?? FileTextIcon, inhalt: () => <Seitenraster>{z.inhalt()}</Seitenraster> };
     }
     const k = bereich as Bereich;
     const label = v.reiter[k];
@@ -151,7 +147,7 @@ export function VerwaltungSeite() {
       id: bereich,
       label,
       icon: BEREICH_ICON[k],
-      inhalt: () => MEHRERE_BLOECKE.has(k) ? inhalte[k]() : <section className="app-karte" aria-label={OHNE_EIGENEN_NAMEN.has(k) ? label : undefined}>{inhalte[k]()}</section>,
+      inhalt: () => <Seitenraster>{inhalte[k]()}</Seitenraster>,
     };
   };
   return (
@@ -160,9 +156,9 @@ export function VerwaltungSeite() {
       <BereichsLeiste
         aria-label={v.bereiche}
         aktiv={aktiv?.id ?? ORTE[0]!.id}
-        zurueck={{ label: t.nav.alleBereiche, ziel: { to: "/funds", search: {} } }}
+        zurueck={{ label: t.nav.zurueck, ziel: { to: "/funds", search: {} } }}
         kopf={{ titel: v.titel, untertitel: v.etikett }}
-        pfad={[{ label: t.nav.verwaltung }]}
+        pfad={[{ label: t.konto.beschriftung }, { label: t.nav.verwaltung, ziel: { to: "/administration", search: {} } }]}
         gruppen={[{
           id: "verwaltung",
           eintraege: orte.filter((o) => o.bereiche.length > 0).map(({ id, icon: Icon, bereiche }) => {
@@ -255,12 +251,7 @@ function BenutzerBereich({ selbstId }: { selbstId: string }) {
   ];
 
   return (
-    <>
-      <div className="app-abschnittskopf">
-        <h2 className="cw-t-untertitel app-karte__titel">{v.titel}</h2>
-        <Button onClick={() => setNeu(true)}>{v.anlegen}</Button>
-      </div>
-      <p className="app-leer-text">{v.einleitung}</p>
+    <Abschnitt titel={v.titel} rand={<Randnotiz>{v.einleitung}</Randnotiz>} aktionen={<Button onClick={() => setNeu(true)}>{v.anlegen}</Button>}>
       {angelegt ? <Hinweis titel={v.angelegtTitel}>{angelegt.einladung ? t.verwaltung.einladung.angelegtText(angelegt.name) : v.angelegtText(angelegt.name)}</Hinweis> : null}
       {erneut ? <Hinweis>{t.verwaltung.einladung.erneutGesendet(erneut)}</Hinweis> : null}
       {einladen.error instanceof ApiFehler && einladen.error.code === "mail_not_configured" && <MailEinrichtungHinweis />}
@@ -278,7 +269,7 @@ function BenutzerBereich({ selbstId }: { selbstId: string }) {
           }}
         />
       ) : null}
-    </>
+    </Abschnitt>
   );
 }
 
@@ -364,12 +355,10 @@ function RollenBereich() {
   const [gewaehlt, setGewaehlt] = useState(fonds[0]?.id ?? "");
   if (fonds.length === 0) return <p className="app-leer-text">{t.platzhalter.fondsAnlegen} <Link to="/funds" search={{}}>{t.nav.fonds}</Link></p>;
   return (
-    <>
-      <h2 className="cw-t-untertitel app-karte__titel">{t.verwaltung.rollen.titel}</h2>
-      <p className="app-leer-text">{t.verwaltung.rollen.einleitung}</p>
+    <Abschnitt titel={t.verwaltung.rollen.titel} rand={<Randnotiz>{t.verwaltung.rollen.einleitung}</Randnotiz>}>
       <FondsWahl fonds={fonds} wert={gewaehlt} onWahl={setGewaehlt} />
       <RollenFuerFonds key={gewaehlt} fondsId={gewaehlt} />
-    </>
+    </Abschnitt>
   );
 }
 
@@ -513,12 +502,7 @@ function SchluesselBereich() {
   ];
 
   return (
-    <>
-      <div className="app-abschnittskopf">
-        <h2 className="cw-t-untertitel app-karte__titel">{v.titel}</h2>
-        <Button onClick={() => setNeu(true)}>{v.anlegen}</Button>
-      </div>
-      <p className="app-leer-text">{v.einleitung}</p>
+    <Abschnitt titel={v.titel} rand={<Randnotiz>{v.einleitung}</Randnotiz>} aktionen={<Button onClick={() => setNeu(true)}>{v.anlegen}</Button>}>
       <FehlerHinweis fehler={error ?? widerrufen.error} />
       {isPending ? <p className="app-leer-text">{t.gemeinsam.laedt}</p> : null}
       {data && data.length === 0 ? <p className="app-leer-text">{v.keine}</p> : null}
@@ -539,7 +523,7 @@ function SchluesselBereich() {
         </div>
       </div>
       {neu ? <SchluesselDialog fonds={fonds} onSchliessen={() => setNeu(false)} /> : null}
-    </>
+    </Abschnitt>
   );
 }
 
@@ -594,10 +578,10 @@ function SchluesselDialog({ fonds, onSchliessen }: { fonds: FondsEintrag[]; onSc
   }
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-verwaltung-1" disabled={anlegen.laeuft}>{f.anlegen}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
-      <form
+      <form id="panel-verwaltung-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -648,11 +632,6 @@ function SchluesselDialog({ fonds, onSchliessen }: { fonds: FondsEintrag[]; onSc
             <option value="schreiben">{f.mcpSchreiben}</option>
           </Auswahl>
         ) : null}
-        <div>
-          <Button type="submit" disabled={anlegen.laeuft}>
-            {f.anlegen}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -677,15 +656,13 @@ function AufbewahrungAbschnitt() {
     },
   ];
   return (
-    <section className="app-karte" aria-labelledby="daten-aufbewahrung-titel">
-      <h2 id="daten-aufbewahrung-titel" className="cw-t-untertitel app-karte__titel">{a.titel}</h2>
-      {data ? <p className="app-leer-text">{a.text(data.aufbewahrungTage)}</p> : null}
+    <Abschnitt titel={a.titel} rand={data ? <Randnotiz>{a.text(data.aufbewahrungTage)}</Randnotiz> : undefined}>
       <FehlerHinweis fehler={error} />
       {isPending ? <p className="app-leer-text">{t.gemeinsam.laedt}</p> : null}
       {data && data.daten.length === 0 ? <p className="app-leer-text">{a.keine}</p> : null}
       {data && data.daten.length > 0 ? <Tabelle beschriftung={a.tabelle} spalten={spalten} zeilen={data.daten} zeilenSchluessel={(z) => z.id} /> : null}
       {data && data.endgueltigGeloescht > 0 ? <p className="app-leer-text">{a.endgueltig(data.endgueltigGeloescht)}</p> : null}
-    </section>
+    </Abschnitt>
   );
 }
 
@@ -696,9 +673,7 @@ function VariantenAbschnitt() {
   const nachholen = useVariantenNachholen();
   const e = nachholen.data;
   return (
-    <section className="app-karte" aria-labelledby="daten-varianten-titel">
-      <h2 id="daten-varianten-titel" className="cw-t-untertitel app-karte__titel">{x.titel}</h2>
-      <p className="app-leer-text">{x.text}</p>
+    <Abschnitt titel={x.titel} rand={<Randnotiz>{x.text}</Randnotiz>}>
       <FehlerHinweis fehler={nachholen.error} />
       <div>
         <Button variante="sekundaer" disabled={nachholen.isPending} onClick={() => nachholen.mutate()}>
@@ -717,7 +692,7 @@ function VariantenAbschnitt() {
           ) : null}
         </div>
       ) : null}
-    </section>
+    </Abschnitt>
   );
 }
 
@@ -726,9 +701,7 @@ function DatenBereich() {
   const d = t.datenuebernahme;
   return (
     <>
-      <section className="app-karte" aria-labelledby="daten-export-titel">
-      <h2 id="daten-export-titel" className="cw-t-untertitel app-karte__titel">{d.export.titel}</h2>
-      <p className="app-leer-text">{d.export.text}</p>
+      <Abschnitt titel={d.export.titel} rand={<Randnotiz>{d.export.text}</Randnotiz>}>
       <div className="app-formular">
         <div className="app-gruppe">
           <span className="cw-t-beschriftung">{d.export.enthaelt}</span>
@@ -754,15 +727,13 @@ function DatenBereich() {
         </div>
         <p className="app-leer-text">{d.export.knopfHinweis}</p>
       </div>
-      </section>
+      </Abschnitt>
 
       <AufbewahrungAbschnitt />
 
       <VariantenAbschnitt />
 
-      <section className="app-karte" aria-labelledby="daten-api-titel">
-      <h2 id="daten-api-titel" className="cw-t-untertitel app-karte__titel">{d.api.titel}</h2>
-      <p className="app-leer-text">{d.api.text}</p>
+      <Abschnitt titel={d.api.titel} rand={<Randnotiz>{d.api.text}</Randnotiz>}>
       <div className="app-aktionen__knoepfe">
         <ButtonLink variante="sekundaer" href={DOKU_URL} target="_blank" rel="noopener noreferrer">
           {d.api.doku}
@@ -779,7 +750,7 @@ function DatenBereich() {
           ))}
         </ul>
       </div>
-      </section>
+      </Abschnitt>
     </>
   );
 }
@@ -846,9 +817,7 @@ function BetriebBereich() {
     { schluessel: "einzelheit", kopf: b.spalten.einzelheit, umbruch: "vorschau", zelle: (z) => z.einzelheit },
   ];
   return (
-    <>
-      <h2 className="cw-t-untertitel app-karte__titel">{b.titel}</h2>
-      <p className="app-leer-text">{b.einleitung}</p>
+    <Abschnitt titel={b.titel} rand={<Randnotiz>{b.einleitung}</Randnotiz>}>
       <FehlerHinweis fehler={error} />
       {isPending ? <p className="app-leer-text">{t.gemeinsam.laedt}</p> : null}
       {data ? (
@@ -865,7 +834,7 @@ function BetriebBereich() {
           {b.aktualisieren}
         </Button>
       </div>
-    </>
+    </Abschnitt>
   );
 }
 
@@ -877,11 +846,9 @@ function SperreBereich() {
   const [gewaehlt, setGewaehlt] = useState(fonds[0]?.id ?? "");
   if (fonds.length === 0) return <p className="app-leer-text">{t.platzhalter.fondsAnlegen} <Link to="/funds" search={{}}>{t.nav.fonds}</Link></p>;
   return (
-    <>
-      <h2 className="cw-t-untertitel app-karte__titel">{t.verwaltung.sperre.titel}</h2>
-      <p className="app-leer-text">{t.verwaltung.sperre.einleitung}</p>
+    <Abschnitt titel={t.verwaltung.sperre.titel} rand={<Randnotiz>{t.verwaltung.sperre.einleitung}</Randnotiz>}>
       <FondsWahl fonds={fonds} wert={gewaehlt} onWahl={setGewaehlt} />
       <FondsPeriodensperre key={gewaehlt} fondsId={gewaehlt} />
-    </>
+    </Abschnitt>
   );
 }

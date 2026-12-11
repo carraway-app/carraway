@@ -412,7 +412,7 @@ describe("Verwaltung der Meldedefinitionen", () => {
     spieleApi(verwaltung);
     rendereApp("/administration?section=reporting");
     const tabelle = within(await screen.findByRole("region", { name: "Meldedefinitionen" }));
-    expect(tabelle.getAllByRole("row")[1]!.textContent).toContain("Vorlage, fachlich zu prüfen");
+    expect((await tabelle.findAllByRole("row"))[1]!.textContent).toContain("Vorlage, fachlich zu prüfen");
     const nutzer = userEvent.setup();
     await nutzer.click(await tabelle.findByRole("button", { name: "Weitere Aktionen" }));
     await nutzer.click(screen.getByRole("menuitem", { name: "Definition ansehen: Förderbericht je Quartal (Vorlage)" }));

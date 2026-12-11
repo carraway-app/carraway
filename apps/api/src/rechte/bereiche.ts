@@ -48,6 +48,13 @@ const ZUORDNUNG: Zuordnung[] = [
   [["GET"], /^\/funds(\/:id)?$/, "allgemein"],
   // Postfach gehört zu Kontakte: der Abgleich legt Aktivitäten an und ordnet Mails Organisationen und Personen zu.
   [null, /^\/mailbox(\/|$)/, "kontakte"],
+  // Unternehmensakte und Unternehmensliste: Kontakte oder Portfolio je Fonds; die Handler filtern selbst (wie die Suche).
+  [["GET"], /^\/companies(\/:id)?$/, "allgemein"],
+  // Heute (Entscheidung 531): jede Quelle prüft ihren Bereich selbst und bleibt ohne ihn leer.
+  [["GET"], /^\/today(\/count)?$/, "allgemein"],
+  [["GET"], /^\/quarter$/, "allgemein"],
+  [["POST"], /^\/quarter\/approve-valuations$/, "portfolio"],
+  [["POST"], /^\/quarter\/confirm-values$/, "kennzahlen"],
   // Kontakte aus Postfach und Kalender: Vorschläge werden zu Personen und Unternehmen.
   [null, /^\/contact-suggestions(\/|$)/, "kontakte"],
   // Suche filtert je Gruppe von Treffern nach Bereich; der Stapel führt jede Operation durch dieselbe Rechtsprüfung.
@@ -59,7 +66,7 @@ const ZUORDNUNG: Zuordnung[] = [
   [null, /^\/funds\/:id\/(postings|fund-movements|accounting|posting-exports|posting-rules|layout|accounts|account-rules|funding-sources|periods|balance-runs|reconciliation|voucher-templates|voucher-types|evaluation)(\/|$)/, "finanzen"],
   [null, /^\/investments\/:id\/accounting-keys$/, "finanzen"],
   [null, /^\/investments\/:id\/transactions$/, "portfolio"],
-  [null, /^\/funds\/:id\/(journal|movements|fees-and-expenses|capital-accounts|capital-drafts|accruals|interest)(\/|$)/, "finanzen"],
+  [null, /^\/funds\/:id\/(journal|movements|fees-and-expenses|capital-accounts|capital-drafts|equalizations|accruals|interest)(\/|$)/, "finanzen"],
   [null, /^\/funds\/:id\/(reports|report-templates)(\/|$)/, "berichte"],
   [null, /^\/funds\/:id\/metrics(\/|$)/, "kennzahlen"],
   [null, /^\/funds\/:id\/(reporting-definitions|reporting-assignments)(\/|$)/, "meldewesen"],

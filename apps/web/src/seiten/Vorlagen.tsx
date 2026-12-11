@@ -2,7 +2,7 @@ import { KeinFonds } from "./Platzhalter";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Formulargruppe, Kontrollfeld, Auswahl, Button, Feld, Hinweis, Segment, Seitenkopf, SortierbareListe, Status } from "@carraway/ui";
+import { Abschnitt, Formulargruppe, Kontrollfeld, Auswahl, Button, Feld, Hinweis, Randnotiz, Segment, Seitenkopf, Seitenraster, SortierbareListe, Status } from "@carraway/ui";
 import { berichtsvorlagen, fondsListe, freigabestufen, type Vorlage } from "../api/abfragen";
 import { kennzahlAuswahl } from "../api/kennzahlen";
 import { zusatzDefinitionen } from "../api/zusatzfelder";
@@ -13,11 +13,10 @@ import { Skelettzeilen } from "../komponenten/Skelett";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { kennzahlName } from "../lib/kennzahlen";
 import { anlegbareArten, type Berichtsart } from "../lib/berichte";
-import { wirksamerFonds } from "../lib/fonds";
 import { useRechte } from "../lib/rechte";
 import { merkeFonds } from "../zustand";
 
-const route = getRouteApi("/reports/templates");
+const route = getRouteApi("/funds/$fundId/reports/templates");
 
 /** Die wählbaren Listen und die gespeicherte Konfiguration kommen aus der API (`erlaubt`); die Oberfläche führt keine eigene Abschrift. */
 type Erlaubt = Vorlage["erlaubt"];
@@ -53,8 +52,8 @@ const standardKonfiguration = (erlaubt: Erlaubt): Konfiguration => ({ einheit: "
 export function VorlagenSeite() {
   const t = useT();
   const { data: fonds } = useSuspenseQuery(fondsListe());
-  const { fondsId } = route.useSearch();
-  const gewaehlt = wirksamerFonds(fonds, fondsId);
+  const { fundId } = route.useParams();
+  const gewaehlt = fonds.find((f) => f.id === fundId);
   if (!gewaehlt) return <KeinFonds titel={t.vorlagen.titel} />;
   return <VorlagenFuerFonds key={gewaehlt.id} fondsId={gewaehlt.id} fondsName={gewaehlt.name} />;
 }
@@ -69,7 +68,7 @@ function VorlagenFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName:
       <Seitenkopf
         meta={
           <>
-            <Link to="/reports" search={{ fondsId }}>
+            <Link to="/funds/$fundId/reports" params={{ fundId: fondsId }}>
               {t.vorlagen.zurueck}
             </Link>
             {" · "}
@@ -80,11 +79,10 @@ function VorlagenFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName:
       />
       <NurLesen fondsId={fondsId} mindest="verwalter" bereich="berichte" />
       {verwalter ? (
-        <>
-          <Hinweis>{t.vorlagen.geltung}</Hinweis>
+        <Seitenraster>
           <StufenEditor fondsId={fondsId} />
           <VorlagenEditor fondsId={fondsId} />
-        </>
+        </Seitenraster>
       ) : (
         <Hinweis>{t.vorlagen.nurVerwalter}</Hinweis>
       )}
@@ -99,15 +97,19 @@ function StufenEditor({ fondsId }: { fondsId: string }) {
   // Die Mutation lebt hier, nicht im Formular: Nach dem Speichern baut sich das Formular mit den neuen Werten neu auf (`key`), die Meldung „gespeichert“ bliebe sonst weg.
   const speichern = useStufenSetzen(fondsId);
   return (
-    <section className="app-karte" aria-labelledby="stufen-editor-titel">
-      <h2 id="stufen-editor-titel" className="cw-t-untertitel app-karte__titel">
-        {s.titel}
-      </h2>
-      <p className="app-leer-text">{s.beschreibung}</p>
+    <Abschnitt
+      titel={s.titel}
+      rand={
+        <>
+          <Randnotiz>{t.vorlagen.geltung}</Randnotiz>
+          <Randnotiz>{s.beschreibung}</Randnotiz>
+        </>
+      }
+    >
       {isPending ? <Skelettzeilen anzahl={3} /> : null}
       {error ? <FehlerHinweis fehler={error} /> : null}
       {data ? <StufenFormular key={data.join("|")} speichern={speichern} start={data} /> : null}
-    </section>
+    </Abschnitt>
   );
 }
 
@@ -185,11 +187,7 @@ function VorlagenEditor({ fondsId }: { fondsId: string }) {
   // Die Mutation lebt hier, nicht im Formular: Nach dem Speichern baut sich das Formular mit der neuen Konfiguration neu auf (`key`), die Meldung „gespeichert“ bliebe sonst weg.
   const speichern = useVorlageSetzen(fondsId);
   return (
-    <section className="app-karte" aria-labelledby="vorlagen-editor-titel">
-      <h2 id="vorlagen-editor-titel" className="cw-t-untertitel app-karte__titel">
-        {v.titel}
-      </h2>
-      <p className="app-leer-text">{v.beschreibung}</p>
+    <Abschnitt titel={v.titel} rand={<Randnotiz>{v.beschreibung}</Randnotiz>}>
       <Auswahl label={v.art} value={art} onChange={(e) => (speichern.reset(), setArt(e.target.value as Berichtsart))}>
         {anlegbareArten().map((a) => (
           <option key={a} value={a}>
@@ -207,7 +205,7 @@ function VorlagenEditor({ fondsId }: { fondsId: string }) {
           <KonfigurationsFormular key={`${art}-${JSON.stringify(eintrag.konfiguration)}`} fondsId={fondsId} speichern={speichern} art={art} erlaubt={eintrag.erlaubt} start={alsKonfiguration(eintrag.konfiguration, eintrag.erlaubt)} />
         </>
       ) : null}
-    </section>
+    </Abschnitt>
   );
 }
 

@@ -44,6 +44,9 @@ export function Sprungmarken({ marken, ziel, onWahl, className, "aria-label": ar
     const ids = schluessel.split("|");
     const elemente = ids.map((id) => document.getElementById(sprungId(id))).filter((el): el is HTMLElement => el !== null);
     if (elemente.length === 0) return;
+    // Die Oberkante des Bereichs liegt dort, wo der Sprung den Abschnitt hinlegt (`scroll-margin-top`); sonst bliebe nach dem Sprung die vorige Marke aktiv.
+    const oben = Math.round(Number.parseFloat(getComputedStyle(elemente[0]!).scrollMarginTop) || 160);
+    const unten = Math.max(oben + 96, Math.round(window.innerHeight * 0.45));
     const sichtbar = new Map<string, boolean>();
     const beobachter = new IntersectionObserver(
       (eintraege) => {
@@ -51,7 +54,7 @@ export function Sprungmarken({ marken, ziel, onWahl, className, "aria-label": ar
         const erster = ids.find((id) => sichtbar.get(sprungId(id)));
         if (erster) setAktiv(erster);
       },
-      { rootMargin: "-160px 0px -55% 0px" },
+      { rootMargin: `-${oben}px 0px -${Math.max(0, window.innerHeight - unten)}px 0px` },
     );
     for (const el of elemente) beobachter.observe(el);
     return () => beobachter.disconnect();
@@ -88,9 +91,9 @@ export function Sprungmarken({ marken, ziel, onWahl, className, "aria-label": ar
  * Abschnitt mit Sprungmarke: Ziel des Sprungs und des Fokus. Mit `titel` trägt er eine eigene Überschrift; ohne Titel bringt der Inhalt seine
  * Überschrift mit (zum Beispiel eine Karte), der Name kommt dann aus `label`.
  */
-export function SprungAbschnitt({ id, titel, label, aktionen, children, className }: { id: string; titel?: ReactNode; label?: string; aktionen?: ReactNode; children: ReactNode; className?: string }) {
+export function SprungAbschnitt({ id, titel, label, aktionen, raster, children, className }: { id: string; titel?: ReactNode; label?: string; aktionen?: ReactNode; /** Nur Ziel für Sprung und Fokus: Linie und Titel liefert der Inhalt (`<Abschnitt />` im `<Seitenraster />`). */ raster?: boolean; children: ReactNode; className?: string }) {
   return (
-    <section id={sprungId(id)} tabIndex={-1} aria-labelledby={titel ? `${sprungId(id)}-titel` : undefined} aria-label={titel ? undefined : label} className={klassen("cw-sprungabschnitt", className)}>
+    <section id={sprungId(id)} tabIndex={-1} aria-labelledby={titel ? `${sprungId(id)}-titel` : undefined} aria-label={titel ? undefined : label} className={klassen("cw-sprungabschnitt", raster && "cw-sprungabschnitt--raster", className)}>
       {titel ? (
         <div className="cw-sprungabschnitt__kopf">
           <h2 id={`${sprungId(id)}-titel`} className="cw-t-untertitel">

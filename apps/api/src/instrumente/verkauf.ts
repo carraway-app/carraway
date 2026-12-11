@@ -504,6 +504,8 @@ export async function bucheVerkauf(tx: Tx, protokoll: Protokollant, id: string, 
     ergebnis: plan.auswertung,
     forderung: forderungZeile,
     verkaeuferdarlehenBeteiligungId: darlehenId,
+    verkaeuferdarlehenOrganisationId: darlehenId ? plan.schuldner : null,
+    verkaeuferdarlehenFondsId: darlehenId ? b.fondsId : null,
     verkaeuferdarlehenInstrumentId: darlehenInstrumentId,
     status: nachher.status,
   };

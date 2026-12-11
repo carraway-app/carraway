@@ -29,6 +29,7 @@ import { EmpfaengerAuswahl, PerMailDialog } from "../komponenten/MailEmpfaenger"
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { letztesQuartal, formatKennzahlWert, kennzahlName, passtZeitraum, periodeKurz, zeitraum, type Periodenart } from "../lib/kennzahlen";
 import { useRechte } from "../lib/rechte";
+import { firmaZiel } from "../lib/firma";
 
 const AbfrageZugang = ({ id, personId }: { id: string; personId: string }) => alle("abfrageZugang").map((Zugang, i) => <Zugang key={i} id={id} personId={personId} />);
 
@@ -90,7 +91,7 @@ export function KennzahlenabfragenSeite() {
       umbruch: "voll",
       zeilenkopf: true,
       zelle: (u) => (
-        <Link to="/investments/$id" params={{ id: u.beteiligungId }} search={{ tab: "kennzahlen" }}>
+        <Link {...firmaZiel({ beteiligungId: u.beteiligungId, organisationId: u.organisationId, fondsId }, { tab: "kennzahlen" })}>
           {u.organisation}
         </Link>
       ),
@@ -119,7 +120,7 @@ export function KennzahlenabfragenSeite() {
             {u.abfrage.abgelaufen ? <Status variante="fehlt">{f.abgelaufen}</Status> : null}
           </span>
         ) : (
-          t.gemeinsam.keinWert + " " + f.keineAnfrage
+          <span className="app-leer-text">{f.keineAnfrage}</span>
         ),
     },
     ...(schreiben ? [{
@@ -311,10 +312,10 @@ function AbfrageDialog({ zeile, zeitraumKurz, art, voreinstellung, onFertig, onS
   const umschalten = (s: string) => setAenderungen((alt) => ({ ...alt, [s]: !alleGewaehlt.includes(s) }));
 
   return (
-    <Seitenpanel titel={d.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={d.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-kennzahlenabfragen-1" disabled={anlegen.isPending || alleGewaehlt.length === 0}>{d.anlegen}</Button>}>
       <h2 className="cw-t-untertitel">{t.kennzahlen.fonds.anlegenFuer(zeile.organisation)}</h2>
       <p className="app-leer-text">{periodeKurz(zeitraumKurz.beginn, zeitraumKurz.ende)}</p>
-      <form
+      <form id="panel-kennzahlenabfragen-1"
         className="app-formular"
         onSubmit={(e) => {
           e.preventDefault();
@@ -344,9 +345,7 @@ function AbfrageDialog({ zeile, zeitraumKurz, art, voreinstellung, onFertig, onS
         <EmpfaengerAuswahl organisationId={zeile.organisationId} wert={empfaenger} onChange={setEmpfaenger} />
         {empfaenger ? <AbfrageZugang id={zeile.beteiligungId} personId={empfaenger} /> : null}
         {anlegen.error ? <FehlerHinweis fehler={anlegen.error} /> : null}
-        <Button type="submit" disabled={anlegen.isPending || alleGewaehlt.length === 0}>
-          {d.anlegen}
-        </Button>
+        
       </form>
     </Seitenpanel>
   );

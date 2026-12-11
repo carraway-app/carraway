@@ -1,7 +1,7 @@
 import { sendeBewertungWartet } from "../mail/benachrichtigung";
 import { portfolioAnApi } from "../portfolio-vertrag";
 import { pruefePortfolio } from "../portfolio-pruefung";
-import { and, asc, desc, eq, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { beteiligung, bewertung, bewertungMethode, bewertungsrunde, fonds, organisation, rundenVorschlag, type Db } from "@carraway/db";
@@ -15,7 +15,8 @@ import { wirksameBewertung } from "../kennzahlen/fonds";
 import { pruefeStichtag } from "../instrumente/stichtag";
 import { idParam, ladeFonds, MINDESTENS_EIN_FELD, mindestensEins, optionalerText, schreibe } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
-import { darfFondsSehen } from "../rechte/sichtbarkeit";
+import { darfFondsSehen, fondsSichtbar } from "../rechte/sichtbarkeit";
+import { dekodiereCursor, seite, seitenFelder } from "../seitenweise";
 import { bewertungIstFreigabebereit, ladeBewertungspruefung, pruefzeitraum } from "../instrumente/bewertungspruefung";
 import { loeseBetrag } from "../waehrung/betrag";
 
@@ -114,8 +115,54 @@ export function beteiligungBewertungRouten(db: Db) {
     });
 }
 
+/** Fondsübergreifende Übersicht: Filter Fonds und „nur mit offenen Entwürfen“, seitenweise (Sortierwerte Stichtag, Fondsname, Fonds). */
+const BEWERTUNG_CURSOR = ["datum", "text", "uuid"] as const;
+const uebergreifendAbfrage = z.object({ fondsId: z.uuid().optional(), stichtag: z.iso.date().optional(), status: z.enum(["offen"]).optional(), ...seitenFelder(BEWERTUNG_CURSOR) });
+const UEBERGREIFEND_SEITE = 50;
+
 export function bewertungRouten(db: Db) {
   return new Hono()
+    /**
+     * Bewertungen zum Stichtag über alle Fonds, an denen die Person den Bereich Portfolio hat (Entscheidung 530): je Fonds und Stichtag die Zahl der
+     * Bewertungen, offenen Entwürfe und Freigaben, neueste Stichtage zuerst. Nur lesen; Freigaben und Sammelaktionen bleiben auf der Seite je Fonds.
+     * Die erste Seite nennt zusätzlich die Entwürfe, die auf eine Freigabe der Person warten (wie die Portfolioübersicht).
+     */
+    .get("/", pruefePortfolio("query", uebergreifendAbfrage), async (c) => {
+      const { fondsId, stichtag, status, limit = UEBERGREIFEND_SEITE, cursor } = c.req.valid("query");
+      const nach = cursor ? dekodiereCursor(cursor, BEWERTUNG_CURSOR) : null;
+      const daten = await lese(db, async (tx) => {
+        const zeilen = await tx
+          .select({
+            fondsId: beteiligung.fondsId,
+            fondsName: fonds.name,
+            kurzname: fonds.kurzname,
+            stichtag: bewertung.stichtag,
+            anzahl: sql<number>`count(*)::int`,
+            entwuerfe: sql<number>`(count(*) FILTER (WHERE ${bewertung.status} = 'entwurf'))::int`,
+            freigegeben: sql<number>`(count(*) FILTER (WHERE ${bewertung.status} = 'freigegeben'))::int`,
+          })
+          .from(bewertung)
+          .innerJoin(beteiligung, eq(beteiligung.id, bewertung.beteiligungId))
+          .innerJoin(fonds, eq(fonds.id, beteiligung.fondsId))
+          .where(and(
+            inArray(bewertung.status, ["entwurf", "freigegeben"]),
+            fondsSichtbar(c, beteiligung.fondsId, "portfolio"),
+            fondsId ? eq(beteiligung.fondsId, fondsId) : undefined,
+            stichtag ? eq(bewertung.stichtag, stichtag) : undefined,
+            // Hinter der letzten Zeile der vorigen Seite: älterer Stichtag, sonst gleicher Stichtag und später im Alphabet.
+            nach ? or(lt(bewertung.stichtag, nach[0]!), and(eq(bewertung.stichtag, nach[0]!), or(gt(fonds.name, nach[1]!), and(eq(fonds.name, nach[1]!), gt(beteiligung.fondsId, nach[2]!))))) : undefined,
+          ))
+          .groupBy(beteiligung.fondsId, fonds.name, fonds.kurzname, bewertung.stichtag)
+          .having(status === "offen" ? sql`count(*) FILTER (WHERE ${bewertung.status} = 'entwurf') > 0` : undefined)
+          .orderBy(desc(bewertung.stichtag), asc(fonds.name), asc(beteiligung.fondsId))
+          .limit(limit + 1);
+        const ergebnis = seite(zeilen, limit, (z) => [z.stichtag, z.fondsName, z.fondsId]);
+        // Freigaben für die Person nur auf der ersten Seite und nur aus sichtbaren Fonds (dieselbe Prüfung wie auf der Seite je Fonds).
+        const pendingValuations = nach ? [] : await ausstehendeFreigaben(tx, aktuellerAkteur(c), fondsId);
+        return { ...ergebnis, pendingValuations };
+      });
+      return c.json(portfolioAnApi(daten), 200);
+    })
     .get("/:id", pruefePortfolio("param", idParam), async (c) => {
       const { id } = c.req.valid("param");
       const zeile = await lese(db, async (tx) => (await tx.select().from(bewertung).where(eq(bewertung.id, id)))[0] ?? null);
@@ -221,14 +268,14 @@ export function bewertungsrundeRouten(db: Db) {
         const [runde] = await tx.select().from(bewertungsrunde).where(eq(bewertungsrunde.id, id));
         if (!runde) return null;
         const zeilen = await tx
-          .select({ b: bewertung, organisation: organisation.name })
+          .select({ b: bewertung, organisation: organisation.name, organisationId: organisation.id })
           .from(bewertung)
           .innerJoin(beteiligung, eq(beteiligung.id, bewertung.beteiligungId))
           .innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
           .where(eq(bewertung.bewertungsrundeId, id))
           .orderBy(asc(organisation.name), asc(bewertung.id));
         const [f] = await tx.select({ bewertungsfreigaben: fonds.bewertungsfreigaben }).from(fonds).where(eq(fonds.id, runde.fondsId));
-        return { runde, bewertungen: zeilen.map((z) => ({ ...lesbarerBogen(c, runde.fondsId, z.b), organisation: z.organisation, bewertungsfreigaben: f?.bewertungsfreigaben ?? 1 })),
+        return { runde, bewertungen: zeilen.map((z) => ({ ...lesbarerBogen(c, runde.fondsId, z.b), organisation: z.organisation, organisationId: z.organisationId, bewertungsfreigaben: f?.bewertungsfreigaben ?? 1 })),
           uebersprungen: runde.uebersprungen as Uebersprungen[], pruefung: await ladeBewertungspruefung(tx, runde) };
       });
       if (!ergebnis) return fehlerAntwort(c, 404, "valuation_round_not_found", "Valuation round not found.");

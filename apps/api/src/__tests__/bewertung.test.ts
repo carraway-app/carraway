@@ -240,6 +240,9 @@ describe("Massen-Neubewertung", () => {
     expect(await portfoliowert("2025-06-30")).toBe("180000.00");
     const lesen = await json(await get(`/bewertungsrunden/${d.runde.id}`));
     expect(lesen.bewertungen.every((b: { status: string }) => b.status === "freigegeben")).toBe(true);
+    // Einträge und übersprungene Positionen nennen die Organisation (direkter Link in die Unternehmensakte).
+    expect(lesen.bewertungen.map((b: { organisationId: string }) => b.organisationId)).toEqual([ID.orgB]);
+    expect(lesen.uebersprungen.map((u: { organisationId: string }) => u.organisationId).sort()).toEqual([ID.orgA, ID.orgC].sort());
     // erneut freigeben: Status ungültig
     expect((await json(await post(`/bewertungsrunden/${d.runde.id}/freigeben`, undefined, "dritter"))).error.code).toBe("valuation_status_invalid");
   });

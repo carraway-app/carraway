@@ -2,7 +2,7 @@ import { journalTypenAnApi } from "@carraway/api/journal-vertrag";
 import { ausFonds } from "./abbildung-fonds";
 import { auspackenPortfolio, type PortfolioEingabe } from "./abbildung-portfolio";
 import { ausKontakten, ausCrm } from "./abbildung-kontakte";
-import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, keepPreviousData, queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api, auspacken } from "./client";
 import { ladeFonds, ladeUebersicht, schluessel } from "./abfragen-kern";
 import { ausBerichteBereich } from "./abbildung-berichte";
@@ -10,7 +10,7 @@ import { ausBerichteBereich } from "./abbildung-berichte";
 const ausBeschlussvorlagen = ausBerichteBereich("resolution");
 const ausBerichten = ausBerichteBereich("report");
 
-export { STALE_ZEIT, schluessel, fondsListe, fondsUebersicht, wiedervorlagenAnzahl } from "./abfragen-kern";
+export { STALE_ZEIT, schluessel, fondsListe, fondsUebersicht, heuteAnzahl } from "./abfragen-kern";
 
 
 const ladeBeteiligung = (id: string, stichtag?: string, stand?: string) =>
@@ -18,6 +18,9 @@ const ladeBeteiligung = (id: string, stichtag?: string, stand?: string) =>
 const ladeDeals = async () => (await ausKontakten(api.api.v1.deals.$get, { query: {} })).daten;
 const ladeDeal = (id: string) => ausKontakten(api.api.v1.deals[":id"].$get, { param: { id } });
 const ladeOrganisation = (id: string) => ausKontakten(api.api.v1.organizations[":id"].$get, { param: { id } });
+const ladeUnternehmen = (id: string) => ausKontakten(api.api.v1.companies[":id"].$get, { param: { id } });
+export type PositionsStatus = "aktiv" | "exit" | "insolvent" | "abgeschrieben";
+const ladeFirmenListe = (query: { fondsId?: string; status?: PositionsStatus }) => ausKontakten(api.api.v1.companies.$get, { query });
 const ladeOrganisationen = (query: { suche?: string; art?: OrganisationArt; cursor?: string; limit?: string }) => ausKontakten(api.api.v1.organizations.$get, { query });
 const ladeDubletten = async (name: string) => (await ausKontakten(api.api.v1.organizations.duplicates.$get, { query: { name } })).daten;
 const ladeAktivitaeten = async (organisationId: string) => (await ausKontakten(api.api.v1.activities.$get, { query: { organisationId } })).daten;
@@ -132,6 +135,8 @@ export type BeteiligungDetail = Awaited<ReturnType<typeof ladeBeteiligung>>;
 export type Deal = Awaited<ReturnType<typeof ladeDeals>>[number];
 export type DealDetail = Awaited<ReturnType<typeof ladeDeal>>;
 export type Organisation = Awaited<ReturnType<typeof ladeOrganisation>>;
+export type UnternehmensKopf = Awaited<ReturnType<typeof ladeUnternehmen>>;
+export type FirmenListe = Awaited<ReturnType<typeof ladeFirmenListe>>;
 export type OrganisationSeite = Awaited<ReturnType<typeof ladeOrganisationen>>;
 export type OrganisationZeile = OrganisationSeite["daten"][number];
 export type Dublette = Awaited<ReturnType<typeof ladeDubletten>>[number];
@@ -184,6 +189,42 @@ export const beteiligungDetail = (id: string, stichtag?: string, stand?: string)
 export const dealListe = () => queryOptions({ queryKey: schluessel.dealListe, queryFn: ladeDeals });
 export const dealDetail = (id: string) => queryOptions({ queryKey: schluessel.dealDetail(id), queryFn: () => ladeDeal(id) });
 export const organisationDetail = (id: string) => queryOptions({ queryKey: schluessel.organisationDetail(id), queryFn: () => ladeOrganisation(id) });
+
+/** Kopf der Unternehmensakte: Organisation, Positionen der Fonds mit Portfolio und ob die Abschnitte der Kontakte erlaubt sind. */
+export const unternehmensKopf = (id: string) => queryOptions({ queryKey: [...schluessel.organisationen, "unternehmen", id], queryFn: () => ladeUnternehmen(id) });
+
+/**
+ * Daten der Unternehmensakte vor dem Zeichnen: der Kopf, dann nur, was er erlaubt (die Position mit Portfolio am Fonds, die Organisation mit dem
+ * Bereich Kontakte). Ohne Fonds in der Adresse gilt die erste Position.
+ */
+/** Firmen im Portfolio mit ihren Positionen; Fonds und Status filtert der Server. */
+export const firmenListe = (filter: { fondsId?: string; status?: PositionsStatus }) =>
+  queryOptions({ queryKey: [...schluessel.organisationen, "unternehmen", "liste", filter], queryFn: () => ladeFirmenListe(filter), placeholderData: keepPreviousData });
+
+/** Firma hinter einer früheren Adresse der Beteiligung (Weiterleitung in die Unternehmensakte); dieselbe Abfrage wie die Akte. Ein Fehler bleibt ein Fehler. */
+export async function firmaDerBeteiligung(queryClient: QueryClient, id: string, zeit: { stichtag?: string; stand?: string }) {
+  const d = await queryClient.ensureQueryData(beteiligungDetail(id, zeit.stichtag, zeit.stand));
+  return { organisationId: d.organisation.id, fondsId: d.fonds.id };
+}
+
+/** Firma hinter einer früheren Adresse der Organisation: nur, wenn der Kopf der Unternehmensakte sie liefert (sonst bleibt die Seite der Organisation). */
+export async function firmaDerOrganisation(queryClient: QueryClient, id: string) {
+  // Ist die Art bekannt (Recht Kontakte) und keine Firma, entfällt die Frage nach der Akte (sonst eine 404 je Aufruf einer anderen Organisation).
+  const organisation = await queryClient.ensureQueryData(organisationDetail(id)).catch(() => undefined);
+  if (organisation && organisation.art !== "unternehmen") return undefined;
+  const kopf = await queryClient.ensureQueryData(unternehmensKopf(id)).catch(() => undefined);
+  return kopf ? { organisationId: kopf.id } : undefined;
+}
+
+export async function ladeUnternehmensakte(queryClient: QueryClient, organisationId: string, deps: { stichtag?: string; stand?: string; fonds?: string | undefined }) {
+  const kopf = await queryClient.ensureQueryData(unternehmensKopf(organisationId));
+  const position = kopf.beteiligungen.find((b) => b.fonds.id === deps.fonds) ?? kopf.beteiligungen[0];
+  await Promise.all([
+    ...(position ? [queryClient.ensureQueryData(beteiligungDetail(position.id, deps.stichtag, deps.stand))] : []),
+    ...(kopf.kontakte ? [queryClient.ensureQueryData(organisationDetail(organisationId)), queryClient.ensureQueryData(organisationAktivitaeten(organisationId))] : []),
+  ]);
+  return { fondsId: position?.fonds.id ?? null };
+}
 
 /** Organisationen mit serverseitiger Suche und Cursor-Seiten („mehr laden“). */
 export const organisationListe = (suche: string, art?: OrganisationArt) =>

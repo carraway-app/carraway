@@ -52,6 +52,8 @@ export type { MenueProps, MenueEintrag } from "./komponenten/Menue";
 export { Seitenpanel, Dialog } from "./komponenten/Ueberlagerung";
 export type { SeitenpanelProps, DialogProps } from "./komponenten/Ueberlagerung";
 export { Karte, KartenRaster } from "./komponenten/Karte";
+export { Abschnitt, Randnotiz, Seitenraster } from "./komponenten/Seitenraster";
+export type { AbschnittProps, RandnotizProps } from "./komponenten/Seitenraster";
 export type { KarteProps } from "./komponenten/Karte";
 export { Popover } from "./komponenten/Popover";
 export type { PopoverProps } from "./komponenten/Popover";

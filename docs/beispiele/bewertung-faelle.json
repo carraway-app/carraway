@@ -56,7 +56,7 @@
       "fall": "Neue Finanzierungsrunde",
       "referenzquelle": "financingRound",
       "referenzwert": "80000.00",
-      "begruendung": "Ein niedrigerer Ausgabepreis wurde bestätigt. Der Referenzwert beruht auf dem dokumentierten Beteiligungsumfang.",
+      "begruendung": "Ein niedrigerer Ausgabepreis wurde bestätigt. Der Ausgangswert beruht auf dem dokumentierten Beteiligungsumfang.",
       "runden": [
         {
           "datum": "2026-03-31",
@@ -90,7 +90,7 @@
       "fall": "Keine wesentliche Änderung",
       "referenzquelle": "entry",
       "referenzwert": "100000.00",
-      "begruendung": "Bisheriger Referenzwert aus dem Einstieg.",
+      "begruendung": "Bisheriger Ausgangswert aus dem Einstieg.",
       "abschlaege": [
         0,
         0

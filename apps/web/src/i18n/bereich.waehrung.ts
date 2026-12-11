@@ -4,9 +4,9 @@ export const waehrungBereichDe = {
   waehrung: {
     sicht: "Währungssicht",
     dashboard: {
-      ausstehendeBewertungen: "Bewertungen zur Freigabe",
+      freigabenAufHeute: (anzahl: number) => (anzahl === 1 ? "1 Bewertung wartet auf Ihre Freigabe: zu Heute" : `${anzahl} Bewertungen warten auf Ihre Freigabe: zu Heute`),
       etikett: "Übersicht",
-      titel: "Portfolio-Dashboard",
+      titel: "Alle Fonds",
       beschreibung: (waehrung: string) => `Alle Fonds, die Sie sehen dürfen, in der Hauswährung ${waehrung}. Anteile eines Fonds an einem anderen sichtbaren Fonds zählen nur einmal.`,
       kennzahlen: "Kennzahlen über alle Fonds",
       nav: "NAV",

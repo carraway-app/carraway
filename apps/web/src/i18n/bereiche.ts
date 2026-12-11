@@ -29,6 +29,7 @@ export const BEREICHE = [
   "zusatz",
   "waehrung",
   "onboarding",
+  "arbeit",
   "fehlertexte",
 ] as const;
 export type Bereich = (typeof BEREICHE)[number];
@@ -64,6 +65,7 @@ export const ABSCHNITTE: Record<Bereich, readonly string[]> = {
   zusatz: ["zusatzfelder"],
   waehrung: ["waehrung"],
   onboarding: ["onboarding"],
+  arbeit: ["arbeit"],
   fehlertexte: [],
 };
 
@@ -152,6 +154,10 @@ export const BEREICH_LADER: Record<Bereich, Lader> = {
     de: () => import("./bereich.waehrung").then((m) => ({ abschnitte: m.waehrungBereichDe })),
     en: () => import("./bereich.waehrung.en").then((m) => ({ abschnitte: m.waehrungBereichEn })),
   },
+  arbeit: {
+    de: () => import("./bereich.arbeit").then((m) => ({ abschnitte: m.arbeitBereichDe })),
+    en: () => import("./bereich.arbeit.en").then((m) => ({ abschnitte: m.arbeitBereichEn })),
+  },
   // Alle Fehlertexte der API außerhalb des Rahmens: die allgemeinen und die der Bereiche (in eigenen kleinen Modulen, ohne die Bereichs-Wörterbücher).
   fehlertexte: {
     de: () =>
@@ -195,9 +201,11 @@ export const bereichVonAbschnitt = (name: string): BereichName | null => BEREICH
 const SEITEN: [RegExp, readonly Bereich[]][] = [
   [/^\/(sign-in|setup|forgot-password|set-password|change-password|two-factor-setup)\/?$/, ["konto"]],
   [/^\/dealflow\/?$/, ["crm", "stamm"]],
-  [/^\/(dealflow\/analytics|decision-proposals|follow-ups)\/?$/, ["stamm"]],
-  [/^\/funds\/?$/, ["buchhaltung", "journal", "fondsStamm", "stamm", "instrumente", "runden", "dokumente", "zusatz", "verwaltung", "konto", "mail", "berichte"]],
+  [/^\/(dealflow\/analytics|decision-proposals|follow-ups|companies)\/?$/, ["stamm"]],
+  // Fondsliste und Fondsverwaltung je Bereich im Fonds (früher `/funds?fundId=…&tab=…`).
+  [/^\/funds(\/[^/]+\/(settings|capital|investors|documents))?\/?$/, ["buchhaltung", "journal", "fondsStamm", "stamm", "instrumente", "runden", "dokumente", "zusatz", "verwaltung", "konto", "mail", "berichte"]],
   [/^\/funds\/[^/]+\/?$/, ["berichte", "crm", "dokumente", "instrumente", "kennzahlen", "mail", "melde", "runden", "szenarien", "stamm", "waehrung", "zusatz"]],
+  [/^\/funds\/[^/]+\/capital-source(\/[^/]+){3}\/?$/, ["runden", "stamm"]],
   [/^\/funds\/[^/]+\/metrics\/?$/, ["kennzahlen", "mail", "stamm"]],
   [/^\/funds\/[^/]+\/filings\/?$/, ["melde", "stamm"]],
   [/^\/filings\/[^/]+\/?$/, ["instrumente", "kennzahlen", "melde", "stamm"]],
@@ -207,6 +215,14 @@ const SEITEN: [RegExp, readonly Bereich[]][] = [
   [/^\/funds\/[^/]+\/valuation-round\/?$/, ["instrumente", "kennzahlen", "mail", "runden", "stamm"]],
   [/^\/funds\/[^/]+\/target-funds\/?$/, ["stamm", "waehrung"]],
   [/^\/portfolio\/?$/, ["stamm", "waehrung"]],
+  // Arbeit (Entscheidung 531): Heute mit der Einrichtungsliste.
+  // Heute ist die Startseite: die Grundtexte (stamm) braucht fast jede nächste Seite und die Suche.
+  [/^\/today\/?$/, ["arbeit", "onboarding", "stamm"]],
+  [/^\/quarter\/?$/, ["arbeit"]],
+  // Listen über alle Fonds (Entscheidung 530); `/reports` steht weiter unten bei den Berichten.
+  [/^\/valuations\/?$/, ["stamm"]],
+  [/^\/metric-requests\/?$/, ["kennzahlen", "stamm"]],
+  [/^\/filings\/?$/, ["melde", "stamm"]],
   [/^\/funds\/[^/]+\/journal\/?$/, ["buchhaltung", "instrumente", "journal", "stamm"]],
   [/^\/organizations\/[^/]+\/?$/, ["crm", "dokumente", "kontaktimport", "mail", "register", "runden", "stamm"]],
   [/^\/deals\/[^/]+\/?$/, ["crm", "dokumente", "mail", "runden", "stamm"]],
@@ -215,17 +231,20 @@ const SEITEN: [RegExp, readonly Bereich[]][] = [
   [/^\/people\/[^/]+\/?$/, ["crm", "kontaktimport", "mail", "stamm"]],
   [/^\/contacts\/import\/?$/, ["kontaktimport", "stamm"]],
   [/^\/contacts\/suggestions\/?$/, ["crm", "mail", "stamm"]],
-  [/^\/investments\/[^/]+\/?$/, ["buchhaltung", "crm", "dokumente", "instrumente", "kennzahlen", "mail", "register", "runden", "stamm", "waehrung", "zusatz"]],
+  // Akte der Beteiligung und Unternehmensakte (Abschnitte der Position und der Organisation).
+  [/^\/(investments|companies)\/[^/]+\/?$/, ["buchhaltung", "crm", "dokumente", "instrumente", "kennzahlen", "kontaktimport", "mail", "register", "runden", "stamm", "waehrung", "zusatz"]],
   [/^\/documents\/[^/]+\/?$/, ["dokumente", "runden", "stamm"]],
-  [/^\/reports\/?$/, ["berichte", "stamm"]],
-  [/^\/reports\/templates\/?$/, ["berichte", "kennzahlen", "stamm"]],
+  [/^\/documents\/?$/, ["dokumente"]],
+  // Listen eines Fonds: heute unter /funds/$fundId/…, die frühere Adresse ohne Fonds leitet dorthin.
+  [/^\/(funds\/[^/]+\/)?reports\/?$/, ["berichte", "stamm"]],
+  [/^\/(funds\/[^/]+\/)?reports\/templates\/?$/, ["berichte", "kennzahlen", "stamm"]],
   [/^\/reports\/[^/]+\/?$/, ["berichte", "stamm"]],
-  [/^\/interest-runs\/?$/, ["instrumente", "stamm"]],
+  [/^\/(funds\/[^/]+\/)?interest-runs\/?$/, ["instrumente", "stamm"]],
   [/^\/interest-runs\/[^/]+\/?$/, ["buchhaltung", "instrumente", "stamm"]],
-  [/^\/vouchers(\/[^/]+)?\/?$/, ["buchhaltung", "stamm"]],
-  [/^\/accounting\/?$/, ["buchhaltung", "journal", "melde", "stamm"]],
+  [/^\/((funds\/[^/]+\/)?vouchers|vouchers\/[^/]+)\/?$/, ["buchhaltung", "stamm"]],
+  [/^\/(funds\/[^/]+\/)?accounting\/?$/, ["buchhaltung", "journal", "melde", "stamm"]],
   [/^\/import(\/[^/]+)?\/?$/, ["datenuebernahme", "stamm"]],
-  [/^\/settings\/mailbox\/?$/, ["berichte", "konto", "mail", "stamm"]],
+  [/^\/settings\/(notifications|mailbox|calendar|display|security)\/?$/, ["berichte", "konto", "mail", "stamm"]],
   [/^\/administration\/?$/, ["datenuebernahme", "kennzahlen", "konto", "mail", "melde", "verwaltung", "stamm", "waehrung", "runden"]],
 ];
 

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { authFehler, fehler, FONDS_ID, ichDaten, rendereApp, spieleApi, umgebungAlsApi, umgebungDaten } from "../test/hilfen";
+import { authFehler, fehler, ichDaten, rendereApp, spieleApi, umgebungAlsApi, umgebungDaten } from "../test/hilfen";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
 
@@ -103,7 +103,7 @@ describe("Anmeldung", () => {
     expect((screen.getByRole("button", { name: "Bestätigen" }) as HTMLButtonElement).disabled).toBe(true);
     // Das sechste Feld schickt automatisch ab.
     await nutzer.keyboard("123456");
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/funds/${FONDS_ID}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/today"));
     expect(api.anfragen("POST", "/api/v1/auth/two-factor/verify-totp")).toHaveLength(1);
     const verify = api.anfragen("POST", "/api/v1/auth/two-factor/verify-totp")[0]!;
     expect(verify.koerper).toEqual({ code: "123456" });
@@ -134,7 +134,7 @@ describe("Anmeldung", () => {
     spieleApi({ [ICH]: s.ich, "POST /api/v1/auth/sign-in/email": () => { s.zustand.angemeldet = true; return { koerper: {} }; } });
     const { router } = rendereApp("/sign-in?next=//boese.example");
     await fuelleZugang(userEvent.setup());
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/funds/${FONDS_ID}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/today"));
     expect(router.state.location.href).not.toContain("boese");
   });
 

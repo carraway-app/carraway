@@ -21,14 +21,15 @@ const beschaeftigung = { funktion: null, von: null, bis: null, haupt: false };
 describe("Schnellaktionen überall", () => {
   it("Unternehmen: Kopfzeile mit Telefon und LinkedIn, Mail als Knopf, Website in der Metazeile", async () => {
     spieleApi({ [`/api/v1/organisationen/${ORG_A}`]: { koerper: kontaktOrg } });
-    rendereApp(`/organizations/${ORG_A}`);
+    // Eine Firma: Unternehmensakte, Attribute in den Stammdaten (Entscheidung 529).
+    rendereApp(`/companies/${ORG_A}?tab=stammdaten`);
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
     const kopf = screen.getByRole("heading", { level: 1 }).closest("header") ?? document.body;
     expect(within(kopf).getByRole("link", { name: "Anrufen: Alpha Energie" }).getAttribute("href")).toBe("tel:+49401234 56".replace(" ", ""));
     expect(within(kopf).getByRole("link", { name: "LinkedIn: Alpha Energie" })).toBeTruthy();
     expect(within(kopf).getByRole("link", { name: "E-Mail schreiben" }).getAttribute("href")).toBe("mailto:info@alpha.example");
     // und in den Attributen das ganze Set
-    const attribute = await screen.findByRole("region", { name: "Attribute" });
+    const attribute = (await screen.findAllByRole("region", { name: "Attribute" })).at(-1)!;
     expect(within(attribute).getByRole("link", { name: "E-Mail an Alpha Energie" })).toBeTruthy();
   });
 
@@ -50,8 +51,8 @@ describe("Schnellaktionen überall", () => {
       "/api/v1/crm/objekte/deal/felder": { koerper: { daten: dealFelder } },
       "POST /api/v1/crm/objekte/deal/abfrage": { koerper: { daten: [dealZeile], gesamt: 1, limit: 100, offset: 0, bezuege } },
     });
-    rendereApp("/contacts?object=deal");
-    const grid = await screen.findByRole("grid", { name: "Deals" });
+    rendereApp("/dealflow?layout=list");
+    const grid = await screen.findByRole("grid", { name: "Deals in der Pipeline" });
     expect(await within(grid).findByRole("link", { name: "E-Mail an Alpha Energie" })).toBeTruthy();
     expect(within(grid).getByRole("link", { name: "Anrufen: Alpha Energie" })).toBeTruthy();
     expect(within(grid).getByRole("link", { name: "Website: Alpha Energie" })).toBeTruthy();

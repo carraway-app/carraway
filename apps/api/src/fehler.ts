@@ -77,6 +77,18 @@ export type Fehlercode =
   | "recall_not_allowed"
   | "recallable_amount_invalid"
   | "recallable_amount_already_called"
+  | "equalization_closing_only"
+  | "equalization_closing_not_latest"
+  | "equalization_exists"
+  | "equalization_draft_exists"
+  | "equalization_nothing"
+  | "equalization_not_found"
+  | "equalization_notices_exist"
+  | "booking_in_equalization"
+  | "booking_before_equalization"
+  | "equalization_open_calls"
+  | "lp_closing_equalization_posted"
+  | "lp_closing_equalization_draft"
   | "terms_exist"
   | "terms_schedule_mismatch"
   | "no_terms"
@@ -515,6 +527,7 @@ export type Fehlercode =
   | "employment_not_found"
   | "record_not_found"
   | "record_referenced"
+  | "organization_archived"
   | "bulk_action_invalid"
   | "crm_import_invalid"
   // Webhooks und Live-Aktualisierung (#154, #161)
@@ -568,7 +581,7 @@ export interface Fehlerantwort {
 const istFeldfehler = (wert: unknown): wert is Feldfehler =>
   typeof wert === "object" && wert !== null && typeof (wert as Feldfehler).feld === "string" && typeof (wert as Feldfehler).code === "string";
 
-const KONTAKT_PFAD = /^\/api\/v1\/(?:activities|calendar|contact-import|contact-roles|contact-suggestions|crm|custom-fields|dealflow|deals|external|follow-ups|mail|mailbox|meetings|organization-relationships|people|search)(?:\/|$)|^\/api\/v1\/organizations(?:\/[^/]+(?:\/merge(?:\/preview)?)?)?\/?$|^\/api\/v1\/(?:financing-rounds|funds|investments|transactions)\/[^/]+\/(?:fields|instrument-fields)$/;
+const KONTAKT_PFAD = /^\/api\/v1\/(?:activities|calendar|contact-import|contact-roles|contact-suggestions|crm|custom-fields|dealflow|deals|external|follow-ups|mail|mailbox|meetings|organization-relationships|people|search)(?:\/|$)|^\/api\/v1\/organizations(?:\/[^/]+(?:\/merge(?:\/preview)?|\/archive|\/restore)?)?\/?$|^\/api\/v1\/(?:financing-rounds|funds|investments|transactions)\/[^/]+\/(?:fields|instrument-fields)$/;
 
 /** Fachlicher Fehler in einer schreibenden Anfrage: bricht die Transaktion ab und wird zu einer Fehlerantwort. */
 export class Fachfehler extends Error {

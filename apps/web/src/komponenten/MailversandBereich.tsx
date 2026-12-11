@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Hinweis, Leer, Status, Tabelle, type TabelleSpalte } from "@carraway/ui";
+import { Abschnitt, Auswahl, Button, Hinweis, Leer, Randnotiz, Status, Tabelle, type TabelleSpalte } from "@carraway/ui";
 import { mailAuftraege, useMailTest, versandStatus, type MailAuftrag } from "../api/mail";
 import { MandantMailFormular } from "./MandantMailFormular";
 import { MandantMailRechtliches } from "./MandantMailRechtliches";
@@ -40,12 +40,7 @@ export function MailversandBereich() {
 
   return (
     <>
-      <p className="app-leer-text">{v.beschreibung}</p>
-
-      <section className="app-karte" aria-labelledby="mv-status">
-        <h2 id="mv-status" className="cw-t-untertitel app-karte__titel">
-          {v.status.titel}
-        </h2>
+      <Abschnitt titel={v.status.titel} rand={<Randnotiz>{v.beschreibung}</Randnotiz>}>
         <FehlerHinweis fehler={status.error} />
         {status.isPending ? <Skelettzeilen /> : null}
         {s && !s.konfiguriert ? <Hinweis>{v.status.aus}</Hinweis> : null}
@@ -102,16 +97,12 @@ export function MailversandBereich() {
             <p role="status">{angelegt ? v.test.angelegt : ""}</p>
           </div>
         ) : null}
-      </section>
+      </Abschnitt>
 
       {s && <MandantMailFormular status={s} />}
       {s && <MandantMailRechtliches legal={s.legal} />}
 
-      <section className="app-karte" aria-labelledby="mv-korb">
-        <h2 id="mv-korb" className="cw-t-untertitel app-karte__titel">
-          {v.korb.titel}
-        </h2>
-        <p className="app-leer-text">{v.korb.hinweis}</p>
+      <Abschnitt titel={v.korb.titel} rand={<Randnotiz>{v.korb.hinweis}</Randnotiz>}>
         <Auswahl label={v.korb.filter} value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
           <option value="">{v.korb.alle}</option>
           {(["wartend", "gesendet", "fehlgeschlagen"] as const).map((x) => (
@@ -124,7 +115,7 @@ export function MailversandBereich() {
         {auftraege.isPending ? <Skelettzeilen /> : null}
         {auftraege.data && auftraege.data.length === 0 ? <Leer titel={v.korb.keine} beschreibung="" /> : null}
         {auftraege.data && auftraege.data.length > 0 ? <Tabelle beschriftung={v.korb.tabelle} spalten={spalten} zeilen={auftraege.data} zeilenSchluessel={(z) => z.id} /> : null}
-      </section>
+      </Abschnitt>
     </>
   );
 }

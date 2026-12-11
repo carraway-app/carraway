@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Hinweis } from "@carraway/ui";
 import { useT } from "../i18n";
 import { AbgrenzungKachel } from "./AbgrenzungKachel";
@@ -5,6 +6,9 @@ import { DokumenteAbschnitt } from "./DokumenteAbschnitt";
 import { FondsKosten } from "./FondsKosten";
 import { Kapitalbewegungen } from "./Kapitalbewegungen";
 import { Zusatzfelder } from "./Zusatzfelder";
+
+// Ausgleich bei weiteren Closings (Issue #615): eigener Chunk, erscheint erst mit einem weiteren Closing.
+const FondsAusgleich = lazy(() => import("./FondsAusgleich"));
 
 export const fondsInhalteTabs = ["kapital", "abgrenzung", "dokumente", "felder"] as const;
 
@@ -25,6 +29,9 @@ export default function FondsInhalte({ fondsId, waehrung, stichtag, stand, tab }
           {stand ? <Hinweis>{t.fondsVerwaltung.liveKapital}</Hinweis> : null}
           <Kapitalbewegungen stichtag={stichtag} key={`${fondsId}|${stichtag ?? ""}|${stand ?? ""}`} fondsId={fondsId} waehrung={waehrung} stand={stand} />
           <FondsKosten stichtag={stichtag} key={`kosten|${fondsId}|${stichtag ?? ""}|${stand ?? ""}`} fondsId={fondsId} waehrung={waehrung} stand={stand} />
+          <Suspense fallback={null}>
+            <FondsAusgleich key={`ausgleich|${fondsId}|${stand ?? ""}`} fondsId={fondsId} waehrung={waehrung} stand={stand} />
+          </Suspense>
         </>
       );
     case "abgrenzung":

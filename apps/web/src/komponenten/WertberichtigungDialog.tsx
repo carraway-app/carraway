@@ -34,12 +34,17 @@ export function WertberichtigungDialog({ beteiligungId, vorschlag, onSchliessen 
   const instrumentId = instrumente.some((i) => i.id === werte.instrumentId) ? werte.instrumentId : instrumente.length === 1 ? instrumente[0]!.id : "";
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      {buchwert === null ? <Button type="submit" form="panel-komponenten-wertberichtigungdialog-1" disabled={anlegen.isPending || instrumentId === ""}>
+              {f.speichern}
+            </Button> : null}
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       {buchwert !== null ? (
         <Hinweis>{f.gebucht(formatBetragCent(buchwert, sprache))}</Hinweis>
       ) : (
-        <form
+        <form id="panel-komponenten-wertberichtigungdialog-1"
           className="app-formular"
           noValidate
           onSubmit={(e) => {
@@ -65,11 +70,6 @@ export function WertberichtigungDialog({ beteiligungId, vorschlag, onSchliessen 
           <Feld label={f.valuta} type="date" required {...feld("valuta", fehler("valuta"))} />
           <BetragFeld label={f.betrag} required {...feld("betrag", fehler("betrag"))} />
           <Feld label={f.begruendung} {...feld("begruendung")} fehler={fehler("bemerkung")} />
-          <div>
-            <Button type="submit" disabled={anlegen.isPending || instrumentId === ""}>
-              {f.speichern}
-            </Button>
-          </div>
         </form>
       )}
     </Seitenpanel>

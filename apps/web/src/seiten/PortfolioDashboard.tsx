@@ -61,14 +61,12 @@ export function PortfolioDashboardSeite() {
     <div className="app-seite app-dashboard">
       <Seitenkopf meta={data.managerName ? `${d.etikett} · ${data.managerName}` : d.etikett} titel={d.titel} zeitbezug={zeitbezug} aktionen={<BeteiligungAnlegen />} />
       <p className="app-leer-text app-lesetext">{d.beschreibung(haus)}</p>
-      {data.pendingValuations?.length ? <section className="app-karte" aria-label={d.ausstehendeBewertungen}>
-        <h2 className="cw-t-untertitel app-karte__titel">{d.ausstehendeBewertungen}</h2>
-        <ul className="app-liste-klein">{data.pendingValuations.map((v) => <li key={v.id}>
-          <Link to="/funds/$fundId/valuation-round" params={{ fundId: v.fundId }} search={{ stichtag: v.asOfDate, freigabe: true }}>
-            {v.company} · {v.fundName} · {formatDatum(v.asOfDate, sprache)}
-          </Link>
-        </li>)}</ul>
-      </section> : null}
+      {/* Freigaben stehen auf Heute (Entscheidung 531); hier nur ein Hinweis mit Link statt einer zweiten Liste. */}
+      {data.pendingValuations?.length ? (
+        <p className="app-leer-text">
+          <Link to="/today">{d.freigabenAufHeute(data.pendingValuations.length)}</Link>
+        </p>
+      ) : null}
       {data.funds.length === 0 ? (
         <Leer titel={d.leer} beschreibung="" />
       ) : (

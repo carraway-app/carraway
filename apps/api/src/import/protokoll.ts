@@ -249,10 +249,10 @@ const PDF_VORLAGE = String.raw`
 #linebreak()
 #text(size: 10pt, fill: grau)[#data.datei]
 #v(1 * u)
-#grid(columns: (1fr, 1fr, 1fr), column-gutter: u,
-  kachel(data.t.hochgeladen, data.hochgeladenVon, hinweis: data.hochgeladenAm),
-  kachel(data.t.geprueft, data.geprueftVon, hinweis: data.geprueftAm),
-  kachel(data.t.uebernommen, data.uebernommenVon, hinweis: data.uebernommenAm, dunkel: true),
+#kacheln(3,
+  (label: data.t.hochgeladen, wert: data.hochgeladenVon, hinweis: data.hochgeladenAm),
+  (label: data.t.geprueft, wert: data.geprueftVon, hinweis: data.geprueftAm),
+  (label: data.t.uebernommen, wert: data.uebernommenVon, hinweis: data.uebernommenAm, dunkel: true),
 )
 #v(0.5 * u)
 #text(size: 8pt, fill: grau)[#data.vierAugen · #data.t.pruefsumme: #data.sha256]

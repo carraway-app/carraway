@@ -368,10 +368,14 @@ export function WertDialog({ beteiligungId, bearbeiten, nachtragen, onSchliessen
   }
 
   return (
-    <Seitenpanel titel={bearbeiten ? k.aendernTitel : k.erfassenTitel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={bearbeiten ? k.aendernTitel : k.erfassenTitel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-kennzahlentab-1" disabled={anlegen.isPending || aendern.isPending}>{k.speichern}</Button>
+          <Button type="submit" value="confirm" variante="sekundaer" disabled={anlegen.isPending || aendern.isPending}>{k.speichernUndBestaetigen}</Button>
+    </>}>
       <h2 className="cw-t-untertitel">{bearbeiten ? k.aendernTitel : k.erfassenTitel}</h2>
       {bearbeiten ? null : <Hinweis>{k.korrekturHinweis}</Hinweis>}
-      <form
+      <form id="panel-komponenten-kennzahlentab-1"
         className="app-formular"
         onSubmit={(e) => {
           e.preventDefault();
@@ -429,10 +433,6 @@ export function WertDialog({ beteiligungId, bearbeiten, nachtragen, onSchliessen
         )}
         <Textbereich label={k.felder.kommentar} value={kommentar} onChange={(e) => setKommentar(e.target.value)} maxLength={1000} />
         {fehler ? <FehlerHinweis fehler={fehler} /> : null}
-        <div className="app-zusammenhang">
-          <Button type="submit" disabled={anlegen.isPending || aendern.isPending}>{k.speichern}</Button>
-          <Button type="submit" value="confirm" variante="sekundaer" disabled={anlegen.isPending || aendern.isPending}>{k.speichernUndBestaetigen}</Button>
-        </div>
       </form>
     </Seitenpanel>
   );

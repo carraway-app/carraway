@@ -130,10 +130,10 @@ const BELEG = String.raw`
 #linebreak()
 #text(size: 10pt, fill: grau)[#data.untertitel]
 #v(1.5 * u)
-#grid(columns: (1fr, 1fr, 1fr), column-gutter: u,
-  kachel(data.t.belegnummer, data.belegnummer),
-  kachel(data.t.datum, data.datum),
-  kachel(data.t.betrag, data.betrag, dunkel: true),
+#kacheln(3,
+  (label: data.t.belegnummer, wert: data.belegnummer),
+  (label: data.t.datum, wert: data.datum),
+  (label: data.t.betrag, wert: data.betrag, dunkel: true),
 )
 #if data.kopftext != "" [
   #v(1 * u)

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import * as s from "@carraway/db";
+import { BEREICHE } from "../rechte/bereiche";
 import { ladeKapitalstand } from "../instrumente/kapitalstand";
 import { erstelleTestApp, legePersonAn, person } from "./hilfen-auth";
 import { leeren, oeffneTestdb } from "./hilfen";
@@ -178,6 +179,34 @@ describe("Kapitalbuchungen mit Vier-Augen-Freigabe", () => {
     await freigeben(kEntwurf.id, pruefer1);
     await freigeben(kEntwurf.id, pruefer2);
     expect(await anzahl("fonds_kosten")).toBe(1);
+  });
+
+  it("Zahlungseingänge stehen im Änderungsprotokoll ihres Fonds, sichtbar nur mit Rolle und Bereich Finanzen", async () => {
+    const abrufEntwurf = (await json(await abruf())).draft;
+    await freigeben(abrufEntwurf.id, pruefer1);
+    const bewegungId = (await json(await freigeben(abrufEntwurf.id, pruefer2))).draft.resultId as string;
+    const zEntwurf = (await json(await post(`/fund-movements/${bewegungId}/payments`, { organizationId: ID.orgA, amount: "100000", valueDate: "2025-02-01" }, erfasser))).entwurf;
+    await freigeben(zEntwurf.id, pruefer1);
+    await freigeben(zEntwurf.id, pruefer2);
+    const zeilen = await db.execute<{ fonds_id: string | null }>(sql`SELECT fonds_id FROM aenderung WHERE tabelle = 'lp_zahlung'`);
+    expect(zeilen.rows).toEqual([{ fonds_id: F }]);
+
+    await db.insert(s.fonds).values({ ...BANKVERBINDUNG, id: ID.anderer, name: "Zweiter Fonds", kurzname: "ZF", vintage: 2024, zeichnungskapital: "1000000" });
+    const fremd = person("kb-fremd", { rollen: { [ID.anderer]: "betrachter" } });
+    await legePersonAn(db, fremd);
+    const lies = async (als: typeof fremd) => (await json(await get(`/changes?table=lp_zahlung`, als))).data as { fundId: string }[];
+    expect((await lies(betrachter)).map((z) => z.fundId)).toEqual([F]);
+    expect(await lies(fremd)).toEqual([]);
+
+    // Gruppe mit Zugriff auf den Fonds, aber ohne den Bereich Finanzen: keine Änderungsabfrage
+    const ohneFinanzen = person("kb-ohne-finanzen");
+    const personId = await legePersonAn(db, ohneFinanzen);
+    const [rolle] = await db.insert(s.rechterolle).values({ name: "Ohne Finanzen", bereiche: BEREICHE.filter((b) => b !== "finanzen") }).returning();
+    const [gruppe] = await db.insert(s.nutzergruppe).values({ name: "Fonds A", stufe: "betrachter", fondsBeschraenkt: true }).returning();
+    await db.insert(s.nutzergruppeRolle).values({ gruppeId: gruppe!.id, rolleId: rolle!.id });
+    await db.insert(s.nutzergruppeFonds).values({ gruppeId: gruppe!.id, fondsId: F });
+    await db.insert(s.nutzergruppeMitglied).values({ gruppeId: gruppe!.id, benutzerId: personId });
+    expect((await get(`/changes?table=lp_zahlung`, ohneFinanzen)).status).toBe(403);
   });
 
   it("prüft die Periodensperre beim Anlegen und erneut bei der Freigabe", async () => {

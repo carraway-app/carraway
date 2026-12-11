@@ -19,7 +19,7 @@ import { KapitalbewegungAnlegen, KapitalbewegungDetails } from "./Kapitalbewegun
 import { EntwuerfeNichtEnthalten, KapitalEntwuerfe } from "./KapitalEntwuerfe";
 import { Skelettzeilen } from "./Skelett";
 
-const route = getRouteApi("/funds");
+const route = getRouteApi("/funds/$fundId/capital");
 type Dialog = { typ: "anlegen"; art: Kapitalart } | { typ: "freigabe" | "storno" | "beleg"; bewegung: BewegungZeile };
 
 /**
@@ -179,11 +179,11 @@ function FreigabeDialog({ fondsId, waehrung, bewegung, ausschuettungen, onSchlie
   });
   const art = aufzaehlung(t.bewegungen.art, bewegung.art);
   return (
-    <Seitenpanel titel={d.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={d.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-kapitalbewegungen-1" disabled={freigeben.isPending}>{d.freigeben}</Button>}>
       <h2 className="cw-t-untertitel">{d.titel}</h2>
       <p className="app-leer-text">{d.einleitung(art, formatDatum(bewegung.valuta, uiSprache), formatBetragCent(bewegung.betrag, uiSprache, waehrung))}</p>
       <Hinweis>{d.vierAugen}</Hinweis>
-      <form
+      <form id="panel-kapitalbewegungen-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -224,9 +224,7 @@ function FreigabeDialog({ fondsId, waehrung, bewegung, ausschuettungen, onSchlie
           <Button type="button" variante="sekundaer" disabled={vorschau.isPending} onClick={() => vorschau.mutate()}>
             {m.vorschau}
           </Button>
-          <Button type="submit" disabled={freigeben.isPending}>
-            {d.freigeben}
-          </Button>
+          
         </div>
       </form>
     </Seitenpanel>

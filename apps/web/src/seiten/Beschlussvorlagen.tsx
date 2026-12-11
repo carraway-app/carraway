@@ -28,9 +28,14 @@ function VorlageDialog({ fondsId, vorlage, platzhalter, onSchliessen }: { fondsI
   const titel = vorlage ? f.titelBearbeiten : f.titelNeu;
   const unbekannt = aktion.error instanceof ApiFehler && aktion.error.code === "placeholder_unknown" && Array.isArray(aktion.error.zusatz.unbekannt) ? (aktion.error.zusatz.unbekannt as string[]) : null;
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-seiten-beschlussvorlagen-1" disabled={aktion.isPending}>
+            {vorlage ? f.speichern : f.anlegen}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
-      <form
+      <form id="panel-seiten-beschlussvorlagen-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -45,11 +50,6 @@ function VorlageDialog({ fondsId, vorlage, platzhalter, onSchliessen }: { fondsI
         {unbekannt ? <Hinweis variante="fehler">{t.beschlussvorlagen.unbekannt(unbekannt.join(", "))}</Hinweis> : null}
         <Feld label={f.name} {...feld("name", feldText(t, aktion.error, "name"))} />
         <Textbereich label={f.text} rows={8} hilfe={f.platzhalter(platzhalter.map((p) => `{{${p}}}`).join(" "))} {...feld("text", feldText(t, aktion.error, "text"))} />
-        <div>
-          <Button type="submit" disabled={aktion.isPending}>
-            {vorlage ? f.speichern : f.anlegen}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

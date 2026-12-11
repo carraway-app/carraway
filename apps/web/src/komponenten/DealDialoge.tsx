@@ -14,6 +14,7 @@ import { Seitenpanel } from "@carraway/ui";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { ListenAuswahl } from "./ListenAuswahl";
 import { betragFuerFeld, betragOderNichts, textOderNichts, useFormular } from "./formular";
+import { firmaZiel } from "../lib/firma";
 
 export const INSTRUMENTE = ["offene_beteiligung", "stille_beteiligung", "darlehen", "wandeldarlehen"] as const;
 export const BESCHLUSS_ERGEBNISSE = ["zugestimmt", "abgelehnt", "vertagt"] as const;
@@ -26,9 +27,9 @@ export function AbsageDialog({ dealId, onSchliessen }: { dealId: string; onSchli
   const { werte, feld } = useFormular({ grund: "" });
   const f = t.absage;
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-dealdialoge-1" variante="gefahr" disabled={absagen.isPending}>{f.absagen}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
-      <form
+      <form id="panel-dealdialoge-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -38,11 +39,6 @@ export function AbsageDialog({ dealId, onSchliessen }: { dealId: string; onSchli
       >
         <FehlerHinweis fehler={absagen.error} bekannt={["grund"]} />
         <Feld label={f.grund} hilfe={f.grundHilfe} {...feld("grund")} fehler={feldText(t, absagen.error, "grund")} />
-        <div>
-          <Button type="submit" variante="gefahr" disabled={absagen.isPending}>
-            {f.absagen}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -65,9 +61,9 @@ export function BeschlussDialog({ dealId, dealFondsId, fonds, onSchliessen }: { 
   const f = t.beschlussForm;
   const fehler = (name: string) => feldText(t, anlegen.error, name);
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-dealdialoge-2" disabled={anlegen.isPending || (mitFonds && werte.fondsId === "")}>{f.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
-      <form
+      <form id="panel-dealdialoge-2"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -108,11 +104,6 @@ export function BeschlussDialog({ dealId, dealFondsId, fonds, onSchliessen }: { 
         <Feld label={f.betrag} zahl inputMode="decimal" hilfe={f.betragHilfe} {...feld("betrag")} fehler={fehler("betrag")} />
         <Textbereich markdown label={f.auflagen} rows={3} {...feld("auflagen")} fehler={fehler("auflagen")} />
         <Textbereich markdown label={f.protokoll} rows={5} {...feld("protokoll")} fehler={fehler("protokoll")} />
-        <div>
-          <Button type="submit" disabled={anlegen.isPending || (mitFonds && werte.fondsId === "")}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -158,10 +149,10 @@ export function UebernahmeDialog({ deal, fonds, onSchliessen }: { deal: DealDeta
   }
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-dealdialoge-3" disabled={uebernehmen.isPending || !werte.fondsId || fonds.length === 0}>{f.uebernehmen}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
-      <form
+      <form id="panel-dealdialoge-3"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -176,7 +167,7 @@ export function UebernahmeDialog({ deal, fonds, onSchliessen }: { deal: DealDeta
         <FehlerHinweis fehler={uebernehmen.error} bekannt={UEBERNAHME_FELDER} />
         {vorhanden ? (
           <p>
-            <Link to="/investments/$id" params={{ id: vorhanden }} search={{}}>
+            <Link {...firmaZiel({ beteiligungId: vorhanden, organisationId: deal.organisation?.id, fondsId: uebernehmen.variables?.fondsId })}>
               {f.zurVorhandenen}
             </Link>
           </p>
@@ -194,11 +185,6 @@ export function UebernahmeDialog({ deal, fonds, onSchliessen }: { deal: DealDeta
         </Auswahl>
         <Feld label={f.erstinvestment} type="date" {...feld("erstinvestment")} fehler={feldText(t, uebernehmen.error, "erstinvestment")} />
         <Feld label={f.zusage} zahl inputMode="decimal" hilfe={f.zusageHilfe} {...feld("zusage")} fehler={feldText(t, uebernehmen.error, "zusage")} />
-        <div>
-          <Button type="submit" disabled={uebernehmen.isPending || !werte.fondsId || fonds.length === 0}>
-            {f.uebernehmen}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

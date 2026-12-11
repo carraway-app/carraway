@@ -1,14 +1,16 @@
 import { portfolioMetrikVonApi } from "@carraway/api/portfolio-vertrag";
 import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Auswahl, Button, ChartLineIcon, Dialog, Fakten, Feld, Hinweis, Formulargruppe, Kontrollfeld, Schalter, Seitenpanel, Textbereich, formatBetrag, formatDatum } from "@carraway/ui";
+import { Auswahl, Button, ChartLineIcon, Abschnitt, Dialog, Fakten, Feld, Formulargruppe, Hinweis, Randnotiz, Seitenraster, Kontrollfeld, Schalter, Seitenpanel, Textbereich, formatBetrag, formatDatum } from "@carraway/ui";
 import { api, auspacken } from "../api/client";
 import { beteiligungBewertungen, finanzierungsrunden, fondsListe, schluessel, type BewertungZeile } from "../api/abfragen";
 import { kennzahlReihe, type Reihe } from "../api/kennzahlen";
 import { formatAbweichung, formatKennzahlWert, kennzahlName, letztesQuartal, zeitraum } from "../lib/kennzahlen";
 import { useSprache, useT } from "../i18n";
+import { begruendungAnzeigen, standardbegruendungVersion } from "../lib/bewertungstexte";
 import { useRechte } from "../lib/rechte";
 import { useVorliebe } from "../lib/vorliebe";
+import { formatBetragCent } from "../lib/zahl";
 import type { FehlendeAngabe } from "./KennzahlenTab";
 import { FehlerHinweis } from "./FehlerHinweis";
 
@@ -52,7 +54,9 @@ export function RichtlinienVerwaltung() {
 }
 
 function RichtlinienDialog({ vorlage, schliessen, gespeichert }: { vorlage: Richtlinie | undefined; schliessen: () => void; gespeichert: () => void }) {
-  const w = useT().bewertungen.richtlinie;
+  const t = useT();
+  const w = t.bewertungen.richtlinie;
+  const formularId = useId();
   const [name, setName] = useState(vorlage?.name ?? "");
   const [niedrigereReferenz, setNiedrigereReferenz] = useState(vorlage?.allowLowerPriceReference ?? false);
   const [checks, setChecks] = useState(vorlage?.roundChecks.join("\n") ?? "");
@@ -79,14 +83,17 @@ function RichtlinienDialog({ vorlage, schliessen, gespeichert }: { vorlage: Rich
     setKriterien((vorher) => vorher.map((k, j) => i === j ? { ...k, ...patch } : k));
   const titel = w.anlegen;
   return (
-    <Seitenpanel titel={titel} onSchliessen={schliessen}>
-      <form className="app-formular" onSubmit={(e) => { e.preventDefault(); anlegen.mutate(); }}>
+    <Seitenpanel titel={titel} onSchliessen={schliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={schliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form={formularId} disabled={anlegen.isPending || !kriterien.length}>{w.versionSpeichern}</Button>
+    </>}>
+      <form id={formularId} className="app-formular" onSubmit={(e) => { e.preventDefault(); anlegen.mutate(); }}>
         <FehlerHinweis fehler={anlegen.error} />
         <Feld label={w.name} value={name} onChange={(e) => setName(e.target.value)} required />
         <Textbereich label={w.pruefpunkte} value={checks} onChange={(e) => setChecks(e.target.value)} />
         <Kontrollfeld label={w.niedrigereReferenz}
           checked={niedrigereReferenz} onChange={(e) => setNiedrigereReferenz(e.target.checked)} />
-        {kriterien.map((k, i) => <Formulargruppe key={i} className="app-formular">
+        {kriterien.map((k, i) => <Formulargruppe key={i} rahmen className="app-formular">
           <legend>{w.kriterium} {i + 1}</legend>
           <Feld label={w.schluessel} value={k.key} onChange={(e) => aendere(i, { key: e.target.value })} pattern="[a-z][a-z0-9_]{1,59}" required />
           <Feld label={w.frage} value={k.question} onChange={(e) => aendere(i, { question: e.target.value })} required />
@@ -104,32 +111,41 @@ function RichtlinienDialog({ vorlage, schliessen, gespeichert }: { vorlage: Rich
         <Button type="button" variante="sekundaer" onClick={() => setKriterien((vorher) => [
           ...vorher, { key: "", question: "", help: "", observation: "", metrics: [], levels: [], metricsText: "", levelsText: "" },
         ])}>{w.kriteriumHinzufuegen}</Button>
-        <Button type="submit" disabled={anlegen.isPending || !kriterien.length}>{w.versionSpeichern}</Button>
       </form>
     </Seitenpanel>
   );
 }
 
+/** Jüngste abgeschlossene Eigenkapitalrunde bis zu einem Tag; belegt den Ausgangswert vor, wenn noch keiner gilt. */
+export function letzteEigenkapitalrunde<R extends { status: string; art: string; datum: string }>(runden: readonly R[] | undefined, bis: string): R | undefined {
+  return runden?.filter((r) => r.status === "abgeschlossen" && r.art === "eigenkapital" && r.datum <= bis).sort((a, b) => b.datum.localeCompare(a.datum))[0];
+}
+
 const zeilen = (text: string) => text.split("\n").map((z) => z.trim()).filter(Boolean);
 
 export function RichtlinienBewertung({ id, organisationId, organisation, fondsId, stichtag, waehrung, bogenStichtag, onBogenSchliessen }: { id: string; organisationId: string; organisation: string; fondsId: string; stichtag: string; waehrung: string; bogenStichtag: string | null; onBogenSchliessen: () => void }) {
-  const w = useT().bewertungen.richtlinie;
+  const t = useT();
+  const w = t.bewertungen.richtlinie;
   const sprache = useSprache();
   const policies = useQuery(richtlinien);
   const refs = useQuery(referenzen(id));
+  const runden = useQuery(finanzierungsrunden(organisationId));
   const [referenzdialog, setReferenzdialog] = useState(false);
   const regel = policies.data?.[0];
+  // Ohne geltenden Ausgangswert schlägt der Dialog die letzte Eigenkapitalrunde vor.
+  const ohneReferenz = refs.data !== undefined && !refs.data.some((r) => r.value !== null && r.asOfDate <= stichtag);
+  const vorschlagRunde = ohneReferenz && regel ? letzteEigenkapitalrunde(runden.data, stichtag) : undefined;
   const schliessen = () => { setReferenzdialog(false); onBogenSchliessen(); };
   return (
-    <div>
+    <div className="app-ausgangswert">
       <FehlerHinweis fehler={policies.error ?? refs.error} />
       <div className="app-knoepfe">
-        <Button variante="ruhig" aria-label={`${w.referenzKurz}: ${w.referenzdialog}`} onClick={() => setReferenzdialog(true)}>{w.referenzKurz}</Button>
+        <Button variante="ruhig" onClick={() => setReferenzdialog(true)}>{w.referenzKurz}</Button>
       </div>
       {refs.data?.length ? <details>
         <summary>{w.referenzhistorie}</summary>
         <ul>{refs.data.map((r) => <li key={r.id}>
-          {formatDatum(r.asOfDate, sprache)} · {r.value ?? "—"} · {r.source === "entry" ? w.einstieg : r.source === "manual" ? w.manuell : w.runde} · {r.justification}
+          {formatDatum(r.asOfDate, sprache)} · {r.value ?? "—"} · {r.source === "entry" ? w.einstieg : r.source === "manual" ? w.manuell : w.runde} · {begruendungAnzeigen(r.justification, undefined, t, sprache)}
           {r.round ? <ul>
             <li>{r.round.qualified ? w.qualifiziert : w.nichtQualifiziert}</li>
             <li>{w.niedrigererPreis} · {r.round.lowerPrice === null ? "—" : r.round.lowerPrice ? w.ja : w.nein}</li>
@@ -139,7 +155,8 @@ export function RichtlinienBewertung({ id, organisationId, organisation, fondsId
           </ul> : null}
         </li>)}</ul>
       </details> : null}
-      {referenzdialog ? <ReferenzDialog id={id} organisationId={organisationId} stichtag={stichtag} regel={regel} schliessen={schliessen} /> : null}
+      {referenzdialog ? <ReferenzDialog id={id} organisationId={organisationId} stichtag={vorschlagRunde?.datum ?? stichtag} regel={regel}
+        {...(vorschlagRunde ? { initialeRunde: vorschlagRunde.id } : {})} schliessen={schliessen} /> : null}
       {bogenStichtag !== null ? <RichtlinienBogen id={id} organisationId={organisationId} organisation={organisation} fondsId={fondsId}
         stichtag={bogenStichtag} {...(regel ? { regel } : {})} waehrung={waehrung} schliessen={schliessen} /> : null}
     </div>
@@ -147,7 +164,9 @@ export function RichtlinienBewertung({ id, organisationId, organisation, fondsId
 }
 
 function ReferenzDialog({ id, organisationId, stichtag, regel, initialeRunde, schliessen }: { id: string; organisationId: string; stichtag: string; regel: Richtlinie | undefined; initialeRunde?: string; schliessen: () => void }) {
-  const w = useT().bewertungen.richtlinie;
+  const t = useT();
+  const w = t.bewertungen.richtlinie;
+  const formularId = useId();
   const sprache = useSprache();
   const client = useQueryClient();
   const [datum, setDatum] = useState(stichtag);
@@ -181,11 +200,14 @@ function ReferenzDialog({ id, organisationId, stichtag, regel, initialeRunde, sc
     },
   });
   return (
-    <Seitenpanel titel={w.referenzdialog} onSchliessen={schliessen}>
-      <form className="app-formular" onSubmit={(e) => { e.preventDefault(); speichern.mutate(); }}>
+    <Seitenpanel titel={w.referenzdialog} onSchliessen={schliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={schliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form={formularId} disabled={speichern.isPending || (mitRunde && !vorschau.data)}>{w.speichern}</Button>
+    </>}>
+      <form id={formularId} className="app-formular" onSubmit={(e) => { e.preventDefault(); speichern.mutate(); }}>
         <FehlerHinweis fehler={speichern.error ?? runden.error ?? vorschau.error} />
-        <Feld label={w.stichtag} type="date" value={datum} onChange={(e) => setDatum(e.target.value)} required />
-        <Auswahl label={w.herkunft} value={quelle} onChange={(e) => setQuelle(e.target.value as typeof quelle)}>
+        <Feld label={w.stichtag} hilfe={w.ausgangswertHilfe.stichtag} type="date" value={datum} onChange={(e) => setDatum(e.target.value)} required />
+        <Auswahl label={w.herkunft} hilfe={w.ausgangswertHilfe.herkunft} value={quelle} onChange={(e) => setQuelle(e.target.value as typeof quelle)}>
           <option value="manual">{w.manuell}</option>
           <option value="entry">{w.einstieg}</option>
           {regel ? <option value="financingRound">{w.runde}</option> : null}
@@ -194,7 +216,7 @@ function ReferenzDialog({ id, organisationId, stichtag, regel, initialeRunde, sc
           <Auswahl label={w.runde} value={rundeId} onChange={(e) => { setRundeId(e.target.value); setAntworten(regel.roundChecks.map(() => false)); setAbweichung(false); }} required>
             <option value="">{w.rundeWaehlen}</option>
             {runden.data?.filter((r) => r.status === "abgeschlossen" && r.art === "eigenkapital" && r.datum <= datum)
-              .map((r) => <option key={r.id} value={r.id}>{r.datum} · {r.bezeichnung} · {r.preisJeAnteil}</option>)}
+              .map((r) => <option key={r.id} value={r.id}>{formatDatum(r.datum, sprache)} · {r.bezeichnung}{r.preisJeAnteil === null ? "" : ` · ${new Intl.NumberFormat(sprache === "de" ? "de-DE" : "en-GB", { maximumFractionDigits: 4 }).format(Number(r.preisJeAnteil))}`}</option>)}
           </Auswahl>
           {vorschau.data ? <>
             <Fakten eintraege={[
@@ -211,9 +233,8 @@ function ReferenzDialog({ id, organisationId, stichtag, regel, initialeRunde, sc
             onChange={(e) => setAntworten((alt) => alt.map((a, j) => j === i ? e.target.checked : a))} />)}
           <Kontrollfeld label={w.rundeQualifiziert} checked={qualifiziert} disabled={!pruefpunkteErfuellt} onChange={(e) => setAbweichung(!e.target.checked)} />
         </> : null}
-        {brauchtWert ? <Feld label={w.referenzInFondswahrung} inputMode="decimal" placeholder={vorschlag ?? ""} value={wert} onChange={(e) => setWert(e.target.value)} required={!vorschlag} /> : null}
-        <Textbereich label={w.begruendung} hilfe={mitRunde && pruefpunkteErfuellt && abweichung ? w.abweichungBegruenden : undefined} value={grund} onChange={(e) => setGrund(e.target.value)} required />
-        <Button type="submit" disabled={speichern.isPending || (mitRunde && !vorschau.data)}>{w.speichern}</Button>
+        {brauchtWert ? <Feld label={w.referenzInFondswahrung} hilfe={vorschlag ? w.ausgangswertHilfe.wertVorschlag : w.ausgangswertHilfe.wert} inputMode="decimal" placeholder={vorschlag ?? ""} value={wert} onChange={(e) => setWert(e.target.value)} required={!vorschlag} /> : null}
+        <Textbereich label={w.begruendung} hilfe={mitRunde && pruefpunkteErfuellt && abweichung ? w.abweichungBegruenden : w.ausgangswertHilfe.begruendung} value={grund} onChange={(e) => setGrund(e.target.value)} required />
       </form>
     </Seitenpanel>
   );
@@ -227,12 +248,17 @@ function formatAnteilspreis(wert: string | null, waehrung: string, sprache: "de"
 
 function Rundenrechnung({ rechnung }: { rechnung: { shares: string | null; sharePrice: string | null; proposedValue: string | null; currency: string; localCurrency: string; rate: string | null } }) {
   const w = useT().bewertungen.richtlinie;
+  const sprache = useSprache();
   const x = rechnung;
   const fehlt = [x.shares === null && w.anteileFehlen,
     x.sharePrice === null && w.preisFehlt,
     x.rate === null && w.kursFehlt].filter(Boolean).join(" ");
-  const kurs = x.currency !== x.localCurrency && x.rate !== null ? ` × ${x.rate} ${x.currency}/${x.localCurrency}` : "";
-  return <><span>{x.shares ?? "—"} {w.anteile} × {x.sharePrice ?? "—"} {x.localCurrency}{kurs} = {x.proposedValue ?? "—"} {x.currency} {fehlt}</span><br />{w.anteilsumfang}</>;
+  // Formatierte Beträge statt Rohzahlen: Anteile mit Tausenderpunkten, Preis je Anteil mit allen Nachkommastellen, Ergebnis als Betrag.
+  const zahl = (wert: string, stellen: number) => new Intl.NumberFormat(sprache === "de" ? "de-DE" : "en-GB", { maximumFractionDigits: stellen }).format(Number(wert));
+  const kurs = x.currency !== x.localCurrency && x.rate !== null ? ` × ${zahl(x.rate, 8)} ${x.currency}/${x.localCurrency}` : "";
+  const anteile = x.shares === null ? "—" : zahl(x.shares, 4);
+  const ergebnis = x.proposedValue === null ? "—" : formatBetragCent(x.proposedValue, sprache, x.currency);
+  return <><span>{anteile} {w.anteile} × {formatAnteilspreis(x.sharePrice, x.localCurrency, sprache)}{kurs} = {ergebnis} {fehlt}</span><br />{w.anteilsumfang}</>;
 }
 
 type Referenz = Awaited<ReturnType<ReturnType<typeof referenzen>["queryFn"]>>[number];
@@ -284,13 +310,11 @@ export function RichtlinienBogen({ id, organisationId, organisation, fondsId, st
     : <Seitenpanel titel={titel} onSchliessen={schliessen}><h2>{titel}</h2>{inhalt}</Seitenpanel>;
 }
 
-/** Rahmen des Bogens in der Akte: Karte mit Überschrift und fester Aktionszeile unten. */
+/** Rahmen des Bogens in der Akte: Seitenraster mit Abschnitten und fester Aktionszeile unten. */
 function BogenKarte({ titel, aktionen, children }: { titel: string; aktionen?: ReactNode; children: ReactNode }) {
-  const titelId = useId();
   return (
-    <section className="app-karte app-bogen-inline" id="bogen" aria-labelledby={titelId}>
-      <h2 id={titelId} className="cw-t-untertitel">{titel}</h2>
-      {children}
+    <section className="app-bogen-inline" id="bogen" aria-label={titel}>
+      <Seitenraster>{children}</Seitenraster>
       {aktionen ? <div className="app-bogen-inline__aktionen">{aktionen}</div> : null}
     </section>
   );
@@ -321,6 +345,8 @@ function BogenDialog({ id, organisationId, organisation, fondsId, stichtag, setS
   const reihe = useQuery({ ...kennzahlReihe(id, { bis: stichtag }), enabled: Boolean(stichtag) && darf("betrachter", fondsId, "kennzahlen") && regel.criteria.some((k) => k.metrics.length > 0) });
   const neueRunde = referenz && runden.data?.filter((r) => r.status === "abgeschlossen" && r.art === "eigenkapital" && r.datum > referenz.asOfDate && r.datum <= stichtag)
     .sort((a, b) => b.datum.localeCompare(a.datum))[0];
+  // Ohne Ausgangswert belegt die letzte Eigenkapitalrunde bis zum Stichtag den Dialog vor (Vorschlag aus Anteilen × Preis je Anteil).
+  const vorschlagRunde = neueRunde ?? (!referenz ? letzteEigenkapitalrunde(runden.data, stichtag) : undefined);
   const vorschlaege = regel.criteria.map((k) => {
     const vorher = vorlage?.answers.find((a) => a.key === k.key
       && (a.level === 0 || k.levels.some((s) => s.discountPercent === a.level)));
@@ -333,7 +359,7 @@ function BogenDialog({ id, organisationId, organisation, fondsId, stichtag, setS
   const [grund, setGrund] = useState(() => {
     if (gespeichert) return gespeichert.grund;
     const text = vorlageZeile?.begruendung ?? "";
-    return /^(Bewertungsrichtlinie|Valuation policy) v\d+$/.test(text) ? "" : text;
+    return standardbegruendungVersion(text) !== null ? "" : text;
   });
   // Eingaben in der Akte in die Ablage der Seite schreiben, damit sie einen Wechsel des Abschnitts überdauern.
   useEffect(() => { speicher?.schreiben({ aenderungen, wert, grund }); }, [speicher, aenderungen, wert, grund]);
@@ -356,8 +382,8 @@ function BogenDialog({ id, organisationId, organisation, fondsId, stichtag, setS
   const unterdialog = nachtragen
     ? <Suspense fallback={null}><WertDialog beteiligungId={id} nachtragen={nachtragen} onSchliessen={() => setNachtragen(null)} /></Suspense>
     : referenzBearbeiten
-      ? <ReferenzDialog id={id} organisationId={organisationId} stichtag={stichtag} regel={regel}
-          {...(neueRunde ? { initialeRunde: neueRunde.id } : {})} schliessen={() => setReferenzBearbeiten(false)} />
+      ? <ReferenzDialog id={id} organisationId={organisationId} stichtag={vorschlagRunde && !referenz ? vorschlagRunde.datum : stichtag} regel={regel}
+          {...(vorschlagRunde ? { initialeRunde: vorschlagRunde.id } : {})} schliessen={() => setReferenzBearbeiten(false)} />
       : null;
   // Im Dialog ersetzt ein Unterdialog den Bogen; in der Akte bleibt die Karte stehen.
   if (unterdialog && !inline) return unterdialog;
@@ -369,26 +395,38 @@ function BogenDialog({ id, organisationId, organisation, fondsId, stichtag, setS
   </>;
   const inhalt = (
     <>
-      <Fakten eintraege={[
-        ...(fondsName ? [{ id: "fonds", label: t.nav.fonds, wert: fondsName }] : []),
-        { id: "richtlinie", label: t.bewertungen.bogen.richtlinie, wert: `${regel.name} v${regel.version}` },
-        ...(referenz?.value ? [{ id: "referenz", label: w.referenzwert,
-          wert: <>{formatBetrag(referenz.value, sprache, { waehrung })} · {formatDatum(referenz.asOfDate, sprache)}<br />{referenz.justification}</> }] : []),
-      ]} />
-      {sperrgrund ? <p id={sperrgrundId} className="app-leer-text">{sperrgrund}</p> : null}
-      {neueRunde ? <p>{w.neueRunde}</p> : null}
-      {!referenz || neueRunde ? <Button variante="sekundaer" onClick={() => setReferenzBearbeiten(true)}>{w.referenzAktualisieren}</Button> : null}
-      <form id={formularId} className="app-formular app-bogen-formular" onSubmit={(e) => {
+      <Abschnitt
+        titel={w.abschnitte.grundlagen}
+        unterzeile={`${regel.name} v${regel.version}`}
+        rand={!referenz || neueRunde ? (
+          <Randnotiz id={!referenz ? sperrgrundId : undefined} ton={!referenz ? "fehler" : "hinweis"}
+            aktion={<Button variante="ruhig" onClick={() => setReferenzBearbeiten(true)}>{w.referenzAktualisieren}</Button>}>
+            {!referenz ? w.referenzFehlt : w.neueRunde}
+          </Randnotiz>
+        ) : undefined}
+      >
+        <Fakten eintraege={[
+          ...(fondsName ? [{ id: "fonds", label: t.nav.fonds, wert: fondsName }] : []),
+          { id: "richtlinie", label: t.bewertungen.bogen.richtlinie, wert: `${regel.name} v${regel.version}` },
+          ...(referenz?.value ? [{ id: "referenz", label: w.referenzwert,
+            wert: <>{formatBetrag(referenz.value, sprache, { waehrung })} · {formatDatum(referenz.asOfDate, sprache)}<br />{begruendungAnzeigen(referenz.justification, undefined, t, sprache)}<br /><span className="app-leer-text">{w.referenzwertHilfe}</span></> }] : []),
+        ]} />
+        {sperrgrund && referenz ? <p id={sperrgrundId} className="app-leer-text">{sperrgrund}</p> : null}
+        <div className="app-bogen-kopfzeile">
+          <Feld form={formularId} label={w.stichtag} type="date" value={stichtag} readOnly={Boolean(vorlageZeile)} onChange={(e) => { setStichtag(e.target.value); setAenderungen({}); }} required />
+          {regel.criteria.some((k) => k.metrics.length > 0) && reihe.data ? (
+            <Schalter className="app-bogen-schalter" label={<><ChartLineIcon /> {w.sparklines}</>} zustand={sparklines === "an" ? w.sparklinesAn : w.sparklinesAus} hilfe={w.sparklinesHilfe}
+              checked={sparklines === "an"} onChange={(e) => setSparklines(e.target.checked ? "an" : "aus")} />
+          ) : null}
+        </div>
+      </Abschnitt>
+      <form id={formularId} className="app-formular app-bogen-formular" aria-label={w.abschnitte.kriterien} onSubmit={(e) => {
         e.preventDefault();
         if (stichtag && referenz && !nochPruefen) speichern.mutate();
       }}>
-        <FehlerHinweis fehler={speichern.error ?? reihe.error ?? runden.error} />
-        <Feld label={w.stichtag} type="date" value={stichtag} readOnly={Boolean(vorlageZeile)} onChange={(e) => { setStichtag(e.target.value); setAenderungen({}); }} required />
-        {regel.criteria.some((k) => k.metrics.length > 0) && reihe.data ? (
-          <Schalter className="app-bogen-schalter" label={<><ChartLineIcon /> {w.sparklines}</>} zustand={sparklines === "an" ? w.sparklinesAn : w.sparklinesAus} hilfe={w.sparklinesHilfe}
-            checked={sparklines === "an"} onChange={(e) => setSparklines(e.target.checked ? "an" : "aus")} />
-        ) : null}
-        {regel.criteria.map((k, i) => <Formulargruppe key={k.key} className="app-formular app-bogen-formular__kriterium">
+        {speichern.error ?? reihe.error ?? runden.error ? <Abschnitt aria-label={w.abschnitte.kriterien}><FehlerHinweis fehler={speichern.error ?? reihe.error ?? runden.error} /></Abschnitt> : null}
+        {regel.criteria.map((k, i) => <Abschnitt key={k.key} marke={String.fromCharCode(65 + i)} unterzeile={antworten[i]?.level === null || antworten[i]?.level === undefined ? w.offen : undefined} aria-label={k.question}>
+          <Formulargruppe className="app-formular app-bogen-formular__kriterium">
           <legend>{k.question}</legend>
           {k.help && <p className="app-leer-text">{k.help}</p>}
           {k.metrics.length ? <BogenKennzahlen stichtag={stichtag} schluessel={k.metrics} reihen={reihe.data?.kennzahlen} verlauf={sparklines === "an"} nachtragen={darfKennzahlen ? setNachtragen : undefined} /> : null}
@@ -404,9 +442,12 @@ function BogenDialog({ id, organisationId, organisation, fondsId, stichtag, setS
           </Auswahl>
           <Feld label={w.beleg} value={antworten[i]?.evidence ?? ""} onChange={(e) => aendere(i, { evidence: e.target.value })} />
           <Textbereich label={w.notizen} value={antworten[i]?.notes ?? ""} onChange={(e) => aendere(i, { notes: e.target.value })} />
-        </Formulargruppe>)}
-        <Feld label={w.abweichenderWert} inputMode="decimal" hilfe={w.betragHilfe} value={wert} onChange={(e) => setWert(e.target.value)} />
-        <Textbereich label={w.begruendung} value={grund} onChange={(e) => setGrund(e.target.value)} required={wert !== "" || antworten.some((a) => !a.answer.trim() || a.level === null)} />
+          </Formulargruppe>
+        </Abschnitt>)}
+        <Abschnitt titel={w.abschnitte.ergebnis}>
+          <Feld label={w.abweichenderWert} inputMode="decimal" hilfe={w.betragHilfe} value={wert} onChange={(e) => setWert(e.target.value)} />
+          <Textbereich label={w.begruendung} value={grund} onChange={(e) => setGrund(e.target.value)} required={wert !== "" || antworten.some((a) => !a.answer.trim() || a.level === null)} />
+        </Abschnitt>
       </form>
     </>
   );

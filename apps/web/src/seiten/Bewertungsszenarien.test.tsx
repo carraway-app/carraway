@@ -92,7 +92,7 @@ describe("Bewertungsszenarien: Erlös laut Wasserfall und Kennzahl in Fremdwähr
     spieleApi({ ...antworten("entwurf"), [`/api/v1/szenarien/${S1}`]: { koerper: mit } });
     rendereApp(`/funds/${FONDS_ID}/scenarios?tab=valuation`);
     expect(await screen.findByText(/Basis: 1\.500\.000/, {}, { timeout: 5000 })).toBeTruthy();
-    expect(screen.getByText(/Bulle: keine Kapitaltabelle|bull: keine Kapitaltabelle/)).toBeTruthy();
+    expect(screen.getByText(/Bulle: keine Captable|bull: keine Captable/)).toBeTruthy();
     expect(screen.getByText(/Kennzahl in USD, Kurs 0\.92165899 vom 20\.11\.2026/)).toBeTruthy();
     expect(screen.getByText(/Der Erlös laut Wasserfall zeigt/)).toBeTruthy();
   });

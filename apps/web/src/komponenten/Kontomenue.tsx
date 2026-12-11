@@ -1,6 +1,6 @@
-import { useRouter, type NavigateOptions } from "@tanstack/react-router";
+import { useRouter, useRouterState, type NavigateOptions } from "@tanstack/react-router";
 import { lazy, Suspense, type MouseEvent } from "react";
-import { CaretUpIcon, GearIcon, GlobeSimpleIcon, ListChecksIcon, LockIcon, Menue, SignOutIcon, type MenueEintrag, type Sprache } from "@carraway/ui";
+import { CaretUpIcon, GearIcon, GlobeSimpleIcon, ListChecksIcon, LockIcon, Menue, QuestionIcon, SignOutIcon, type MenueEintrag, type Sprache } from "@carraway/ui";
 import { aufzaehlung, useSetzeSprache, useSprache, useT } from "../i18n";
 import { hoechsteRolle, useRechte } from "../lib/rechte";
 import { einrichtungSichtbar, useEinrichtung, useEinrichtungAktion } from "../api/onboarding";
@@ -26,6 +26,11 @@ export function Kontomenue({ schmal }: { schmal?: boolean }) {
   const t = useT();
   const { ich } = useRechte();
   const router = useRouter();
+  // Einstellungen und Verwaltung merken sich, woher die Person kam: „Zurück“ in der Leiste führt dorthin (`back=<pfad>`).
+  const herkunft = useRouterState({
+    select: (s) => (/^\/(settings|administration|help)(\/|$)/.test(s.location.pathname) ? (s.location.search as { herkunft?: unknown }).herkunft : s.location.href),
+  });
+  const mitHerkunft = typeof herkunft === "string" ? { herkunft } : {};
   const sprache = useSprache();
   const setzeSprache = useSetzeSprache();
   const { abmelden, laeuft, fehler } = useAbmelden();
@@ -54,8 +59,9 @@ export function Kontomenue({ schmal }: { schmal?: boolean }) {
       onClick: () => setzeSprache(s),
       ...(i === 0 ? { gruppe: t.konto.sprache } : {}),
     })),
-    { id: "einstellungen", label: t.nav.einstellungen, icon: <GearIcon />, trennerDavor: true, ...nach({ to: "/settings/mailbox", search: {} }) },
-    ...(ich.globalVerwalter ? [{ id: "verwaltung", label: t.nav.verwaltung, icon: <LockIcon />, ...nach({ to: "/administration" }) }] : []),
+    { id: "einstellungen", label: t.nav.einstellungen, icon: <GearIcon />, trennerDavor: true, ...nach({ to: "/settings/notifications", search: mitHerkunft as never }) },
+    ...(ich.globalVerwalter ? [{ id: "verwaltung", label: t.nav.verwaltung, icon: <LockIcon />, ...nach({ to: "/administration", search: mitHerkunft as never }) }] : []),
+    { id: "hilfe", label: t.konto.hilfe, icon: <QuestionIcon />, ...nach({ to: "/help", search: mitHerkunft as never }) },
     ...(einrichtungAus ? [{ id: "einrichtung", label: t.konto.einrichtungAnzeigen, icon: <ListChecksIcon />, onClick: () => einrichtungAktion.mutate("reopen") }] : []),
     { id: "abmelden", label: t.konto.abmelden, icon: <SignOutIcon />, trennerDavor: true, deaktiviert: laeuft, onClick: () => void abmelden() },
   ];

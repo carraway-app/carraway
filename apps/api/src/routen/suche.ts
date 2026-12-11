@@ -2,7 +2,7 @@ import { kontaktJson, pruefeKontakt } from "../kontakte/http";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { beteiligung, deal, organisation, organisationArt, person, type Db } from "@carraway/db";
+import { beteiligung, deal, fonds, organisation, organisationArt, person, type Db } from "@carraway/db";
 import { aktuellerAkteur, fuerBereich, hatRolleOhneFonds } from "../anmeldung/akteur";
 import { sucheDokumentSeiten } from "./dokumente";
 import { hatBereich } from "../rechte/bereiche";
@@ -24,9 +24,9 @@ const rang = (text: ReturnType<typeof sql>, q: string) =>
 const trifft = (text: ReturnType<typeof sql>, q: string) => sql`(${text} LIKE ${`%${maskiere(q)}%`} OR ${text} % ${q} OR ${q} <% ${text})`;
 
 /**
- * Globale Suche über Organisationen, Personen und Deals (Beteiligungen nur auf ausdrückliche Anfrage, für Suchfelder), auf dem Server gerankt (pg_trgm), dazu Treffer im Text von Dokumenten
- * (Volltext, Seite mit Ausschnitt). Deals und Dokumente fremder Fonds erscheinen nicht; zusammengeführte Organisationen und Personen auch nicht.
- * Jede Gruppe von Treffern verlangt ihren Bereich (Kontakte, Dealflow, Dokumente); ohne ihn bleibt sie leer.
+ * Globale Suche über Unternehmen im Portfolio (Beteiligungen mit ihrem Fonds), Organisationen, Personen und Deals, auf dem Server gerankt (pg_trgm), dazu Treffer im
+ * Text von Dokumenten (Volltext, Seite mit Ausschnitt). Beteiligungen, Deals und Dokumente fremder Fonds erscheinen nicht; zusammengeführte Organisationen und Personen
+ * auch nicht. Jede Gruppe von Treffern verlangt ihren Bereich (Portfolio je Fonds, Kontakte, Dealflow, Dokumente); ohne ihn bleibt sie leer.
  */
 export function sucheRouten(db: Db) {
   return new Hono().get(
@@ -43,8 +43,7 @@ export function sucheRouten(db: Db) {
     })),
     async (c) => {
       const { q: roh, limit, objekt, art, fondsId } = c.req.valid("query");
-      // Beteiligungen gehören nicht zur globalen Suche; sie erscheinen nur, wenn das Ziel sie nennt.
-      const gruppe = (name: "organisation" | "person" | "deal") => objekt === undefined || objekt === name;
+      const gruppe = (name: "organisation" | "person" | "deal" | "beteiligung") => objekt === undefined || objekt === name;
       const q = roh.toLowerCase();
       const akteur = aktuellerAkteur(c);
       // Kontakte haben keinen Fonds: Es genügt der Bereich mit einer Stufe an irgendeinem Fonds oder über eine Gruppe ohne Fonds.
@@ -96,11 +95,12 @@ export function sucheRouten(db: Db) {
           .orderBy(desc(dealRang), deal.titel, deal.id)
           .limit(limit);
 
-        // Beteiligungen nur auf ausdrückliche Anfrage und nur an Fonds, an denen die Person den Bereich Portfolio hat.
-        const beteiligungen = objekt !== "beteiligung" ? [] : await tx
+        // Beteiligungen nur an Fonds, an denen die Person den Bereich Portfolio hat; der Name des Fonds kommt mit (Zusatz im Treffer).
+        const beteiligungen = !gruppe("beteiligung") ? [] : await tx
           .select({
             id: beteiligung.id,
             fondsId: beteiligung.fondsId,
+            fonds: { id: fonds.id, name: fonds.name, kurzname: fonds.kurzname },
             instrument: beteiligung.instrument,
             status: beteiligung.status,
             organisation: { id: organisation.id, name: organisation.name, ort: organisation.ort },
@@ -108,6 +108,7 @@ export function sucheRouten(db: Db) {
           })
           .from(beteiligung)
           .innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
+          .innerJoin(fonds, eq(fonds.id, beteiligung.fondsId))
           .where(and(fondsId ? eq(beteiligung.fondsId, fondsId) : undefined, fondsSichtbar(c, beteiligung.fondsId, "portfolio"), isNull(organisation.zusammengefuehrtIn), trifft(orgName, q)))
           .orderBy(desc(orgRang), organisation.name, beteiligung.id)
           .limit(limit);

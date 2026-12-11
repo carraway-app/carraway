@@ -68,7 +68,7 @@ const RAHMEN_TEXTE = {
   en: { linkAlternativ: "Button not working? Copy this link into your browser's address bar:", impressum: "Legal notice", datenschutz: "Privacy policy", versendet: (n: string) => (n === STANDARD_ANZEIGENAME ? "This message was sent automatically by Carraway. Please do not reply." : `This message was sent automatically by ${n} via Carraway. Please do not reply.`) },
 };
 
-const SCHRIFT = "'Instrument Sans', Arial, Helvetica, sans-serif";
+const SCHRIFT = "'Inter Tight', 'Helvetica Neue', Arial, Helvetica, sans-serif";
 const { hell: H, dunkel: D } = MAIL_FARBEN;
 /** Einzige Stilregel im Kopf: dunkle Darstellung; ohne Unterstützung bleibt die helle Darstellung aus den Inline-Stilen. */
 const DUNKEL_CSS = `:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:${D.grund} !important}.m-karte{background-color:${D.karte} !important;border-color:${D.linie} !important}.m-text{color:${D.text} !important}.m-still{color:${D.gedaempft} !important}.m-knopf{background-color:${D.akzent} !important}.m-knopf a{color:${D.knopfText} !important}.m-akzent{color:${D.akzent} !important}.m-punkt{background-color:${D.akzent} !important}.m-linie{border-color:${D.linie} !important}}`;
@@ -91,7 +91,7 @@ function baue(r: Rahmen, s: Sprache, t: Teile): Gerendert {
   const still = (inhalt: string) => `<p class="m-still" style="margin:0 0 12px 0;font-size:13px;line-height:1.5;color:${H.gedaempft};">${inhalt}</p>`;
   const verweise = [impressum ? `<a class="m-akzent" href="${maskiere(impressum)}" style="color:${H.akzent};text-decoration:underline;">${x.impressum}</a>` : "", datenschutz ? `<a class="m-akzent" href="${maskiere(datenschutz)}" style="color:${H.akzent};text-decoration:underline;">${x.datenschutz}</a>` : ""].filter(Boolean);
   const knopf = t.link
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="${H.akzent}" style="background-color:${H.akzent};border-radius:6px;"><a href="${maskiere(t.link.adresse)}" style="display:inline-block;padding:12px 22px;font-family:${SCHRIFT};font-size:15px;font-weight:600;line-height:1.2;color:${H.knopfText};text-decoration:none;">${maskiere(t.link.beschriftung)}</a></td></tr></table>`
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="${H.akzent}" style="background-color:${H.akzent};border-radius:2px;"><a href="${maskiere(t.link.adresse)}" style="display:inline-block;padding:12px 22px;font-family:${SCHRIFT};font-size:15px;font-weight:600;line-height:1.2;color:${H.knopfText};text-decoration:none;">${maskiere(t.link.beschriftung)}</a></td></tr></table>`
       + still(maskiere(x.linkAlternativ)).replace("margin:0 0 12px 0", "margin:0 0 4px 0")
       + `<p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:${H.gedaempft};word-break:break-all;">${maskiere(t.link.adresse)}</p>`
     : "";
@@ -102,7 +102,7 @@ function baue(r: Rahmen, s: Sprache, t: Teile): Gerendert {
     `<table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${H.grund};"><tr><td align="center" style="padding:24px 12px;">`,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">`,
     `<tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="${H.akzent}" style="width:10px;height:10px;background-color:${H.akzent};border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:${SCHRIFT};font-size:18px;font-weight:700;letter-spacing:0.01em;color:${H.text};">Carraway</td></tr></table></td></tr>`,
-    `<tr><td class="m-karte" style="background-color:${H.karte};border:1px solid ${H.linie};border-radius:10px;padding:28px 28px 14px 28px;font-family:${SCHRIFT};">`,
+    `<tr><td class="m-karte" style="background-color:${H.karte};border:1px solid ${H.linie};border-radius:2px;padding:28px 28px 14px 28px;font-family:${SCHRIFT};">`,
     `<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:${H.text};">${maskiere(t.ueberschrift)}</h1>`,
     ...t.absaetze.map((a) => p(maskiere(a))),
     knopf,

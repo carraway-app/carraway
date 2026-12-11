@@ -305,7 +305,7 @@ function ladefehlerText(art: ExternerFehler, t: (typeof EXTERN_TEXTE)["de"]): st
 
 function fehlerText(f: WertFehler | "pflicht", t: (typeof EXTERN_TEXTE)["de"]): string {
   if (f === "pflicht") return `${t.pflicht}: ${t.fehlerWert}`;
-  return { betrag: t.fehlerBetrag, zahl: t.fehlerZahl, jaNein: t.fehlerJaNein, text: t.fehlerText, wert: t.fehlerWert }[f];
+  return { betrag: t.fehlerBetrag, zahl: t.fehlerZahl, jaNein: t.fehlerJaNein, text: t.fehlerText, wert: t.fehlerWert, mehrdeutig: t.fehlerMehrdeutig }[f];
 }
 
 interface FeldProps {

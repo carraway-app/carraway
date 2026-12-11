@@ -380,9 +380,9 @@ const MELDUNG = String.raw`
 #v(0.5 * u)
 #text(size: 10pt, fill: grau)[#data.untertitel]
 #v(1 * u)
-#grid(columns: (1fr, 1fr), column-gutter: u, row-gutter: u,
-  kachel(data.m.fonds, data.fonds),
-  kachel(data.m.zeitraum, data.zeitraum),
+#kacheln(2,
+  (label: data.m.fonds, wert: data.fonds),
+  (label: data.m.zeitraum, wert: data.zeitraum),
 )
 #if data.hinweis != none {
   v(1 * u)

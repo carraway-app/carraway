@@ -13,7 +13,7 @@
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "test:leistung": "vitest run src/__tests__/crm-leistung.test.ts src/__tests__/import-leistung.test.ts src/__tests__/referenzdatensatz.test.ts",
+    "test:leistung": "vitest run src/__tests__/crm-leistung.test.ts src/__tests__/import-leistung.test.ts src/__tests__/referenzdatensatz.test.ts src/__tests__/fondsuebergreifend-leistung.test.ts src/__tests__/heute-leistung.test.ts src/__tests__/quartal-leistung.test.ts",
     "worker": "tsx src/worker.ts",
     "seed:melde": "tsx src/melde/demo-cli.ts",
     "start:worker": "node dist/worker.js",

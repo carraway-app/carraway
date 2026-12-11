@@ -339,7 +339,7 @@ describe("Deal", () => {
     const dialog = await screen.findByRole("dialog");
     await nutzer.click(within(dialog).getByRole("button", { name: "Beteiligung anlegen" }));
     expect((await within(dialog).findByRole("alert")).textContent).toContain("hält diese Organisation bereits");
-    expect(within(dialog).getByRole("link", { name: "Zur vorhandenen Beteiligung" }).getAttribute("href")).toBe("/investments/b9");
+    expect(within(dialog).getByRole("link", { name: "Zur vorhandenen Beteiligung" }).getAttribute("href")).toBe(`/companies/${ORG_A}?fund=${FONDS_ID}`);
   });
 
   it("sagt einen Deal mit Grund ab und nimmt ihn wieder auf", async () => {

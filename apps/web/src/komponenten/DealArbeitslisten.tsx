@@ -95,7 +95,7 @@ export function DealArbeitslisten({ bereich, deals, benutzerId, darfZuordnen, la
       const vergleich = links.localeCompare(rechts, sprache, { numeric: true });
       return vergleich * (sortierung.richtung === "ab" ? -1 : 1) || a.id.localeCompare(b.id);
     });
-    return <Tabelle beschriftung={name} dicht spalten={spalten} zeilen={zeilen} zeilenSchluessel={(d) => d.id}
+    return <Tabelle beschriftung={name} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(d) => d.id}
       sortierung={sortierung} onSortieren={(schluessel) => setSortierung({
         schluessel: schluessel as Sortierfeld,
         richtung: schluessel === sortierung.schluessel && sortierung.richtung === "auf" ? "ab" : "auf",

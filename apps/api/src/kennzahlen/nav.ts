@@ -14,6 +14,7 @@ type SaldoPosition = {
 };
 export interface PortfolioPosition {
   beteiligungId: string;
+  organisationId: string;
   bewertungId: string;
   wert: string;
   bezeichnung: string;

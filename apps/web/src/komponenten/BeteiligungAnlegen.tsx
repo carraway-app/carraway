@@ -13,6 +13,7 @@ import { FehlerHinweis } from "./FehlerHinweis";
 import { OrganisationNeuDialog } from "./OrganisationDialoge";
 import { useEntprellt } from "./formular";
 import { Combobox } from "./Suchfeld";
+import { firmaZiel } from "../lib/firma";
 
 const INSTRUMENTE = ["offene_beteiligung", "stille_beteiligung", "darlehen", "wandeldarlehen", "venture_debt", "gesellschafterdarlehen", "safe"] as const satisfies readonly NeueBeteiligung["instrument"][];
 
@@ -87,9 +88,9 @@ function BeteiligungAnlegenDialog({ fonds, fondsId, onSchliessen }: {
   }
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-beteiligunganlegen-1" disabled={!kannSpeichern}>{f.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
-      <form className="app-formular" onSubmit={(e) => {
+      <form id="panel-beteiligunganlegen-1" className="app-formular" onSubmit={(e) => {
         e.preventDefault();
         if (kannSpeichern) {
           anlegen.mutate({ fondsId: fondsWahl, organisationId: unternehmen.id, instrument: art, erstinvestment: datum }, { onSuccess: (neu) => void zumFonds(neu) });
@@ -141,14 +142,13 @@ function BeteiligungAnlegenDialog({ fonds, fondsId, onSchliessen }: {
         ) : null}
         {vorhanden ? (
           <p role="status">
-            <Link to="/investments/$id" params={{ id: vorhanden }} search={{}}>{f.vorhanden}</Link>
+            <Link {...firmaZiel(konflikt ? { beteiligungId: konflikt, organisationId: anlegen.variables?.organisationId, fondsId: anlegen.variables?.fondsId } : { beteiligungId: vorhanden, organisationId: unternehmen?.id, fondsId: fondsWahl })}>{f.vorhanden}</Link>
           </p>
         ) : null}
         <Auswahl label={t.portfolio.spalten.instrument} value={art} disabled={anlegen.isPending} onChange={(e) => setArt(e.target.value as NeueBeteiligung["instrument"])} fehler={feldText(t, fehler, "instrument")}>
           {INSTRUMENTE.map((x) => <option key={x} value={x}>{t.instrument[x]}</option>)}
         </Auswahl>
         <Feld label={f.erstinvestment} type="date" value={datum} onChange={(e) => setDatum(e.target.value)} required disabled={anlegen.isPending} fehler={feldText(t, fehler, "erstinvestment")} />
-        <div><Button type="submit" disabled={!kannSpeichern}>{f.speichern}</Button></div>
       </form>
     </Seitenpanel>
   );

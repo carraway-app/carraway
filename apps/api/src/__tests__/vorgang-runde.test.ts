@@ -235,6 +235,8 @@ describe("GET /organisationen/:id/rundentransaktionen", () => {
     expect(seed.map((t: { id: string }) => t.id)).toEqual([zusage.transaction.id, auszahlung.transaction.id]);
     expect(seed[0]).toMatchObject({ art: "zusage", betrag: "100000.00", valuta: "2025-01-12", fonds: { id: ID.fonds, name: "Testfonds Eins" }, beteiligungId: ID.eigen, anteile: "50000", storniert: false, storniertVorgangId: null, quelle: "automatisch" });
     expect(seed[0].instrument).toMatchObject({ art: "offene_beteiligung" });
+    // Jede Zeile nennt die Organisation (direkter Link in die Unternehmensakte, zusammen mit dem Fonds der Zeile).
+    expect([...d.runden.flatMap((r: { transaktionen: unknown[] }) => r.transaktionen), ...d.ohneRunde].every((t) => (t as { organisationId: string }).organisationId === ID.orgA)).toBe(true);
     expect(seed[1]).toMatchObject({ art: "auszahlung", anteile: null, tranche: null });
     expect(d.runden[0].transaktionen.map((t: { id: string }) => t.id)).toEqual([f2.transaction.id]);
     expect(d.runden[0].transaktionen[0]).toMatchObject({ fonds: { id: ID.anderer }, quelle: "manuell" });

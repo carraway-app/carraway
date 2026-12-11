@@ -1,10 +1,10 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import type { Context } from "hono";
 import { z } from "zod";
 import { aufgabe, beschaeftigung, beteiligung, datensatzLink, deal, dealKontakt, investorZugang, listeEintrag, organisation, person } from "@carraway/db";
 import { aktuellerAkteur, hatRolle } from "../anmeldung/akteur";
-import { Fachfehler } from "../fehler";
-import { dealSichtbar } from "../rechte/sichtbarkeit";
+import { bereitsZusammengefuehrtFehler, Fachfehler } from "../fehler";
+import { dealSichtbar, fondsSichtbar } from "../rechte/sichtbarkeit";
 import type { Protokollant } from "../schreiben";
 import type { Tx } from "../zeitlimit";
 import { ladeFelder, pruefeFelder, wertSchema, type FeldDef, type Objekt } from "./felder";
@@ -112,21 +112,90 @@ export async function synchronisiereVerknuepfungsfelder(tx: Tx, objekt: Objekt, 
   if (neu.length) await tx.insert(datensatzLink).values(neu).onConflictDoNothing();
 }
 
+/** Verknüpfung, die das Archivieren einer Organisation verhindert (Entscheidung 376); die Werte sind die der API. */
+export type ArchivSperre = "investments" | "deals" | "investor_accesses";
+
+/** Was das Archivieren verhindert, aus Sicht der anfragenden Person. */
+export interface ArchivPruefung {
+  archivierbar: boolean;
+  /** Nur Verknüpfungen, die die Person sehen darf (Beteiligungen nach Portfolio am Fonds, Deals nach Dealflow, Zugänge nur globale Verwalter). */
+  sperren: ArchivSperre[];
+  /** Es gibt Verknüpfungen, die die Person nicht sieht; dann nennt die Antwort keine Kategorie dafür. */
+  verborgen: boolean;
+}
+
+const wahr = (bedingung: SQL | undefined) => bedingung ?? sql`true`;
+
+/**
+ * Prüft Beteiligungen, Deals (jeder Status) und Investor-Zugänge einer Organisation (Entscheidung 376). Gesperrt wird nach allen
+ * Verknüpfungen; genannt werden nur die sichtbaren, damit die Antwort nichts über fremde Fonds oder Deals verrät.
+ */
+export async function pruefeArchivierbar(tx: Tx, c: Context, id: string): Promise<ArchivPruefung> {
+  const [z] = (
+    await tx.execute<{ b: boolean; bs: boolean; d: boolean; ds: boolean; z: boolean }>(sql`SELECT
+      EXISTS (SELECT 1 FROM ${beteiligung} WHERE ${beteiligung.organisationId} = ${id}) AS b,
+      EXISTS (SELECT 1 FROM ${beteiligung} WHERE ${beteiligung.organisationId} = ${id} AND ${wahr(fondsSichtbar(c, beteiligung.fondsId, "portfolio"))}) AS bs,
+      EXISTS (SELECT 1 FROM ${deal} WHERE ${deal.organisationId} = ${id}) AS d,
+      EXISTS (SELECT 1 FROM ${deal} WHERE ${deal.organisationId} = ${id} AND ${wahr(dealSichtbar(c))}) AS ds,
+      EXISTS (SELECT 1 FROM ${investorZugang} WHERE ${investorZugang.organisationId} = ${id}) AS z`)
+  ).rows;
+  const zugaengeSichtbar = aktuellerAkteur(c).globalVerwalter;
+  const sperren: ArchivSperre[] = [...(z?.bs ? (["investments"] as const) : []), ...(z?.ds ? (["deals"] as const) : []), ...(z?.z && zugaengeSichtbar ? (["investor_accesses"] as const) : [])];
+  const verborgen = Boolean((z?.b && !z.bs) || (z?.d && !z.ds) || (z?.z && !zugaengeSichtbar));
+  return { archivierbar: !z?.b && !z?.d && !z?.z, sperren, verborgen };
+}
+
+const SPERRE_TEXT: Record<ArchivSperre, string> = { investments: "investments", deals: "deals", investor_accesses: "investor portal accesses" };
+
+/** Fehler, wenn die Organisation Verknüpfungen hat: nennt die sichtbaren und sagt, was man tun kann; verborgene nur allgemein. */
+export function archivSperreFehler({ sperren, verborgen }: ArchivPruefung) {
+  const genannt = [...sperren.map((s) => SPERRE_TEXT[s]), ...(verborgen ? ["other linked records"] : [])];
+  const grund = sperren.length ? `it has ${genannt.join(", ")}` : "it is linked to other records";
+  return new Fachfehler(
+    409,
+    "record_referenced",
+    `The company cannot be archived because ${grund}. Only companies without investments, deals or investor portal accesses can be archived; remove these links first or keep the company.`,
+    { verknuepfungen: sperren },
+  );
+}
+
 /** Archiviert Organisationen und Personen (weich). Organisationen mit Beteiligungen, Deals oder Investor-Zugängen bleiben. */
-export async function archiviere(tx: Tx, protokoll: Protokollant, objekt: Objekt, id: string) {
+export async function archiviere(tx: Tx, protokoll: Protokollant, c: Context, objekt: Objekt, id: string) {
   if (objekt === "deal") throw new Fachfehler(400, "bulk_action_invalid", "Deals are not archived; they can be cancelled.");
   const vorher = await ladeZeile(tx, objekt, id);
   if (objekt === "organisation") {
-    const [b] = await tx.select({ n: sql<number>`count(*)::int` }).from(beteiligung).where(eq(beteiligung.organisationId, id));
-    const [d] = await tx.select({ n: sql<number>`count(*)::int` }).from(deal).where(eq(deal.organisationId, id));
-    const [z] = await tx.select({ n: sql<number>`count(*)::int` }).from(investorZugang).where(eq(investorZugang.organisationId, id));
-    if ((b?.n ?? 0) + (d?.n ?? 0) + (z?.n ?? 0) > 0) throw new Fachfehler(409, "record_referenced", "The company has investments, deals or accesses and cannot be archived.");
+    const pruefung = await pruefeArchivierbar(tx, c, id);
+    if (!pruefung.archivierbar) throw archivSperreFehler(pruefung);
   } else {
     await tx.update(aufgabe).set({ erledigtAm: new Date() }).where(and(eq(aufgabe.personId, id), isNull(aufgabe.erledigtAm)));
   }
   const t = TABELLEN[objekt];
   const [nachher] = await tx.update(t as typeof organisation).set({ archiviertAm: new Date() } as never).where(eq(t.id, id)).returning();
   await protokoll("archivieren", TABELLENNAME[objekt], id, vorher, nachher);
+  return nachher;
+}
+
+/**
+ * Archiviert eine einzelne Organisation (Unternehmensakte). Schon archiviert: unverändert zurück, ohne neue Zeile im Protokoll.
+ * Zusammengeführt: 409 wie bei den übrigen Schreibwegen.
+ */
+export async function archiviereOrganisation(tx: Tx, protokoll: Protokollant, c: Context, id: string) {
+  const [zeile] = await tx.select().from(organisation).where(eq(organisation.id, id)).for("update");
+  if (!zeile) throw new Fachfehler(404, "organization_not_found", "Organization not found.");
+  if (zeile.zusammengefuehrtIn) throw bereitsZusammengefuehrtFehler(zeile.zusammengefuehrtIn);
+  if (zeile.archiviertAm) return zeile;
+  return (await archiviere(tx, protokoll, c, "organisation", id)) as typeof zeile;
+}
+
+/** Hebt die Archivierung einer Organisation auf (nur globale Verwalter, Regel in `rechte/tabelle.ts`). Nicht archiviert: unverändert zurück. */
+export async function stelleOrganisationWiederHer(tx: Tx, protokoll: Protokollant, id: string) {
+  const [vorher] = await tx.select().from(organisation).where(eq(organisation.id, id)).for("update");
+  if (!vorher) throw new Fachfehler(404, "organization_not_found", "Organization not found.");
+  if (vorher.zusammengefuehrtIn) throw bereitsZusammengefuehrtFehler(vorher.zusammengefuehrtIn);
+  if (!vorher.archiviertAm) return vorher;
+  const [nachher] = await tx.update(organisation).set({ archiviertAm: null }).where(eq(organisation.id, id)).returning();
+  await protokoll("wiederherstellen", "organisation", id, vorher, nachher);
+  return nachher!;
 }
 
 /**

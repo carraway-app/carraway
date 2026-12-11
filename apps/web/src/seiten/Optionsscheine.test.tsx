@@ -172,7 +172,7 @@ describe("Optionsschein bearbeiten und Kapitaltabelle-Zeilen", () => {
     });
     rendereApp(kapitalUrl);
     const abschnitt = within(await screen.findByRole("region", { name: "Beteiligungsverhältnisse" }));
-    const tabelle = within(await abschnitt.findByRole("region", { name: "Kapitaltabelle nach Inhaber und Klasse" }));
+    const tabelle = within(await abschnitt.findByRole("region", { name: "Captable nach Inhaber und Klasse" }));
     const zeilen = tabelle.getAllByRole("row");
     const verdeckt = zeilen.find((r) => r.textContent?.includes("Andere Fonds"))!;
     expect(verdeckt).toBeTruthy();

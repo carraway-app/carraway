@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { BET_ID, FONDS_ID, rendereApp, spieleApi, feldImStichtagMenue, uebersichtDaten, waehleFonds } from "../test/hilfen";
@@ -162,8 +162,8 @@ describe("Berichte", () => {
 
     await waehleFonds("Beispielfonds II");
 
-    expect(router.state.location.pathname).toBe("/reports");
-    expect(router.state.location.search).toEqual({ fondsId: zweiterFonds });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/funds/${zweiterFonds}/reports`));
+    expect(router.state.location.search).toEqual({});
     await userEvent.setup().click(await screen.findByRole("tab", { name: "Direkte Downloads" }));
     expect(await screen.findByText("Der Fonds hat zu diesem Stichtag keine Beteiligung.")).toBeTruthy();
     expect(link("PDF herunterladen: Fondsbericht").url.pathname).toBe(`/api/v1/funds/${zweiterFonds}/reports/fund-report`);

@@ -268,3 +268,29 @@ describe("Gespeicherter Bewertungsbogen", () => {
     expect(api.anfragen("GET", KATALOG)).toHaveLength(0);
   });
 });
+
+describe("Runde ohne Bewertung und Ausgangswert aus der Runde (Issue #650)", () => {
+  const RUNDEN_API = `/api/v1/organizations/${ORG_A}/financing-rounds`;
+  const runde = { id: "00000000-0000-4000-8000-0000000000a1", organisationId: ORG_A, art: "eigenkapital", status: "abgeschlossen", bezeichnung: "Serie B", datum: "2026-08-14", preisJeAnteil: "12.5000", positionen: [] };
+
+  it("weist auf die Runde ohne Bewertung hin und belegt den Ausgangswert mit dieser Runde vor", async () => {
+    spieleApi({
+      [LISTE]: { koerper: { daten: [bewertungZeile("s0", "2026-06-30", "70000.00", "freigegeben", { methode: "letzte_runde", begruendung: "Runde" })] } },
+      [RICHTLINIEN_API]: { koerper: [{ ...RICHTLINIEN[1]!, roundChecks: ["Sind Ausgabepreis und Konditionen belegt?"] }] },
+      [KATALOG]: { koerper: katalog },
+      [REFERENZ_API]: { koerper: [] },
+      [RUNDEN_API]: { koerper: { daten: [runde] } },
+    });
+    rendereApp(URL);
+    const nutzer = userEvent.setup();
+    expect(await screen.findByText(/Zur Runde Serie B vom 14\.08\.2026 gibt es noch keine Bewertung\./)).toBeTruthy();
+    await nutzer.click(screen.getByRole("button", { name: "Bewertung zum 14.08.2026 erfassen" }));
+    const editor = within(await screen.findByRole("dialog", { name: /^Bewertungsbogen · / }));
+    expect(((await editor.findByLabelText("Stichtag")) as HTMLInputElement).value).toBe("2026-08-14");
+    expect(editor.getByText(/fehlt der Ausgangswert/)).toBeTruthy();
+    await nutzer.click(editor.getByRole("button", { name: "Ausgangswert festlegen" }));
+    const panel = within(await screen.findByRole("dialog", { name: "Ausgangswert festlegen" }));
+    expect((panel.getByLabelText("Herkunft") as HTMLSelectElement).value).toBe("financingRound");
+    await waitFor(() => expect((panel.getByLabelText("Finanzierungsrunde") as HTMLSelectElement).value).toBe(runde.id));
+  });
+});

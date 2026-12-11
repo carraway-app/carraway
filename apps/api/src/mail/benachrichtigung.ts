@@ -172,7 +172,7 @@ export async function sendeRegisterEreignis(
     .where(and(eq(benutzerEinstellung.mailRegisterEreignis, true), hatBereichSql(benutzer.id, "kontakte")));
   if (optIn.length === 0) return 0;
   // Der Name stammt aus den Stammdaten des Unternehmens, nicht aus dem Register.
-  const [org] = await tx.select({ name: organisation.name }).from(organisation).where(eq(organisation.id, e.organisationId));
+  const [org] = await tx.select({ name: organisation.name, art: organisation.art }).from(organisation).where(eq(organisation.id, e.organisationId));
   if (!org) return 0;
   const mitRolle = new Set(
     (
@@ -194,10 +194,18 @@ export async function sendeRegisterEreignis(
       an: r.email,
       sprache: alsSprache(r.sprache),
       vorlage: "register_ereignis",
-      parameter: { unternehmen: org.name, art: e.art, link: `${kontext.appBasis}/organizations/${e.organisationId}` },
+      parameter: { unternehmen: org.name, art: e.art, link: registerLink(kontext.appBasis, e.organisationId, org.art) },
       bezug: { art: "register_ereignis", id: e.ereignisId },
     });
     n++;
   }
   return n;
+}
+
+/**
+ * Link einer Registermeldung auf den Abschnitt Handelsregister: bei einem Unternehmen in der Unternehmensakte (Entscheidung 529, Runden und Anteile),
+ * sonst auf der Seite der Organisation. Parameter und Werte in der öffentlichen Form der Adresse (`apps/web/src/lib/url-suche.ts`).
+ */
+export function registerLink(appBasis: string, organisationId: string, art: string): string {
+  return art === "unternehmen" ? `${appBasis}/companies/${organisationId}?tab=cap-table&subtab=register` : `${appBasis}/organizations/${organisationId}?tab=register`;
 }

@@ -14,8 +14,11 @@ export const kernDe = {
   portalFehlt: "Das Investorenportal ist in dieser Installation nicht verfügbar.",
   nav: {
     beschriftung: "Hauptnavigation",
+    heute: "Heute",
+    quartal: "Quartal",
+    heuteZaehler: (anzahl: number, ueberfaellig: number) => `Heute: ${anzahl} offen für mich${ueberfaellig ? `, davon ${ueberfaellig} überfällig` : ""}`,
     portfolio: "Portfolio",
-    dashboard: "Dashboard",
+    dashboard: "Portfolioübersicht",
     fonds: "Fonds",
     dealflow: "Dealflow",
     kontakte: "Kontakte",
@@ -25,7 +28,7 @@ export const kernDe = {
     verwaltung: "Verwaltung",
     journal: "Journal",
     // Einträge, die der Rahmen zeigt, auch wenn der Bereich (Register, Buchhaltung, Meldewesen, Mail) noch nicht geladen ist.
-    register: "Register",
+    register: "Handelsregister",
     belege: "Belege",
     buchhaltung: "Buchhaltung",
     meldungen: "Meldungen",
@@ -40,15 +43,16 @@ export const kernDe = {
     planung: "Planung",
     zinslaeufe: "Zinsläufe",
     zinsstand: "Zinsstand",
-    investoren: "Investoren",
+    investoren: "Kapitalkonten",
     stammdaten: "Stammdaten",
     dokumente: "Dokumente",
-    alleBereiche: "Alle Bereiche",
+    alleFonds: "Alle Fonds",
+    zurueck: "Zurück",
     // Reiter der Orte, für die Suche (die Seiten bringen ihre eigenen Beschriftungen mit).
-    reiter: { pipeline: "Pipeline", meineDeals: "Meine Deals", ohneZuordnung: "Ohne Zuordnung", unternehmen: "Unternehmen", personen: "Kontakte", deals: "Deals", heute: "Heute", kapital: "Kapitaltransaktionen", zugaenge: "Investoren", saldenlisten: "Saldenlisten", buchungsexport: "Buchungsexport", auswertungen: "Auswertungen", einstellungen: "Einstellungen" },
-    gruppen: { uebersicht: "Übersicht", dealflow: "Dealflow & CRM", finanzen: "Finanzen", daten: "Daten", portfolio: "Portfolio", kapital: "Kapital", fonds: "Fonds" },
+    reiter: { pipeline: "Pipeline", meineDeals: "Meine Deals", ohneZuordnung: "Ohne Zuordnung", unternehmen: "Unternehmen", personen: "Personen", dealListe: "Liste", kapital: "Kapitalkonten", zugaenge: "Investoren und Zugänge", saldenlisten: "Saldenlisten", buchungsexport: "Buchungsexport", auswertungen: "Auswertungen", einstellungen: "Einstellungen" },
+    gruppen: { portfolio: "Portfolio", fonds: "Fonds und Investoren", finanzen: "Finanzen", beziehungen: "Beziehungen", daten: "Daten" },
     // Seiten unterhalb eines Bereichs, für den Pfad in der Kopfzeile.
-    detail: { beteiligung: "Beteiligung", organisation: "Organisation", deal: "Deal", person: "Person", bericht: "Bericht", beleg: "Beleg", zinslauf: "Zinslauf", meldelauf: "Meldelauf", uebernahme: "Übernahme", dokument: "Dokument", auswertung: "Auswertung", vorlagen: "Vorlagen", wiedervorlagen: "Wiedervorlagen", beschlussvorlagen: "Beschlussvorlagen", kennzahlen: "Kennzahlenabfragen", szenarien: "Szenarien", reserven: "Reserven", zinsen: "Zinsen", bewertungsrunde: "Bewertungsarbeitsraum", kontaktImport: "Kontaktimport", zielfonds: "Zielfonds" },
+    detail: { beteiligung: "Beteiligung", organisation: "Organisation", deal: "Deal", person: "Person", bericht: "Bericht", beleg: "Beleg", zinslauf: "Zinslauf", meldelauf: "Meldelauf", herkunft: "Herkunft", uebernahme: "Übernahme", dokument: "Dokument", auswertung: "Auswertung", vorlagen: "Vorlagen", wiedervorlagen: "Wiedervorlagen", beschlussvorlagen: "Beschlussvorlagen", kennzahlen: "Kennzahlenabfragen", szenarien: "Szenarien", reserven: "Reserven", zinsen: "Zinsen", bewertungsrunde: "Bewertungen", kontaktImport: "Kontaktimport", zielfonds: "Zielfonds" },
     pfad: "Pfad",
   },
   kopf: {
@@ -127,7 +131,7 @@ export const kernDe = {
   },
   // Gemeinsame Namen von Reitern und Unterreitern (Etappe 19); Seiten ergänzen eigene in ihrem Wörterbuch.
   // Reiterleiste unter der Kopfzeile, solange ein Fonds im Kontext ist: jeder Reiter ist eine eigene Adresse.
-  fondsTabs: { beschriftung: "Bereiche des Portfolios", gruppeBestand: "Bestand", gruppePlanung: "Planung", gruppeBewertung: "Bewertung", uebersicht: "Übersicht", journal: "Journal", berichte: "Berichte", meldungen: "Meldungen", szenarien: "Szenarien", reserven: "Reserven", zinsen: "Zinsen", kennzahlen: "Kennzahlen", bewertungsrunde: "Bewertungsarbeitsraum", buchhaltung: "Buchhaltung", zielfonds: "Zielfonds" },
+  fondsTabs: { beschriftung: "Bereiche des Portfolios", gruppeBestand: "Bestand", gruppePlanung: "Planung", gruppeBewertung: "Bewertung", uebersicht: "Übersicht", journal: "Journal", berichte: "Berichte", meldungen: "Meldungen", szenarien: "Szenarien", reserven: "Reserven", zinsen: "Zinsen", kennzahlen: "Kennzahlenabfragen", bewertungsrunde: "Bewertungen", buchhaltung: "Buchhaltung", zielfonds: "Zielfonds" },
   dialog: {
     schliessen: "Schließen",
   },
@@ -202,6 +206,7 @@ export const kernDe = {
     sprachen: { de: "Deutsch", en: "English" },
     thema: { beschriftung: "Thema", hilfe: "Gilt für Ihr Konto auf allen Geräten. „System“ folgt der Einstellung Ihres Geräts.", system: "System", hell: "Hell", dunkel: "Dunkel" },
     globalVerwalter: "Globale Verwaltung",
+    hilfe: "Hilfe",
     keineRolle: "Keine Rolle an einem Fonds",
   },
   rolle: {
@@ -218,8 +223,6 @@ export const kernDe = {
   wiedervorlagenSeite: {
     etikett: "Kontakte und Dealflow",
     titel: "Wiedervorlagen",
-    zaehlerName: (gesamt: number, ueberfaellig: number) => `Wiedervorlagen ${gesamt}: meine fälligen, davon ${ueberfaellig} überfällig`,
-    zaehlerText: "Wiedervorlagen",
     filter: "Filter",
     zustaendig: "Zuständig",
     ich: "Meine",
@@ -243,6 +246,8 @@ export const kernDe = {
     titel: "Suche",
     feld: "Suchbegriff",
     hinweis: "Pfeiltasten zum Auswählen, Eingabetaste zum Öffnen.",
+    portfolio: "Unternehmen im Portfolio",
+    unternehmenInFonds: (fonds: string) => `Unternehmen · ${fonds}`,
     organisationen: "Organisationen",
     personen: "Personen",
     deals: "Deals",
@@ -264,7 +269,6 @@ export const kernDe = {
       kontakte: "Zu den Kontakten",
       dealTabelle: "Zur Tabelle der Deals",
       board: "Zum Dealflow-Board",
-      heute: "Heute: Aufgaben und Termine",
       liste: (name: string) => `Liste öffnen: ${name}`,
     },
   },

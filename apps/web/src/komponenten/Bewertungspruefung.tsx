@@ -11,6 +11,7 @@ import { formatBetragCent } from "../lib/zahl";
 import { BetragFeld } from "./BetragFeld";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { betragFuerFeld, betragOderNichts, useFormular } from "./formular";
+import { firmaZiel } from "../lib/firma";
 
 const WertberichtigungDialog = lazy(() => import("./WertberichtigungDialog").then((m) => ({ default: m.WertberichtigungDialog })));
 type Pruefung = NonNullable<RundeDetail["pruefung"]>;
@@ -77,7 +78,7 @@ export function Bewertungspruefung({ pruefung, rundeId, stichtag, darfBearbeiten
               </li>)}</ul>
             </> : null}
             <div className="app-knoepfe">
-              <Link to="/investments/$id" params={{ id: x.beteiligungId }} search={{ stichtag }}>{w.beteiligungOeffnen}</Link>
+              <Link {...firmaZiel({ beteiligungId: x.beteiligungId, organisationId: x.organisationId, fondsId: pruefung.fondsId }, { stichtag })}>{w.beteiligungOeffnen}</Link>
               {darfBearbeiten ? <Button variante="sekundaer" onClick={() => setDialog({ art: "memo", position: x })}>{w.memoBearbeiten}</Button> : null}
               {darfBearbeiten && x.hgb?.betrag ? <Button variante="sekundaer" onClick={() => setDialog({ art: "hgb", position: x })}>{w.wertberichtigungVorbereiten}</Button> : null}
             </div>
@@ -114,15 +115,15 @@ export function Memo({ rundeId, x, jahresende, pruefpflicht, onSchliessen }: { r
     },
   });
   return (
-    <Seitenpanel titel={w.memo} onSchliessen={onSchliessen}>
-      <form className="app-formular" onSubmit={(e) => { e.preventDefault(); if (pruefeAlle()) speichern.mutate(); }}>
+    <Seitenpanel titel={w.memo} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-bewertungspruefung-1" disabled={speichern.isPending}>{w.memoSpeichern}</Button>}>
+      <form id="panel-bewertungspruefung-1" className="app-formular" onSubmit={(e) => { e.preventDefault(); if (pruefeAlle()) speichern.mutate(); }}>
         <FehlerHinweis fehler={speichern.error} />
         <Textbereich label={w.memo} maxLength={500} {...feld("notiz")} />
         <Textbereich label={w.begruendungFeld} maxLength={3000} {...feld("begruendung")}
           hilfe={pruefpflicht && x.begruendungNoetig && x.aktiv ? w.begruendungHilfe : undefined} />
         {jahresende ? <BetragFeld label={w.nebenkostenFeld} {...feld("nebenkosten")}
           hilfe={w.nebenkostenHilfe} /> : null}
-        <Button type="submit" disabled={speichern.isPending}>{w.memoSpeichern}</Button>
+        
       </form>
     </Seitenpanel>
   );

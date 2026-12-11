@@ -53,9 +53,9 @@ export function AktivitaetDialog({
   const f = t.aktivitaetForm;
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-aktivitaeten-1" disabled={anlegen.isPending}>{f.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
-      <form
+      <form id="panel-aktivitaeten-1"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -105,11 +105,6 @@ export function AktivitaetDialog({
           {...feld("wiedervorlage")}
           fehler={feldText(t, anlegen.error, "wiedervorlage")}
         />
-        <div>
-          <Button type="submit" disabled={anlegen.isPending}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

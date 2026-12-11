@@ -6,12 +6,11 @@ import { Auswahl, Seitenkopf, Status, Tabelle, formatDatum, type StatusVariante,
 import { belegListe, type BelegZeile } from "../api/buchhaltung";
 import { fondsListe } from "../api/abfragen";
 import { aufzaehlung, useSprache, useT } from "../i18n";
-import { wirksamerFonds } from "../lib/fonds";
 import { formatBetragCent } from "../lib/zahl";
 import { useRechte } from "../lib/rechte";
 import { merkeFonds } from "../zustand";
 
-const route = getRouteApi("/vouchers");
+const route = getRouteApi("/funds/$fundId/vouchers");
 
 export const BELEG_STATUS: Record<string, StatusVariante> = { entwurf: "entwurf", geprueft: "pruefung", freigegeben: "freigegeben", storniert: "fehlt" };
 
@@ -19,8 +18,8 @@ export const BELEG_STATUS: Record<string, StatusVariante> = { entwurf: "entwurf"
 export function BelegeSeite() {
   const t = useT();
   const { data: fonds } = useSuspenseQuery(fondsListe());
-  const { fondsId } = route.useSearch();
-  const gewaehlt = wirksamerFonds(fonds, fondsId);
+  const { fundId } = route.useParams();
+  const gewaehlt = fonds.find((f) => f.id === fundId);
   if (!gewaehlt) return <KeinFonds titel={t.buchhaltung.belege.titel} />;
   return <BelegeFuerFonds key={gewaehlt.id} fondsId={gewaehlt.id} fondsName={gewaehlt.name} />;
 }

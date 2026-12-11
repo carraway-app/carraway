@@ -63,12 +63,12 @@ export function SchwellenDialog({ id, reihe, onSchliessen }: { id: string; reihe
   const katalogPeriode = Object.entries(perioden).find(([, periode]) => periode === katalog?.referencePeriod)?.[0] ?? reihe.periodizitaet;
   const name = kennzahlName(reihe, sprache);
   return (
-    <Seitenpanel titel={k.fuer(name)} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={k.fuer(name)} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-kennzahlschwellen-1" disabled={speichern.isPending}>{k.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{k.fuer(name)}</h2>
       <p className="app-leer-text">
         {k.standard}{katalog ? ` · ${aufzaehlung(zeitraumArt, katalogPeriode)} · ${katalog.direction === "higher" ? k.hoeher : k.niedriger} · ${k.warnung} ${katalog.warning ?? "–"} · ${k.kritisch} ${katalog.critical ?? "–"}` : ` · ${k.aus}`}
       </p>
-      <form className="app-formular" onSubmit={(e) => {
+      <form id="panel-kennzahlschwellen-1" className="app-formular" onSubmit={(e) => {
         e.preventDefault();
         const eingabe = normalisiereSchwellen(erben ? null : regel, sprache);
         if ("fehler" in eingabe) { setFehler(true); return; }
@@ -82,7 +82,7 @@ export function SchwellenDialog({ id, reihe, onSchliessen }: { id: string; reihe
         {!erben ? <SchwellenFelder regel={regel} bezug={reihe.periodizitaet} onChange={setRegel} /> : null}
         {fehler ? <p role="alert">{k.zahlErwartet}</p> : null}
         {speichern.error ? <FehlerHinweis fehler={speichern.error} /> : null}
-        <Button type="submit" disabled={speichern.isPending}>{k.speichern}</Button>
+        
       </form>
     </Seitenpanel>
   );

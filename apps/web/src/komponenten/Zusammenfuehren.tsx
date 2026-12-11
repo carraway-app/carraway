@@ -7,6 +7,7 @@ import { Seitenpanel } from "@carraway/ui";
 import { FehlerHinweis } from "./FehlerHinweis";
 import type { Treffer } from "./KontaktAuswahl";
 import { VerknuepfungsFeld } from "./Suchfeld";
+import { firmaZiel } from "../lib/firma";
 
 type Seite = "ziel" | "quelle";
 export interface Vorschlag extends Treffer {
@@ -62,7 +63,7 @@ export function ZusammenfuehrenDialog({ art, id, name, vorschlaege, onSchliessen
   function senden() {
     if (!vorschau) return;
     const felder = Object.fromEntries(vorschau.felder.filter((f) => f.abweichend).map((f) => [f.feld, gilt(f)]));
-    const erfolg = { onSuccess: () => void navigate(art === "organisation" ? { to: "/organizations/$id", params: { id: zielId } } : { to: "/people/$id", params: { id: zielId } }).then(onSchliessen) };
+    const erfolg = { onSuccess: () => void navigate(art === "organisation" ? firmaZiel({ organisationId: zielId }) : { to: "/people/$id", params: { id: zielId } }).then(onSchliessen) };
     if (art === "organisation") orgAusfuehren.mutate({ id: zielId, json: { quelleId, felder } }, erfolg);
     else personAusfuehren.mutate({ id: zielId, json: { quelleId, felder } }, erfolg);
   }

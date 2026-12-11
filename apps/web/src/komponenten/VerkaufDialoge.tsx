@@ -15,6 +15,7 @@ import { betragRegel, datumRegel, pflichtRegel, prozentRegel, tagNach, type Rege
 import { JaNein } from "./JaNein";
 import { ZINSMETHODEN } from "./InstrumentDialoge";
 import { Rechenweg } from "./Rechenweg";
+import { firmaZiel } from "../lib/firma";
 
 const VERKAUF_FELDER = [
   "datum",
@@ -47,6 +48,8 @@ interface VerkaufAntwort {
   ergebnis: Auswertung;
   forderung: unknown;
   verkaeuferdarlehenBeteiligungId: string | null;
+  verkaeuferdarlehenOrganisationId: string | null;
+  verkaeuferdarlehenFondsId: string | null;
   status: string;
 }
 
@@ -153,7 +156,12 @@ export function VerkaufDialog({ beteiligungId, instrumente, onSchliessen }: { be
   }
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      {!antwort ? <Button type="submit" form="panel-komponenten-verkaufdialoge-1" variante="sekundaer" disabled={vorschauen.isPending}>
+                {f.vorschau}
+              </Button> : null}
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       {antwort ? (
         <>
@@ -165,7 +173,7 @@ export function VerkaufDialog({ beteiligungId, instrumente, onSchliessen }: { be
             {antwort.verkaeuferdarlehenBeteiligungId ? (
               <p>
                 {f.darlehenAngelegt}:{" "}
-                <Link to="/investments/$id" params={{ id: antwort.verkaeuferdarlehenBeteiligungId }} search={{}}>
+                <Link {...firmaZiel({ beteiligungId: antwort.verkaeuferdarlehenBeteiligungId, organisationId: antwort.verkaeuferdarlehenOrganisationId, fondsId: antwort.verkaeuferdarlehenFondsId })}>
                   {f.zumDarlehen}
                 </Link>
               </p>
@@ -175,7 +183,7 @@ export function VerkaufDialog({ beteiligungId, instrumente, onSchliessen }: { be
       ) : (
         <>
           <p className="app-leer-text">{f.beschreibung}</p>
-          <form
+          <form id="panel-komponenten-verkaufdialoge-1"
             className="app-formular"
             noValidate
             onSubmit={(e) => {
@@ -207,11 +215,6 @@ export function VerkaufDialog({ beteiligungId, instrumente, onSchliessen }: { be
               </Auswahl>
               <Feld label={f.darlehenFaellig} type="date" {...feld("faellig", fehler("verkaeuferdarlehen.faelligAm"))} />
             </div>
-            <div>
-              <Button type="submit" variante="sekundaer" disabled={vorschauen.isPending}>
-                {f.vorschau}
-              </Button>
-            </div>
           </form>
           {vorschau ? (
             <div className="app-ergebnis" aria-label={f.vorschauTitel} role="group">
@@ -241,11 +244,16 @@ export function VerkaufStornoDialog({ verkauf, onSchliessen }: { verkauf: { id: 
   const storno = useVerkaufStorno();
   const { werte, feld, pruefeAlle } = useFormular({ grund: "" }, { grund: pflichtRegel() });
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-verkaufdialoge-2" variante="gefahr" disabled={storno.isPending}>
+            {f.stornieren}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung(formatDatum(verkauf.datum, sprache), formatBetragCent(verkauf.kaufpreis, sprache))}</p>
       <Hinweis>{f.folgen}</Hinweis>
-      <form
+      <form id="panel-komponenten-verkaufdialoge-2"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -256,11 +264,6 @@ export function VerkaufStornoDialog({ verkauf, onSchliessen }: { verkauf: { id: 
       >
         <FehlerHinweis fehler={storno.error} bekannt={["grund"]} />
         <Feld label={f.grund} {...feld("grund", feldText(t, storno.error, "grund"))} />
-        <div>
-          <Button type="submit" variante="gefahr" disabled={storno.isPending}>
-            {f.stornieren}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -277,10 +280,15 @@ export function AnpassungDialog({ beteiligungId, verkaeufe, onSchliessen }: { be
   );
   const fehler = (name: string) => feldText(t, anpassen.error, name);
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-verkaufdialoge-3" disabled={anpassen.isPending}>
+            {f.speichern}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
-      <form
+      <form id="panel-komponenten-verkaufdialoge-3"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -302,11 +310,6 @@ export function AnpassungDialog({ beteiligungId, verkaeufe, onSchliessen }: { be
         <Feld label={f.datum} type="date" {...feld("datum", fehler("datum"))} />
         <BetragFeld label={f.betrag} {...feld("betrag", fehler("betrag"))} />
         <Feld label={f.grund} {...feld("grund", fehler("grund"))} />
-        <div>
-          <Button type="submit" disabled={anpassen.isPending}>
-            {f.speichern}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );
@@ -319,10 +322,15 @@ export function InsolvenzDialog({ beteiligungId, onSchliessen }: { beteiligungId
   const { werte, feld, pruefeAlle } = useFormular({ datum: heuteIso() }, { datum: datumRegel({ pflicht: true }) });
   const [aufNull, setAufNull] = useState(false);
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button type="submit" form="panel-komponenten-verkaufdialoge-4" variante="gefahr" disabled={melden.isPending}>
+            {f.melden}
+          </Button>
+    </>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
-      <form
+      <form id="panel-komponenten-verkaufdialoge-4"
         className="app-formular"
         noValidate
         onSubmit={(e) => {
@@ -334,11 +342,6 @@ export function InsolvenzDialog({ beteiligungId, onSchliessen }: { beteiligungId
         <FehlerHinweis fehler={melden.error} bekannt={["datum", "wertberichtigungAufNull"]} />
         <Feld label={f.datum} type="date" {...feld("datum", feldText(t, melden.error, "datum"))} />
         <JaNein label={f.wertberichtigung} wert={aufNull} onWahl={setAufNull} ja={f.ja} nein={f.nein} />
-        <div>
-          <Button type="submit" variante="gefahr" disabled={melden.isPending}>
-            {f.melden}
-          </Button>
-        </div>
       </form>
     </Seitenpanel>
   );

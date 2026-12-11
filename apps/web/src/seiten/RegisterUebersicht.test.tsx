@@ -33,7 +33,7 @@ describe("Register: Übersicht", () => {
     rendereApp("/register");
     const nutzer = userEvent.setup();
     expect(await screen.findByRole("heading", { level: 1, name: de.register.uebersicht.titel })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Register" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Handelsregister" })).toBeTruthy();
     const karte = within(await screen.findByRole("region", { name: "Meldungen aus dem Register" }));
     expect(await karte.findByText("Insolvenzverfahren eröffnet (Beispiel).")).toBeTruthy();
     expect(karte.getByRole("link", { name: "Alpha Energie GmbH" })).toBeTruthy();

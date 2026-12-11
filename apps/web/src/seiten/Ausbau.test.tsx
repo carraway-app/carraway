@@ -55,8 +55,9 @@ describe("Rollen und Beziehungen", () => {
     const nutzer = userEvent.setup();
     await nutzer.click(within(rollen).getByRole("button", { name: "Rolle entfernen: Co-Investor bei Eva Muster" }));
     await waitFor(() => expect(api.anfragen("DELETE", "/api/v1/kontaktrollen/r1")).toHaveLength(1));
-    await nutzer.click(await within(await screen.findByRole("navigation", { name: /^(Hauptnavigation|Main navigation)$/ })).findByRole("link", { name: /^Beziehungen/ }));
-    expect(router.state.location.search).toEqual({ unter: "beziehungen" });
+    // Eine Firma: Beziehungen als Sicht des Abschnitts „Kontakte und Zusammenarbeit“ der Unternehmensakte.
+    await nutzer.click(await screen.findByRole("tab", { name: /^Beziehungen/ }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "kontakte", unter: "beziehungen" }));
     const beziehungen = await screen.findByRole("region", { name: "Beziehungen" });
     expect(within(beziehungen).getByRole("link", { name: "Beta Medizin" }).getAttribute("href")).toBe(`/organizations/${ORG_B}`);
     expect(within(beziehungen).getByText(/Co-Investor von/)).toBeTruthy();
@@ -171,7 +172,8 @@ describe("Zusammenführen", () => {
     await waitFor(() => expect(api.anfragen("POST", `/api/v1/organisationen/${ORG_A}/zusammenfuehren`)).toHaveLength(1));
     expect(api.anfragen("POST", `/api/v1/organisationen/${ORG_A}/zusammenfuehren`)[0]?.koerper).toEqual({ quelleId: ORG_B, felder: { name: "quelle", ort: "quelle" } });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(router.state.location.pathname).toBe(`/organizations/${ORG_A}`);
+    // Die bleibende Firma öffnet ihre Unternehmensakte.
+    expect(router.state.location.pathname).toBe(`/companies/${ORG_A}`);
   });
 
   it("findet das Gegenstück über das Suchfeld und lässt das eigene Unternehmen aus", async () => {
@@ -351,15 +353,12 @@ describe("Wiedervorlagen", () => {
   const eintrag = { ...wiedervorlageDaten, zustaendigId: ICH_ID, ueberfaellig: true };
   const namen = { "/api/v1/users/names": { koerper: { daten: [{ id: ICH_ID, name: "Vera Beispiel" }] } } };
 
-  it("zeigt in der Kopfzeile die Zahl der fälligen Wiedervorlagen mit eigenem Namen und führt zur Liste", async () => {
+  it("die Kopfzeile zählt Heute und führt dorthin; die Liste der Wiedervorlagen filtert meine und alle", async () => {
     const api = spieleApi({ "/api/v1/wiedervorlagen": (a) => ({ koerper: { daten: a.query.get("zustaendig") === "alle" ? [eintrag, { ...eintrag, id: "a2", titel: "Zweites Gespräch" }] : [eintrag] } }), ...namen });
-    const { router } = rendereApp("/contacts?object=today");
+    const { router } = rendereApp("/follow-ups?assignee=me");
     const nutzer = userEvent.setup();
-    const zaehler = await screen.findByRole("link", { name: "Wiedervorlagen 2: meine fälligen, davon 1 überfällig" });
-    expect(zaehler.getAttribute("href")).toBe("/follow-ups?assignee=me");
-    // Die Kachel „Wiedervorlagen“ im Reiter „Heute“ bleibt eine eigene Region
-    expect(screen.getByRole("heading", { name: /Wiedervorlagen/ })).toBeTruthy();
-    await nutzer.click(zaehler);
+    const zaehler = await screen.findByRole("link", { name: "Heute: 2 offen für mich, davon 1 überfällig" });
+    expect(zaehler.getAttribute("href")).toBe("/today");
     const liste = await screen.findByRole("region", { name: "Wiedervorlagen" });
     expect(await within(liste).findByText("Erstes Gespräch")).toBeTruthy();
     expect(within(liste).getByText("Überfällig")).toBeTruthy();
@@ -370,13 +369,13 @@ describe("Wiedervorlagen", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ zustaendig: "alle" }));
   });
 
-  it("erledigt und stellt zurück (neues Datum) und lädt den Zähler neu", async () => {
-    let anzahl = { ueberfaellig: 1, heute: 1, gesamt: 2 };
+  it("erledigt und stellt zurück (neues Datum) und lädt den Zähler von Heute neu", async () => {
+    let anzahl = { count: 2, overdue: 1 };
     const api = spieleApi({
       "/api/v1/wiedervorlagen": { koerper: { daten: [eintrag] } },
-      "/api/v1/wiedervorlagen/anzahl": () => ({ koerper: anzahl }),
+      "/api/v1/today/count": () => ({ koerper: anzahl }),
       "POST /api/v1/aktivitaeten/a1/erledigt": () => {
-        anzahl = { ueberfaellig: 0, heute: 1, gesamt: 1 };
+        anzahl = { count: 1, overdue: 0 };
         return { koerper: {} };
       },
       "POST /api/v1/aktivitaeten/a1/zurueckstellen": { koerper: {} },
@@ -394,7 +393,7 @@ describe("Wiedervorlagen", () => {
 
     await nutzer.click(screen.getByRole("button", { name: "Wiedervorlage „Erstes Gespräch“ als erledigt melden" }));
     await waitFor(() => expect(api.anfragen("POST", "/api/v1/aktivitaeten/a1/erledigt")).toHaveLength(1));
-    expect(await screen.findByRole("link", { name: "Wiedervorlagen 1: meine fälligen, davon 0 überfällig" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Heute: 1 offen für mich" })).toBeTruthy();
   });
 
   it("ist auf Englisch vollständig und blendet Aktionen für Betrachter aus", async () => {
@@ -403,7 +402,7 @@ describe("Wiedervorlagen", () => {
     rendereApp("/follow-ups");
     expect(await screen.findByRole("heading", { level: 1, name: "Follow-ups" })).toBeTruthy();
     expect(await screen.findByText("Overdue")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Follow-ups 2: my due ones, 1 of them overdue" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Today: 2 open for me, 1 of them overdue" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Snooze/ })).toBeNull();
     localStorage.removeItem("carraway.sprache");
   });
@@ -549,7 +548,7 @@ describe("Suche", () => {
     expect(document.activeElement).toBe(feld);
     expect(erster).toBeTruthy();
     await nutzer.keyboard("{Enter}");
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/organizations/${ORG_A}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/companies/${ORG_A}`));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 

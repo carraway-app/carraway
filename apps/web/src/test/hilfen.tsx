@@ -286,12 +286,29 @@ export const organisationDaten = {
   website: null,
   erstelltAm: "2020-01-01T00:00:00.000Z",
   zusammengefuehrtIn: null as string | null,
+  archiviertAm: null as string | null,
+  archivierbar: false,
+  archivSperren: ["investments", "deals"] as ("investments" | "deals" | "investor_accesses")[],
   rollen: [] as unknown[],
   beziehungen: [] as unknown[],
   vehikelAnzahl: 0,
   personen: [{ id: "p1", vorname: "Eva", nachname: "Muster", email: "eva@example.org", funktion: "Geschäftsführung" }],
   deals: [{ id: "d1", titel: "Alpha, Wachstum", phase: "anfrage", status: "offen", ticket: "2450000.00", aktualisiertAm: "2026-09-29T12:00:00.000Z" }],
   beteiligungen: [{ id: "b1", fonds: { id: FONDS_ID, name: "Beispielfonds I", kurzname: "BF I" }, instrument: "wandeldarlehen", status: "aktiv", erstinvestment: "2021-05-31" }],
+};
+
+/** Kopf der Unternehmensakte zu `organisationDaten` (`GET /companies/:id`): Positionen der sichtbaren Fonds, Kontakte erlaubt. */
+export const unternehmensKopfDaten = {
+  id: ORG_A,
+  name: "Alpha Energie",
+  art: "unternehmen",
+  sektor: "Energie",
+  ort: "Hamburg",
+  website: null as string | null,
+  zusammengefuehrtIn: null as string | null,
+  archiviertAm: null as string | null,
+  kontakte: true,
+  beteiligungen: [{ id: "b1", fonds: { id: FONDS_ID, name: "Beispielfonds I", kurzname: "BF I", waehrung: "EUR" }, instrument: "wandeldarlehen", status: "aktiv", erstinvestment: "2021-05-31" }],
 };
 
 export const DEAL_ID = "d1";
@@ -1280,6 +1297,36 @@ export const crmStandardAntworten: Antworten = {
   "/api/v1/crm/deals/d1/kontakte": { koerper: { daten: [] } },
 };
 
+/** Heute (Entscheidung 531): eine überfällige Wiedervorlage und eine Freigabe einer Bewertung; Termine zählen nicht. */
+/** Quartal (Entscheidung 533) zum 30.06.2026: zwei Stufen am Fonds; öffentliche Statuswerte. */
+export const quartalDaten = {
+  asOf: "2026-06-30",
+  funds: [
+    {
+      fundId: FONDS_ID,
+      fundName: "Beispielfonds I",
+      shortName: null as string | null,
+      stages: {
+        requests: { open: 3, submitted: 2, confirmed: 5, revoked: 0 },
+        valuations: { draft: 4, approved: 6 },
+      } as Record<string, Record<string, number>>,
+    },
+  ],
+  total: {
+    requests: { open: 3, submitted: 2, confirmed: 5, revoked: 0 },
+    valuations: { draft: 4, approved: 6 },
+  } as Record<string, Record<string, number>>,
+};
+export const heuteDaten = {
+  count: 2,
+  sections: [
+    { source: "followUps", counted: true, truncated: false, rows: [{ id: "a1", title: "Rückruf vereinbaren", detail: "Alpha GmbH", date: "2026-03-01", overdue: true, fundId: null, fundName: null, count: null, path: `/organizations/${ORG_A}` }] },
+    { source: "valuations", counted: true, truncated: false, rows: [{ id: `${FONDS_ID}|2026-06-30`, title: "Fonds I", detail: null, date: "2026-06-30", overdue: false, fundId: FONDS_ID, fundName: "Fonds I", count: 3, path: `/funds/${FONDS_ID}/valuation-round?asOf=2026-06-30&freigabe=true` }] },
+    { source: "tasks", counted: true, truncated: false, rows: [] },
+    { source: "appointments", counted: false, truncated: false, rows: [] },
+  ],
+};
+
 export function spieleApi(abweichend: Antworten = {}) {
   const standard: Antworten = {
     "/api/v1/me": { koerper: ichAlsApi(ichDaten) },
@@ -1295,10 +1342,14 @@ export function spieleApi(abweichend: Antworten = {}) {
     "/api/v1/organisationen": { koerper: organisationListeDaten },
     "/api/v1/organisationen/dubletten": { koerper: { daten: [] } },
     [`/api/v1/organisationen/${ORG_A}`]: { koerper: organisationDaten },
+    [`/api/v1/companies/${ORG_A}`]: { koerper: unternehmensKopfDaten },
     "/api/v1/aktivitaeten": { koerper: { daten: [aktivitaetDaten] } },
     "/api/v1/wiedervorlagen": { koerper: { daten: [wiedervorlageDaten] } },
     "/api/v1/termine": { koerper: { daten: [] } },
     "/api/v1/wiedervorlagen/anzahl": { koerper: { ueberfaellig: 1, heute: 1, gesamt: 2 } },
+    "/api/v1/today/count": { koerper: { count: 2, overdue: 1 } },
+    "/api/v1/today": { koerper: heuteDaten },
+    "/api/v1/quarter": { koerper: quartalDaten },
     "/api/v1/dealflow/arbeitsliste": { koerper: { deals: [arbeitsdealDaten], benutzerId: ICH_ID } },
     "/api/v1/dealflow/kartenfelder": { koerper: { felder: ["ticket", "investmentmanager"] } },
     "/api/v1/deals/d1/zustaendige": { koerper: { benutzer: namenDaten.daten } },
@@ -1309,6 +1360,7 @@ export function spieleApi(abweichend: Antworten = {}) {
     [`/api/v1/fonds/${FONDS_ID}/bewegungen/kapitalstand`]: { koerper: { quellenstand: "2026-10-01T10:11:12.345678Z", fonds: { abgerufen: "500.00", eingezahlt: "400.00", offen: "100.00", ueberfaellig: "0.00", ungeklaert: "0.00" }, konten: [] } },
     [`/api/v1/fonds/${FONDS_ID}/bewegungen`]: { koerper: bewegungenDaten },
     [`/api/v1/funds/${FONDS_ID}/capital-drafts`]: { koerper: { drafts: [] } },
+    [`/api/v1/funds/${FONDS_ID}/equalizations`]: { koerper: { currency: "EUR", closings: [] } },
     [`/api/v1/fonds/${FONDS_ID}/abgrenzung`]: { koerper: { ...abgrenzungDaten, darlehen: [], summe: { offen: "0.00", gesamt: "0.00" } } },
     "/api/v1/users/names": { koerper: namenDaten },
     [`/api/v1/fonds/${FONDS_ID}/kennzahlen/auswahl`]: { koerper: { daten: [] } },

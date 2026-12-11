@@ -82,7 +82,7 @@ export const QUARTALSSTUFEN = ["werteDa", "werteBestaetigt", "bewertet", "freige
 export type Quartalsstufe = (typeof QUARTALSSTUFEN)[number];
 
 /**
- * Erreichte Stufen im Quartal: Werte da (Abfrage eingereicht), Werte bestätigt, Bewertet (Entwurf), Freigegeben, Im Meldelauf.
+ * Erreichte Stufen im Quartal: Werte vorhanden (Abfrage eingereicht), Werte bestätigt, Bewertet (Entwurf), Freigegeben, Im Meldelauf.
  * Eine spätere Stufe schließt die früheren ein; eine Bewertung ohne Abfrage zählt die Werte als vorhanden.
  * Gibt die Anzahl erreichter Stufen zurück (0 bis 5).
  */

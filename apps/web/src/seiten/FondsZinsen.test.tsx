@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { BET_ID, FONDS_ID, fondsZinsenDaten, rendereApp, spieleApi, feldImStichtagMenue } from "../test/hilfen";
+import { FONDS_ID, ORG_A, fondsZinsenDaten, rendereApp, spieleApi, feldImStichtagMenue } from "../test/hilfen";
 
 /** Fonds → Zinsen: Zinsen aller Instrumente des Fonds mit eigenem Stichtag, Summen und Verweis auf die Beteiligung. */
 
@@ -32,7 +32,7 @@ describe("Fonds → Zinsen", () => {
     rendereApp(url);
     const link = await screen.findByRole("link", { name: "Zinsen der Beteiligung Alpha Energie öffnen" });
     const ziel = link.getAttribute("href") ?? "";
-    expect(ziel).toContain(`/investments/${BET_ID}`);
+    expect(ziel).toContain(`/companies/${ORG_A}?fund=${FONDS_ID}`);
     expect(ziel).toContain("subtab=interest");
     expect(ziel).toContain("tab=payments");
     expect(screen.getByRole("link", { name: "Zinsläufe" }).getAttribute("href")).toContain("/interest-runs");

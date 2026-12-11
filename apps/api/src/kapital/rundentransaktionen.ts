@@ -24,6 +24,7 @@ export type RundenTransaktion = {
   erfasstAm: string;
   fonds: { id: string; name: string };
   beteiligungId: string;
+  organisationId: string;
   instrument: { id: string; bezeichnung: string; art: string };
   tranche: { id: string; nummer: number; bezeichnung: string } | null;
   /** Anteile der Rundenposition des Fonds, wenn sie sich ableiten lassen: an der ersten nicht stornierten Zusage des Instruments (aus Rundenabschluss oder Wandlung), sonst `null`. */
@@ -112,6 +113,7 @@ export async function ladeRundentransaktionen(tx: Tx, akteur: Akteur, organisati
       erfasstAm: z.erfasst_am,
       fonds: { id: z.fonds_id, name: z.fonds_name },
       beteiligungId: z.beteiligung_id,
+      organisationId,
       instrument: { id: z.instrument_id, bezeichnung: z.instrument_bezeichnung, art: z.instrument_art },
       tranche: z.tranche_id ? { id: z.tranche_id, nummer: z.tranche_nummer ?? 0, bezeichnung: z.tranche_bezeichnung ?? "" } : null,
       anteile,
