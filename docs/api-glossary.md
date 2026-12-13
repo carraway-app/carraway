@@ -79,7 +79,7 @@ The core test `apps/api/src/__tests__/openapi-englisch.test.ts` and full test `e
 | **Environment** | `/umgebung` | `/environment` | `environment` |
 | **Me** (current person) | `/ich` | `/me` | |
 | **MCP transport** (managed hosting) | | `/mcp` | Tool names use `snake_case`, for example `get_fund_metric`. Calculation steps are in `calculation.steps` with `sign`, `label` and `value`. |
-| **Changes** (change query) | `/aenderungen` | `/changes` | `changedSince` |
+| **Changes** (change query) | `/aenderungen` | `/changes` | `changedSince`; `investmentId` limits the feed to one investment (its transactions, instruments, tranches, valuations, terms, sales, board seats) |
 | Audit log | | `/audit-log` | `auditLog` |
 | **Webhooks** (#154) | | `/webhooks` | `webhook`, `webhookId` |
 | Webhook delivery | | `…/deliveries` | `delivery`, `deliveryId` |
@@ -163,8 +163,10 @@ The core test `apps/api/src/__tests__/openapi-englisch.test.ts` and full test `e
 | **Manager profile**, home currency | `/manager-profile` (new, already in English) | `/manager-profile` | `homeCurrency`, `managerName` |
 | **Portfolio dashboard**, allocation, history | `/portfolio/dashboard` (new, already in English) | `/portfolio/dashboard` | `allocation`, `history`, `totals`, `internalHoldings`, `eliminated`, `fairValue`, `invested`, `paidIn` |
 | Fund portal access | `…/investorenzugaenge/zugaenge` | `/funds/{fundId}/investor-access/access` | `organizations`, `organizationId`, `userId` |
+| View as investor (read-only preview) | `…/investorenzugaenge/vorschau` | `/funds/{fundId}/investor-access/preview` | `organizationId`, `asOf`, `accounts`, `reports`, `documents` (notices as on the portal page Documents, without file links) |
+| Question in the investor view (#731) | | `POST /funds/{fundId}/investor-access/preview/questions` | `organizationId`, `question`, `asOf`; answers like `POST /portal/questions` with `preview: true`. People only, fund administration and reports areas, module `agents`; logged as a preview without the question text |
 | Portal profile, accounts, reports and notices | `…/ich`, `…/kapitalkonto`, `…/berichte`, `…/dokumente` | `/portal/me`, `/portal/funds/{id}/capital-accounts`, `/portal/funds/{id}/reports`, `/portal/documents` | `accounts`, `history`, `previousVersion`, `nextVersion` |
-| Reversal and correction of a closing | `…/storno`, `…/korrektur` | `…/reverse`, `…/correct` | `effectiveDate`, `equalizationAmount`, `newCommitment` |
+| Reversal and correction of a closing | `…/storno`, `…/korrektur` | `…/reverse`, `…/correct` | `effectiveDate`, `equalizationAmount`, `newCommitment`, `equalizationPosted`, `equalizationDraftPending` |
 | Subscriptions, commitment changes, withdrawal | | `…/investor-access/subscriptions`, `…/investor-access/commitment-changes` | `subscriptions`, `commitments`, `type` (`closing`, `decrease`, `withdrawal`) |
 | Recalculation, capital position and provenance | `…/neuberechnen`, `…/kapitalstand`, `…/herkunft` | `…/recalculate`, `…/movements/capital-position`, `…/movements/sources` | `sourceKnowledgeDate`, `supportingDocuments` |
 | Cost allocation | | | `allocation` (`by_basis`, `manual`), `allocationBasis` (`commitment`, `share`), `allocations` |
@@ -234,9 +236,9 @@ The core test `apps/api/src/__tests__/openapi-englisch.test.ts` and full test `e
 | Purchase price, purchase price adjustment | `…/kaufpreisanpassung` | `…/purchase-price-adjustment` | `purchasePrice` |
 | Insolvency | `…/insolvenz` | `…/insolvency` | |
 | Net income | `…/jahresueberschuss` | `…/net-income` | `netIncome` |
-| Cap table | `…/kapitaltabelle` | `…/cap-table` | |
+| Cap table | `…/kapitaltabelle` | `…/cap-table` | `holder.organizationKind` (kind of the organization, `company`, `investor`, `advisor` or `other`, only when `holder.type` is `organization`) in `rows` and `shareholder` |
 | Waterfall | `…/wasserfall` | `…/waterfall` | |
-| **Financing rounds** | `/finanzierungsrunden` | `/financing-rounds` | `round`, `roundId` |
+| **Financing rounds** | `/finanzierungsrunden` | `/financing-rounds` | `round`, `roundId`, `positions[].investor.organizationKind` (only when `investor.type` is `organization`) |
 | **Round positions** | `/rundenpositionen` | `/round-positions` | `position`, `positionId` |
 | Round transactions | `…/rundentransaktionen` | `…/round-transactions` | |
 | Share class | `…/anteilsklassen` | `…/share-classes` | `shareClass` |
@@ -251,13 +253,14 @@ The core test `apps/api/src/__tests__/openapi-englisch.test.ts` and full test `e
 | Today (decision 531) | | `GET /today`, `GET /today/count` | `sections`, `source`, `rows`, `truncated`, `counted`, `title`, `detail`, `date`, `overdue`, `fundId`, `fundName`, `count`, `path` |
 | Quarter (decision 533) | | `GET /quarter?asOf=` | `asOf`, `funds`, `fundId`, `fundName`, `shortName`, `stages` (`requests`, `valuations`, `reports`, `filings` with counts per public status), `total` |
 | Quarter bulk actions (decision 536) | | `POST /quarter/approve-valuations`, `POST /quarter/confirm-values` | body `asOf`; response `results` (`id`, `fundId`, `result`: `done`, `partial`, `skipped`, `code`), `done`, `partial`, `skipped` |
+| Quarter: plan requests, start filing runs (decision 545) | | `POST /quarter/plan-requests`, `POST /quarter/start-filings` | body `asOf`, `dueOn` (requests only), `language`; same response as above, `id` is the investment or the definition key |
 | Documents across funds (decision 535) | | `GET /documents?targetType=&fundId=&classification=` | `targetType` alone filters by kind of linked record; `fundId` keeps documents linked to the fund or to its investments, deals, valuations or transactions; not combinable with `targetId` |
 | Catalogue | `…/katalog` | `…/catalog` | |
 | **Milestones** | `/meilensteine` | `/milestones` | `milestone`, `milestoneId` |
 | **Register** (commercial register) | `/register` | `/register` | `registerEntry` |
 | Board mandate (advisory board, supervisory board, board) | `…/mandate` | `…/board-mandates` | `boardMandate`, `body`, `role`, `startDate`, `endDate` |
 | Notice | `…/ereignisse` | `…/events` | `event` |
-| Instrument data, interest | `…/instrumentdaten`, `…/zinsen` | `…/instrument-data`, `…/interest` | `interest`, `interestOutstanding` |
+| Instrument data, interest | `…/instrumentdaten`, `…/zinsen` | `…/instrument-data`, `…/interest` | `interest`, `interestOutstanding`, `conversion.targetInvestment` (`organizationId` and `fundId` of the target investment of a conversion, `null` when the person may not see its fund) |
 | Instrument tranche | `…/tranchen` | `…/tranches` | `tranche`, `scheduledDate` |
 | Fulfil tranche conditions | `…/erfuellt` | `…/fulfill` | `fulfilledAt`, `evidence` |
 | Close or reopen a financing round | `…/abschliessen`, `…/wiedereroeffnen` | `…/close`, `…/reopen` | `closedAt`, `reopenedAt` |
@@ -265,6 +268,7 @@ The core test `apps/api/src/__tests__/openapi-englisch.test.ts` and full test `e
 | Approve or discard a valuation | `…/freigeben`, `…/verwerfen` | `…/approve`, `…/discard` | `approvedAt`, `approvedBy` |
 | Metric value, selection, overview | `…/werte`, `…/auswahl`, `…/uebersicht` | `…/values`, `…/selection`, `…/overview` | `value`, `valueType`, `frequency` |
 | Confirm, revoke, renew or send a metric request | `…/bestaetigen`, `…/widerrufen`, `…/neuer-link`, `…/per-mail` | `…/confirm`, `…/revoke`, `…/renew-link`, `…/send-email` | `confirmedAt`, `revokedAt`, `link` |
+| Conditional requirement of a metric (#699) | | `POST /metrics/catalog`, `…/versions`, `GET /metrics/metric-requests/{id}` | `requiredWhen` (`{ type: "metric", metricKey }`: the metric reaches its critical threshold, investment threshold before catalog; `{ type: "runway" }`: runway below the fund's warning threshold; `null` removes it, not together with `required`). A new request lists metrics added by their condition under `conditionallyAdded` (`metricKey`, `reason`). The review returns `conditionalRequirement` with `type`, `value`, `fromRequest`, `asOf` and either `warningMonths` (runway) or `metricKey`, `critical`, `direction` (metric). |
 | Investment ESG time series and questionnaire | `…/esg`, `…/esg/abfragen` | `…/esg`, `…/esg/metric-requests` | `dataPoints`, `completeness`, `metricRequest` |
 | View and apply a fund's ESG metric template | | `GET /funds/{id}/esg/metric-template`, `POST /funds/{id}/esg/metric-template/apply` | `metrics`, `metricKeys`, `catalogStatus`, `sources`, `addedMetricKeys`, `createdMetricKeys` |
 | Register entry, monitoring and notifications | `…/eintraege`, `…/beobachtung`, `…/meldungen` | `…/entries`, `…/monitoring`, `…/notifications` | `registerType`, `registerEntryId` |
@@ -346,8 +350,8 @@ The review aids and metrics report confirmation use the public metric keys (`met
 | **Contact roles** | `/kontaktrollen` | `/contact-roles` | `contactRole` |
 | **Organisation relationships** | `/organisationsbeziehungen` | `/organization-relationships` | `relationship` |
 | Employment | `…/beschaeftigungen` | `…/employments` | `employment`, `jobTitle`, `primary` |
-| Company type, registered office, legal form | | | `kind` (`company`, `investor`, `advisor`, `other`), `city`, `legalForm` |
-| Duplicate, merge | `…/dubletten`, `…/zusammenfuehren` | `…/duplicates`, `…/merge` | `mergedInto` |
+| Company type, registered office, legal form | | | `kind` (`company`, `investor`, `advisor`, `other`), `city`, `legalForm`; nested organizations in meetings, follow-ups, tasks, employments and relationships carry `kind` as well |
+| Duplicate, merge | `…/dubletten`, `…/zusammenfuehren` | `…/duplicates`, `…/merge` | `mergedInto` (ID), `mergedIntoKind` (kind of the target organization) |
 | **Contact import** | `/kontaktimport` | `/contact-import` | |
 | **CRM**, object, record | `/crm`, `…/objekte`, `…/datensaetze` | `/crm`, `…/objects`, `…/records` | `object`, `record` |
 | Custom field | **`/zusatzfelder`**, `…/felder` | `/custom-fields/{object}/definitions`, `/custom-fields/{object}/schema`, `…/fields` | `customFields`, `values` |

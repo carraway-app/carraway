@@ -180,6 +180,8 @@ describe("Storno", () => {
     const nutzer = userEvent.setup();
     await zeilenmenue(nutzer, /31\.07\.2021.*Auszahlung/);
     await nutzer.click(screen.getByRole("menuitem", { name: "Auszahlung vom 31.07.2021 stornieren" }));
+    // Der Dialog lädt erst beim Öffnen (eigener Abschnitt).
+    await screen.findByRole("dialog");
     const d = dialog();
     expect(d.getByLabelText("Valuta des Storno (optional)").getAttribute("min")).toBe("2021-07-31");
     await nutzer.type(d.getByLabelText("Grund"), "Doppelt gebucht");

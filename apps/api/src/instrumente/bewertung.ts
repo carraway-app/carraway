@@ -239,6 +239,8 @@ export async function gibBewertungFrei(tx: Tx, protokoll: Protokollant, bewertun
   verlangeAnderenAkteur(vorher.erstelltVon, protokoll.akteur);
   // Auch ältere Entwürfe können Urheber haben, die nur im Protokoll stehen.
   const urheber = new Set([...vorher.entwurfUrheber, ...await fruehereUrheber(tx, vorher)]);
+  // Wer den Ausgangswert als Ausnahme übernommen hat, gibt die Bewertung darauf nicht frei (Vier-Augen, Issue #686).
+  if (vorher.bogen?.referenceExceptionBy) urheber.add(vorher.bogen.referenceExceptionBy);
   for (const person of urheber) verlangeAnderenAkteur(person, protokoll.akteur);
   // Freigabe und Ersetzung buchen einen Wert zum Stichtag: in gesperrter Periode nicht erlaubt (zusätzlich der Trigger).
   await pruefePeriodensperre(tx, b.fondsId, vorher.stichtag);

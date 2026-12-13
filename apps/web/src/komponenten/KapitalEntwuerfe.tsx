@@ -56,7 +56,7 @@ export function KapitalEntwuerfe({ fondsId, waehrung, arten, stand }: { fondsId:
             {istFreigeber && eigener(e) ? <span className="app-leer-text">{t.eigener}</span> : null}
             {istFreigeber && !eigener(e) && schonFreigegeben(e) ? <span className="app-leer-text">{t.schonFreigegeben}</span> : null}
             {istFreigeber && !eigener(e) && !schonFreigegeben(e) ? (
-              <Button variante="sekundaer" aria-label={t.freigebenFuer(name, valuta)} disabled={freigeben.isPending} onClick={() => freigeben.mutate(e.id)}>{t.freigeben}</Button>
+              <Button variante="sekundaer" aria-label={t.freigebenFuer(name, valuta)} beschaeftigt={freigeben.isPending} onClick={() => freigeben.mutate(e.id)}>{t.freigeben}</Button>
             ) : null}
             {kannVerwerfen ? <Button variante="ruhig" aria-label={t.verwerfenFuer(name, valuta)} onClick={() => setVerwerfen(e)}>{t.verwerfen}</Button> : null}
           </div>
@@ -102,7 +102,7 @@ function VerwerfenDialog({ fondsId, entwurf, onSchliessen }: { fondsId: string; 
   return (
     <Seitenpanel titel={t.verwerfenTitel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-kapitalentwuerfe-1" variante="gefahr" disabled={verwerfen.isPending}>{t.verwerfen}</Button>
+      <Button type="submit" form="panel-komponenten-kapitalentwuerfe-1" variante="gefahr" beschaeftigt={verwerfen.isPending}>{t.verwerfen}</Button>
     </>}>
       <h2 className="cw-t-untertitel">{t.verwerfenTitel}</h2>
       <p className="app-leer-text">{entwurfBezeichnung(entwurf, sprache)} · {formatDatum(entwurf.valuta, sprache)}</p>

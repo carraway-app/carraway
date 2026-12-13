@@ -55,7 +55,7 @@ export function DealKontakteAbschnitt({ dealId, schreiben }: { dealId: string; s
           <PersonSuchfeld label={t.crm.kontaktWaehlen} wert={gewaehlt} onWahl={setGewaehlt} />
           <Eingabe label={t.crm.rolle} value={rolle} onChange={(e) => setRolle(e.target.value)} />
           <div>
-            <Button type="submit" disabled={!gewaehlt || hinzufuegen.isPending}>
+            <Button type="submit" beschaeftigt={hinzufuegen.isPending} disabled={!gewaehlt}>
               {t.crm.verknuepfen}
             </Button>
           </div>

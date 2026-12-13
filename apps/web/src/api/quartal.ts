@@ -20,5 +20,12 @@ const werteBestaetigen = (stichtag: string) => auspacken(api.api.v1.quarter["con
 export type SammelAntwort = Awaited<ReturnType<typeof sammelfreigabe>>;
 const NACH_SAMMELAKTION: readonly (readonly string[])[] = [["quartal"], ["heute"], ["uebergreifend"]];
 
+/** Abfragen planen und Meldeläufe starten (Issue #648): dieselbe Antwort je Datensatz; `id` ist die Beteiligung bzw. der Schlüssel der Definition. */
+const abfragenPlanen = (e: { stichtag: string; faelligAm: string; sprache: "de" | "en" }) =>
+  auspacken(api.api.v1.quarter["plan-requests"].$post({ json: { asOf: e.stichtag, dueOn: e.faelligAm, language: e.sprache } }));
+const meldelaeufeStarten = (e: { stichtag: string; sprache: "de" | "en" }) =>
+  auspacken(api.api.v1.quarter["start-filings"].$post({ json: { asOf: e.stichtag, language: e.sprache } }));
+export const useAbfragenPlanen = () => useApiMutation<Parameters<typeof abfragenPlanen>[0], SammelAntwort>({ aufruf: abfragenPlanen, invalidiert: () => [...NACH_SAMMELAKTION.map((k) => [...k]), ["kennzahlen"]] });
+export const useMeldelaeufeStarten = () => useApiMutation<Parameters<typeof meldelaeufeStarten>[0], SammelAntwort>({ aufruf: meldelaeufeStarten, invalidiert: () => [...NACH_SAMMELAKTION.map((k) => [...k]), ["melde"]] });
 export const useSammelfreigabe = () => useApiMutation<string, SammelAntwort>({ aufruf: sammelfreigabe, invalidiert: () => NACH_SAMMELAKTION.map((k) => [...k]) });
 export const useWerteBestaetigen = () => useApiMutation<string, SammelAntwort>({ aufruf: werteBestaetigen, invalidiert: () => NACH_SAMMELAKTION.map((k) => [...k]) });

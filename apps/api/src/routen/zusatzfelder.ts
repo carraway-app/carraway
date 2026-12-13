@@ -1,3 +1,4 @@
+import { pruefeMcpStand } from "../anmeldung/erweiterungs-zugang";
 import { kontaktJson, pruefeKontakt } from "../kontakte/http";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -11,7 +12,7 @@ import { hauptinstrumentId } from "../instrumente/hauptinstrument";
 import { instrumenteVon } from "../instrumente/instrumente";
 import { pruefePeriodensperre } from "../instrumente/zustand";
 import { verlangeRolleAnAllenPositionen, verlangeRundenrecht } from "../kapital/runden";
-import { idParam, schreibe } from "../schreiben";
+import { idParam, ladeOrganisationZumSchreiben, schreibe } from "../schreiben";
 import { lese } from "../zeitlimit";
 import type { PortfolioObjekt } from "../felder/ziele";
 
@@ -42,6 +43,12 @@ export function zusatzfelderRouten(db: Db) {
     });
 }
 
+/**
+ * Stand für MCP-Änderungen (#701): alle Werte der Zeile, gesperrt und nach der Prüfung der Eingabe gegen die Felddefinitionen. Die Vorschau zeigt sie unter
+ * `values`; ändert sich ein Wert bis zur Ausführung, antwortet der Schreibweg mit `mcp_state_changed`.
+ */
+const mcpStandDerWerte = (vorher: Record<string, unknown>) => pruefeMcpStand({ values: vorher });
+
 const antwort = (objekt: PortfolioObjekt, id: string, stand: string | undefined, daten: Awaited<ReturnType<typeof beschreibeFelder>>) => ({ objekt, id, stand: stand ?? null, ...daten });
 
 /** Lesen und Setzen für ein Objekt, dessen Rechte die Tabelle über den Pfad `:id` auflöst (Fonds, Beteiligung, Instrument). */
@@ -56,7 +63,7 @@ function gewoehnlicheRouten(db: Db, objekt: PortfolioObjekt, pfad: string) {
       const { id } = c.req.valid("param");
       const { werte } = c.req.valid("json");
       const daten = await schreibe(db, c, async (tx, protokoll) => {
-        await setzeWerte(tx, protokoll, c, objekt, id, werte);
+        await setzeWerte(tx, protokoll, c, objekt, id, werte, mcpStandDerWerte);
         return beschreibeFelder(tx, c, objekt, id);
       });
       return kontaktJson(c, antwort(objekt, id, undefined, daten), 200);
@@ -105,7 +112,7 @@ function instrumentFelderRouten(db: Db) {
       const { werte, instrumentId } = c.req.valid("json");
       const daten = await schreibe(db, c, async (tx, protokoll) => {
         const ziel = await loeseFelderInstrument(tx, id, instrumentId);
-        const { werte: nachher } = await setzeInstrumentWerte(tx, protokoll, c, ziel.id, ziel.istHaupt, werte);
+        const { werte: nachher } = await setzeInstrumentWerte(tx, protokoll, c, ziel.id, ziel.istHaupt, werte, (vorher) => pruefeMcpStand({ instrumentId: ziel.id, values: vorher }));
         return beschreibeFelder(tx, c, "instrument", id, undefined, nachher);
       });
       return kontaktJson(c, antwort("instrument", id, undefined, daten), 200);
@@ -156,10 +163,12 @@ export function rundenFelderRouten(db: Db) {
       const daten = await schreibe(db, c, async (tx, protokoll) => {
         const runde = await ladeRunde(tx, id);
         await verlangeRundenrecht(tx, akteur, runde.organisationId, "bearbeiter", [], id);
+        // Wie die übrigen Schreibwege der Runde: An einem archivierten Unternehmen ändert sich nichts mehr (409 `organization_archived`, #706).
+        await ladeOrganisationZumSchreiben(tx, runde.organisationId);
         await verlangeRolleAnAllenPositionen(tx, akteur, id, "bearbeiter");
         const { rows } = await tx.execute<{ fonds_id: string }>(sql`SELECT DISTINCT fonds_id FROM rundenposition WHERE runde_id = ${id} AND fonds_id IS NOT NULL`);
         for (const f of rows) await pruefePeriodensperre(tx, f.fonds_id, runde.datum);
-        await setzeWerte(tx, protokoll, c, "runde", id, werte);
+        await setzeWerte(tx, protokoll, c, "runde", id, werte, mcpStandDerWerte);
         return beschreibeFelder(tx, c, "runde", id);
       });
       return kontaktJson(c, antwort("runde", id, undefined, daten), 200);

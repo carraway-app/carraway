@@ -50,6 +50,7 @@ export const kernDe = {
     zurueck: "Zurück",
     // Reiter der Orte, für die Suche (die Seiten bringen ihre eigenen Beschriftungen mit).
     reiter: { pipeline: "Pipeline", meineDeals: "Meine Deals", ohneZuordnung: "Ohne Zuordnung", unternehmen: "Unternehmen", personen: "Personen", dealListe: "Liste", kapital: "Kapitalkonten", zugaenge: "Investoren und Zugänge", saldenlisten: "Saldenlisten", buchungsexport: "Buchungsexport", auswertungen: "Auswertungen", einstellungen: "Einstellungen" },
+    gebiete: { leiste: "Bereiche", arbeit: "Arbeit" },
     gruppen: { portfolio: "Portfolio", fonds: "Fonds und Investoren", finanzen: "Finanzen", beziehungen: "Beziehungen", daten: "Daten" },
     // Seiten unterhalb eines Bereichs, für den Pfad in der Kopfzeile.
     detail: { beteiligung: "Beteiligung", organisation: "Organisation", deal: "Deal", person: "Person", bericht: "Bericht", beleg: "Beleg", zinslauf: "Zinslauf", meldelauf: "Meldelauf", herkunft: "Herkunft", uebernahme: "Übernahme", dokument: "Dokument", auswertung: "Auswertung", vorlagen: "Vorlagen", wiedervorlagen: "Wiedervorlagen", beschlussvorlagen: "Beschlussvorlagen", kennzahlen: "Kennzahlenabfragen", szenarien: "Szenarien", reserven: "Reserven", zinsen: "Zinsen", bewertungsrunde: "Bewertungen", kontaktImport: "Kontaktimport", zielfonds: "Zielfonds" },
@@ -83,6 +84,7 @@ export const kernDe = {
     invalid_input: "Die Eingabe ist ungültig. Bitte die markierten Felder prüfen.",
     query_too_long: "Die Abfrage hat zu lange gedauert.",
     lock_too_long: "Der Datensatz ist gerade gesperrt. Bitte gleich noch einmal versuchen.",
+    server_stopping: "Der Server startet gerade neu. Bitte gleich noch einmal versuchen.",
     database_unavailable: "Die Datenbank ist nicht erreichbar.",
     portal_only: "Dieser Zugang gehört zum Portal der Investoren und hat keinen Zugriff auf die interne Anwendung.",
     internal_error: "Es ist ein interner Fehler aufgetreten.",
@@ -112,6 +114,9 @@ export const kernDe = {
     TWO_FACTOR_NOT_ENABLED: "Der zweite Faktor ist nicht eingerichtet.",
     TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "Zu viele Versuche. Bitte neu anmelden.",
     ACCOUNT_TEMPORARILY_LOCKED: "Zu viele Fehlversuche. Das Konto ist vorübergehend gesperrt.",
+    keinZugriff: "Kein Zugriff für Ihre Rolle",
+    keinZugriffText: "Diese Seite gehört zu einem Bereich, den die Rolle nicht enthält. Die Verwaltung kann Rollen und Gruppen anpassen.",
+    keinZugriffOffen: "Das steht der Rolle offen",
     seiteFehlt: "Diese Seite gibt es nicht.",
     seiteFehltBeschreibung: "Prüfen Sie die Adresse oder kehren Sie zur Startseite zurück.",
     zurStartseite: "Zur Startseite",
@@ -140,7 +145,7 @@ export const kernDe = {
   },
   feldfehler: {
     cap_vsop_only: "Eine VSOP-Obergrenze ist nur für virtuelle Beteiligungen verfügbar.",
-    rule_vsop_only: "Wähle die Auszahlungsregel für diesen VSOP-Pool.",
+    rule_vsop_only: "Wählen Sie die Auszahlungsregel für diesen VSOP-Pool.",
     invalid_vesting_schedule: "Die positiven Anteile müssen zusammen 100 % ergeben. Meilensteine liegen am oder nach dem Vesting-Beginn.",
     invalid_leaver_tiers: "Je Austrittsart darf jede Mindestdauer nur einmal vorkommen.",
     invalid_grant_timeline: "Zu jedem Ausübungsdatum müssen genügend gevestete Einheiten verfügbar sein.",

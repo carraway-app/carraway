@@ -157,7 +157,8 @@ function FondsBereich({ ort }: { ort: Ort }) {
       <Seitenkopf
         titel={fonds.name}
         titelSprache={DATENSPRACHE}
-        meta={<span>{ort === "capital" || ort === "investors" ? t.nav.investoren : ort === "documents" ? t.tabs.dokumente : t.nav.stammdaten}</span>}
+        // Der Zusatz nennt den aktiven Reiter, damit Titel und Reiter übereinstimmen.
+        meta={<span>{ort === "investors" ? f.investoren : ort === "capital" ? f.kapital : ort === "documents" ? t.tabs.dokumente : t.nav.stammdaten}</span>}
         zeitbezug={inAbgrenzung || mitWissensstand ? (
           <StichtagMenue
             fondsId={fonds.id}

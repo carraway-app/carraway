@@ -18,6 +18,7 @@ export const instrumenteBereichEn: typeof instrumenteBereichDe = {
     stand: "Current position of all transactions, regardless of the chosen reporting date.",
     wissensstandGesperrt: "With a knowledge date in the URL this page is a view of the past. Changes are only possible in the current position.",
     laedt: "Loading instrument data.",
+    kapitalTitel: "Book value and capital",
     nichtDarlehen: "None of the instruments has terms or annual results.",
     nochNicht: "Not yet recorded:",
     erfassen: "record",

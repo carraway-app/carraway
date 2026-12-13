@@ -38,7 +38,7 @@ export function MitarbeiterAusuebungen({ organisationId, poolId, zuteilung }: Au
           <Button
             variante="sekundaer"
             aria-label={a.entfernenFuer(formatDatum(x.datum, sprache))}
-            disabled={entfernen.isPending}
+            beschaeftigt={entfernen.isPending}
             onClick={() => entfernen.mutate({ poolId, zuteilungId: zuteilung.id, ausuebungId: x.id }, { onSuccess: () => setOffen((alt) => alt !== "neu" && alt?.id === x.id ? null : alt) })}
           >
             {a.entfernen}
@@ -101,7 +101,7 @@ function AusuebungFormular({ organisationId, poolId, zuteilung, ausuebung, onFer
         <Feld label={a.preis} zahl inputMode="decimal" {...feld("preis", fehler("preis"))} />
       </div>
       <div className="app-aktionen__knoepfe">
-        <Button type="submit" disabled={mutation.isPending}>{a.speichern}</Button>
+        <Button type="submit" beschaeftigt={mutation.isPending}>{a.speichern}</Button>
         <Button variante="sekundaer" onClick={onFertig}>{a.abbrechen}</Button>
       </div>
     </form>

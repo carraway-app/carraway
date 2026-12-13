@@ -176,7 +176,7 @@ export function AuswertungSeite() {
         <Leer titel={a.keineDeals} beschreibung={a.keineDealsBeschreibung} />
       ) : (
         <div className="app-auswertung" aria-busy={abfrage.isFetching}>
-          <section aria-label={a.gesamt} className="app-kennzahlen">
+          <section aria-label={a.gesamt} className="cw-kennzahlen">
             <Kennzahl titel={a.deals} wert={u.gesamt.deals} hervorgehoben />
             <Kennzahl titel={t.dealStatus.offen} wert={u.gesamt.offen} />
             <Kennzahl titel={t.dealStatus.abgesagt} wert={u.gesamt.abgesagt} />

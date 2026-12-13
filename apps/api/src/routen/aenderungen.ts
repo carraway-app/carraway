@@ -9,7 +9,7 @@ import { pruefe } from "../pruefung";
 import { lese } from "../zeitlimit";
 
 /**
- * Änderungsabfrage: `GET /changes?since=<Zeitpunkt>&table=&cursor=&limit=` liefert die Zeilen des Änderungsprotokolls in fester
+ * Änderungsabfrage: `GET /changes?since=<Zeitpunkt>&table=&investmentId=&cursor=&limit=` liefert die Zeilen des Änderungsprotokolls in fester
  * Reihenfolge (Zeitpunkt, ID), seitenweise mit undurchsichtigem `nextCursor`. `table` und `action` tragen die Kennungen des Protokolls
  * (Namen der Datenbank), nicht die Begriffe der Schnittstelle. Es erscheinen nur Änderungen an Geschäftsdaten (keine
  * Benutzer, Rollen, Schlüssel, Importläufe, Lesezugriffe) und nur zu Fonds, an denen die Person mindestens Betrachter ist; Datensätze ohne
@@ -19,6 +19,10 @@ import { lese } from "../zeitlimit";
  * Hinweis für Aufrufer: Transaktionen schreiben mit dem Zeitpunkt ihres Beginns. Eine längere Transaktion kann deshalb Zeilen
  * festschreiben, deren Zeitpunkt vor dem zuletzt gelesenen liegt. Wer lückenlos abfragen will, beginnt jede Abfrage mit etwas
  * Überlappung (z. B. `since` 5 Minuten vor dem letzten Stand) und entfernt Doppelte über die `id`.
+ *
+ * `investmentId` (Chronik der Position, Issue #713) beschränkt auf Zeilen einer Beteiligung: die Beteiligung selbst und Datensätze, deren Stand sie
+ * nennt (Vorgänge, Instrumente, Tranchen, Bewertungen, Konditionen, Verkäufe, Mandate, Wandlungen als Darlehen), dazu Verzichte über das Instrument und
+ * Kaufpreisanpassungen über den Verkauf. Nur Zeilen mit dem Fonds der Beteiligung; die Sichtbarkeit bleibt die des Feeds.
  */
 
 const NICHT_IM_FEED = new Set(["benutzer", "fondsrolle", "rechterolle", "nutzergruppe", "rechte_einstellung", "investor_benutzer", "investor_zugang", "api_schluessel", "mcp_oauth_verbindung", "aenderung", "import_lauf", "import_befund", "import_zuordnung", "runde_buchung", "dokument", "dokument_verknuepfung", "wert_quelle", "aktivitaet_sync", "benutzer_einstellung"]);
@@ -101,11 +105,22 @@ const abfrage = z.object({
     .refine((c) => dekodiere(c) !== null, { message: "Invalid cursor" })
     .optional(),
   limit: z.coerce.number().int().min(1).max(1000).default(100),
+  investmentId: z.uuid().optional(),
 });
+
+/** Zeilen des Protokolls, die zu einer Beteiligung gehören (siehe Kopfkommentar); `a` ist die Zeile des Protokolls. */
+function zurBeteiligung(id: string) {
+  const genannt = (schluessel: string) => sql`coalesce(a.nachher->>${schluessel}, a.vorher->>${schluessel})`;
+  return sql`a.fonds_id = (SELECT zb.fonds_id FROM beteiligung zb WHERE zb.id = ${id}::uuid)
+    AND ((a.tabelle = 'beteiligung' AND a.datensatz_id = ${id}::uuid)
+      OR ${id} IN (${genannt("beteiligungId")}, ${genannt("beteiligung_id")}, ${genannt("darlehenBeteiligungId")}, ${genannt("darlehen_beteiligung_id")})
+      OR (a.tabelle = 'darlehen_verzicht' AND EXISTS (SELECT 1 FROM instrument zi WHERE zi.beteiligung_id = ${id}::uuid AND zi.id::text = ${genannt("instrumentId")}))
+      OR (a.tabelle = 'kaufpreisanpassung' AND EXISTS (SELECT 1 FROM verkauf zv WHERE zv.beteiligung_id = ${id}::uuid AND zv.id::text = ${genannt("verkaufId")})))`;
+}
 
 export function aenderungenRouten(db: Db) {
   return new Hono().get("/", pruefe("query", abfrage), async (c) => {
-    const { since: seit, table: tabelle, cursor, limit } = c.req.valid("query");
+    const { since: seit, table: tabelle, cursor, limit, investmentId } = c.req.valid("query");
     const akteur = aktuellerAkteur(c);
     const fonds = sichtbareFonds(akteur);
     const position = cursor ? dekodiere(cursor) : null;
@@ -116,6 +131,7 @@ export function aenderungenRouten(db: Db) {
         WHERE a.aktion <> 'gelesen'
           AND a.tabelle = ANY(${liste(tabelle ? [tabelle] : FEED_TABELLEN, "text")})
           ${fonds === "alle" ? sql`` : sql`AND ${feedSichtbar(fonds)}`}
+          ${investmentId ? sql`AND ${zurBeteiligung(investmentId)}` : sql``}
           ${position ? sql`AND (a.am, a.id) > (${position[0]}::timestamptz, ${position[1]}::uuid)` : seit ? sql`AND a.am > ${seit}::timestamptz` : sql``}
         ORDER BY a.am, a.id
         LIMIT ${limit + 1}`);

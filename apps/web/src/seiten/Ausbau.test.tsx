@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { DEAL_ID, FONDS_ID, ICH_ID, ORG_A, ORG_B, alsRolle, dealDetailDaten, fehler, organisationDaten, rendereApp, spieleApi, wiedervorlageDaten } from "../test/hilfen";
+import { DEAL_ID, FONDS_ID, ICH_ID, ORG_A, ORG_B, alsRolle, dealDetailDaten, fehler, organisationDaten, rendereApp, spieleApi, wiedervorlageDaten, weitereAktion } from "../test/hilfen";
 
 /** Etappe 7 in der Oberfläche: Rollen, Beziehungen, Zusammenführen, Import, Wiedervorlagen, Auswertung, Vorlagen, Suche. Alle Daten sind erfunden. */
 
@@ -36,7 +36,7 @@ describe("Rollen und Beziehungen", () => {
           rollen: [{ id: "r1", rolle: "co_investor", von: "2021-03-01", bis: null, person: { id: "p1", vorname: "Eva", nachname: "Muster" } }],
           beziehungen: [
             { id: "b1", art: "co_investor", richtung: "aus", bemerkung: null, organisation: { id: ORG_B, name: "Beta Medizin" }, fonds: null },
-            { id: "b2", art: "berater", richtung: "ein", bemerkung: "Seit 2022", organisation: { id: "c1", name: "Gamma Beratung" }, fonds: null },
+            { id: "b2", art: "berater", richtung: "ein", bemerkung: "Seit 2022", organisation: { id: "c1", name: "Gamma Beratung", art: "unternehmen" }, fonds: null },
             { id: "b3", art: "investor", richtung: "aus", bemerkung: null, organisation: null, fonds: { id: FONDS_ID, name: "Beispielfonds I", kurzname: "BF I" } },
           ],
         },
@@ -60,6 +60,8 @@ describe("Rollen und Beziehungen", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: "kontakte", unter: "beziehungen" }));
     const beziehungen = await screen.findByRole("region", { name: "Beziehungen" });
     expect(within(beziehungen).getByRole("link", { name: "Beta Medizin" }).getAttribute("href")).toBe(`/organizations/${ORG_B}`);
+    // Nennt die Antwort die Art Unternehmen, führt der Link direkt in die Akte; ohne Angabe bleibt die frühere Adresse.
+    expect(within(beziehungen).getByRole("link", { name: "Gamma Beratung" }).getAttribute("href")).toBe("/companies/c1");
     expect(within(beziehungen).getByText(/Co-Investor von/)).toBeTruthy();
     expect(within(beziehungen).getByText(/ist Berater dieser Organisation/)).toBeTruthy();
     expect(within(beziehungen).getByText("Investor in Beispielfonds I")).toBeTruthy();
@@ -153,7 +155,7 @@ describe("Zusammenführen", () => {
     });
     const { router } = rendereApp(`/organizations/${ORG_A}`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Zusammenführen" }));
+    await weitereAktion("Zusammenführen");
     const dialog = await screen.findByRole("dialog", { name: "Organisation zusammenführen" });
     await nutzer.click(await within(dialog).findByRole("button", { name: /Alpha Energie GmbH/ }));
     expect(api.anfragen("POST", `/api/v1/organisationen/${ORG_A}/zusammenfuehren/vorschau`)[0]?.koerper).toEqual({ quelleId: ORG_B });
@@ -196,7 +198,7 @@ describe("Zusammenführen", () => {
     });
     rendereApp(`/organizations/${ORG_A}`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Zusammenführen" }));
+    await weitereAktion("Zusammenführen");
     const dialog = within(await screen.findByRole("dialog", { name: "Organisation zusammenführen" }));
     await nutzer.type(dialog.getByRole("combobox", { name: "Datensatz suchen" }), "alpha");
     const optionen = await dialog.findAllByRole("option");
@@ -216,7 +218,7 @@ describe("Zusammenführen", () => {
     });
     const { router } = rendereApp(`/organizations/${ORG_A}`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Zusammenführen" }));
+    await weitereAktion("Zusammenführen");
     const dialog = await screen.findByRole("dialog", { name: "Organisation zusammenführen" });
     await nutzer.click(await within(dialog).findByRole("button", { name: /Alpha Energie GmbH/ }));
     await nutzer.click(await within(dialog).findByRole("button", { name: "Reihenfolge tauschen" }));
@@ -227,6 +229,18 @@ describe("Zusammenführen", () => {
     expect(api.anfragen("POST", `/api/v1/organisationen/${ORG_B}/zusammenfuehren`)[0]?.koerper).toMatchObject({ quelleId: ORG_A });
   });
 
+  it("der Hinweis auf eine zusammengeführte Organisation führt mit der Art Unternehmen direkt in die Akte, ohne Art über die frühere Adresse", async () => {
+    spieleApi({ [`/api/v1/organisationen/${ORG_A}`]: { koerper: { ...organisationDaten, zusammengefuehrtIn: ORG_B, zusammengefuehrtInArt: "unternehmen" } } });
+    rendereApp(`/organizations/${ORG_A}`);
+    expect((await screen.findByRole("link", { name: "Zur bleibenden Organisation" })).getAttribute("href")).toBe(`/companies/${ORG_B}`);
+  });
+
+  it("der Hinweis auf eine zusammengeführte Organisation bleibt ohne Art bei der früheren Adresse", async () => {
+    spieleApi({ [`/api/v1/organisationen/${ORG_A}`]: { koerper: { ...organisationDaten, zusammengefuehrtIn: ORG_B } } });
+    rendereApp(`/organizations/${ORG_A}`);
+    expect((await screen.findByRole("link", { name: "Zur bleibenden Organisation" })).getAttribute("href")).toBe(`/organizations/${ORG_B}`);
+  });
+
   it("sperrt das Ausführen bei Überschneidung der Fonds und bei fehlender Freigeberrolle", async () => {
     spieleApi({
       ...dubletten,
@@ -234,7 +248,7 @@ describe("Zusammenführen", () => {
     });
     rendereApp(`/organizations/${ORG_A}`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Zusammenführen" }));
+    await weitereAktion("Zusammenführen");
     const dialog = await screen.findByRole("dialog", { name: "Organisation zusammenführen" });
     await nutzer.click(await within(dialog).findByRole("button", { name: /Alpha Energie GmbH/ }));
     expect(await within(dialog).findByText(/selben Fonds gehalten/)).toBeTruthy();
@@ -254,7 +268,7 @@ describe("Zusammenführen", () => {
     spieleApi({ ...dubletten, [`POST /api/v1/organisationen/${ORG_A}/zusammenfuehren/vorschau`]: { koerper: vorschau } });
     rendereApp(`/organizations/${ORG_A}`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Merge" }));
+    await weitereAktion("Merge");
     const dialog = await screen.findByRole("dialog", { name: "Merge organisation" });
     await nutzer.click(await within(dialog).findByRole("button", { name: /Alpha Energie GmbH/ }));
     expect(await within(dialog).findByText("What moves")).toBeTruthy();
@@ -367,6 +381,20 @@ describe("Wiedervorlagen", () => {
     await nutzer.click(screen.getByRole("button", { name: "Alle" }));
     expect(await within(await screen.findByRole("region", { name: "Wiedervorlagen" })).findByText("Zweites Gespräch")).toBeTruthy();
     await waitFor(() => expect(router.state.location.search).toEqual({ zustaendig: "alle" }));
+  });
+
+  it("verlinkt das Unternehmen einer Wiedervorlage direkt in die Akte, wenn die Antwort die Art nennt", async () => {
+    const bezug = { ...eintrag, deal: null, organisation: { id: ORG_B, name: "Beta Medizin", art: "unternehmen" } };
+    spieleApi({ "/api/v1/wiedervorlagen": { koerper: { daten: [bezug] } }, ...namen });
+    rendereApp("/follow-ups?assignee=me");
+    expect((await screen.findByRole("link", { name: "Beta Medizin" })).getAttribute("href")).toBe(`/companies/${ORG_B}`);
+  });
+
+  it("verlinkt das Unternehmen einer Wiedervorlage ohne Art über die frühere Adresse", async () => {
+    const bezug = { ...eintrag, deal: null, organisation: { id: ORG_B, name: "Beta Medizin" } };
+    spieleApi({ "/api/v1/wiedervorlagen": { koerper: { daten: [bezug] } }, ...namen });
+    rendereApp("/follow-ups?assignee=me");
+    expect((await screen.findByRole("link", { name: "Beta Medizin" })).getAttribute("href")).toBe(`/organizations/${ORG_B}`);
   });
 
   it("erledigt und stellt zurück (neues Datum) und lädt den Zähler von Heute neu", async () => {

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { deal, feldDefinition, organisation, providerConnection, providerRun, providerSource } from "@carraway/db";
+import { deal, feldDefinition, organisation, person, providerConnection, providerRun, providerSource } from "@carraway/db";
 import { ladeKonfiguration } from "../konfiguration";
 import { credentialAad } from "../integrationen/connection";
 import { processPage } from "../integrationen/runs";
@@ -118,6 +118,60 @@ it.each(["network", "timeout", "502", "schema"])("retries %s at the saved page w
   await run.step();
   expect(await run.state()).toMatchObject({ pages: 2, retries: 0 });
   expect(tokens).toEqual([null, "second", "second", "second"]);
+});
+
+it("skips a deal whose linked company was archived locally instead of restoring it (#706)", async () => {
+  const id = randomUUID();
+  const mapping = mappingSchema.parse({ notes: false });
+  await db.insert(providerConnection).values({ id, provider: "fixture", credential: ring.verschluessele("example-token", credentialAad(id)), mapping });
+  let withDeal = false;
+  const provider: CrmProvider = { id: "fixture", origin: "https://fixture.example", page: async (_request, stream) => ({
+    records: stream === "organization" ? [{ resource: "organization", externalId: "c", name: "Archived Example" }]
+      : stream === "deal" && withDeal ? [{ resource: "deal", externalId: "d", organizationId: "c", name: "New round" }] : [], next: null,
+  }) };
+  const runOnce = async () => {
+    const [run] = await db.insert(providerRun).values({ connectionId: id, actor: "system", kind: "import", mapping }).returning();
+    const where = eq(providerRun.id, run!.id);
+    for (let i = 0; i < 3; i++) await processPage(db, ring, { registry: [provider] });
+    await db.update(providerRun).set({ status: "applying" }).where(where);
+    await processPage(db, ring, { registry: [provider] });
+    return (await db.select().from(providerRun).where(where))[0]!;
+  };
+  expect(await runOnce()).toMatchObject({ status: "completed", applied: 1 });
+  await db.update(organisation).set({ archiviertAm: new Date() });
+  withDeal = true;
+  expect(await runOnce()).toMatchObject({ status: "completed", skipReasons: { locally_archived: 1 } });
+  expect(await db.select().from(deal)).toEqual([]);
+  expect((await db.select().from(organisation))[0]?.archiviertAm).not.toBeNull();
+});
+
+it("skips a person whose linked company was archived locally instead of linking it (#725)", async () => {
+  const id = randomUUID();
+  const mapping = mappingSchema.parse({ notes: false, deals: false });
+  await db.insert(providerConnection).values({ id, provider: "fixture", credential: ring.verschluessele("example-token", credentialAad(id)), mapping });
+  let withPerson = false;
+  const provider: CrmProvider = { id: "fixture", origin: "https://fixture.example", page: async (_request, stream) => ({
+    records: stream === "organization" ? [{ resource: "organization", externalId: "c", name: "Archived Example" }]
+      : stream === "person" && withPerson ? [{ resource: "person", externalId: "p", organizationId: "c", firstName: "Sample", lastName: "Person" }] : [], next: null,
+  }) };
+  const runOnce = async () => {
+    const [run] = await db.insert(providerRun).values({ connectionId: id, actor: "system", kind: "import", mapping }).returning();
+    const where = eq(providerRun.id, run!.id);
+    for (let i = 0; i < 3; i++) await processPage(db, ring, { registry: [provider] });
+    const previewed = (await db.select().from(providerRun).where(where))[0]!;
+    await db.update(providerRun).set({ status: "applying" }).where(where);
+    await processPage(db, ring, { registry: [provider] });
+    return { previewed, applied: (await db.select().from(providerRun).where(where))[0]! };
+  };
+  expect((await runOnce()).applied).toMatchObject({ status: "completed", applied: 1 });
+  await db.update(organisation).set({ archiviertAm: new Date() });
+  withPerson = true;
+  const second = await runOnce();
+  // Die Vorschau nennt den Grund schon vor dem Anwenden (#726).
+  expect(second.previewed).toMatchObject({ status: "preview", skipReasons: { locally_archived: 1 } });
+  expect(second.applied).toMatchObject({ status: "completed", skipReasons: { locally_archived: 1 } });
+  expect(await db.select().from(person)).toEqual([]);
+  expect((await db.select().from(organisation))[0]?.archiviertAm).not.toBeNull();
 });
 
 it("rejects dotted and oversized mapping keys", () => {

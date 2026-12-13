@@ -11,16 +11,17 @@ export interface RunwayWert {
   calculation: string;
 }
 
-const ZONEN = [
-  { art: "kritisch", bis: 6 },
-  { art: "warnung", bis: 12 },
-] as const;
+/** Schwellen der Runway-Warnung des Fonds in Monaten (Vorgabe 12 und 6). */
+export interface RunwaySchwellen {
+  warnungMonate: number;
+  kritischMonate: number;
+}
 
 /**
- * Runway als Bullet Graph: Zonen (unter 6 Monaten kritisch, 6 bis 12 Monate Warnung), der heutige Wert als Balken und der Wert des Vorquartals
- * als Marke. Der Wert steht immer auch als Text daneben; der Rechenweg liegt hinter einem Infoknopf.
+ * Runway als Bullet Graph: Zonen nach den Schwellen des Fonds (Vorgabe unter 6 Monaten kritisch, 6 bis 12 Monate Warnung), der heutige Wert als Balken und
+ * der Wert des Vorquartals als Marke. Der Wert steht immer auch als Text daneben; der Rechenweg liegt hinter einem Infoknopf.
  */
-export function RunwayKarte({ runway, vorquartal }: { runway: RunwayWert | null; vorquartal: RunwayWert | null }) {
+export function RunwayKarte({ runway, vorquartal, schwellen }: { runway: RunwayWert | null; vorquartal: RunwayWert | null; schwellen?: RunwaySchwellen | undefined }) {
   const t = useT();
   const sprache = useSprache();
   const r = t.kennzahlen.runway;
@@ -36,10 +37,13 @@ export function RunwayKarte({ runway, vorquartal }: { runway: RunwayWert | null;
   }
   const heute = Number(runway.monate);
   const vor = vorquartal ? Number(vorquartal.monate) : null;
-  const zone = runwayZone(heute);
-  const skala = Math.max(24, Math.ceil(Math.max(heute, vor ?? 0) / 6) * 6);
+  const warnung = schwellen?.warnungMonate ?? 12;
+  const kritisch = schwellen?.kritischMonate ?? 6;
+  const zone = runwayZone(heute, warnung, kritisch);
+  const skala = Math.max(24, Math.ceil(Math.max(heute, vor ?? 0, warnung) / 6) * 6);
   const anteil = (wert: number) => `${Math.min(100, (wert / skala) * 100).toFixed(2)}%`;
-  const striche = [0, 6, 12, 18, 24, ...(skala > 24 ? [skala] : [])];
+  // Striche alle sechs Monate; nahe an einer Schwelle (unter zwei Monaten) weicht der Strich der Schwelle, damit sich die Beschriftungen nicht überlagern.
+  const striche = [...new Set([0, kritisch, warnung, ...[6, 12, 18, 24, skala].filter((s) => s <= skala && Math.abs(s - kritisch) >= 2 && Math.abs(s - warnung) >= 2)])].sort((a, b) => a - b);
   const differenz = vor === null ? null : heute - vor;
   const richtung = differenz === null ? "" : differenz < 0 ? "▼ " : differenz > 0 ? "▲ " : "";
   return (
@@ -60,10 +64,9 @@ export function RunwayKarte({ runway, vorquartal }: { runway: RunwayWert | null;
       <div>
         <div className="app-runway__balken" role="img" aria-label={r.alternative(zahl(heute), r.zone[zone], vor === null ? null : zahl(vor))}>
           <div className="app-runway__zonen" aria-hidden="true">
-            {ZONEN.map((z, i) => (
-              <span key={z.art} className={`app-runway__zone app-runway__zone--${z.art}`} style={{ flexGrow: z.bis - (i === 0 ? 0 : ZONEN[i - 1]!.bis) }} />
-            ))}
-            <span className="app-runway__zone app-runway__zone--ruhig" style={{ flexGrow: skala - 12 }} />
+            <span className="app-runway__zone app-runway__zone--kritisch" style={{ flexGrow: kritisch }} />
+            <span className="app-runway__zone app-runway__zone--warnung" style={{ flexGrow: warnung - kritisch }} />
+            <span className="app-runway__zone app-runway__zone--ruhig" style={{ flexGrow: skala - warnung }} />
           </div>
           {vor === null ? null : <span className="app-runway__vorquartal" style={{ left: anteil(vor) } as CSSProperties} />}
           <span className="app-runway__heute" style={{ left: anteil(heute) } as CSSProperties} />
@@ -71,14 +74,14 @@ export function RunwayKarte({ runway, vorquartal }: { runway: RunwayWert | null;
         <div className="app-runway__achse" aria-hidden="true">
           {striche.map((s) => (
             <span key={s} style={{ left: anteil(s) } as CSSProperties}>
-              {s === 6 ? `6 ${r.zone.kritisch}` : s === 12 ? `12 ${r.zone.warnung}` : s === skala ? `${s} ${r.einheit}` : String(s)}
+              {s === kritisch ? `${s} ${r.zone.kritisch}` : s === warnung ? `${s} ${r.zone.warnung}` : s === skala ? `${s} ${r.einheit}` : String(s)}
             </span>
           ))}
         </div>
         <p className="app-runway__legende">
           <span className="app-runway__legende-heute">{r.heute(zahl(heute))}</span>
           {vor === null ? null : <span className="app-runway__legende-vorquartal">{r.vorquartal(zahl(vor))}</span>}
-          <span>{r.zonenHilfe}</span>
+          <span>{r.zonenHilfe(kritisch, warnung)}</span>
         </p>
       </div>
     </section>

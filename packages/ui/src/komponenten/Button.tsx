@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, MouseEvent, ReactNode } from "react";
 import { klassen } from "../hilfen";
 
 export type ButtonVariante = "primaer" | "sekundaer" | "ruhig" | "gefahr";
@@ -14,7 +14,15 @@ type Inhalt =
   | { children: ReactNode; icon?: ReactNode }
   | { children?: undefined; icon: ReactNode; "aria-label": string };
 
-export type ButtonProps = Basis & Inhalt & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children">;
+export type ButtonProps = Basis &
+  Inhalt &
+  Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
+    /**
+     * Eine Anfrage läuft: Der Knopf sieht aus wie gesperrt und löst nicht aus (Klick, Enter, Leertaste, Enter in einem Feld des Formulars), behält aber
+     * den Fokus. `disabled` würde den Fokus an den Seitenanfang geben (Entscheidung 563). `disabled` bleibt für feste Bedingungen.
+     */
+    beschaeftigt?: boolean | undefined;
+  };
 export type ButtonLinkProps = Basis & Inhalt & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "children">;
 
 function buttonKlasse({ variante = "primaer", groesse = "m", nurIcon, className }: Basis & { nurIcon: boolean; className?: string | undefined }) {
@@ -28,10 +36,18 @@ function buttonKlasse({ variante = "primaer", groesse = "m", nurIcon, className 
   );
 }
 
-export function Button({ variante, groesse, icon, children, className, type = "button", ...rest }: ButtonProps) {
+export function Button({ variante, groesse, icon, children, className, type = "button", beschaeftigt, onClick, ...rest }: ButtonProps) {
   const nurIcon = children === undefined || children === null;
+  // Während einer Anfrage verhindert der abgebrochene Klick auch das Absenden des Formulars (Enter in einem Feld klickt den Standardknopf).
+  const klick = beschaeftigt
+    ? (e: MouseEvent<HTMLButtonElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    : onClick;
+  const busy = beschaeftigt ? { "aria-disabled": true, "aria-busy": true } : {};
   return (
-    <button type={type} className={buttonKlasse({ variante, groesse, nurIcon, className })} {...rest}>
+    <button type={type} className={buttonKlasse({ variante, groesse, nurIcon, className })} {...rest} {...busy} onClick={klick}>
       {icon}
       {children}
     </button>

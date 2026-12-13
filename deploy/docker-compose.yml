@@ -2,7 +2,7 @@
 name: ${COMPOSE_PROJECT_NAME:-carraway}
 
 x-carraway: &carraway
-  image: ${CARRAWAY_IMAGE:-ghcr.io/carraway-app/carraway:0.13.1}
+  image: ${CARRAWAY_IMAGE:-ghcr.io/carraway-app/carraway:0.14.0}
   read_only: true
   tmpfs:
     - /tmp
@@ -144,6 +144,8 @@ services:
   carraway:
     <<: *carraway
     restart: unless-stopped
+    # Running requests finish before the API closes its database connections (API_STOP_GRACE_MS, 20 s by default).
+    stop_grace_period: 30s
     ports:
       - "${API_BIND:-127.0.0.1}:${API_PORT:-8787}:8787"
     environment:
@@ -151,6 +153,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?required}
       APP_ORIGIN: ${APP_ORIGIN:?required}
       WEB_AUSLIEFERN: "1"
+      API_STOPP_FRIST_MS: ${API_STOP_GRACE_MS:-${API_STOPP_FRIST_MS:-20000}}
       MCP_SCHREIBEN: ${MCP_SCHREIBEN:-0}
       MCP_OAUTH: ${MCP_OAUTH:-1}
       PROXY_VERTRAUEN: ${TRUST_PROXY:-${PROXY_VERTRAUEN:-0}}
@@ -177,6 +180,8 @@ services:
     <<: *carraway
     command: ["node", "dist/worker.js"]
     restart: unless-stopped
+    # The worker lets running jobs finish (up to 10 s) before it closes the queue and the database connections.
+    stop_grace_period: 30s
     mem_limit: ${WORKER_MEMORY:-${WORKER_SPEICHER:-3g}}
     environment:
       <<: *runtime

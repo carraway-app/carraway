@@ -71,6 +71,8 @@ export function schreibe<T>(db: Pick<Db, "transaction">, quelle: Context | strin
     const protokoll = protokollant(tx, akteur, akteurName);
     const ergebnis = await fn(tx, protokoll);
     const intern = internerAufruf.getStore();
+    // Probelauf einer MCP-Vorschau: Ein Schreibweg ohne Zustandsprüfung (`pruefeMcpStand`) endet hier, die Transaktion rollt zurück.
+    if (typeof intern === "object" && intern.mcpStandErmitteln) throw new Fachfehler(409, "mcp_state_unavailable", "This change cannot report its current state.");
     if (typeof intern === "object" && intern.mcpFreigabe && intern.mcpAkteur) {
       await protokoll("mcp_ausgefuehrt", "mcp_operation", intern.mcpFreigabe, null, { route: intern.muster, ...intern.mcpAkteur });
     }
@@ -135,6 +137,24 @@ export async function ladeOrganisation(tx: Tx, id: string) {
   const [zeile] = await tx.select().from(organisation).where(eq(organisation.id, id));
   if (!zeile) throw new Fachfehler(404, "organization_not_found", "Organization not found.");
   if (zeile.zusammengefuehrtIn) throw bereitsZusammengefuehrtFehler(zeile.zusammengefuehrtIn);
+  return zeile;
+}
+
+/** Archivierte Organisationen nehmen keine Änderungen und keine neuen Verknüpfungen an (Entscheidung 376). */
+export const organisationArchiviertFehler = () =>
+  new Fachfehler(409, "organization_archived", "The organization is archived. An administrator can restore it first.");
+
+/**
+ * Lädt die Organisation für einen Schreibweg: gesperrt, nicht zusammengeführt und nicht archiviert (sonst 409 `organization_archived`).
+ * `share` für Schreibwege an verknüpften Daten (Runden, Pools, Deals, Kontakte), `update`, wenn die Zeile der Organisation selbst geändert wird.
+ * Die Sperre ordnet den Schreibweg gegen das Archivieren, das die Zeile mit `FOR UPDATE` sperrt und erst danach die Verknüpfungen prüft.
+ * Lesewege nutzen `ladeOrganisation`: Verwalter öffnen archivierte Organisationen, um sie wiederherzustellen.
+ */
+export async function ladeOrganisationZumSchreiben(tx: Tx, id: string, sperre: "share" | "update" = "share") {
+  const [zeile] = await tx.select().from(organisation).where(eq(organisation.id, id)).for(sperre);
+  if (!zeile) throw new Fachfehler(404, "organization_not_found", "Organization not found.");
+  if (zeile.zusammengefuehrtIn) throw bereitsZusammengefuehrtFehler(zeile.zusammengefuehrtIn);
+  if (zeile.archiviertAm) throw organisationArchiviertFehler();
   return zeile;
 }
 

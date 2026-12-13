@@ -76,6 +76,7 @@ const werte = new Map<string, string>([
   ["bewertung", "valuation"],
   ["bewertungen", "valuations"],
   ["beziehungen", "relationships"],
+  ["chronik", "timeline"],
   ["darstellung", "display"],
   ["datei", "file"],
   ["daten", "data"],

@@ -28,7 +28,7 @@ function BeziehungDialog({ organisationId, onSchliessen }: { organisationId: str
   const [ohneWahl, setOhneWahl] = useState(false);
   const { werte, feld } = useFormular({ art: "co_investor", fondsId: "", bemerkung: "" });
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-beziehungen-1" disabled={anlegen.isPending}>{f.speichern}</Button>}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-beziehungen-1" beschaeftigt={anlegen.isPending}>{f.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <form id="panel-beziehungen-1"
         className="app-formular"
@@ -113,7 +113,7 @@ export function BeziehungenAbschnitt({ organisationId, zeilen }: { organisationI
               {z.organisation ? (
                 <>
                   {z.richtung === "aus" ? `${aufzaehlung(t.beziehungen.aus, z.art)} ` : null}
-                  <Datensatzlink objekt="organisation" id={z.organisation.id}>
+                  <Datensatzlink objekt="organisation" id={z.organisation.id} art={z.organisation.art}>
                     {z.organisation.name}
                   </Datensatzlink>
                   {z.richtung === "ein" ? ` ${aufzaehlung(t.beziehungen.ein, z.art)}` : null}
@@ -123,7 +123,7 @@ export function BeziehungenAbschnitt({ organisationId, zeilen }: { organisationI
               )}
               {z.bemerkung ? <span className="app-dubletten__info"> · {z.bemerkung}</span> : null}{" "}
               {schreiben ? (
-                <Button variante="ruhig" disabled={entfernen.isPending} aria-label={t.beziehungen.entfernenName(satz(z))} onClick={() => entfernen.mutate(z.id)}>
+                <Button variante="ruhig" beschaeftigt={entfernen.isPending} aria-label={t.beziehungen.entfernenName(satz(z))} onClick={() => entfernen.mutate(z.id)}>
                   {t.beziehungen.entfernen}
                 </Button>
               ) : null}

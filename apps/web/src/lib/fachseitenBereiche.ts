@@ -14,4 +14,6 @@ export const FACHSEITEN: Readonly<Record<string, string>> = {
   journal: "finanzen",
   filings: "meldewesen",
   "capital-source": "finanzen",
+  // Erweiterung (Zuordnung von Bankumsätzen): braucht zusätzlich den Bereich Portfolio, das prüft die Seite selbst.
+  "booking-matches": "finanzen",
 };

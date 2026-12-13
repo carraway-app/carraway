@@ -26,7 +26,7 @@ const de = {
   stornierenFuer: (datum: string) => `Ausgleich zum Closing vom ${datum} stornieren`,
   formular: {
     titel: "Ausgleich erfassen",
-    einleitung: (datum: string) => `Closing wirksam ab ${datum}. Ausgeglichen werden alle nicht stornierten Abrufe und Kosten vor diesem Datum.`,
+    einleitung: (datum: string) => `Closing wirksam ab ${datum}. Ausgeglichen werden alle nicht stornierten Abrufe und Kosten vor diesem Datum. Ausschüttungen vor dem Closing werden nicht ausgeglichen.`,
     valuta: "Valuta des Ausgleichs",
     valutaHilfe: "Zahlungen und Kapitalkonten wirken zu diesem Datum.",
     mitZins: "Ausgleichszins berechnen",
@@ -61,7 +61,7 @@ const de = {
   },
   storno: {
     titel: "Ausgleich stornieren",
-    text: "Das Storno bucht die Gegenposten zum gewählten Datum. Danach gilt die Verteilung vor dem Ausgleich wieder, und ein neuer Ausgleich ist möglich.",
+    text: "Das Storno bucht die Gegenposten zum gewählten Datum. Danach gilt die Verteilung vor dem Ausgleich wieder, und ein neuer Ausgleich ist möglich. Erst danach lässt sich das Closing stornieren oder korrigieren.",
     grund: "Stornogrund",
     buchen: "Storno vorlegen",
   },
@@ -102,7 +102,7 @@ const en: Texte = {
   stornierenFuer: (datum) => `Reverse the equalization for the closing of ${datum}`,
   formular: {
     titel: "Record equalization",
-    einleitung: (datum) => `Closing effective from ${datum}. All capital calls and expenses before this date that have not been reversed are equalized.`,
+    einleitung: (datum) => `Closing effective from ${datum}. All capital calls and expenses before this date that have not been reversed are equalized. Distributions before the closing are not equalized.`,
     valuta: "Value date of the equalization",
     valutaHilfe: "Payments and capital accounts take effect on this date.",
     mitZins: "Calculate equalization interest",
@@ -137,7 +137,7 @@ const en: Texte = {
   },
   storno: {
     titel: "Reverse equalization",
-    text: "The reversal books the offsetting entries on the chosen date. Afterwards the allocation before the equalization applies again, and a new equalization is possible.",
+    text: "The reversal books the offsetting entries on the chosen date. Afterwards the allocation before the equalization applies again, and a new equalization is possible. Only then can the closing be reversed or corrected.",
     grund: "Reason for reversal",
     buchen: "Submit reversal",
   },

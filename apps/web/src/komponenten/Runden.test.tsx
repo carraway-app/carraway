@@ -102,6 +102,18 @@ describe("Runden: Anteil und Summenzeile", () => {
     expect(schmal(fuss.textContent)).toContain("300,30 €");
     expect(schmal(fuss.textContent)).toContain("150,15 €");
   });
+
+  it("verlinkt den Investor mit der Art Unternehmen direkt in die Akte, ohne Art über die frühere Adresse", async () => {
+    const alle = [
+      position("s1", "organisation", "Beta Medizin", "100.10", "10", { investor: { art: "organisation", id: ORG_B, name: "Beta Medizin", organisationArt: "unternehmen" } }),
+      position("s2", "organisation", "Gamma Kapital", "200.20", "20", { investor: { art: "organisation", id: ORG_A, name: "Gamma Kapital" } }),
+    ];
+    spieleApi({ [RUNDEN]: { koerper: { daten: [runde("r1", "Seed", "2021-05-31", "abgeschlossen", alle, "300.30")] } } });
+    rendereApp(`/investments/${BET_ID}?tab=financing`);
+    const tabelle = within(await screen.findByRole("table"));
+    expect((await tabelle.findByRole("link", { name: "Beta Medizin" })).getAttribute("href")).toMatch(new RegExp(`^/companies/${ORG_B}\\?`));
+    expect(tabelle.getByRole("link", { name: "Gamma Kapital" }).getAttribute("href")).toMatch(new RegExp(`^/organizations/${ORG_A}\\?`));
+  });
 });
 
 it("kennzeichnet die Prüfung einer Runde mit ausgeblendetem Unternehmensbestand als vorläufig", async () => {

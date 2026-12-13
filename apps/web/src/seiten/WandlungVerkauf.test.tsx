@@ -131,6 +131,16 @@ describe("Wandlung", () => {
     await inst.findByRole("heading", { name: "Wandlung" });
     expect(screen.queryByRole("menuitem", { name: "Wandlung" })).toBeNull();
     expect(inst.getByRole("link", { name: "Zur Zielbeteiligung" })).toBeTruthy();
+    // Ohne Organisation und Fonds der Zielbeteiligung (Antwort ohne Angabe oder keine Sicht auf den Fonds) bleibt die frühere Adresse.
+    expect(inst.getByRole("link", { name: "Zur Zielbeteiligung" }).getAttribute("href")).toBe("/investments/ziel1");
+  });
+
+  it("führt bei Altdaten mit sichtbarer Zielbeteiligung direkt in die Unternehmensakte der Zielposition", async () => {
+    const wandlung = { cutoff: "2026-01-31", wandlungsbetrag: "1062000.00", anzahlAnteile: "102115", preisJeAnteil: "10.4", massgeblich: "rundenpreis", darlehenBeteiligungId: BET_ID, zielBeteiligungId: "ziel1", zielBeteiligung: { organisationId: ORG_A, fondsId: FONDS_ID } };
+    spieleApi({ [`/api/v1/beteiligungen/${BET_ID}/instrumentdaten`]: { koerper: { ...instrumentDaten, wandlung } } });
+    rendereApp(url);
+    const inst = await abschnitt();
+    expect((await inst.findByRole("link", { name: "Zur Zielbeteiligung" })).getAttribute("href")).toBe(`/companies/${ORG_A}?fund=${FONDS_ID}`);
   });
 
   it("verweist bei einem Ziel in derselben Beteiligung auf das Instrument, nur bei Altdaten auf die andere Beteiligung", async () => {

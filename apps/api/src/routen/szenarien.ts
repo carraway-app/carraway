@@ -1,6 +1,7 @@
+import { pruefeMcpStand } from "../anmeldung/erweiterungs-zugang";
 import { pruefeFonds } from "../fonds-pruefung";
 import { fondsAnApi } from "../fonds-vertrag";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { erzeugeSzenarioberichtExcel, erzeugeSzenarioberichtPdf } from "@carraway/berichte";
 import { z } from "zod";
@@ -250,8 +251,11 @@ export function reserveRouten(db: Db) {
       const e = c.req.valid("json");
       if (Number(e.betrag) > MAX_RESERVE) throw new Fachfehler(400, "invalid_input", "The amount is too large.");
       const neu = await schreibe(db, c, async (tx, protokoll) => {
-        const [b] = await tx.select({ id: beteiligung.id }).from(beteiligung).where(eq(beteiligung.id, id));
+        // Gesperrt, damit zwei gleichzeitige Erfassungen und die MCP-Prüfung denselben letzten Stand sehen.
+        const [b] = await tx.select({ id: beteiligung.id }).from(beteiligung).where(eq(beteiligung.id, id)).for("no key update");
         if (!b) throw new Fachfehler(404, "investment_not_found", "Investment not found.");
+        const [letzte] = await tx.select().from(reserve).where(eq(reserve.beteiligungId, id)).orderBy(desc(reserve.gueltigAb), desc(reserve.erfasstAm), desc(reserve.id)).limit(1);
+        pruefeMcpStand(letzte ? fondsAnApi({ betrag: letzte.betrag, gueltigAb: letzte.gueltigAb, bemerkung: letzte.bemerkung }) : null);
         const [zeile] = await tx.insert(reserve).values({ beteiligungId: id, betrag: e.betrag, gueltigAb: e.gueltigAb, bemerkung: e.bemerkung ?? null, erfasstVon: protokoll.akteur }).returning();
         await protokoll("anlegen", "reserve", zeile!.id, null, zeile);
         return zeile!;

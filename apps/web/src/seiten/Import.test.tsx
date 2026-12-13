@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { alsRolle, ANDERE_ID, DRITTE_ID, FONDS_ID, fehler, ICH_ID, rendereApp, spieleApi } from "../test/hilfen";
+import { alsRolle, ANDERE_ID, DRITTE_ID, FONDS_ID, fehler, ICH_ID, rendereApp, spieleApi, alsSchmalesFenster } from "../test/hilfen";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
 
@@ -61,6 +61,7 @@ const importApi = (abweichend: Parameters<typeof spieleApi>[0] = {}) =>
 
 describe("Datenübernahme: Zugang und Navigation", () => {
   it("zeigt den Menüpunkt ab Bearbeiter", async () => {
+    alsSchmalesFenster();
     importApi({ "/api/v1/me": alsRolle("bearbeiter") });
     rendereApp("/dealflow");
     expect(await screen.findByRole("link", { name: "Datenübernahme" })).toBeTruthy();

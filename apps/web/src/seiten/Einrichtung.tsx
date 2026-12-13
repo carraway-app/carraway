@@ -73,7 +73,7 @@ export function EinrichtungSeite() {
           autoComplete="new-password"
           required
         />
-        <Button type="submit" disabled={laeuft || !token || werte.name.trim() === "" || werte.email.trim() === "" || werte.passwort === ""}>
+        <Button type="submit" beschaeftigt={laeuft} disabled={!token || werte.name.trim() === "" || werte.email.trim() === "" || werte.passwort === ""}>
           {e.einrichten}
         </Button>
       </form>

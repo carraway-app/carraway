@@ -8,7 +8,7 @@ import type { Bereich } from "../rechte/bereiche";
 import { sha256, type Speicher } from "../berichte/speicher";
 import { bereiteVor, legeDokumentAn, sichtbareDubletten } from "../dokumente/speichern";
 import { MAX_DOKUMENT } from "../dokumente/typ";
-import { verlangeZiele, type Ziel } from "../dokumente/ziele";
+import { verlangeOffeneZiele, verlangeZiele, type Ziel } from "../dokumente/ziele";
 import { Fachfehler } from "../fehler";
 import type { Konfiguration } from "../konfiguration";
 import type { Abrufer } from "../postfach/http";
@@ -154,6 +154,7 @@ export function erstelleAnhangDienst(db: Db, opt: AnhangOptionen): AnhangDienst 
     const vorbereitet = await bereiteVor(opt.speicher, bytes, name);
     return schreibe(db, c, async (tx, protokoll) => {
       await verlangeZiele(tx, handelnd, [ziel], rolle);
+      await verlangeOffeneZiele(tx, [ziel]);
       const dubletten = await sichtbareDubletten(tx, q.akteur, vorbereitet.hash);
       if (dubletten[0]) throw new Fachfehler(409, "document_exists", "This document already exists.", { dokumentId: dubletten[0].id, dateiname: dubletten[0].dateiname });
       // Anhänge aus Mails sind vertraulich, bis jemand es ausdrücklich ändert.

@@ -67,7 +67,7 @@ export const useOrganisationAendern = (id: string) =>
   useApiMutation({
     aufruf: (json: OrganisationAenderung) => ausKontakten(api.api.v1.organizations[":id"].$patch, { param: { id }, json }),
     // Der Name steht auch in den Deals und in den Beteiligungen der Fondsübersicht.
-    invalidiert: () => [schluessel.organisationDetail(id), schluessel.organisationListe, schluessel.dealListe, schluessel.dealArbeitsliste, schluessel.deals, schluessel.fonds, schluessel.beteiligungen],
+    invalidiert: () => [schluessel.organisationDetail(id), [...schluessel.organisationen, "unternehmen", id] as const, schluessel.organisationListe, schluessel.dealListe, schluessel.dealArbeitsliste, schluessel.deals, schluessel.fonds, schluessel.beteiligungen],
   });
 
 /** Ohne `organisationId` entsteht ein Kontakt ohne Unternehmen (oder mit dem im Körper gewählten). */

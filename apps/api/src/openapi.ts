@@ -24,7 +24,7 @@ const ZUSATZ_ABFRAGEN: Record<string, ZodType> = {
 };
 
 const FONDSDETAIL_ANTWORT =
-  "Fund details with valuationApprovalsRequired (1 or 2, default 1), capitalApprovalsRequired (1 or 2, default 2), valuationReview (null when using the default review rules) and the letterhead and bank details for investor notices (address, bankAccountHolder, bankName, bankIban, bankBic; only people change them, the IBAN is checked).";
+  "Fund details with valuationApprovalsRequired (1 or 2, default 1), capitalApprovalsRequired (1 or 2, default 2), valuationReview (null when using the default review rules), runwayWarningMonths and runwayCriticalMonths (runway warning thresholds, default 12 and 6), quarterDeadlines (days after quarter end for dataDays, valuationDays, approvalDays and filingDays; null without deadlines) and the letterhead and bank details for investor notices (address, bankAccountHolder, bankName, bankIban, bankBic; only people change them, the IBAN is checked).";
 const ERFOLGSBESCHREIBUNGEN: Record<string, string> = {
   "GET /funds/:id": FONDSDETAIL_ANTWORT,
   "PATCH /funds/:id": FONDSDETAIL_ANTWORT,
@@ -262,7 +262,7 @@ const maske = (t: unknown) => String(t).replace(/[&<>"']/g, (z) => ({ "&": "&amp
  * hält die Werte gleich mit den Tokens und prüft den Kontrast. Petrol kennzeichnet Fokus, Links und die Striche an Titel und Rubriken.
  */
 export const DOCS_PALETTE = {
-  dunkel: { bg: "#121212", text: "#EDEDED", "text-muted": "#ABABAB", line: "#2E2E2E", "line-strong": "#4A4A4A", accent: "#70CCD2" },
+  dunkel: { bg: "#20282A", text: "#EDEDED", "text-muted": "#B3B3B3", line: "#333C3E", "line-strong": "#4C5658", accent: "#70CCD2" },
   hell: { bg: "#FFFFFF", text: "#151515", "text-muted": "#545453", line: "#E3E3E2", "line-strong": "#A6A6A5", accent: "#0B6670" },
 } as const;
 

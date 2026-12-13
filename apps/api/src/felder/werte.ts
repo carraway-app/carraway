@@ -201,10 +201,12 @@ export const werteEingabe = z.object({ werte: z.record(z.string(), z.unknown()).
  * Setzt Werte (Teilmenge; `null` entfernt einen Wert) und schreibt Vorher und Nachher der kompletten Werteliste ins Protokoll. Die Zeile wird gesperrt,
  * `vorgang` ist unveränderlich und nicht zulässig. Keine Änderung (alle Werte gleich) schreibt nichts.
  */
-export async function setzeWerte(tx: Tx, protokoll: Protokollant, c: Context, objekt: PortfolioObjekt, id: string, eingabe: Werte): Promise<{ werte: Werte; geaendert: boolean }> {
+export async function setzeWerte(tx: Tx, protokoll: Protokollant, c: Context, objekt: PortfolioObjekt, id: string, eingabe: Werte, nachPruefung?: (vorher: Werte) => void): Promise<{ werte: Werte; geaendert: boolean }> {
   if (!FELD_ZIELE[objekt].veraenderbar) throw new Fachfehler(409, "fields_immutable", "The values of a transaction cannot be changed. A reversal and a new transaction carry the correct values.");
   const vorher = (await leseAktuell(tx, objekt, id, true)).werte;
   const geprueft = await pruefeFelder(tx, c, await ladeDefinitionen(tx, objekt), eingabe);
+  // Gesperrt und gegen die Definitionen geprüft: Hier meldet der Schreibweg seinen Stand (MCP-Vorschau, `pruefeMcpStand` in der Route).
+  nachPruefung?.(vorher);
   const nachher: Werte = { ...vorher };
   for (const [feld, wert] of Object.entries(geprueft)) {
     if (wert === null) delete nachher[feld];
@@ -222,12 +224,13 @@ export async function setzeWerte(tx: Tx, protokoll: Protokollant, c: Context, ob
  * Der Spiegel der Beteiligung (`instrument_felder`, Hauptinstrument) wird nachgeführt; ist das Instrument das Hauptinstrument, steht die Änderung zusätzlich
  * im Protokoll der Beteiligung (Objekt `instrument`), damit die Berichte zu einem früheren Wissensstand wie bisher lesen.
  */
-export async function setzeInstrumentWerte(tx: Tx, protokoll: Protokollant, c: Context, instrumentId: string, istHaupt: boolean, eingabe: Werte): Promise<{ werte: Werte; geaendert: boolean }> {
+export async function setzeInstrumentWerte(tx: Tx, protokoll: Protokollant, c: Context, instrumentId: string, istHaupt: boolean, eingabe: Werte, nachPruefung?: (vorher: Werte) => void): Promise<{ werte: Werte; geaendert: boolean }> {
   const { rows } = await tx.execute<{ w: Werte | null; beteiligung_id: string }>(sql`SELECT felder AS w, beteiligung_id FROM instrument WHERE id = ${instrumentId} FOR UPDATE`);
   const zeile = rows[0];
   if (!zeile) throw new Fachfehler(404, "instrument_not_found", "Instrument not found.");
   const vorher = zeile.w ?? {};
   const geprueft = await pruefeFelder(tx, c, await ladeDefinitionen(tx, "instrument"), eingabe);
+  nachPruefung?.(vorher);
   const nachher: Werte = { ...vorher };
   for (const [feld, wert] of Object.entries(geprueft)) {
     if (wert === null) delete nachher[feld];

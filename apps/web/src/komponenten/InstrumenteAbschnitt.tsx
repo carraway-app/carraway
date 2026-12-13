@@ -56,11 +56,13 @@ export function InstrumenteAbschnitt({ beteiligungId, organisationId, fondsId, r
   return (
     <section className="app-instrument" aria-label={a.titel}>
       <div className="app-abschnittskopf">
-        <h2 className="cw-t-untertitel app-karte__titel">{a.titel}</h2>
+        <div>
+          <h2 className="cw-t-untertitel app-karte__titel">{a.titel}</h2>
+          <p className="app-leer-text app-klein">{a.hinweis}</p>
+        </div>
         {schreiben ? <Button onClick={() => setOffen({ art: "anlegen" })}>{a.anlegen}</Button> : null}
       </div>
       {schreibgeschuetzt && wegenStand ? <Hinweis>{t.inst.wissensstandGesperrt}</Hinweis> : null}
-      <p className="app-leer-text app-klein">{a.hinweis}</p>
       {isPending ? <Skelettzeilen anzahl={3} /> : null}
       {error ? <FehlerHinweis fehler={error} /> : null}
       {data && data.instrumente.length === 0 ? <Leer kompakt beschreibung={a.keine} /> : null}

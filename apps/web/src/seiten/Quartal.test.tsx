@@ -27,6 +27,8 @@ describe("Quartal", () => {
     const tabelle = within(screen.getByRole("table", { name: "Stand je Fonds und Stufe (erledigt von gesamt)" }));
     const zelle = tabelle.getByRole("link", { name: "Bewertungen freigegeben, Beispielfonds I: 6 von 10" });
     expect(zelle.getAttribute("href")).toBe(`/funds/${FONDS_ID}/valuation-round?asOf=2026-06-30`);
+    // Auch Kennzahlen übernehmen den Stichtag als Filter (Issue #647).
+    expect(tabelle.getByRole("link", { name: "Abfragen beantwortet, Beispielfonds I: 7 von 10" }).getAttribute("href")).toBe(`/funds/${FONDS_ID}/metrics?asOf=2026-06-30`);
     expect(tabelle.getAllByLabelText("Kein Zugriff auf diesen Bereich")).toHaveLength(2);
     expect(api.anfragen("GET", "/api/v1/quarter")[0]!.query.get("asOf")).toBe("2026-06-30");
   });
@@ -51,6 +53,54 @@ describe("Quartal", () => {
     await screen.findByRole("region", { name: "Alle Fonds" });
     expect(screen.queryByRole("button", { name: "Sammelfreigabe" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Alle eingereichten bestätigen" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Abfragen planen" })).toBeNull();
+  });
+
+  it("Abfragen planen und Meldeläufe starten: eine Eingabe, Ergebnis mit Gründen der Übersprungenen (Issue #648)", async () => {
+    const stufen = { requests: { open: 1, submitted: 0, confirmed: 0, revoked: 0 }, filings: { draft: 0, reviewed: 0, approved: 0 } };
+    const api = spieleApi({
+      "/api/v1/quarter": { koerper: { asOf: "2026-06-30", funds: [{ fundId: FONDS_ID, fundName: "Beispielfonds I", shortName: null, stages: stufen, deadlines: [] }], total: stufen } },
+      "POST /api/v1/quarter/plan-requests": {
+        koerper: { results: [{ id: "b1", fundId: FONDS_ID, result: "done", code: null }, { id: "b2", fundId: FONDS_ID, result: "skipped", code: "metric_request_recipient_missing" }], done: 1, partial: 0, skipped: 1 },
+      },
+      "POST /api/v1/quarter/start-filings": {
+        koerper: { results: [{ id: "bewertungstabelle", fundId: FONDS_ID, result: "skipped", code: "reporting_run_exists" }], done: 0, partial: 0, skipped: 1 },
+      },
+    });
+    rendereApp("/quarter?asOf=2026-06-30");
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Abfragen planen" }));
+    const faellig = screen.getByLabelText("Fällig am") as HTMLInputElement;
+    await nutzer.clear(faellig);
+    await nutzer.type(faellig, "2099-07-31");
+    await nutzer.click(screen.getByRole("button", { name: "Abfragen anlegen" }));
+    expect(await screen.findByText("1 × Für die Beteiligung ist keine Kontaktperson mit gültiger Mailadresse hinterlegt.")).toBeTruthy();
+    expect(api.anfragen("POST", "/api/v1/quarter/plan-requests")[0]!.koerper).toEqual({ asOf: "2026-06-30", dueOn: "2099-07-31", language: "de" });
+    await nutzer.click(screen.getByRole("button", { name: "Meldeläufe starten" }));
+    expect(await screen.findByText("1 × Für Fonds, Definition und Zeitraum gibt es schon einen Meldelauf.")).toBeTruthy();
+    expect(api.anfragen("POST", "/api/v1/quarter/start-filings")[0]!.koerper).toEqual({ asOf: "2026-06-30", language: "de" });
+  });
+
+  it("zeigt je Fonds die nächste offene Frist; überfällig hervorgehoben (Rückmeldung aus dem Bewertungstest)", async () => {
+    const fonds = (deadlines: object[]) => ({ asOf: "2026-06-30", funds: [{ fundId: FONDS_ID, fundName: "Beispielfonds I", shortName: null, stages: { valuations: { draft: 1, approved: 0 } }, deadlines }], total: { valuations: { draft: 1, approved: 0 } } });
+    spieleApi({ "/api/v1/quarter": { koerper: fonds([
+      { step: "data", dueOn: "2026-07-15", daysLeft: -4, done: true },
+      { step: "valuation", dueOn: "2026-07-20", daysLeft: -1, done: false },
+      { step: "approval", dueOn: "2026-07-25", daysLeft: 4, done: false },
+    ]) } });
+    rendereApp("/quarter?asOf=2026-06-30");
+    const tabelle = within(await screen.findByRole("table", { name: "Stand je Fonds und Stufe (erledigt von gesamt)" }));
+    expect(tabelle.getByRole("columnheader", { name: "Nächste Frist" })).toBeTruthy();
+    const zelle = tabelle.getByText(/Frist Bewertung/).closest("span")!;
+    expect(zelle.textContent).toBe("Frist Bewertung · 20.07.2026 · seit 1 Tag überfällig");
+    expect(screen.getByText(/Fristen stellen Sie in den Stammdaten des Fonds ein/)).toBeTruthy();
+  });
+
+  it("ohne Fristen: „Keine Frist“ in der Spalte", async () => {
+    spieleApi();
+    rendereApp("/quarter?asOf=2026-06-30");
+    const tabelle = within(await screen.findByRole("table", { name: "Stand je Fonds und Stufe (erledigt von gesamt)" }));
+    expect(tabelle.getByText("Keine Frist")).toBeTruthy();
   });
 
   it("wechselt das Quartal über die Adresse", async () => {

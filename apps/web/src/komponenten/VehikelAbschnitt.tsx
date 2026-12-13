@@ -53,7 +53,7 @@ export function VehikelAbschnitt({ organisationId, schreiben }: { organisationId
                 <Button variante="sekundaer" aria-label={v.bearbeitenFuer(x.name)} onClick={() => setDialog({ vehikel: x })}>
                   {v.bearbeiten}
                 </Button>
-                <Button variante="gefahr" aria-label={v.loeschenFuer(x.name)} title={x.anzahlPositionen > 0 ? v.loeschenGesperrt : undefined} disabled={x.anzahlPositionen > 0 || loeschen.isPending} onClick={() => loeschen.mutate(x.id)}>
+                <Button variante="gefahr" aria-label={v.loeschenFuer(x.name)} title={x.anzahlPositionen > 0 ? v.loeschenGesperrt : undefined} beschaeftigt={loeschen.isPending} disabled={x.anzahlPositionen > 0} onClick={() => loeschen.mutate(x.id)}>
                   {v.loeschen}
                 </Button>
               </span>
@@ -146,7 +146,7 @@ function VehikelDialog({ organisationId, vehikel, onSchliessen }: { organisation
   return (
     <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-vehikelabschnitt-1" disabled={mutation.isPending || werte.name.trim() === ""}>
+      <Button type="submit" form="panel-komponenten-vehikelabschnitt-1" beschaeftigt={mutation.isPending} disabled={werte.name.trim() === ""}>
             {f.speichern}
           </Button>
     </>}>

@@ -84,7 +84,7 @@ export function AbrufZahlungen({ fondsId, id, investoren, waehrung, buchbar, sti
         {!wahl.zahlungId && <Feld label={k.belegreferenz} maxLength={250} value={referenz} onChange={(e) => setReferenz(e.target.value)} />}
       </div>
       <Hinweis>{k.entwuerfe.alsEntwurf}</Hinweis>
-      <Button type="submit" disabled={buchen.isPending || (!wahl.zahlungId && !betragOderNichts(betrag, sprache))}>{wahl.zahlungId ? k.stornoBuchen : k.zahlungBuchen}</Button>
+      <Button type="submit" beschaeftigt={buchen.isPending} disabled={(!wahl.zahlungId && !betragOderNichts(betrag, sprache))}>{wahl.zahlungId ? k.stornoBuchen : k.zahlungBuchen}</Button>
     </form>}
   </section>;
 }

@@ -10,7 +10,7 @@ import { erstelleRegisterAnbieter, type RegisterAnbieter } from "../register/anb
 import { aktuellerEintrag, ladeAbweichungen, ladeHinweise, legeEintragAn, legeEreignisAn, meldeEintrag, meldeEreignis, registerOrganisationen, uebernehme } from "../register/dienst";
 import { MAX_ZEICHEN, pruefeImport, uebernehmeImport } from "../register/import";
 import { ereignisWerte, neuerEintrag, REGISTERARTEN, UEBERNAHME_FELDER } from "../register/typen";
-import { idParam, ladeOrganisation, schreibe, textEingabe } from "../schreiben";
+import { idParam, ladeOrganisation, schreibe, textEingabe, ladeOrganisationZumSchreiben, organisationArchiviertFehler } from "../schreiben";
 import { lese } from "../zeitlimit";
 
 const ereignisPfad = z.object({ id: z.uuid(), ereignisId: z.uuid() });
@@ -67,7 +67,7 @@ export function registerOrganisationRouten(db: Db, anbieter: RegisterAnbieter | 
       const { id } = c.req.valid("param");
       const { dokumentId, ...werte } = c.req.valid("json");
       const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
-        await ladeOrganisation(tx, id);
+        await ladeOrganisationZumSchreiben(tx, id);
         return legeEintragAn(tx, protokoll, id, werte, dokumentId ? "dokument" : "manuell", dokumentId ?? null);
       });
       return c.json(portfolioAnApi(ergebnis), ergebnis.neu ? 201 : 200);
@@ -76,7 +76,7 @@ export function registerOrganisationRouten(db: Db, anbieter: RegisterAnbieter | 
       const { id } = c.req.valid("param");
       const werte = c.req.valid("json");
       const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
-        await ladeOrganisation(tx, id);
+        await ladeOrganisationZumSchreiben(tx, id);
         const aktuell = await aktuellerEintrag(tx, id);
         return legeEreignisAn(tx, protokoll, id, werte, "manuell", aktuell?.id ?? null);
       });
@@ -109,7 +109,7 @@ export function registerOrganisationRouten(db: Db, anbieter: RegisterAnbieter | 
       const { id } = c.req.valid("param");
       const { aktiv } = c.req.valid("json");
       const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
-        await ladeOrganisation(tx, id);
+        await ladeOrganisationZumSchreiben(tx, id);
         const [vorher] = await tx.select().from(registerBeobachtung).where(eq(registerBeobachtung.organisationId, id));
         const [nachher] = await tx
           .insert(registerBeobachtung)
@@ -126,7 +126,8 @@ export function registerOrganisationRouten(db: Db, anbieter: RegisterAnbieter | 
       const eingabe = c.req.valid("json");
       const a = anbieterOderFehler(anbieter);
       const referenz = await lese(db, async (tx) => {
-        await ladeOrganisation(tx, id);
+        // Vor dem Abruf beim Anbieter: Archivierte Organisationen nehmen keine neuen Einträge an (geprüft wird beim Schreiben erneut).
+        if ((await ladeOrganisation(tx, id)).archiviertAm) throw organisationArchiviertFehler();
         const e = await aktuellerEintrag(tx, id);
         const r = { gericht: eingabe.gericht ?? e?.gericht, registerart: eingabe.registerart ?? e?.registerart, nummer: eingabe.nummer ?? e?.nummer };
         if (!r.gericht || !r.registerart || !r.nummer) throw new Fachfehler(409, "register_reference_missing", "Court, register type and number are missing; they are not in any entry yet.");
@@ -141,6 +142,7 @@ export function registerOrganisationRouten(db: Db, anbieter: RegisterAnbieter | 
       if (!abruf) throw new Fachfehler(404, "register_not_found", "The provider does not know this register entry.");
       const quelle = `anbieter:${a.name}`;
       const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
+        await ladeOrganisationZumSchreiben(tx, id);
         const { eintrag, neu } = await legeEintragAn(tx, protokoll, id, abruf.eintrag, quelle);
         let ereignisse = 0;
         if (neu) await meldeEintrag(tx, id, eintrag.firma, eintrag.standDatum);

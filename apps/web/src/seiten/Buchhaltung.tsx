@@ -200,7 +200,7 @@ function Saldenlisten({ fondsId }: { fondsId: string }) {
             <Feld label={d.von} type="date" {...feld("von", feldText(t, hochladen.error, "zeitraumVon"))} />
             <Feld label={d.bis} type="date" {...feld("bis", feldText(t, hochladen.error, "zeitraumBis"))} />
             <div>
-              <Button type="submit" disabled={hochladen.isPending || !datei}>
+              <Button type="submit" beschaeftigt={hochladen.isPending} disabled={!datei}>
                 {d.hochladen}
               </Button>
             </div>
@@ -233,12 +233,12 @@ function LaufAktionen({ lauf, onBefunde }: { lauf: SaldenlaufZeile; onBefunde: (
         </Button>
       ) : null}
       {!uebernommen && darf("bearbeiter", lauf.fondsId, "finanzen") ? (
-        <Button variante="sekundaer" disabled={pruefen.isPending} onClick={() => pruefen.mutate()}>
+        <Button variante="sekundaer" beschaeftigt={pruefen.isPending} onClick={() => pruefen.mutate()}>
           {d.pruefen}
         </Button>
       ) : null}
       {!uebernommen ? (
-        <Button disabled={uebernehmen.isPending || lauf.status !== "geprueft" || !darfUebernehmen} aria-describedby={!darfUebernehmen && lauf.status === "geprueft" ? `ue-${lauf.id}` : undefined} onClick={() => uebernehmen.mutate()}>
+        <Button beschaeftigt={uebernehmen.isPending} disabled={lauf.status !== "geprueft" || !darfUebernehmen} aria-describedby={!darfUebernehmen && lauf.status === "geprueft" ? `ue-${lauf.id}` : undefined} onClick={() => uebernehmen.mutate()}>
           {d.uebernehmen}
         </Button>
       ) : null}
@@ -571,10 +571,10 @@ function Buchungsexport({ fondsId }: { fondsId: string }) {
             ) : null}
             {erstellen.isSuccess ? <Hinweis>{d.erstellt}</Hinweis> : null}
             <div className="app-aktionen__knoepfe">
-              <Button variante="sekundaer" disabled={vorschau.isPending || nichtsGewaehlt} onClick={() => vorschau.mutate(auswahl)}>
+              <Button variante="sekundaer" beschaeftigt={vorschau.isPending} disabled={nichtsGewaehlt} onClick={() => vorschau.mutate(auswahl)}>
                 {d.vorschau}
               </Button>
-              <Button disabled={erstellen.isPending || nichtsGewaehlt || (wiederholung && grund.trim() === "")} onClick={() => erstellen.mutate({ ...auswahl, ...(wiederholung ? { grund: grund.trim() } : {}) }, { onSuccess: () => setStand({}) })}>
+              <Button beschaeftigt={erstellen.isPending} disabled={nichtsGewaehlt || (wiederholung && grund.trim() === "")} onClick={() => erstellen.mutate({ ...auswahl, ...(wiederholung ? { grund: grund.trim() } : {}) }, { onSuccess: () => setStand({}) })}>
                 {d.exportieren}
               </Button>
             </div>
@@ -695,7 +695,7 @@ function KonfigKarte({ fondsId, aenderbar }: { fondsId: string; aenderbar: boole
         {setzen.isSuccess ? <Hinweis>{e.gespeichert}</Hinweis> : null}
         {aenderbar ? (
           <div>
-            <Button type="submit" disabled={setzen.isPending}>
+            <Button type="submit" beschaeftigt={setzen.isPending}>
               {e.speichern}
             </Button>
           </div>
@@ -782,7 +782,7 @@ function MittelartenKarte({ fondsId, aenderbar }: { fondsId: string; aenderbar: 
               <Button type="button" variante="sekundaer" onClick={() => setZeilen((alt) => [...alt, { schluessel: "", bezeichnungDe: "", bezeichnungEn: "", quote: "0", meldeArt: "" }])}>
                 {e.zeileHinzu}
               </Button>
-              <Button type="submit" disabled={setzen.isPending}>
+              <Button type="submit" beschaeftigt={setzen.isPending}>
                 {e.speichern}
               </Button>
             </div>
@@ -818,7 +818,7 @@ function GliederungKarte({ fondsId, aenderbar }: { fondsId: string; aenderbar: b
       {aenderbar ? (
         <div>
           <p className="app-leer-text">{e.standardHilfe}</p>
-          <Button variante="sekundaer" disabled={standard.isPending} onClick={() => standard.mutate()}>
+          <Button variante="sekundaer" beschaeftigt={standard.isPending} onClick={() => standard.mutate()}>
             {e.standardAnlegen}
           </Button>
           {standard.data ? <Hinweis>{e.standardAngelegt(standard.data.neuePositionen)}</Hinweis> : null}
@@ -872,7 +872,7 @@ function GliederungKarte({ fondsId, aenderbar }: { fondsId: string; aenderbar: b
           </Auswahl>
           <Feld label={e.gueltigAb} type="date" {...feld("ab", feldText(t, anlegen.error, "gueltigAb"))} />
           <div>
-            <Button type="submit" disabled={anlegen.isPending}>
+            <Button type="submit" beschaeftigt={anlegen.isPending}>
               {e.regelNeu}
             </Button>
           </div>

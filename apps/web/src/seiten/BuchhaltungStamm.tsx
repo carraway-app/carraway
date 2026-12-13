@@ -111,7 +111,7 @@ export function KontenKarte({ fondsId, aenderbar }: { fondsId: string; aenderbar
         <Hinweis titel={k.entfernenFrage(frage)}>
           <span className="app-aktionen__knoepfe">
             <Button
-              disabled={entfernen.isPending}
+              beschaeftigt={entfernen.isPending}
               onClick={() => entfernen.mutate(frage, { onSuccess: () => setFrage(null) })}
             >
               {k.entfernenBestaetigen(frage)}
@@ -148,7 +148,7 @@ export function KontenKarte({ fondsId, aenderbar }: { fondsId: string; aenderbar
             </Auswahl>
             <BeteiligungsWahl label={k.beteiligung} fondsId={fondsId} beteiligungen={beteiligungen} wert={form.beteiligungId} onWahl={(id) => setForm({ ...form, beteiligungId: id })} leerOption={k.ohneBeteiligung} />
             <div className="app-aktionen__knoepfe">
-              <Button type="submit" disabled={setzen.isPending || form.nummer.trim() === "" || form.bezeichnung.trim() === ""}>
+              <Button type="submit" beschaeftigt={setzen.isPending} disabled={form.nummer.trim() === "" || form.bezeichnung.trim() === ""}>
                 {k.speichern}
               </Button>
               <Button type="button" variante="sekundaer" onClick={() => setForm(null)}>
@@ -366,7 +366,7 @@ function SichtEditor({ fondsId, sicht }: { fondsId: string; sicht: (typeof SICHT
       {setzen.isSuccess && !geaendert ? <Hinweis>{g.gespeichert}</Hinweis> : null}
       <div className="app-aktionen__knoepfe">
         <Button
-          disabled={setzen.isPending || !geaendert || positionen.length === 0}
+          beschaeftigt={setzen.isPending} disabled={!geaendert || positionen.length === 0}
           onClick={() => {
             setzen.mutate(positionen);
           }}
@@ -428,7 +428,7 @@ function BuchungsregelZeile({ fondsId, quelle, regel, aenderbar }: { fondsId: st
         {setzen.isSuccess ? <Hinweis>{e.gespeichert}</Hinweis> : null}
         {aenderbar ? (
           <div>
-            <Button type="submit" disabled={setzen.isPending || w.konto.trim() === "" || w.gegenkonto.trim() === "" || w.buchungstext.trim() === ""}>
+            <Button type="submit" beschaeftigt={setzen.isPending} disabled={w.konto.trim() === "" || w.gegenkonto.trim() === "" || w.buchungstext.trim() === ""}>
               {b.speichern(name)}
             </Button>
           </div>

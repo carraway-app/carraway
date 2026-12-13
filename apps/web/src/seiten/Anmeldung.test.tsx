@@ -209,9 +209,11 @@ describe("Anmeldung", () => {
     spieleApi({ "/api/v1/environment": { koerper: { ...umgebungAlsApi(umgebungDaten), legal: { ...legal, termsUrl: null } } } });
     rendereApp("/dealflow");
     await screen.findByRole("heading", { name: /Dealflow/i });
-    const seitenleiste = within(await screen.findByRole("navigation", { name: r.beschriftung }));
-    expect(seitenleiste.getByRole("link", { name: r.impressum })).toBeTruthy();
-    expect(seitenleiste.queryByRole("link", { name: r.nutzungsbedingungen })).toBeNull();
+    // Mit Bereichsleiste stehen die Verweise im Kontomenü unten in der Leiste (ohne Leiste unter der Seitenleiste).
+    await userEvent.setup().click(await screen.findByRole("button", { name: /Kontomenü/ }));
+    const menue = within(screen.getByRole("menu", { name: "Kontomenü" }));
+    expect(menue.getByRole("menuitem", { name: r.impressum }).getAttribute("href")).toBe(legal.imprintUrl);
+    expect(menue.queryByRole("menuitem", { name: r.nutzungsbedingungen })).toBeNull();
   });
 
   it("ohne hinterlegte Verweise erscheint keine Fußzeile", async () => {
@@ -458,6 +460,32 @@ describe("Passwort zurücksetzen und Einladung", () => {
     await nutzer.click(screen.getByRole("button", { name: de.anmeldung.vergessen.senden }));
     expect(await screen.findByText(de.anmeldung.vergessen.gesendetText)).toBeTruthy();
     expect(api.anfragen("POST", "/api/v1/password/forgot")[0]!.koerper).toEqual({ email: "person@beispiel.example", language: "de" });
+  });
+
+  it("während die Anfrage läuft, behält der Knopf den Fokus und sendet weder per Klick noch per Enter ein zweites Mal (Entscheidung 563)", async () => {
+    let freigeben: () => void = () => {};
+    const api = spieleApi({
+      [ICH]: nichtAngemeldet,
+      ...MIT_MAIL,
+      "POST /api/v1/password/forgot": () => new Promise((fertig) => { freigeben = () => fertig({ koerper: { ok: true } }); }),
+    });
+    rendereApp("/forgot-password");
+    const nutzer = userEvent.setup();
+    const feld = await screen.findByLabelText("E-Mail-Adresse");
+    await nutzer.type(feld, "person@beispiel.example");
+    const knopf = screen.getByRole("button", { name: de.anmeldung.vergessen.senden });
+    await nutzer.click(knopf);
+    const laufend = await screen.findByRole("button", { name: de.anmeldung.laeuft });
+    expect(laufend.getAttribute("aria-busy")).toBe("true");
+    expect(laufend.hasAttribute("disabled")).toBe(false);
+    expect(document.activeElement).toBe(laufend);
+    await nutzer.click(laufend);
+    await nutzer.keyboard("{Enter}");
+    await nutzer.type(feld, "{Enter}");
+    expect(api.anfragen("POST", "/api/v1/password/forgot")).toHaveLength(1);
+    freigeben();
+    expect(await screen.findByText(de.anmeldung.vergessen.gesendetText)).toBeTruthy();
+    expect(api.anfragen("POST", "/api/v1/password/forgot")).toHaveLength(1);
   });
 
   it("ohne Mailversand erklärt die Seite, wer das Passwort vergibt, und bietet kein Formular an", async () => {

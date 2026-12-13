@@ -99,7 +99,7 @@ export function RegisterAbschnitt({ organisationId }: { organisationId: string }
       kopf: <span className="cw-nur-lesen">{r.abweichungen.spalten.aktion}</span>,
       zelle: (x) =>
         schreiben ? (
-          <Button variante="sekundaer" aria-label={r.abweichungen.uebernehmenFuer(aufzaehlung(r.abweichungen.felder, x.feld))} disabled={uebernehmen.isPending} onClick={() => uebernehmen.mutate([x.feld], { onSuccess: () => setMeldung(r.abweichungen.fertig) })}>
+          <Button variante="sekundaer" aria-label={r.abweichungen.uebernehmenFuer(aufzaehlung(r.abweichungen.felder, x.feld))} beschaeftigt={uebernehmen.isPending} onClick={() => uebernehmen.mutate([x.feld], { onSuccess: () => setMeldung(r.abweichungen.fertig) })}>
             {r.abweichungen.uebernehmen}
           </Button>
         ) : null,
@@ -118,7 +118,7 @@ export function RegisterAbschnitt({ organisationId }: { organisationId: string }
         e.erledigtAm ? (
           <Status variante="freigegeben">{r.ereignisse.erledigt}</Status>
         ) : schreiben ? (
-          <Button variante="ruhig" aria-label={r.hinweise.erledigenFuer(e.text)} disabled={erledigen.isPending} onClick={() => erledigen.mutate(e.id)}>
+          <Button variante="ruhig" aria-label={r.hinweise.erledigenFuer(e.text)} beschaeftigt={erledigen.isPending} onClick={() => erledigen.mutate(e.id)}>
             {r.hinweise.erledigen}
           </Button>
         ) : (
@@ -139,7 +139,7 @@ export function RegisterAbschnitt({ organisationId }: { organisationId: string }
               {r.erfassen}
             </Button>
             {data.anbieterEingerichtet ? (
-              <Button variante="sekundaer" disabled={abruf.isPending} onClick={() => abruf.mutate(undefined, { onSuccess: (x) => setMeldung(r.abruf.ergebnis(x.neu, x.ereignisse)) })}>
+              <Button variante="sekundaer" beschaeftigt={abruf.isPending} onClick={() => abruf.mutate(undefined, { onSuccess: (x) => setMeldung(r.abruf.ergebnis(x.neu, x.ereignisse)) })}>
                 {r.abruf.knopf}
               </Button>
             ) : null}
@@ -258,7 +258,7 @@ export function RegisterAbschnitt({ organisationId }: { organisationId: string }
               <li key={m.id}>
                 {m.text}{" "}
                 {m.gelesenAm ? null : (
-                  <Button variante="ruhig" aria-label={r.meldungen.gelesenFuer(m.text)} disabled={gelesen.isPending} onClick={() => gelesen.mutate(m.id)}>
+                  <Button variante="ruhig" aria-label={r.meldungen.gelesenFuer(m.text)} beschaeftigt={gelesen.isPending} onClick={() => gelesen.mutate(m.id)}>
                     {r.meldungen.gelesen}
                   </Button>
                 )}
@@ -352,7 +352,7 @@ function EintragFormular({ organisationId, vorbelegt, onFertig, onAbbrechen }: {
         ))}
       </Auswahl>
       <div className="app-aktionen__knoepfe">
-        <Button type="submit" disabled={erfassen.isPending}>
+        <Button type="submit" beschaeftigt={erfassen.isPending}>
           {r.speichern}
         </Button>
         <Button type="button" variante="sekundaer" onClick={onAbbrechen}>
@@ -389,7 +389,7 @@ function EreignisFormular({ organisationId, onFertig }: { organisationId: string
         ))}
       </Auswahl>
       <Textbereich markdown label={r.ereignisse.felder.text} value={text} onChange={(e) => setText(e.target.value)} rows={3} required />
-      <Button type="submit" disabled={erfassen.isPending}>
+      <Button type="submit" beschaeftigt={erfassen.isPending}>
         {r.speichern}
       </Button>
     </form>

@@ -4,6 +4,8 @@ import { sql } from "drizzle-orm";
 import { json, leeren, oeffneTestdb } from "./hilfen";
 import { erstelleTestApp, legeInvestorAn, legePersonAn, person, type Testperson } from "./hilfen-auth";
 import { heute } from "../schreiben";
+import { letztesQuartalsende } from "../routen/quartal";
+import { tageZwischen } from "@carraway/rechenkern";
 
 /**
  * Heute (Entscheidung 531): `GET /today` sammelt, was für die Person offen ist. Die Rechte-Matrix prüft je Person die Quellen: Bereich und Fonds
@@ -144,6 +146,22 @@ describe("GET /today: gleiche Zahlen wie die Fachseiten", () => {
     const liste = await json(await holen("/dealflow/worklist", ADMIN));
     const unzugeordnet = (liste.deals as { investmentManagerId: string | null; projectLeadId: string | null }[]).filter((d) => d.investmentManagerId === null && d.projectLeadId === null);
     expect(h.quelle("dealInbox")[0]?.count).toBe(unzugeordnet.length);
+  });
+
+  it("Fristen im Quartal: offene Schritte nahe der Fälligkeit, nur in sichtbaren Fonds (Rückmeldung aus dem Bewertungstest)", async () => {
+    const stichtag = letztesQuartalsende(heute());
+    const seit = tageZwischen(stichtag, heute());
+    // Meldung in drei Tagen fällig (erscheint), Freigabe erst in 30 Tagen (erscheint noch nicht).
+    await db.update(s.fonds).set({ quartalsfristen: { meldungTage: seit + 3, freigabeTage: seit + 30 } }).where(sql`${s.fonds.id} = ${F1}`);
+    try {
+      const h = await heuteVon(ADMIN);
+      expect(h.quelle("deadlines")).toEqual([expect.objectContaining({ id: `frist-${F1}-filing`, fundId: F1, count: 3, overdue: false, path: `/quarter?asOf=${stichtag}` })]);
+      expect(h.count).toBe(5);
+      // Ohne Bereich Meldewesen kennt die Person den Stand der Meldung nicht und sieht keine Frist.
+      expect((await heuteVon(nurKontakte)).quelle("deadlines")).toEqual([]);
+    } finally {
+      await db.update(s.fonds).set({ quartalsfristen: null }).where(sql`${s.fonds.id} = ${F1}`);
+    }
   });
 
   it("Termine zählen nicht, das Datum ist heute in Berlin", async () => {

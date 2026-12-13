@@ -145,7 +145,7 @@ function BerichteFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName:
         aktiv={tab}
         onWechsel={setzeTab}
         tabs={[
-          { id: "liste", icon: FileTextIcon, label: t.bericht.liste.titel, inhalt: () => <BerichteListe fondsId={fondsId} /> },
+          { id: "liste", icon: FileTextIcon, label: t.bericht.liste.titel, inhalt: () => <BerichteListe fondsId={fondsId} stichtag={stichtag} /> },
           { id: "downloads", icon: DownloadSimpleIcon, label: b.direktTitel, inhalt: downloads },
         ]}
       />

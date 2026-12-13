@@ -7,7 +7,7 @@ import { bucheVorgang } from "../instrumente/buchen";
 import { legeInstrumentAn } from "../instrumente/instrumente";
 import { legeTrancheAn } from "../instrumente/tranchen-schreiben";
 import { pruefeDatumsfenster } from "../instrumente/stichtag";
-import { ladeFonds, ladeOrganisation, type Protokollant } from "../schreiben";
+import { ladeFonds, type Protokollant, ladeOrganisationZumSchreiben } from "../schreiben";
 import { ladePoolBestand, poolBeiRunde } from "./pool";
 import type { Tx } from "../zeitlimit";
 import { vehikelDerPosition, type VehikelZeile } from "./vehikel";
@@ -291,7 +291,7 @@ export const BRUECKE_OHNE_ANTEILE = () => new Fachfehler(409, "round_bridge_with
 /** Eine Brückenrunde: Darlehen zwischen zwei Runden, ohne Bewertung und Anteile. Sie ist sofort abgeschlossen (es gibt nichts zu prüfen oder zu buchen). */
 async function legeBrueckenrundeAn(tx: Tx, protokoll: Protokollant, akteur: Akteur, organisationId: string, e: RundenEntwurf) {
   pruefeDatumsfenster("datum", e.datum);
-  const org = await ladeOrganisation(tx, organisationId);
+  const org = await ladeOrganisationZumSchreiben(tx, organisationId);
   await verlangeRundenrecht(tx, akteur, org.id, "bearbeiter");
   if (e.positionen.length > 0) throw BRUECKE_OHNE_ANTEILE();
   if (e.preMoney !== undefined || e.preisJeAnteil !== undefined || e.postMoney !== undefined || e.anteileGesamtNach !== undefined) throw BRUECKE_OHNE_ANTEILE();
@@ -311,7 +311,7 @@ export async function legeRundenentwurfAn(tx: Tx, protokoll: Protokollant, akteu
   const entwurf = e as RundenEntwurf & { preMoney: string; preisJeAnteil: string };
   e = entwurf;
   pruefeDatumsfenster("datum", e.datum);
-  const org = await ladeOrganisation(tx, organisationId);
+  const org = await ladeOrganisationZumSchreiben(tx, organisationId);
   await verlangeRundenrecht(tx, akteur, org.id, "bearbeiter", e.positionen.flatMap((p) => (p.fondsId ? [p.fondsId] : [])));
   // Eine Position je Fonds und je Vehikel; zwei Vehikel desselben Investors dürfen in derselben Runde stehen.
   const doppelt = new Set<string>();
@@ -365,7 +365,7 @@ export function verlangeEntwurf(r: RundeZeile): void {
 export type RundenAntwortPosition = {
   id: string;
   /** Fonds oder, bei Positionen Dritter, der Investor (Organisation) hinter dem Vehikel. */
-  investor: { art: "fonds" | "organisation"; id: string; name: string };
+  investor: { art: "fonds" | "organisation"; id: string; name: string; /** Art der Organisation bei `art: "organisation"` (Link in die Akte des Investors). */ organisationArt?: (typeof organisation.$inferSelect)["art"] };
   /** Vehikel einer Position Dritter; bei Fonds `null`. */
   vehikel: { id: string; name: string } | null;
   betrag: string;
@@ -428,7 +428,7 @@ export async function ladeRundenAntwort(tx: Tx, organisationId: string, bestandS
   const poolBestand = bestandSichtbar ? await ladePoolBestand(tx, organisationId) : null;
   const rundeIds = runden.map((r) => r.id);
   const positionen = await tx
-    .select({ p: rundenposition, fondsName: fonds.name, organisationId: organisation.id, organisationName: organisation.name, vehikelName: vehikel.name, klasseName: anteilsklasse.name, instrumentBeteiligungId: instrument.beteiligungId })
+    .select({ p: rundenposition, fondsName: fonds.name, organisationId: organisation.id, organisationName: organisation.name, organisationArt: organisation.art, vehikelName: vehikel.name, klasseName: anteilsklasse.name, instrumentBeteiligungId: instrument.beteiligungId })
     .from(rundenposition)
     .leftJoin(instrument, eq(instrument.id, rundenposition.instrumentId))
     .leftJoin(fonds, eq(fonds.id, rundenposition.fondsId))
@@ -465,11 +465,11 @@ export async function ladeRundenAntwort(tx: Tx, organisationId: string, bestandS
   return runden.map((r) => {
     const eigene: RundenAntwortPosition[] = positionen
       .filter((x) => x.p.rundeId === r.id)
-      .map(({ p, fondsName, organisationId, organisationName, vehikelName, klasseName, instrumentBeteiligungId }) => {
+      .map(({ p, fondsName, organisationId, organisationName, organisationArt, vehikelName, klasseName, instrumentBeteiligungId }) => {
         const gezahlt = p.vehikelId ? new Decimal(gezahltJe.get(p.id) ?? 0) : null;
         return {
           id: p.id,
-          investor: p.fondsId ? { art: "fonds" as const, id: p.fondsId, name: fondsName ?? "" } : { art: "organisation" as const, id: organisationId as string, name: organisationName ?? "" },
+          investor: p.fondsId ? { art: "fonds" as const, id: p.fondsId, name: fondsName ?? "" } : { art: "organisation" as const, id: organisationId as string, name: organisationName ?? "", ...(organisationArt ? { organisationArt } : {}) },
           vehikel: p.vehikelId ? { id: p.vehikelId, name: vehikelName ?? "" } : null,
           betrag: p.betrag,
           anteile: new Decimal(p.anteile).toFixed(0),
@@ -542,6 +542,8 @@ export async function ladeOderLegeBeteiligungAn(tx: Tx, protokoll: Protokollant,
     .where(and(eq(beteiligung.fondsId, fondsId), eq(beteiligung.organisationId, organisationId)))
     .for("update");
   if (vorhanden) return { id: vorhanden.id, angelegt: false };
+  // Eine neue Beteiligung an einem archivierten Unternehmen widerspräche dem Archivieren (Entscheidung 376).
+  await ladeOrganisationZumSchreiben(tx, organisationId);
   const [neu] = await tx.insert(beteiligung).values({ fondsId, organisationId, instrument: art, erstinvestment: datum }).returning();
   if (!neu) throw new Error("Beteiligung nicht angelegt");
   await protokoll("anlegen", "beteiligung", neu.id, null, neu);

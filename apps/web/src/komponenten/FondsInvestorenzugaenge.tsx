@@ -71,6 +71,12 @@ function Zugaenge({ fondsId, verwalten }: { fondsId: string; verwalten: boolean 
               beschriftung={f.zeichnungen.tabelle}
               zeilen={data.zeichnungen}
               zeilenSchluessel={(zeichnung) => zeichnung.id}
+              // Summe der Zusagen vom Server (abgedeckt); der Anteil ist sie geteilt durch das Zeichnungskapital.
+              fusszeile={{
+                name: f.zeichnungen.summe,
+                zusage: formatBetragCent(data.abgedeckt, sprache, data.waehrung),
+                anteil: Number(data.zeichnungskapital) > 0 ? formatSatz(String(Number(data.abgedeckt) / Number(data.zeichnungskapital)), sprache) : null,
+              }}
               spalten={[
                 { schluessel: "name", kopf: v.form.organisation, zelle: (zeichnung) => zeichnung.name },
                 { schluessel: "zusage", kopf: f.zeichnungen.zusage, zahl: true, zelle: (zeichnung) => formatBetragCent(zeichnung.zusage, sprache, data.waehrung) },
@@ -92,7 +98,7 @@ function Zugaenge({ fondsId, verwalten }: { fondsId: string; verwalten: boolean 
           </div>
           <Tabelle
             beschriftung={f.closing.tabelle}
-            zeilen={data.closings.flatMap((cl) => cl.zusagen.map((z, i) => ({ ...z, art: cl.art, wirksamAm: cl.wirksamAm, closingId: cl.id, storno: cl.storno, stornierbar: cl.stornierbar, erste: i === 0 })))}
+            zeilen={data.closings.flatMap((cl) => cl.zusagen.map((z, i) => ({ ...z, art: cl.art, wirksamAm: cl.wirksamAm, closingId: cl.id, storno: cl.storno, stornierbar: cl.stornierbar, ausgleichGebucht: cl.ausgleichGebucht, ausgleichEntwurf: cl.ausgleichEntwurf, erste: i === 0 })))}
             zeilenSchluessel={(z) => `${z.closingId}:${z.organisationId}`}
             spalten={[
               { schluessel: "wirksamAm", kopf: f.closing.spalten.wirksamAm, zelle: (z) => formatDatum(z.wirksamAm, sprache) },
@@ -111,8 +117,11 @@ function Zugaenge({ fondsId, verwalten }: { fondsId: string; verwalten: boolean 
                 ? [{
                     schluessel: "aktion",
                     kopf: <span className="cw-nur-lesen">{v.spalten.aktion}</span>,
-                    zelle: (z: { erste: boolean; stornierbar: boolean; closingId: string; wirksamAm: string; art: string }) =>
-                      z.erste && z.stornierbar ? (
+                    zelle: (z: { erste: boolean; stornierbar: boolean; ausgleichGebucht: boolean; ausgleichEntwurf: boolean; closingId: string; wirksamAm: string; art: string }) =>
+                      // Issue #661: Ein gültiger Ausgleich oder sein offener Entwurf sperrt Storno und Korrektur; der Hinweis nennt den nächsten Schritt.
+                      z.erste && z.stornierbar && (z.ausgleichGebucht || z.ausgleichEntwurf) ? (
+                        <span className="app-leer-text">{z.ausgleichGebucht ? f.closing.sperreAusgleich : f.closing.sperreAusgleichEntwurf}</span>
+                      ) : z.erste && z.stornierbar ? (
                         <div className="app-knoepfe">
                           {z.art !== "verringerung" && z.art !== "austritt" ? <Button variante="ruhig" aria-label={`${f.closing.korrigieren} ${formatDatum(z.wirksamAm, sprache)}`} onClick={() => setClosingAktion({ art: "korrektur", closingId: z.closingId })}>{f.closing.korrigieren}</Button> : null}
                           <Button variante="ruhig" aria-label={`${f.closing.stornieren} ${formatDatum(z.wirksamAm, sprache)}`} onClick={() => setClosingAktion({ art: "storno", closingId: z.closingId })}>{f.closing.stornieren}</Button>
@@ -212,7 +221,7 @@ function ClosingStornoDialog({ fondsId, closingId, wirksamAm, onSchliessen, onEr
           <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
           <Button
             variante="gefahr"
-            disabled={storno.isPending}
+            beschaeftigt={storno.isPending}
             onClick={() => {
               setGeprueft(true);
               if (!fehlt) storno.mutate({ closingId, grund: grund.trim() }, { onSuccess: onErfolg });

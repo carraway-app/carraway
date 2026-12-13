@@ -99,7 +99,7 @@ export function PasswortSetzenSeite() {
           autoComplete="new-password"
           required
         />
-        <Button type="submit" disabled={laeuft || werte.neu === ""}>
+        <Button type="submit" beschaeftigt={laeuft} disabled={werte.neu === ""}>
           {s.senden}
         </Button>
       </form>

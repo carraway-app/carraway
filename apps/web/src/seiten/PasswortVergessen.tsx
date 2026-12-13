@@ -44,7 +44,7 @@ export function PasswortVergessenSeite() {
           <form className="app-formular" onSubmit={senden} noValidate>
             <FehlerHinweis fehler={fehler} />
             <Feld zugang label={t.anmeldung.email} name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus />
-            <Button type="submit" disabled={laeuft || email.trim() === ""}>
+            <Button type="submit" beschaeftigt={laeuft} disabled={email.trim() === ""}>
               {laeuft ? t.anmeldung.laeuft : v.senden}
             </Button>
           </form>

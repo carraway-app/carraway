@@ -42,6 +42,25 @@ describe("Tabelle: Summenzeile", () => {
   });
 });
 
+describe("Tabelle: Gruppen und Zwischensummen", () => {
+  const gruppiert = [
+    { id: 1, name: "Alpha", betrag: "10,00", gruppe: "a" },
+    { id: 2, name: "Beta", betrag: "5,50", gruppe: "a" },
+    { id: 3, name: "Gamma", betrag: "1,00", gruppe: "b" },
+  ];
+  it("setzt vor jede Gruppe eine Kopfzeile über alle Spalten und danach die Zwischensumme", () => {
+    render(<Tabelle beschriftung="Posten" spalten={spalten} zeilen={gruppiert} zeilenSchluessel={(z) => z.id} aktionen={() => []}
+      gruppen={{ schluessel: (z) => z.gruppe, titel: (g) => `Gruppe ${g.toUpperCase()}`, zwischensumme: (g) => (g === "a" ? { name: "Zwischensumme A", betrag: "15,50" } : null) }} />);
+    const reihen = Array.from(document.querySelectorAll("tbody tr"));
+    expect(reihen.map((r) => r.className || r.textContent)).toEqual(["cw-tabelle__gruppe", "Alpha10,00", "Beta5,50", "cw-tabelle__zwischensumme", "cw-tabelle__gruppe", "Gamma1,00"]);
+    const kopf = screen.getByRole("columnheader", { name: "Gruppe A" });
+    expect(kopf.getAttribute("scope")).toBe("colgroup");
+    expect(kopf.getAttribute("colspan")).toBe("3");
+    expect(screen.getByRole("rowheader", { name: "Zwischensumme A" })).toBeTruthy();
+    expect(reihen[3]!.children).toHaveLength(3);
+  });
+});
+
 describe("Tabelle: feste Spalten und Umbruch", () => {
   const alle = (tabelle: HTMLElement) => Array.from(tabelle.querySelectorAll("th, td"));
   it("fixiert standardmäßig die erste Spalte in Kopf, Körper und Fußzeile", () => {

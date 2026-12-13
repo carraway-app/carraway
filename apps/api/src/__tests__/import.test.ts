@@ -279,6 +279,30 @@ describe("Prüfregeln mit Bestand (jede mit einer fehlschlagenden Datei)", () =>
     expect(await zaehle(`import_zuordnung WHERE objekt = 'organisation' AND schluessel = 'O2' AND datensatz_id = '${bestand}'`)).toBe(1);
   });
 
+  it("archivierte Organisation im Bestand: keine neue Beteiligung, Runde oder Person; Archivieren nach der Prüfung bricht die Übernahme ab (#706)", async () => {
+    await importiere(await mappe({ fonds: klein().fonds, organisationen: klein().organisationen }));
+    await db.execute(sql`UPDATE organisation SET archiviert_am = now() WHERE name = 'Nordlicht Technik'`);
+    const z: Blattzeilen = {
+      beteiligungen: klein().beteiligungen,
+      finanzierungsrunden: [{ runde_schluessel: "R1", organisation_schluessel: "O1", bezeichnung: "Seed", datum: "2022-01-01", pre_money: "1000000.00", post_money: "1500000.00", preis_je_anteil: "1.00", anteile_gesamt_nach: "1500000" }],
+      personen: [{ person_schluessel: "P1", vorname: "Erika", nachname: "Muster", organisation_schluessel: "O1" }],
+    };
+    const id = await lauf(await mappe(z));
+    await pruefen(id);
+    const archiviert = (await befunde(id)).filter((b) => b.code === "organization_archived");
+    expect(archiviert.map((b) => b.blatt).sort()).toEqual(["beteiligungen", "finanzierungsrunden", "personen"]);
+    expect(archiviert.every((b) => b.schweregrad === "fehler")).toBe(true);
+    expect((await uebernehmen(id)).status).toBe(409);
+
+    await db.execute(sql`UPDATE organisation SET archiviert_am = NULL WHERE name = 'Nordlicht Technik'`);
+    const id2 = await lauf(await mappe({ beteiligungen: klein().beteiligungen }));
+    expect((await json(await pruefen(id2))).fehlerAnzahl).toBe(0);
+    await db.execute(sql`UPDATE organisation SET archiviert_am = now() WHERE name = 'Nordlicht Technik'`);
+    const b = await uebernehmen(id2);
+    expect(b.status).toBe(409);
+    expect(await zaehle("beteiligung")).toBe(0);
+  });
+
   it("Periodensperre: Vorgang und Bewertung in gesperrter Periode", async () => {
     await importiere(await mappe({ fonds: klein().fonds, organisationen: klein().organisationen, beteiligungen: klein().beteiligungen }));
     await db.execute(sql`INSERT INTO periodensperre (fonds_id, gesperrt_bis, gesetzt_von) SELECT id, '2022-12-31', 'test' FROM fonds WHERE kurzname = 'FA'`);

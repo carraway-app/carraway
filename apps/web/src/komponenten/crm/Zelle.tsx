@@ -118,11 +118,13 @@ interface AnzeigeProps {
   wert: unknown;
   /** ID des Datensatzes der Zeile (für den Link am Namensfeld). */
   zeileId: string;
+  /** Art der Organisation der Zeile (Feld „art“), wenn die Zeile sie liefert. */
+  zeilenArt?: unknown;
   bezuege: Record<string, string | null>;
 }
 
 /** Wert einer Zelle: Namen verlinken den Datensatz, Mail, Telefon und Adressen werden zu Links, Auswahlen zu Etiketten. */
-export function Anzeige({ objekt, feld, wert, zeileId, bezuege }: AnzeigeProps) {
+export function Anzeige({ objekt, feld, wert, zeileId, zeilenArt, bezuege }: AnzeigeProps) {
   const t = useT();
   const sprache = useSprache();
   const leer = wert === null || wert === undefined || wert === "" || (Array.isArray(wert) && wert.length === 0);
@@ -130,7 +132,7 @@ export function Anzeige({ objekt, feld, wert, zeileId, bezuege }: AnzeigeProps) 
   if (leer) return <span className="app-zelle__leer">{t.gemeinsam.keinWert}</span>;
   if (feld.system && feld.schluessel === NAMENSFELD[objekt]) {
     return (
-      <Datensatzlink objekt={objekt} id={zeileId} className="app-zelle__name">
+      <Datensatzlink objekt={objekt} id={zeileId} art={typeof zeilenArt === "string" ? zeilenArt : null} className="app-zelle__name">
         {String(wert)}
       </Datensatzlink>
     );

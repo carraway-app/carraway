@@ -142,7 +142,7 @@ function BelegInhalt({ id }: { id: string }) {
         aktionen={
           <>
             {!freigegeben && darf("bearbeiter", b.fondsId, "finanzen") ? (
-              <Button variante="sekundaer" groesse="s" disabled={neu.isPending} onClick={() => neu.mutate(undefined, { onSuccess: () => setEingabe({}) })}>
+              <Button variante="sekundaer" groesse="s" beschaeftigt={neu.isPending} onClick={() => neu.mutate(undefined, { onSuccess: () => setEingabe({}) })}>
                 {d.neuBefuellen}
               </Button>
             ) : null}
@@ -190,7 +190,7 @@ function BelegInhalt({ id }: { id: string }) {
             />
             {eingeben && vorlage.felder.some((f) => f.manuell) ? (
               <div>
-                <Button disabled={feldwerte.isPending || !Object.keys(eingabe).length} onClick={() => feldwerte.mutate(eingabe, { onSuccess: () => setEingabe({}) })}>{t.buchhaltung.einstellungen.eigeneArt.werteSpeichern}</Button>
+                <Button beschaeftigt={feldwerte.isPending} disabled={!Object.keys(eingabe).length} onClick={() => feldwerte.mutate(eingabe, { onSuccess: () => setEingabe({}) })}>{t.buchhaltung.einstellungen.eigeneArt.werteSpeichern}</Button>
                 <FehlerHinweis fehler={feldwerte.error} />
               </div>
             ) : null}
@@ -238,10 +238,10 @@ function BelegInhalt({ id }: { id: string }) {
             <Textbereich markdown label={d.kommentar} hilfe={d.kommentarHilfe} rows={3} value={kommentar} onChange={(e) => setKommentar(e.target.value)} fehler={lokal ?? feldText(t, stufe.error, "kommentar")} />
             <FehlerHinweis fehler={stufe.error} bekannt={["kommentar", "stufe", "ergebnis"]} />
             <div className="app-aktionen__knoepfe">
-              <Button disabled={stufe.isPending || sperrgrund !== null} aria-describedby={sperrgrund ? "beleg-sperrgrund" : undefined} onClick={() => ausfuehren("ok")}>
+              <Button beschaeftigt={stufe.isPending} disabled={sperrgrund !== null} aria-describedby={sperrgrund ? "beleg-sperrgrund" : undefined} onClick={() => ausfuehren("ok")}>
                 {d.erteilen(b.naechsteStufeName ?? "")}
               </Button>
-              <Button variante="sekundaer" disabled={stufe.isPending || sperrgrund !== null} aria-describedby={sperrgrund ? "beleg-sperrgrund" : undefined} onClick={() => ausfuehren("zurueck")}>
+              <Button variante="sekundaer" beschaeftigt={stufe.isPending} disabled={sperrgrund !== null} aria-describedby={sperrgrund ? "beleg-sperrgrund" : undefined} onClick={() => ausfuehren("zurueck")}>
                 {d.zurueck}
               </Button>
             </div>
@@ -260,7 +260,7 @@ function BelegInhalt({ id }: { id: string }) {
           </div>
         ) : null}
         {stornoOffen ? (
-          <Seitenpanel titel={d.stornoTitel} onSchliessen={() => setStornoOffen(false)} hauptaktion={<Button type="submit" form="panel-beleg-1" disabled={stornieren.isPending || stornoGrund.trim() === ""}>{d.stornoKnopf}</Button>}>
+          <Seitenpanel titel={d.stornoTitel} onSchliessen={() => setStornoOffen(false)} hauptaktion={<Button type="submit" form="panel-beleg-1" beschaeftigt={stornieren.isPending} disabled={stornoGrund.trim() === ""}>{d.stornoKnopf}</Button>}>
             <h2 className="cw-t-untertitel">{d.stornoTitel}</h2>
             <form id="panel-beleg-1"
               className="app-formular"

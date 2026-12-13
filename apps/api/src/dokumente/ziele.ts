@@ -1,9 +1,10 @@
-import { eq, sql, type SQL } from "drizzle-orm";
+import { asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { beteiligung, bewertung, deal, finanzierungsrunde, fonds, organisation, vorgang, type FondsRolle } from "@carraway/db";
 import { fuerBereich, hatIrgendwoRolle, hatRolle, hatRolleOhneFonds, sichtbareFonds, type Akteur } from "../anmeldung/akteur";
 import { hatBereich, type Bereich } from "../rechte/bereiche";
 import { Fachfehler } from "../fehler";
 import { liste } from "../import/sql";
+import { organisationArchiviertFehler } from "../schreiben";
 import type { Tx } from "../zeitlimit";
 
 /**
@@ -124,6 +125,27 @@ export async function verlangeZiele(tx: Tx, akteur: Akteur, ziele: readonly Ziel
     aufgeloest.push(zf);
   }
   return aufgeloest;
+}
+
+/**
+ * Neue Verknüpfungen eines Dokuments (Hochladen, Verknüpfen, neue Version, Anhang aus einer Mail) an einer archivierten Organisation oder an einer Runde
+ * eines archivierten Unternehmens antworten mit 409 `organization_archived` (Entscheidung 376, #706). Aufruf erst nach `verlangeZiele`, damit 404 und 403
+ * vorgehen. Die Organisationen sind geteilt gesperrt, in fester Reihenfolge, damit ein gleichzeitiges Archivieren wartet und die neue Verknüpfung sieht.
+ * Lesen, Entknüpfen und Löschen prüfen das nicht: Dokumente archivierter Organisationen bleiben lesbar und lassen sich aufräumen.
+ */
+export async function verlangeOffeneZiele(tx: Tx, ziele: readonly Ziel[]): Promise<void> {
+  const ids = new Set<string>();
+  for (const ziel of ziele) {
+    if (ziel.typ === "organisation") ids.add(ziel.id);
+    if (ziel.typ === "finanzierungsrunde") {
+      const [r] = await tx.select({ o: finanzierungsrunde.organisationId }).from(finanzierungsrunde).where(eq(finanzierungsrunde.id, ziel.id));
+      if (r) ids.add(r.o);
+    }
+  }
+  if (ids.size === 0) return;
+  const zeilen = await tx.select({ archiviertAm: organisation.archiviertAm }).from(organisation)
+    .where(inArray(organisation.id, [...ids])).orderBy(asc(organisation.id)).for("share");
+  if (zeilen.some((z) => z.archiviertAm)) throw organisationArchiviertFehler();
 }
 
 /** Fonds je Bereich der Ziele, an denen die Person die Stufe der Route und die Stufe im Bereich hat (Schnitt), als SQL-Listen. */

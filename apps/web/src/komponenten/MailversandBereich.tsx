@@ -88,7 +88,7 @@ export function MailversandBereich() {
         {s?.konfiguriert || s?.fallbackAvailable ? (
           <div className="app-formular">
             <div>
-              <Button variante="sekundaer" disabled={test.isPending} onClick={() => test.mutate(undefined, { onSuccess: () => setAngelegt(true) })}>
+              <Button variante="sekundaer" beschaeftigt={test.isPending} onClick={() => test.mutate(undefined, { onSuccess: () => setAngelegt(true) })}>
                 {v.test.knopf}
               </Button>
             </div>

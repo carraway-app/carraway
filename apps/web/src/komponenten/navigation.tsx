@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import type { NavigateOptions } from "@tanstack/react-router";
 import {
   AddressBookIcon,
-  BankIcon,
   BellIcon,
   BookOpenIcon,
   BuildingsIcon,
@@ -21,8 +20,11 @@ import {
   ScalesIcon,
   StackIcon,
   UploadSimpleIcon,
-  UsersIcon,
-  HandshakeIcon,
+  UsersThreeIcon,
+  VaultIcon,
+  WalletIcon,
+  IdentificationCardIcon,
+  PresentationChartIcon,
   type NavStatus,
 } from "@carraway/ui";
 import { alle } from "../erweiterung";
@@ -122,7 +124,7 @@ const unterFonds = (fondsId: string, unter: string, search: Record<string, strin
  * des Umschalters (`null`: „Alle Fonds“). Ein Eintrag erscheint nur mit seinem Bereich: im Fonds an diesem Fonds, unter „Alle Fonds“ an irgendeinem.
  * Einträge, die es nur je Fonds gibt, führen unter „Alle Fonds“ auf die Fondswahl (`/funds?seite=<eintrag>`). Detailseiten bleiben flach.
  */
-export function hauptNavigation(t: Texte, ich: Ich | undefined, fondsId: string | null, freigaben = 0, freigabeDatum?: string): NavGruppeDefinition[] {
+export function hauptNavigation(t: Texte, ich: Ich | undefined, fondsId: string | null, freigaben = 0, freigabeDatum?: string, heute = 0): NavGruppeDefinition[] {
   const hat = (bereich: string) => !bereich || (fondsId && !OHNE_FONDS.has(bereich) ? darf(ich, "betrachter", fondsId, bereich) : hatBereich(ich, bereich));
   const erweiterung = (gruppe: "portfolio" | "finanzen"): Eintrag[] =>
     alle("fondsReiter").filter((r) => (r.navGruppe ?? "portfolio") === gruppe).map((r) => {
@@ -135,7 +137,7 @@ export function hauptNavigation(t: Texte, ich: Ich | undefined, fondsId: string 
       id: "arbeit",
       label: "",
       eintraege: [
-        { id: "heute", label: t.nav.heute, icon: <CalendarCheckIcon />, bereich: "", gesamt: { to: "/today" }, aktiv: ({ pfad }) => pfad === "/today" },
+        { id: "heute", label: t.nav.heute, icon: <CalendarCheckIcon />, bereich: "", zaehler: heute || undefined, gesamt: { to: "/today" }, aktiv: ({ pfad }) => pfad === "/today" },
         // Quartal: mit einem der Bereiche der Stufen (Kennzahlen, Portfolio, Berichte, Meldewesen), unter „Alle Fonds“ wie im Fonds dieselbe Seite.
         { id: "quartal", label: t.nav.quartal, icon: <ListChecksIcon />, bereich: "", einerDer: ["kennzahlen", "portfolio", "berichte", "meldewesen"], gesamt: { to: "/quarter", search: {} }, aktiv: ({ pfad }) => pfad === "/quarter" },
       ],
@@ -165,12 +167,12 @@ export function hauptNavigation(t: Texte, ich: Ich | undefined, fondsId: string 
       id: "fonds",
       label: t.nav.gruppen.fonds,
       eintraege: [
-        { id: "fonds", label: t.nav.fonds, icon: <BankIcon />, bereich: "", gesamt: { to: "/funds", search: {} }, aktiv: (ort) => ort.pfad === "/funds" && !ort.seite },
-        { id: "kapitalkonten", label: t.nav.investoren, icon: <UsersIcon />, bereich: "finanzen", jeFonds: (f) => unterFonds(f, "capital"), aktiv: (ort) => imFonds(ort.pfad, "capital") || imFonds(ort.pfad, "capital-source") || fondsWahl(ort, "kapitalkonten") },
-        { id: "investoren", label: t.nav.reiter.zugaenge, icon: <HandshakeIcon />, bereich: "fondsverwaltung", jeFonds: (f) => unterFonds(f, "investors"), aktiv: (ort) => imFonds(ort.pfad, "investors") || fondsWahl(ort, "investoren") },
-        { id: "berichte", label: t.nav.berichte, icon: <ChartLineUpIcon />, bereich: "berichte", gesamt: { to: "/reports", search: {} }, jeFonds: (f) => unterFonds(f, "reports"), aktiv: ({ pfad }) => pfad === "/reports" || imFonds(pfad, "reports") || /^\/reports\/(?!templates$)[^/]+$/.test(pfad) },
+        { id: "fonds", label: t.nav.fonds, icon: <VaultIcon />, bereich: "", gesamt: { to: "/funds", search: {} }, aktiv: (ort) => ort.pfad === "/funds" && !ort.seite },
+        { id: "kapitalkonten", label: t.nav.investoren, icon: <WalletIcon />, bereich: "finanzen", jeFonds: (f) => unterFonds(f, "capital"), aktiv: (ort) => imFonds(ort.pfad, "capital") || imFonds(ort.pfad, "capital-source") || fondsWahl(ort, "kapitalkonten") },
+        { id: "investoren", label: t.nav.reiter.zugaenge, icon: <UsersThreeIcon />, bereich: "fondsverwaltung", jeFonds: (f) => unterFonds(f, "investors"), aktiv: (ort) => imFonds(ort.pfad, "investors") || fondsWahl(ort, "investoren") },
+        { id: "berichte", label: t.nav.berichte, icon: <PresentationChartIcon />, bereich: "berichte", gesamt: { to: "/reports", search: {} }, jeFonds: (f) => unterFonds(f, "reports"), aktiv: ({ pfad }) => pfad === "/reports" || imFonds(pfad, "reports") || /^\/reports\/(?!templates$)[^/]+$/.test(pfad) },
         { id: "meldungen", label: t.nav.meldungen, icon: <PaperPlaneTiltIcon />, bereich: "meldewesen", gesamt: { to: "/filings", search: {} }, jeFonds: (f) => unterFonds(f, "filings"), aktiv: ({ pfad }) => pfad === "/filings" || imFonds(pfad, "filings") || pfad.startsWith("/filings/") },
-        { id: "stammdaten", label: t.nav.stammdaten, icon: <BankIcon />, bereich: "", jeFonds: (f) => unterFonds(f, "settings"), aktiv: (ort) => imFonds(ort.pfad, "settings") || fondsWahl(ort, "stammdaten") },
+        { id: "stammdaten", label: t.nav.stammdaten, icon: <IdentificationCardIcon />, bereich: "", jeFonds: (f) => unterFonds(f, "settings"), aktiv: (ort) => imFonds(ort.pfad, "settings") || fondsWahl(ort, "stammdaten") },
         { id: "dokumente", label: t.nav.dokumente, icon: <FileTextIcon />, bereich: "dokumente", gesamt: { to: "/documents", search: {} }, jeFonds: (f) => unterFonds(f, "documents"), aktiv: (ort) => ort.pfad === "/documents" || imFonds(ort.pfad, "documents") || fondsWahl(ort, "dokumente") },
       ],
     },

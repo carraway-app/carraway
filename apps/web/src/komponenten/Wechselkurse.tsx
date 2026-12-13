@@ -123,7 +123,7 @@ function KursDialog({ korrektur, onSchliessen }: { korrektur?: Kurs; onSchliesse
   return (
     <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-wechselkurse-1" disabled={anlegen.isPending}>
+      <Button type="submit" form="panel-komponenten-wechselkurse-1" beschaeftigt={anlegen.isPending}>
             {korrektur ? f.korrekturSpeichern : f.speichern}
           </Button>
     </>}>
@@ -211,10 +211,10 @@ function ImportDialog({ ezb, onSchliessen }: { ezb: boolean; onSchliessen: () =>
         <Feld label={i.waehrungen} hilfe={i.waehrungenHilfe} value={waehrungen} onChange={(e) => setWaehrungen(e.target.value)} />
         <Feld label={i.ab} type="date" value={ab} onChange={(e) => setAb(e.target.value)} />
         <div className="app-aktionen__knoepfe">
-          <Button variante="sekundaer" disabled={importieren.isPending} onClick={() => los(true)}>
+          <Button variante="sekundaer" beschaeftigt={importieren.isPending} onClick={() => los(true)}>
             {ezb ? i.ezbPruefen : i.pruefen}
           </Button>
-          <Button disabled={importieren.isPending || !ergebnis || ergebnis.uebernommen || ergebnis.neu === 0} onClick={() => los(false)}>
+          <Button beschaeftigt={importieren.isPending} disabled={!ergebnis || ergebnis.uebernommen || ergebnis.neu === 0} onClick={() => los(false)}>
             {i.uebernehmen}
           </Button>
         </div>

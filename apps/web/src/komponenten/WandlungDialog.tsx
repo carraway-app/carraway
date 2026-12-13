@@ -225,7 +225,7 @@ export function WandlungDialog({ beteiligungId, organisationId, fondsId, instrum
   );
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-wandlungdialog-1" variante="sekundaer" disabled={vorschau.isPending}>{f.vorschau}</Button>}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-wandlungdialog-1" variante="sekundaer" beschaeftigt={vorschau.isPending}>{f.vorschau}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       {gebucht ? (
         <>
@@ -348,7 +348,7 @@ export function WandlungDialog({ beteiligungId, organisationId, fondsId, instrum
 
             <div className="app-knoepfe">
               
-              <Button disabled={!aktuell || buchen.isPending} aria-describedby="wandlung-buchen-hinweis" onClick={() => buchen.mutate(eingabe())}>
+              <Button beschaeftigt={buchen.isPending} disabled={!aktuell} aria-describedby="wandlung-buchen-hinweis" onClick={() => buchen.mutate(eingabe())}>
                 {f.buchen}
               </Button>
             </div>

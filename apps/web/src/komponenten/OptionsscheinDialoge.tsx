@@ -31,7 +31,7 @@ export function AusuebungDialog({ instrument, onSchliessen }: { instrument: Inst
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-optionsscheindialoge-1" disabled={ausueben.isPending}>
+      <Button type="submit" form="panel-komponenten-optionsscheindialoge-1" beschaeftigt={ausueben.isPending}>
             {f.speichern}
           </Button>
     </>}>
@@ -74,7 +74,7 @@ export function AusuebungStornoDialog({ instrumentId, ausuebung, onSchliessen }:
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-optionsscheindialoge-2" variante="gefahr" disabled={storno.isPending}>
+      <Button type="submit" form="panel-komponenten-optionsscheindialoge-2" variante="gefahr" beschaeftigt={storno.isPending}>
             {f.stornieren}
           </Button>
     </>}>

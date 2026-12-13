@@ -1,3 +1,4 @@
+import { pruefeMcpStand } from "../anmeldung/erweiterungs-zugang";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -12,7 +13,7 @@ import {
 import { beteiligung, foerderprogramm, kennzahlDefinition, meldeAktivierung, meldeDefinition, organisation, organisationMeldedaten, type Db, type MeldeDefinition } from "@carraway/db";
 import { Fachfehler } from "../fehler";
 import { ladeZuordnungen } from "../melde/quellen";
-import { heute, idParam, ladeFonds, optionalerText, schreibe, textEingabe } from "../schreiben";
+import { heute, idParam, ladeFonds, ladeOrganisationZumSchreiben, optionalerText, schreibe, textEingabe } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
 import { berichtPruefung, berichtSchema } from "../berichte-pruefung";
 import { berichtAnApi } from "../berichte-vertrag";
@@ -347,9 +348,10 @@ export function organisationMeldedatenRouten(db: Db) {
     const { id } = c.req.valid("param");
     const e = c.req.valid("json");
     const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
-      const [o] = await tx.select({ id: organisation.id }).from(organisation).where(eq(organisation.id, id));
-      if (!o) throw new Fachfehler(404, "organization_not_found", "Organization not found.");
+      // Sperrt die Organisation gegen gleichzeitige Erfassungen und das Archivieren; archivierte Organisationen ändern sich nicht (#655).
+      await ladeOrganisationZumSchreiben(tx, id, "update");
       const [vorher] = await tx.select().from(organisationMeldedaten).where(eq(organisationMeldedaten.organisationId, id));
+      pruefeMcpStand(anApi({ sitzland: vorher?.sitzland ?? null, region: vorher?.region ?? null }));
       const werte = { sitzland: e.sitzland, region: e.region ?? null, geaendertVon: protokoll.akteur, geaendertAm: new Date() };
       const [nachher] = vorher
         ? await tx.update(organisationMeldedaten).set(werte).where(eq(organisationMeldedaten.organisationId, id)).returning()

@@ -64,7 +64,7 @@ describe("Board nach einem Listenfeld (Kontakte)", () => {
     expect(await within(board).findByRole("heading", { name: /Erstkontakt/ })).toBeTruthy();
     expect(within(board).getByRole("heading", { name: /Zusage/ })).toBeTruthy();
     const karte = within(board).getByRole("link", { name: "Alpha Energie" });
-    expect(karte.getAttribute("href")).toBe(`/organizations/${ORG_A}`);
+    expect(karte.getAttribute("href")).toBe(`/companies/${ORG_A}`);
     expect(within(board).getByRole("link", { name: "E-Mail an Alpha Energie" }).getAttribute("href")).toBe("mailto:info@alpha.example");
     const anfrage = a.anfragen("POST", "/api/v1/crm/objekte/organisation/board")[0]!.koerper as Record<string, unknown>;
     expect(anfrage).toMatchObject({ gruppe: "f-stufe", summe: "f-volumen", listeId: LISTE });

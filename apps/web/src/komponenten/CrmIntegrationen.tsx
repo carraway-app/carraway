@@ -111,10 +111,10 @@ function Connection({ provider, settings }: { provider: BeschriebeneIntegration;
         </div>
       </Formulargruppe>
     </form>
-    {conn && <div className="cw-formularzeile">{!sync && !active && <Button variante="sekundaer" disabled={busy} onClick={() => post(provider + "/preview")}>{t.preview}</Button>}
-      {settings.syncAvailable && (sync || !active) && <Button variante="sekundaer" disabled={busy} onClick={() => action.mutate({ path: provider + "/mode", method: "PUT", body: { mode: sync ? "import" : "sync" } })}>{sync ? t.stop : t.sync}</Button>}
-      {latest?.status === "preview" && <Button variante="sekundaer" disabled={busy} onClick={() => post("runs/" + latest.id + "/apply")}>{t.apply}</Button>}
-      {active && <Button variante="sekundaer" disabled={busy} onClick={() => post("runs/" + latest.id + "/cancel")}>{t.cancel}</Button>}</div>}
+    {conn && <div className="cw-formularzeile">{!sync && !active && <Button variante="sekundaer" beschaeftigt={busy} onClick={() => post(provider + "/preview")}>{t.preview}</Button>}
+      {settings.syncAvailable && (sync || !active) && <Button variante="sekundaer" beschaeftigt={busy} onClick={() => action.mutate({ path: provider + "/mode", method: "PUT", body: { mode: sync ? "import" : "sync" } })}>{sync ? t.stop : t.sync}</Button>}
+      {latest?.status === "preview" && <Button variante="sekundaer" beschaeftigt={busy} onClick={() => post("runs/" + latest.id + "/apply")}>{t.apply}</Button>}
+      {active && <Button variante="sekundaer" beschaeftigt={busy} onClick={() => post("runs/" + latest.id + "/cancel")}>{t.cancel}</Button>}</div>}
     {action.error && <FehlerHinweis fehler={action.error} />}{runs.error && <FehlerHinweis fehler={runs.error} />}
     {!!runs.data?.sample.length && <details open><summary>{t.sample}</summary>{runs.data.sample.map((s,i) => <pre key={i}>{JSON.stringify(s.record, null, 2)}</pre>)}</details>}
     {conn && <><h3>{t.runs}</h3>{!latest ? <p>{t.empty}</p> : <table><thead><tr><th>{t.date}</th><th>{t.status}</th><th>{t.counts}</th><th>{t.skipped}</th></tr></thead><tbody>{runs.data?.data.map(r => <tr key={r.id}><td>{new Date(r.createdAt).toLocaleString(language)}</td><td>{t[r.status === "preview" ? "ready" : r.status as "reading"]} {r.error && (runErrors[r.error]?.[column] ?? r.error)}</td><td>{r.received} / {r.matched} / {r.applied}</td>

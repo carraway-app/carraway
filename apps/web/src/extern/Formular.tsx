@@ -162,11 +162,13 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
   async function aktion(einreichen: boolean) {
     setMeldung(null);
     setArbeitet(true);
+    let gespeichert: ExterneAbfrage | null = null;
     try {
       const { parseWert } = await import("./wert-eingabe");
       const eintraege = pruefe(einreichen, parseWert);
       if (!eintraege) return;
       let a = await speichereEntwurf(abrufer, token, eintraege);
+      gespeichert = a;
       if (einreichen) {
         a = await reicheEin(abrufer, token);
         uebernehme(a, sprache);
@@ -178,8 +180,10 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
     } catch (e) {
       const art = e instanceof ExternerApiFehler ? e.art : "allgemein";
       if (art === "pflicht" && e instanceof ExternerApiFehler && abfrage) {
+        // Der Entwurf ist gespeichert; Pflichten können von den Angaben abhängen (Stand der Finanzierung bei kurzem Runway) und kommen neu vom Server.
+        if (gespeichert) uebernehme(gespeichert, sprache);
         setFehler(Object.fromEntries(e.fehlend.map((s) => [s, "pflicht" as const])));
-        setMeldung({ art: "fehler", text: t.fehlerPflicht(abfrage.kennzahlen.filter((k) => e.fehlend.includes(k.schluessel)).map((k) => bezeichnung(k, sprache)).join(", ")) });
+        setMeldung({ art: "fehler", text: t.fehlerPflicht((gespeichert ?? abfrage).kennzahlen.filter((k) => e.fehlend.includes(k.schluessel)).map((k) => bezeichnung(k, sprache)).join(", ")) });
       } else if (art === "link" || art === "widerrufen" || art === "abgelaufen") setLadefehler(art);
       else setMeldung({ art: "fehler", text: meldungFuer(art, t) });
     } finally {

@@ -379,7 +379,9 @@ describe("Übersicht je Fonds (Vollständigkeit gegen unabhängiges SQL)", () =>
     const q3 = await json(await get(`/fonds/${ID.fonds}/kennzahlen/uebersicht?periode=2026-Q3`, betrachter));
     const eigen = q3.unternehmen.find((u: { beteiligungId: string }) => u.beteiligungId === ID.eigen);
     expect(eigen).toMatchObject({ angefordert: 4, eingereicht: 2, bestaetigt: 1 });
-    expect(eigen.fehlend.sort()).toEqual(["ebitda", "liquiditaet", "mitarbeitende_vzae"]);
+    // Rückmeldung aus dem Bewertungstest: Eingereichte, noch nicht bestätigte Werte fehlen nicht, sie stehen getrennt zur Prüfung.
+    expect(eigen.fehlend.sort()).toEqual(["liquiditaet", "mitarbeitende_vzae"]);
+    expect(eigen.zuPruefen).toEqual(["ebitda"]);
     const wandel = q3.unternehmen.find((u: { beteiligungId: string }) => u.beteiligungId === ID.wandel);
     expect(wandel).toMatchObject({ angefordert: 4, eingereicht: 0, bestaetigt: 0, abfrage: null });
   });

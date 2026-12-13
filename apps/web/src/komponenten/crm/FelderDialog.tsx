@@ -76,7 +76,7 @@ export function FelderDialog({ objekt, listeId, onSchliessen }: { objekt: Objekt
   const setzeOption = (i: number, teil: Partial<Option>) => setEntwurf((alt) => (alt ? { ...alt, optionen: alt.optionen.map((o, j) => (j === i ? { ...o, ...teil } : o)) } : alt));
 
   return (
-    <Seitenpanel titel={t.crm.felderTitel} onSchliessen={onSchliessen} breit hauptaktion={entwurf ? <Button type="submit" form="panel-felder-editor" disabled={anlegen.isPending || aendern.isPending}>{t.crm.speichern}</Button> : undefined}>
+    <Seitenpanel titel={t.crm.felderTitel} onSchliessen={onSchliessen} breit hauptaktion={entwurf ? <Button type="submit" form="panel-felder-editor" beschaeftigt={anlegen.isPending || aendern.isPending}>{t.crm.speichern}</Button> : undefined}>
       <h2 className="cw-t-untertitel">{listeId ? t.crm.listenfelderTitel : t.crm.felderTitel}</h2>
       <p className="app-leer-text">{t.crm.felderHinweis}</p>
       <FehlerHinweis fehler={fehler} />

@@ -68,7 +68,9 @@ describe("Unternehmensakte", () => {
     });
     rendereApp(`/companies/${ORG_A}`);
     expect(await screen.findByRole("heading", { level: 1, name: "Alpha Energie" })).toBeTruthy();
-    expect((await screen.findAllByRole("link", { name: /Alpha, Wachstum/ })).length).toBeGreaterThan(0);
+    // Die Position ist geladen (Abschnitt „Wert“), der Deal dazu gehört zum Dealflow und ist ohne diesen Bereich kein Link.
+    expect(await leiste().findByRole("link", { name: /^Wert/ })).toBeTruthy();
+    expect(screen.queryAllByRole("link", { name: /Alpha, Wachstum/ })).toHaveLength(0);
     expect(leiste().queryByRole("link", { name: /^Kontakte und Zusammenarbeit/ })).toBeNull();
     expect(api.anfragen("GET", `/api/v1/organisationen/${ORG_A}`)).toHaveLength(0);
   });

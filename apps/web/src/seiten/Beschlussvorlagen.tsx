@@ -30,7 +30,7 @@ function VorlageDialog({ fondsId, vorlage, platzhalter, onSchliessen }: { fondsI
   return (
     <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-seiten-beschlussvorlagen-1" disabled={aktion.isPending}>
+      <Button type="submit" form="panel-seiten-beschlussvorlagen-1" beschaeftigt={aktion.isPending}>
             {vorlage ? f.speichern : f.anlegen}
           </Button>
     </>}>
@@ -87,7 +87,7 @@ function BeschlussvorlagenInhalt({ aktuell, fonds }: { aktuell: { id: string; na
             <Button variante="sekundaer" aria-label={v.bearbeitenName(x.name)} onClick={() => setOffen(x)}>
               {v.bearbeiten}
             </Button>
-            <Button variante="gefahr" disabled={loeschen.isPending} aria-label={v.loeschenName(x.name)} onClick={() => loeschen.mutate(x.id)}>
+            <Button variante="gefahr" beschaeftigt={loeschen.isPending} aria-label={v.loeschenName(x.name)} onClick={() => loeschen.mutate(x.id)}>
               {v.loeschen}
             </Button>
           </span>

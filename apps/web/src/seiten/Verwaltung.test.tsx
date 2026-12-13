@@ -159,7 +159,9 @@ describe("Verwaltung: Benutzer", () => {
     expect(within(tabelle).queryByText("API: Export")).toBeNull();
     expect(within(tabelle).getByText("Startpasswort")).toBeTruthy();
     // die eigene Person ist nicht sperrbar
-    expect((within(tabelle).getByRole("button", { name: "Vera Beispiel sperren" }) as HTMLButtonElement).disabled).toBe(true);
+    await nutzer.click(await within(tabelle).findByRole("button", { name: de.verwaltung.benutzer.aktionenFuer("Vera Beispiel") }));
+    expect(screen.getByRole("menuitem", { name: "Sperren" }).getAttribute("aria-disabled")).toBe("true");
+    await nutzer.keyboard("{Escape}");
 
     await nutzer.click(screen.getByRole("button", { name: "Benutzer anlegen" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Benutzer anlegen" }));
@@ -184,7 +186,8 @@ describe("Verwaltung: Benutzer", () => {
     });
     rendereApp("/administration");
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Berta Beispiel sperren" }));
+    await nutzer.click(await screen.findByRole("button", { name: de.verwaltung.benutzer.aktionenFuer("Berta Beispiel") }));
+    await nutzer.click(await screen.findByRole("menuitem", { name: "Sperren" }));
     expect((await screen.findByRole("alert")).textContent).toContain(de.fehler.last_admin);
     expect(api.anfragen("PATCH", `/api/v1/users/${BERTA}`)[0]!.koerper).toEqual({ active: false });
   });
@@ -402,12 +405,21 @@ describe("Verwaltung: Periodensperre", () => {
 });
 
 describe("Verwaltung: Navigation", () => {
+  it("nennt auf jedem Ort den Ort als Seitentitel und im Kopf der Bereichsleiste", async () => {
+    verwaltungApi();
+    rendereApp("/administration?tab=schluessel");
+    expect(await screen.findByRole("heading", { level: 1, name: de.verwaltung.orte.zugangswege })).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 1, name: de.verwaltung.orte.benutzerrechte })).toBeNull();
+    // Der Kopf der Bereichsleiste nennt denselben Ort (neben dem aktiven Eintrag der Leiste).
+    expect(screen.getAllByText(de.verwaltung.orte.zugangswege).length).toBeGreaterThanOrEqual(2);
+  });
+
   it("zeigt sieben englisch beschriftete Orte und wechselt Orte und Reiter mit der Tastatur", async () => {
     localStorage.setItem("carraway.sprache", "en");
     verwaltungApi();
     const { router } = rendereApp("/administration");
     const nutzer = userEvent.setup();
-    expect(await screen.findByRole("heading", { name: en.verwaltung.titel })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: en.verwaltung.orte.benutzerrechte })).toBeTruthy();
     const leiste = within(screen.getByRole("navigation", { name: "Main navigation" }));
     const links = leiste.getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual(Object.values(en.verwaltung.orte));
@@ -632,12 +644,44 @@ describe("Verwaltung: Einladung per Mail", () => {
     rendereApp("/administration");
     const tabelle = await karteInnen("Benutzer");
     expect(await within(tabelle).findByText(de.verwaltung.einladung.offen)).toBeTruthy();
-    await userEvent.setup().click(within(tabelle).getByRole("button", { name: de.verwaltung.einladung.erneutFuer("Emil Eingeladen") }));
+    const nutzer = userEvent.setup();
+    await nutzer.click(await within(tabelle).findByRole("button", { name: de.verwaltung.benutzer.aktionenFuer("Emil Eingeladen") }));
+    await nutzer.click(await screen.findByRole("menuitem", { name: de.verwaltung.einladung.erneut }));
     expect(await screen.findByText(de.verwaltung.einladung.erneutGesendet("Emil Eingeladen"))).toBeTruthy();
     expect(api.anfragen("POST", "/api/v1/users/e1/invitation")[0]!.koerper).toEqual({ language: "de" });
   });
 
+  it("zeigt die Gültigkeit des Links und eine abgelaufene Einladung mit Datum (Rückmeldung aus dem Bewertungstest)", async () => {
+    const offen = person("e2", "Ella Offen", { einladungOffen: true, zweiFaktorAktiv: false, einladungBis: "2099-01-05T10:00:00.000Z" });
+    const abgelaufen = person("e3", "Arne Abgelaufen", { einladungOffen: true, zweiFaktorAktiv: false, einladungBis: "2026-01-05T10:00:00.000Z" });
+    verwaltungApi({ "/api/v1/environment": MIT_MAIL, "/api/v1/users": { koerper: { daten: [...benutzer.daten, offen, abgelaufen] } } });
+    rendereApp("/administration");
+    const tabelle = await karteInnen("Benutzer");
+    expect(within(await within(tabelle).findByRole("row", { name: /Ella Offen/ })).getByText(/^Einladung offen bis 05\.01\.99/)).toBeTruthy();
+    expect(within(within(tabelle).getByRole("row", { name: /Arne Abgelaufen/ })).getByText(/^Einladung abgelaufen am 05\.01\.26/)).toBeTruthy();
+  });
+
+  it("ohne Mailversand für Einladungen erzeugt der Knopf einen neuen Link zum Kopieren statt eines Fehlers", async () => {
+    const link = "https://carraway.example/password/set#token=neu";
+    const api = verwaltungApi({
+      "/api/v1/users": { koerper: { daten: [...benutzer.daten, eingeladen] } },
+      [`POST /api/v1/users/e1/invitation`]: { status: 200, koerper: { link } },
+    });
+    rendereApp("/administration");
+    const tabelle = await karteInnen("Benutzer");
+    const nutzer = userEvent.setup();
+    await nutzer.click(await within(tabelle).findByRole("button", { name: de.verwaltung.benutzer.aktionenFuer("Emil Eingeladen") }));
+    expect(screen.queryByRole("menuitem", { name: de.verwaltung.einladung.erneut })).toBeNull();
+    await nutzer.click(await screen.findByRole("menuitem", { name: de.verwaltung.einladung.neuerLink }));
+    const panel = await screen.findByRole("dialog", { name: de.mail.versand.linkWeitergeben });
+    expect((within(panel).getByLabelText(de.mail.versand.linkWeitergeben) as HTMLInputElement).value).toBe(link);
+    expect(api.anfragen("POST", "/api/v1/users/e1/invitation")[0]!.koerper).toEqual({ language: "de", delivery: "link" });
+    expect(screen.queryByText(de.mail.versand.fehlt)).toBeNull();
+  });
+
   it("Texte der Einladung sind auf Englisch vorhanden", () => {
+    expect(en.verwaltung.einladung.abgelaufen("X")).toContain("expired");
+    expect(en.verwaltung.einladung.neuerLink).toContain("link");
     expect(en.verwaltung.einladung.perMail).not.toBe(de.verwaltung.einladung.perMail);
     expect(en.verwaltung.einladung.angelegtText("X")).toContain("72 hours");
   });

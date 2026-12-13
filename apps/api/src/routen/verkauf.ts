@@ -22,10 +22,11 @@ import {
   verlangeAktiv,
   vorgaengeDesInstruments,
 } from "../instrumente/zustand";
-import { betragEingabe, heute, idParam, schreibe, textEingabe } from "../schreiben";
+import { akteurAus, betragEingabe, heute, idParam, schreibe, textEingabe } from "../schreiben";
 import { lese } from "../zeitlimit";
 import { betragMitVorzeichen, satzEingabe } from "./vorgaenge";
 import { ordneRundeZu } from "../instrumente/vorgang-runde";
+import { bemerkungenFuer, spracheDesAkteurs } from "../bemerkungen";
 
 const nichtNegativ = z.string().regex(/^\d{1,16}(\.\d{1,2})?$/, "Amount of zero or more with at most two decimal places expected");
 const anteil = z
@@ -73,7 +74,7 @@ export function beteiligungVerkaufRouten(db: Db) {
       const antwort = await lese(db, async (tx) => {
         const [b] = await tx.select().from(beteiligung).where(eq(beteiligung.id, id));
         if (!b) throw new Fachfehler(404, "investment_not_found", "Investment not found.");
-        const plan = await planeVerkauf(tx, b, e);
+        const plan = await planeVerkauf(tx, b, e, await spracheDesAkteurs(tx, akteurAus(c)));
         const bleibtAktiv = plan.instrument ? (await instrumenteVon(tx, id)).some((i) => i.status === "aktiv" && i.id !== plan.instrument!.id) : false;
         return {
           vorschau: true as const,
@@ -110,7 +111,7 @@ export function beteiligungVerkaufRouten(db: Db) {
         // Auf das Instrument des Verkaufs: das verkaufte, sonst das des Barzuflusses (Verkauf der ganzen Beteiligung), sonst das Hauptinstrument.
         const [barzufluss] = ziel.rueckflussVorgangId ? await tx.select({ instrumentId: vorgang.instrumentId }).from(vorgang).where(eq(vorgang.id, ziel.rueckflussVorgangId)) : [];
         const anpassungInstrument = ziel.instrumentId ?? barzufluss?.instrumentId ?? (await hauptinstrumentId(tx, id));
-        const [v] = await tx.insert(vorgang).values({ beteiligungId: id, instrumentId: anpassungInstrument, art: "rueckfluss", valuta: e.datum, betrag, bemerkung: `Kaufpreisanpassung: ${e.grund}` }).returning();
+        const [v] = await tx.insert(vorgang).values({ beteiligungId: id, instrumentId: anpassungInstrument, art: "rueckfluss", valuta: e.datum, betrag, bemerkung: (await bemerkungenFuer(tx, protokoll)).kaufpreisanpassung(e.grund) }).returning();
         await protokoll("anlegen", "vorgang", v!.id, null, v);
         await ordneRundeZu(tx, protokoll, v!);
         const [zeile] = await tx.insert(kaufpreisanpassung).values({ verkaufId: ziel.id, datum: e.datum, betrag, grund: e.grund, vorgangId: v!.id }).returning();
@@ -140,7 +141,7 @@ export function beteiligungVerkaufRouten(db: Db) {
             if (!betrag.greaterThan(0)) continue;
             const [wb] = await tx
               .insert(vorgang)
-              .values({ beteiligungId: id, instrumentId: i.id, art: "wertberichtigung" as const, valuta: e.datum, betrag: betrag.toFixed(2), bemerkung: "Insolvenz: Wertberichtigung auf null" })
+              .values({ beteiligungId: id, instrumentId: i.id, art: "wertberichtigung" as const, valuta: e.datum, betrag: betrag.toFixed(2), bemerkung: (await bemerkungenFuer(tx, protokoll)).insolvenz })
               .returning();
             await protokoll("anlegen", "vorgang", wb!.id, null, wb);
             await ordneRundeZu(tx, protokoll, wb!);
@@ -173,7 +174,7 @@ export function forderungRouten(db: Db) {
       await pruefePeriodensperre(tx, b.fondsId, valuta);
       const [v] = await tx
         .insert(vorgang)
-        .values({ beteiligungId: f.beteiligungId, instrumentId: f.instrumentId ?? (await hauptinstrumentId(tx, f.beteiligungId)), art: "rueckfluss", valuta, betrag: f.betrag, bemerkung: `Forderung ${f.art} erfüllt` })
+        .values({ beteiligungId: f.beteiligungId, instrumentId: f.instrumentId ?? (await hauptinstrumentId(tx, f.beteiligungId)), art: "rueckfluss", valuta, betrag: f.betrag, bemerkung: (await bemerkungenFuer(tx, protokoll)).forderungErfuellt(f.art) })
         .returning();
       await protokoll("anlegen", "vorgang", v!.id, null, v);
       await ordneRundeZu(tx, protokoll, v!);

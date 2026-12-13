@@ -1,6 +1,6 @@
 name: CI
 
-# Öffentliche CI des Kerns: installieren, Lint, Typecheck, Build, Tests. Läuft auf GitHub-Runnern (ubuntu).
+# Öffentliche CI des Kerns: Secret-Scan; installieren, Lint, Typecheck, Build, Tests. Läuft auf GitHub-Runnern (ubuntu).
 # Diese Datei stammt aus scripts/oss/oeffentlich/ des privaten Repos und wird beim Export ersetzt.
 on:
   push:
@@ -21,6 +21,35 @@ env:
   TEST_DB_WORKERS: "3"
 
 jobs:
+  secrets:
+    name: Secret scan
+    # Runs on every push and pull request. It has no condition on purpose: the release exporter rejects skipped checks.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      # SHA-256 of gitleaks_8.30.1_linux_x64.tar.gz, from the checksum list of that release.
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      # The checked-out files are scanned, without a token or licence key. The history of this repository
+      # holds release snapshots only. False positives are listed with a reason in .github/gitleaks.toml.
+      - name: Scan the files for credentials
+        run: |
+          set -euo pipefail
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" detect --no-git --source . --config .github/gitleaks.toml --redact --no-banner --verbose
+
   ci:
     name: ${{ matrix.arch == 'amd64' && 'lint, typecheck, build, test' || 'Release image (arm64)' }}
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}

@@ -78,7 +78,7 @@ function BudgetUpload({ id, entwurf, onFertig }: { id: string; entwurf: ReturnTy
           entwurf.reset();
         }} disabled={beschaeftigt} />
         {vorschau.error ? <FehlerHinweis fehler={vorschau.error} /> : null}
-        <Button type="submit" variante="sekundaer" disabled={!datei || beschaeftigt}>{b.vorschau}</Button>
+        <Button type="submit" variante="sekundaer" beschaeftigt={beschaeftigt} disabled={!datei}>{b.vorschau}</Button>
       </form>
       {ergebnis ? (
         <section>
@@ -97,7 +97,7 @@ function BudgetUpload({ id, entwurf, onFertig }: { id: string; entwurf: ReturnTy
               if (ergebnis.digest) entwurf.mutate({ datei, title: titel, digest: ergebnis.digest }, { onSuccess: (r) => onFertig(r.id) });
             }}>
               <Feld label={b.name} value={titel} onChange={(e) => setTitel(e.target.value)} maxLength={120} required />
-              <Button type="submit" disabled={beschaeftigt || !titel.trim()}>{b.entwurf}</Button>
+              <Button type="submit" beschaeftigt={beschaeftigt} disabled={!titel.trim()}>{b.entwurf}</Button>
             </form>
           ) : null}
         </section>
@@ -127,8 +127,8 @@ function BudgetDetails({ id, budgetId, pruefen, zurueck }: { id: string; budgetI
             <>
               <p>{b.pruefhinweis}</p>
               <div className="app-zusammenhang">
-                <Button disabled={aktion.isPending} onClick={() => aktion.mutate("confirmed")}>{b.bestaetigen}</Button>
-                <Button variante="sekundaer" disabled={aktion.isPending} onClick={() => aktion.mutate("discarded")}>{b.verwerfen}</Button>
+                <Button beschaeftigt={aktion.isPending} onClick={() => aktion.mutate("confirmed")}>{b.bestaetigen}</Button>
+                <Button variante="sekundaer" beschaeftigt={aktion.isPending} onClick={() => aktion.mutate("discarded")}>{b.verwerfen}</Button>
               </div>
             </>
           ) : null}

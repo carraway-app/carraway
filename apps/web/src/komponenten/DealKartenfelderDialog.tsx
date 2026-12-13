@@ -63,7 +63,7 @@ export function DealKartenfelderDialog({ katalog, aktiv, vorschauId, onSchliesse
   });
 
   return (
-    <Seitenpanel titel={f.kartenfelder} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-dealkartenfelderdialog-1" disabled={speichern.isPending || felder.length > MAX_KARTENFELDER}>{t.crm.speichern}</Button>}>
+    <Seitenpanel titel={f.kartenfelder} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-dealkartenfelderdialog-1" beschaeftigt={speichern.isPending} disabled={felder.length > MAX_KARTENFELDER}>{t.crm.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{f.kartenfelder}</h2>
       <form id="panel-dealkartenfelderdialog-1" className="app-formular" onSubmit={(e) => {
         e.preventDefault();

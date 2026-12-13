@@ -1,0 +1,14 @@
+# Configuration for the secret scan in .github/workflows/ci.yml (gitleaks).
+# All default rules apply. Add an exception only for a confirmed false positive: one [[allowlists]] block
+# per case, limited to a rule and a path, with the reason in "description". Example:
+#
+#   [[allowlists]]
+#   description = "Why this value is not a credential"
+#   targetRules = ["generic-api-key"]
+#   condition = "AND"
+#   paths = ['''^path/to/file\.ts$''']
+#   regexes = ['''the-exact-test-value''']
+#
+# No exception is needed at present.
+[extend]
+useDefault = true

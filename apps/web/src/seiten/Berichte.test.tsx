@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { BET_ID, FONDS_ID, rendereApp, spieleApi, feldImStichtagMenue, uebersichtDaten, waehleFonds } from "../test/hilfen";
+import { BET_ID, FONDS_ID, berichtListeDaten, rendereApp, spieleApi, feldImStichtagMenue, uebersichtDaten, waehleFonds } from "../test/hilfen";
 
 const link = (name: string | RegExp) => {
   const a = screen.getByRole("link", { name });
@@ -22,6 +22,16 @@ describe("Berichte", () => {
     // Der Fonds der Kopfzeile ist der der Berichte
     expect(await screen.findByText("Beispielfonds I", { selector: ".app-kontext__titel" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).closest("header")?.textContent).toContain("Beispielfonds I");
+  });
+
+  it("ein Stichtag aus der Adresse (Link von Quartal) zeigt nur Berichte zu diesem Stichtag, mit Entfernen", async () => {
+    spieleApi({ "/api/v1/reports": { koerper: { daten: [berichtListeDaten.daten[0]!, { ...berichtListeDaten.daten[1]!, stichtag: "2026-06-30" }] } } });
+    rendereApp(`/funds/${FONDS_ID}/reports?asOf=2026-06-30`);
+    const tabelle = await screen.findByRole("table");
+    await waitFor(() => expect(within(tabelle).getAllByRole("row")).toHaveLength(2));
+    expect(within(tabelle).getAllByRole("row")[1]!.textContent).toContain("30.06.2026");
+    await userEvent.click(screen.getByRole("button", { name: "Stichtag entfernen" }));
+    await waitFor(() => expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3));
   });
 
   it("baut normale Download-Links mit Stichtag, Sprache und Format", async () => {

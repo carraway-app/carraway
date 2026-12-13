@@ -82,7 +82,7 @@ export function ZweiFaktorSeite() {
           <form className="app-formular" onSubmit={starten} noValidate>
             <FehlerHinweis fehler={fehler} />
             <Feld zugang label={z.passwort} hilfe={z.passwortHilfe} name="passwort" type="password" value={passwort} onChange={(e) => setPasswort(e.target.value)} autoComplete="current-password" required autoFocus />
-            <Button type="submit" disabled={laeuft || passwort === ""}>
+            <Button type="submit" beschaeftigt={laeuft} disabled={passwort === ""}>
               {z.starten}
             </Button>
           </form>
@@ -128,7 +128,7 @@ export function ZweiFaktorSeite() {
               <FehlerHinweis fehler={fehler} />
               <p className="app-leer-text">{z.codeHilfe}</p>
               <CodeEingabe label={z.code} ziffer={t.anmeldung.ziffer} name="code" value={code} onChange={setCode} />
-              <Button type="submit" disabled={laeuft || !gesichert || code.length < 6} aria-describedby={gesichert ? undefined : "zf-gesichert-hinweis"}>
+              <Button type="submit" beschaeftigt={laeuft} disabled={!gesichert || code.length < 6} aria-describedby={gesichert ? undefined : "zf-gesichert-hinweis"}>
                 {z.aktivieren}
               </Button>
               {gesichert ? null : (
@@ -141,7 +141,7 @@ export function ZweiFaktorSeite() {
         </form>
       )}
       <div>
-        <Button variante="ruhig" disabled={abmelden.laeuft} onClick={() => void abmelden.abmelden()}>
+        <Button variante="ruhig" beschaeftigt={abmelden.laeuft} onClick={() => void abmelden.abmelden()}>
           {t.konto.abmelden}
         </Button>
       </div>

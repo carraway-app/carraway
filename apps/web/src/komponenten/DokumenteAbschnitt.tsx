@@ -152,7 +152,7 @@ export function DokumenteAbschnitt({ zielTyp, zielId, fondsId, lesend = false }:
             <Button
               variante="ruhig"
               aria-label={d.aktionFuer(d.ersetzen, z.dateiname)}
-              disabled={laedt}
+              beschaeftigt={laedt}
               onClick={() => {
                 setVersionsfehler(null);
                 setVersionFuer(z);
@@ -244,12 +244,12 @@ export function DokumenteAbschnitt({ zielTyp, zielId, fondsId, lesend = false }:
       {isPending ? <Skelettzeilen anzahl={2} /> : null}
       {error ? <FehlerHinweis fehler={error} /> : null}
       {data && data.length === 0 ? <p className="app-leer-text">{d.keine}</p> : null}
-      {data && data.length > 0 ? <Tabelle beschriftung={d.tabelle} spalten={spalten} zeilen={data} zeilenSchluessel={(z) => z.id} /> : null}
+      {data && data.length > 0 ? <Tabelle karten beschriftung={d.tabelle} spalten={spalten} zeilen={data} zeilenSchluessel={(z) => z.id} /> : null}
       {darfSchreiben && versionFuer ? (
         <Dialog
           titel={d.aktionFuer(d.ersetzen, versionFuer.dateiname)}
           onSchliessen={schliesseVersion}
-          aktionen={<Button variante="sekundaer" disabled={laedt} onClick={schliesseVersion}>{d.abbrechen}</Button>}
+          aktionen={<Button variante="sekundaer" beschaeftigt={laedt} onClick={schliesseVersion}>{d.abbrechen}</Button>}
         >
           <DateiDropzone
             label={d.version.datei}

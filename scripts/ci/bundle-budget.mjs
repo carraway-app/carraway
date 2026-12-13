@@ -19,12 +19,12 @@ const KB = 1000;
  */
 // Bis zum Start vorübergehend angehoben auf 136 kB (interne Anwendung, Entscheidung 483; +1 kB für die Abbildung der englischen Schnittstelle in `apps/web/src/api/abbildung.ts`); vor dem Start wieder auf den gemessenen Stand senken (vorher 131,4 kB).
 // Das LP-Portal ist eine Erweiterung (`ee/web`): Sein Einstieg steht nur im Build „Voll“ (Schlüssel relativ zur Wurzel `apps/web` des Builds).
-// Im Build „Voll“ wartet der Start zusätzlich auf die Anmeldung der Erweiterungen (`ee/web/src/erweiterungen.tsx`, eigener Abschnitt, gemessen rund
-// 1,5 kB) samt einem kleinen gemeinsamen Laufzeitabschnitt, und der Einstieg trägt den Einstieg des Portals (gemessen: interne Anwendung 137,1 kB,
-// öffentliche Abfrage 77,7 kB). Dafür gilt dort ein fester Aufschlag (`AUFSCHLAG_VOLL`, Entscheidung 518).
-const AUFSCHLAG_VOLL = voll ? { intern: 2.5 * KB, extern: 0.5 * KB } : { intern: 0, extern: 0 };
+// Im Build „Voll“ wartet der Start zusätzlich auf die Anmeldung der Erweiterungen (`ee/web/src/anmelden.ts`, eigener Abschnitt) samt ihren statisch
+// eingebundenen Abschnitten (Symbole, gemeinsame Laufzeit; gemessen zusammen rund 8,0 kB gzip), und der Einstieg trägt den Einstieg des Portals
+// (gemessen: interne Anwendung 144,4 kB, öffentliche Abfrage 77,8 kB). Dafür gilt dort ein fester Aufschlag (`AUFSCHLAG_VOLL`, Entscheidungen 518 und 547).
+const AUFSCHLAG_VOLL = voll ? { intern: 9 * KB, extern: 0.5 * KB } : { intern: 0, extern: 0 };
 const BUDGETS = {
-  "src/start.tsx": { name: "interne Anwendung", js: 136 * KB + AUFSCHLAG_VOLL.intern, mit: ["src/i18n/kern.de.ts", ...(voll ? ["../../ee/web/src/erweiterungen.tsx"] : [])] },
+  "src/start.tsx": { name: "interne Anwendung", js: 136 * KB + AUFSCHLAG_VOLL.intern, mit: ["src/i18n/kern.de.ts", ...(voll ? ["../../ee/web/src/anmelden.ts"] : [])] },
   ...(voll ? { "../../ee/web/src/portal/start.tsx": { name: "LP-Portal", js: 117.4 * KB, mit: [] } } : {}),
   "src/extern/start.tsx": { name: "öffentliche Abfrage", js: 77.3 * KB + AUFSCHLAG_VOLL.extern, mit: [] },
 };
@@ -53,6 +53,13 @@ const fmt = (b) => `${(b / KB).toFixed(1)} kB`;
 for (const [schluessel, budget] of Object.entries(BUDGETS)) {
   if (!manifest[schluessel]) {
     console.error(`FEHLER: Einstieg ${schluessel} fehlt im Manifest.`);
+    fehler++;
+    continue;
+  }
+  // Ein Pflichtabschnitt, der im Manifest fehlt (umbenannt oder in einen anderen Abschnitt eingebunden), würde sonst still nicht mitgezählt.
+  const fehlend = budget.mit.filter((k) => !manifest[k]);
+  if (fehlend.length) {
+    for (const k of fehlend) console.error(`FEHLER: Pflichtabschnitt ${k} (Einstieg ${schluessel}) fehlt im Manifest.`);
     fehler++;
     continue;
   }

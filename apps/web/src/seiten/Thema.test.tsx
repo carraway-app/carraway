@@ -205,14 +205,25 @@ describe("Thema: Skript vor dem ersten Anstrich (index.html)", () => {
     vi.restoreAllMocks();
   });
 
-  it("legt die Browserleiste an und füllt sie aus --cw-bg, sobald die Seite geladen ist und wenn das Betriebssystem wechselt", () => {
+  it("kennt keine Schalter für Gestaltungsvarianten mehr: Kontor gilt immer", () => {
+    window.history.replaceState(null, "", "/today?flaeche=aus&navigation=aus");
+    try {
+      fuehreAus();
+      expect(wurzel().hasAttribute("data-flaeche")).toBe(false);
+      expect(wurzel().hasAttribute("data-navigation")).toBe(false);
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("legt die Browserleiste an und füllt sie aus dem Grund (--cw-ground), sobald die Seite geladen ist und wenn das Betriebssystem wechselt", () => {
     const hoerer = fuehreAus();
     const meta = document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
     expect(meta).toBeTruthy();
-    wurzel().style.setProperty("--cw-bg", "#101714");
+    wurzel().style.setProperty("--cw-ground", "#101714");
     document.dispatchEvent(new Event("DOMContentLoaded"));
     expect(meta.content).toBe("#101714");
-    wurzel().style.setProperty("--cw-bg", "#F7F4ED");
+    wurzel().style.setProperty("--cw-ground", "#F7F4ED");
     hoerer.forEach((h) => h());
     expect(meta.content).toBe("#F7F4ED");
   });

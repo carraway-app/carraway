@@ -10,7 +10,7 @@ import { hatBereich } from "../rechte/bereiche";
 import { Fachfehler, type Feldfehler } from "../fehler";
 import { kernZuteilung, mitZuteilungsereignissen, standDesPools, type AusuebungZeile, type PoolErfassung, type ZuteilungKern } from "../kapital/pool";
 import { verlangeRundenLeserecht, verlangeRundenrecht } from "../kapital/runden";
-import { heute, idParam, ladeOrganisation, MINDESTENS_EIN_FELD, mindestensEins, nurGesetzte, schreibe, textEingabe, type Protokollant } from "../schreiben";
+import { heute, idParam, ladeOrganisation, MINDESTENS_EIN_FELD, mindestensEins, nurGesetzte, schreibe, textEingabe, type Protokollant, ladeOrganisationZumSchreiben } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
 
 /**
@@ -437,7 +437,7 @@ function poolAntwort(p: Pool, aenderungen: Aenderung[], zuteilungen: ZuteilungMi
 /** Legt einen Pool mit seiner ersten Änderung (Schaffung) an; die Rechte prüft der Aufrufer. */
 export async function legePoolAn(tx: Tx, protokoll: Protokollant, organisationId: string, e: Omit<z.infer<typeof neuerPool>, "erfassung"> & { erfassung?: "grob" | "einzeln" }) {
   pruefeRegel(e.art, e.regel, e.obergrenzeJeEinheit);
-  await ladeOrganisation(tx, organisationId);
+  await ladeOrganisationZumSchreiben(tx, organisationId);
   await pruefeNameFrei(tx, organisationId, e.bezeichnung);
   await pruefeRundenbezug(tx, organisationId, e);
   const erfassungDesPools = e.erfassung ?? "grob";
@@ -459,7 +459,7 @@ function sortiereAustritte(austritte: Austritt[]): Austritt[] {
 
 /** Rechte, Pool gesperrt, Zuteilung mit Austritten und Bestand des Pools für das Schreiben eines Austritts. */
 async function ladeZuteilungZumSchreiben(tx: Tx, c: Parameters<typeof aktuellerAkteur>[0], organisationId: string, poolId: string, zuteilungId: string) {
-  await ladeOrganisation(tx, organisationId);
+  await ladeOrganisationZumSchreiben(tx, organisationId);
   await verlangeRundenrecht(tx, aktuellerAkteur(c), organisationId, "bearbeiter");
   const pool = await ladePool(tx, organisationId, poolId, true);
   const bestand = await bestandDesPools(tx, poolId);
@@ -520,7 +520,7 @@ export function organisationMitarbeiterRouten(db: Db) {
       const { id } = c.req.valid("param");
       const e = c.req.valid("json");
       const neu = await schreibe(db, c, async (tx, protokoll) => {
-        await ladeOrganisation(tx, id);
+        await ladeOrganisationZumSchreiben(tx, id);
         await verlangeRundenrecht(tx, aktuellerAkteur(c), id, "bearbeiter");
         const { pool, aenderung } = await legePoolAn(tx, protokoll, id, e);
         return poolAntwort(pool, [aenderung], [], heute(), await siehtEinzelzuteilungen(tx, aktuellerAkteur(c), id));
@@ -531,7 +531,7 @@ export function organisationMitarbeiterRouten(db: Db) {
       const { id, poolId } = c.req.valid("param");
       const e = c.req.valid("json");
       const nachher = await schreibe(db, c, async (tx, protokoll) => {
-        await ladeOrganisation(tx, id);
+        await ladeOrganisationZumSchreiben(tx, id);
         await verlangeRundenrecht(tx, aktuellerAkteur(c), id, "bearbeiter");
         const vorher = await ladePool(tx, id, poolId, true);
         const werte = nurGesetzte(e);
@@ -552,7 +552,7 @@ export function organisationMitarbeiterRouten(db: Db) {
       const { id, poolId } = c.req.valid("param");
       const e = c.req.valid("json");
       const neu = await schreibe(db, c, async (tx, protokoll) => {
-        await ladeOrganisation(tx, id);
+        await ladeOrganisationZumSchreiben(tx, id);
         await verlangeRundenrecht(tx, aktuellerAkteur(c), id, "bearbeiter");
         await sperreRunden(tx, [e.rundeId]);
         const pool = await ladePool(tx, id, poolId, true);
@@ -570,7 +570,7 @@ export function organisationMitarbeiterRouten(db: Db) {
       const { id, poolId, aenderungId } = c.req.valid("param");
       const e = c.req.valid("json");
       const nachher = await schreibe(db, c, async (tx, protokoll) => {
-        await ladeOrganisation(tx, id);
+        await ladeOrganisationZumSchreiben(tx, id);
         await verlangeRundenrecht(tx, aktuellerAkteur(c), id, "bearbeiter");
         await sperreRunden(tx, [(await ladeAenderung(tx, poolId, aenderungId, false)).rundeId, e.rundeId]);
         const pool = await ladePool(tx, id, poolId, true);
@@ -594,7 +594,7 @@ export function organisationMitarbeiterRouten(db: Db) {
     .delete("/employee-pools/:poolId/changes/:changeId", pruefePortfolio("param", aenderungParam), async (c) => {
       const { id, poolId, aenderungId } = c.req.valid("param");
       await schreibe(db, c, async (tx, protokoll) => {
-        await ladeOrganisation(tx, id);
+        await ladeOrganisationZumSchreiben(tx, id);
         await verlangeRundenrecht(tx, aktuellerAkteur(c), id, "bearbeiter");
         await sperreRunden(tx, [(await ladeAenderung(tx, poolId, aenderungId, false)).rundeId]);
         const pool = await ladePool(tx, id, poolId, true);
@@ -614,7 +614,7 @@ export function organisationMitarbeiterRouten(db: Db) {
       const { id, poolId } = c.req.valid("param");
       const e = c.req.valid("json");
       const neu = await schreibe(db, c, async (tx, protokoll) => {
-        await ladeOrganisation(tx, id);
+        await ladeOrganisationZumSchreiben(tx, id);
         await verlangeRundenrecht(tx, aktuellerAkteur(c), id, "bearbeiter");
         await stelleAufEinzeln(tx, protokoll, await ladePool(tx, id, poolId, true));
         const werte = {
@@ -645,7 +645,7 @@ export function organisationMitarbeiterRouten(db: Db) {
       const { id, poolId, zuteilungId } = c.req.valid("param");
       const e = c.req.valid("json");
       const nachher = await schreibe(db, c, async (tx, protokoll) => {
-        await ladeOrganisation(tx, id);
+        await ladeOrganisationZumSchreiben(tx, id);
         await verlangeRundenrecht(tx, aktuellerAkteur(c), id, "bearbeiter");
         await ladePool(tx, id, poolId, true);
         const [vorher] = await tx.select().from(mitarbeiterzuteilung).where(and(eq(mitarbeiterzuteilung.id, zuteilungId), eq(mitarbeiterzuteilung.poolId, poolId))).for("update");

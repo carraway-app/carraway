@@ -76,7 +76,12 @@ function FondsDetails({ fondsId }: { fondsId: string }) {
           <div><dt>{f.bewertungsfreigaben}</dt><dd>{data.bewertungsfreigaben ?? 1}</dd></div>
           <div><dt>{f.kapitalfreigaben}</dt><dd>{data.kapitalfreigaben ?? 2}</dd></div>
           <div><dt>{f.wiederabruf}</dt><dd>{data.wiederabrufErlaubt ? f.wiederabrufJa : f.wiederabrufNein}</dd></div>
-          <div><dt>{f.bankverbindung}</dt><dd lang={DATENSPRACHE}>{data.bankIban ? [data.bankKontoinhaber, data.bankName, data.bankIban.replace(/(.{4})/g, "$1 ").trim(), data.bankBic].filter(Boolean).join(" · ") : f.bankFehlt}</dd></div>
+          <div><dt>{f.runway}</dt><dd>{f.runwayWert(data.runwayWarnungMonate ?? 12, data.runwayKritischMonate ?? 6)}</dd></div>
+          <div><dt>{f.fristen}</dt><dd>{fristenText(data.quartalsfristen, f)}</dd></div>
+          {/* Inhaber, Bank, IBAN und BIC je auf einer Zeile; die IBAN bricht nicht um. */}
+          <div className="app-fakt--breit"><dt>{f.bankverbindung}</dt><dd lang={DATENSPRACHE}>{data.bankIban
+            ? [data.bankKontoinhaber, data.bankName, data.bankIban.replace(/(.{4})(?=.)/g, "$1\u00a0"), data.bankBic].filter(Boolean).map((teil, i) => <span key={i} className="app-fakt__zeile">{teil}</span>)
+            : f.bankFehlt}</dd></div>
           {data.anschrift ? <div><dt>{f.anschrift}</dt><dd lang={DATENSPRACHE} style={{ whiteSpace: "pre-line" }}>{data.anschrift}</dd></div> : null}
         </dl>
       )}
@@ -87,7 +92,15 @@ function FondsDetails({ fondsId }: { fondsId: string }) {
   );
 }
 
-const FELDER = ["name", "kurzname", "vintage", "zeichnungskapital", "waehrung"];
+const FELDER = ["name", "kurzname", "vintage", "zeichnungskapital", "waehrung", "runwayWarnungMonate", "runwayKritischMonate"];
+const FRISTEN = ["datenTage", "bewertungTage", "freigabeTage", "meldungTage"] as const;
+type Fristen = Partial<Record<(typeof FRISTEN)[number], number>>;
+
+/** Fristen in Worten, zum Beispiel „Daten bis Tag 15 · Bewertung bis Tag 20“; ohne Fristen „Keine Fristen“. */
+function fristenText(fristen: Fristen | null | undefined, f: { fristenKeine: string; frist: Record<(typeof FRISTEN)[number], string>; fristWert: (schritt: string, tage: number) => string }) {
+  const teile = FRISTEN.flatMap((k) => (fristen?.[k] ? [f.fristWert(f.frist[k], fristen[k])] : []));
+  return teile.length ? teile.join(" · ") : f.fristenKeine;
+}
 
 function FondsFormular({ fonds: aktuelleDaten, onSchliessen, onGespeichert }: {
   fonds?: FondsDaten;
@@ -121,6 +134,9 @@ function FondsFormular({ fonds: aktuelleDaten, onSchliessen, onGespeichert }: {
     bankName: fonds?.bankName ?? "",
     bankIban: fonds?.bankIban ?? "",
     bankBic: fonds?.bankBic ?? "",
+    runwayWarnungMonate: String(fonds?.runwayWarnungMonate ?? 12),
+    runwayKritischMonate: String(fonds?.runwayKritischMonate ?? 6),
+    ...Object.fromEntries(FRISTEN.map((k) => [k, fonds?.quartalsfristen?.[k] ? String(fonds.quartalsfristen[k]) : ""])) as Record<(typeof FRISTEN)[number], string>,
   },
   {
     name: pflichtRegel(),
@@ -132,6 +148,12 @@ function FondsFormular({ fonds: aktuelleDaten, onSchliessen, onGespeichert }: {
     grossMonate: ganzzahlRegel({ min: 1, max: 120, pflicht: true }),
     grossProzent: (wert) => wert.trim() && Number.isFinite(Number(wert)) && Number(wert) >= 0 && Number(wert) <= 100
       ? undefined : { code: "bereich", werte: [0, 100] },
+    runwayWarnungMonate: ganzzahlRegel({ min: 2, max: 60, pflicht: true }),
+    runwayKritischMonate: ganzzahlRegel({ min: 1, max: 59, pflicht: true }),
+    datenTage: ganzzahlRegel({ min: 1, max: 28 }),
+    bewertungTage: ganzzahlRegel({ min: 1, max: 120 }),
+    freigabeTage: ganzzahlRegel({ min: 1, max: 120 }),
+    meldungTage: ganzzahlRegel({ min: 1, max: 120 }),
   });
   const titel = fonds ? f.bearbeiten : f.anlegen;
   const feldfehler = (name: string) => feldText(t, mutation.error, name);
@@ -150,8 +172,15 @@ function FondsFormular({ fonds: aktuelleDaten, onSchliessen, onGespeichert }: {
     const bewertungspruefung = { aktiv: pruefpflicht, begruendungMonate: Number(werte.begruendungMonate), grossMonate: Number(werte.grossMonate), grossProzent: Number(werte.grossProzent) };
     const schwellenGeaendert = pruefpflicht !== (fonds.bewertungspruefung?.aktiv ?? false) || bewertungspruefung.begruendungMonate !== schwellen.begruendungMonate ||
       bewertungspruefung.grossMonate !== schwellen.grossMonate || bewertungspruefung.grossProzent !== schwellen.grossProzent;
+    const runwayWarnungMonate = Number(werte.runwayWarnungMonate);
+    const runwayKritischMonate = Number(werte.runwayKritischMonate);
+    const fristen: Fristen = Object.fromEntries(FRISTEN.flatMap((k) => (werte[k].trim() ? [[k, Number(werte[k])]] : [])));
+    const quartalsfristen = Object.keys(fristen).length ? fristen : null;
     const json = {
       ...(schwellenGeaendert ? { bewertungspruefung } : {}),
+      ...(runwayWarnungMonate !== (fonds.runwayWarnungMonate ?? 12) ? { runwayWarnungMonate } : {}),
+      ...(runwayKritischMonate !== (fonds.runwayKritischMonate ?? 6) ? { runwayKritischMonate } : {}),
+      ...(JSON.stringify(quartalsfristen) !== JSON.stringify(fonds.quartalsfristen ?? null) ? { quartalsfristen } : {}),
       ...(freigaben !== (fonds.bewertungsfreigaben ?? 1) ? { bewertungsfreigaben: freigaben } : {}),
       ...(kapitalfreigaben !== (fonds.kapitalfreigaben ?? 2) ? { kapitalfreigaben } : {}),
       ...(wiederabrufErlaubt !== (fonds.wiederabrufErlaubt ?? false) ? { wiederabrufErlaubt } : {}),
@@ -194,6 +223,17 @@ function FondsFormular({ fonds: aktuelleDaten, onSchliessen, onGespeichert }: {
         <Feld label={f.grossProzent} type="number" min={0} max={100} step="any" required {...feld("grossProzent")} />
         <Feld label={f.grossMonate} type="number" min={1} max={120} required {...feld("grossMonate")} />
       </> : null}
+      {fonds ? <Formulargruppe className="app-gruppe">
+        <legend className="cw-feld__label">{f.runway}</legend>
+        <p className="app-leer-text">{f.runwayHilfe}</p>
+        <Feld label={f.runwayWarnung} type="number" min={2} max={60} required {...feld("runwayWarnungMonate", feldfehler("runwayWarnungMonate"))} />
+        <Feld label={f.runwayKritisch} type="number" min={1} max={59} required {...feld("runwayKritischMonate", feldfehler("runwayKritischMonate"))} />
+      </Formulargruppe> : null}
+      {fonds ? <Formulargruppe className="app-gruppe">
+        <legend className="cw-feld__label">{f.fristen}</legend>
+        <p className="app-leer-text">{f.fristenHilfe}</p>
+        {FRISTEN.map((k) => <Feld key={k} label={f.frist[k]} type="number" min={1} max={k === "datenTage" ? 28 : 120} {...feld(k)} />)}
+      </Formulargruppe> : null}
       {fonds ? <Formulargruppe className="app-gruppe">
         <legend className="cw-feld__label">{f.mitteilungen}</legend>
         <p className="app-leer-text">{f.mitteilungenHilfe}</p>

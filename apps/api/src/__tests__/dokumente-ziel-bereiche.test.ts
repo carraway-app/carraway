@@ -234,3 +234,37 @@ describe("Organisation und Fonds als Ziel: kein zusätzlicher Bereich", () => {
     expect((await anfrage("GET", `/documents/${b}`, jeFondsRunde)).status).toBe(200);
   });
 });
+
+describe("archivierte Organisation: keine neuen Dokumente (#706, Entscheidung 376)", () => {
+  const archiviert = async (antwort: Response) => {
+    expect(antwort.status, await antwort.clone().text()).toBe(409);
+    expect((await json(antwort)).error.code).toBe("organization_archived");
+  };
+  const archiviere = (id: string, an = true) => db.update(s.organisation).set({ archiviertAm: an ? new Date() : null }).where(sql`id = ${id}`);
+
+  it("Hochladen, Verknüpfen und neue Version an der Organisation oder einer ihrer Runden antworten mit 409; Lesen und Entknüpfen bleiben offen", async () => {
+    const runde = "00000000-0000-4000-8000-0000000008e2";
+    await db.insert(s.finanzierungsrunde).values({ id: runde, organisationId: ORG_OHNE, bezeichnung: "Seed", datum: "2025-01-01", preMoney: "1000000", postMoney: "1100000", preisJeAnteil: "10", anteileGesamtNach: "110000" });
+    const vorhanden = await dokument([{ typ: "organisation", id: ORG_OHNE }, { typ: "fonds", id: F1 }]);
+    const anderes = await dokument([{ typ: "fonds", id: F1 }]);
+    await archiviere(ORG_OHNE);
+    const zahl = async () => (await db.select().from(s.dokument)).length;
+    const vorher = await zahl();
+
+    await archiviert(await hochladen([{ typ: "organisation", id: ORG_OHNE }]));
+    await archiviert(await hochladen([{ typ: "finanzierungsrunde", id: runde }]));
+    await archiviert(await anfrage("POST", `/documents/${anderes}/links`, undefined, { typ: "organisation", id: ORG_OHNE }));
+    await archiviert(await anfrage("POST", `/documents/${anderes}/links`, undefined, { typ: "finanzierungsrunde", id: runde }));
+    const f = new FormData();
+    f.append("datei", new File([new Uint8Array(erzeugePdf(["Neue Fassung"]))], "neu.pdf"));
+    await archiviert(await t.request(`/documents/${vorhanden}/replace`, { method: "POST", body: f }));
+    expect(await zahl()).toBe(vorher);
+
+    expect((await anfrage("GET", `/documents/${vorhanden}`, undefined)).status).toBe(200);
+    expect((await anfrage("DELETE", `/documents/${vorhanden}/links/organization/${ORG_OHNE}`, undefined)).status).toBe(200);
+    // Ein Ziel ohne Organisation bleibt verknüpfbar; nach dem Wiederherstellen geht es wieder.
+    expect((await anfrage("POST", `/documents/${anderes}/links`, undefined, { typ: "fonds", id: F2 })).status).toBe(200);
+    await archiviere(ORG_OHNE, false);
+    expect((await anfrage("POST", `/documents/${anderes}/links`, undefined, { typ: "organisation", id: ORG_OHNE })).status).toBe(200);
+  });
+});

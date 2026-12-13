@@ -39,7 +39,7 @@ export function ArchivierenDialog({ o, onSchliessen }: { o: Organisation; onSchl
             {t.crm.abbrechen}
           </Button>
           {gesperrt ? null : (
-            <Button disabled={archivieren.isPending} onClick={() => archivieren.mutate(undefined, { onSuccess: onSchliessen })}>
+            <Button beschaeftigt={archivieren.isPending} onClick={() => archivieren.mutate(undefined, { onSuccess: onSchliessen })}>
               {t.organisation.archivierenBestaetigen}
             </Button>
           )}
@@ -82,7 +82,7 @@ export function ArchiviertHinweis({ o }: { o: Organisation }) {
       <Hinweis>
         {t.organisation.archiviert(formatDatum(o.archiviertAm, sprache))}{" "}
         {ich?.globalVerwalter ? (
-          <Button variante="sekundaer" groesse="s" disabled={wiederherstellen.isPending} onClick={() => wiederherstellen.mutate(undefined)}>
+          <Button variante="sekundaer" groesse="s" beschaeftigt={wiederherstellen.isPending} onClick={() => wiederherstellen.mutate(undefined)}>
             {t.organisation.wiederherstellen}
           </Button>
         ) : null}

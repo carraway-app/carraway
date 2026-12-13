@@ -44,7 +44,7 @@ export const dokumenteFehlerDe = {
   report_request_period_invalid: "Der Zeitraum muss ein Kalenderquartal sein.",
   reporting_run_comparison_missing: "Zu diesem Meldelauf gibt es keine vergleichbare Vorperiode.",
   ai_provider_failed: "Der KI-Anbieter konnte die Anfrage nicht beantworten.",
-  fund_required: "Wähle einen Fonds: Der Deal ist keinem Fonds zugeordnet.",
+  fund_required: "Wählen Sie einen Fonds: Der Deal ist keinem Fonds zugeordnet.",
   draft_not_found: "Der Entwurf wurde nicht gefunden.",
   draft_exists: "Zu diesem Deal gibt es schon einen offenen Entwurf dieser Art.",
   draft_edited: "Der offene Entwurf wurde bearbeitet und wird nicht ersetzt.",

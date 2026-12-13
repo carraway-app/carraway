@@ -6,7 +6,7 @@ export interface LogoProps extends Omit<HTMLAttributes<HTMLSpanElement>, "childr
   nurZeichen?: boolean;
 }
 
-/** Zwei offene Bögen und ein Punkt. Größe und Farbschema bestimmen die Zeichenfassung. */
+/** Zwei offene Bögen und ein Punkt. Größe und Thema bestimmen die Zeichenfassung; auf dunklem Grund die Klasse `cw-logo--licht` setzen. */
 export function Logo({ nurZeichen, className, ...rest }: LogoProps) {
   return (
     <span role="img" aria-label="Carraway" className={klassen("cw-logo", className)} {...rest}>

@@ -10,7 +10,8 @@ interface Tokens {
 const tokens = JSON.parse(readFileSync(new URL("../../../../design/tokens.json", import.meta.url), "utf8")) as Tokens;
 const wert = (token: string, thema: "dunkel" | "hell") => {
   const s = tokens.color.semantic.find((t) => t.name === token)!;
-  return tokens.color.primitives.find((p) => p.name === s[thema])!.value;
+  // Kontor setzt einige Werte der Semantik direkt als Farbe statt als Namen eines Primitivs.
+  return s[thema].startsWith("#") ? s[thema] : tokens.color.primitives.find((p) => p.name === s[thema])!.value;
 };
 
 const leer: OpenApiDokument = {

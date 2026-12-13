@@ -15,6 +15,17 @@ for (const zeile of zugangsDatei.split("\n")) {
   if (m) ZUGAENGE[m[1].toLowerCase()] = { name: m[1], email: m[2], passwort: m[3], geheimnis: m[4] };
 }
 
+/**
+ * Adresse der Unternehmensakte für eine Position der Fondsübersicht (`investments[]` aus `/api/v1/funds/:id/overview`). Die Beteiligung hat keine
+ * eigene Seite mehr (Entscheidung 529): Sie ist die Position eines Fonds in der Akte ihrer Firma. `suche` nennt Ort und Sicht in der öffentlichen
+ * Schreibweise der Adresse (`tab=valuation`, `tab=cap-table&subtab=rounds`, `tab=payments&subtab=transactions`, `tab=metrics`).
+ */
+export function akteAdresse(position, fondsId, suche = {}) {
+  const organisationId = position?.organization?.id;
+  if (!organisationId) throw new Error("Die Position nennt keine Organisation (Antwort der Fondsübersicht ohne `organization.id`).");
+  return `/companies/${organisationId}?${new URLSearchParams({ fund: fondsId, ...suche })}`;
+}
+
 function base32(text) {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   let bits = "";

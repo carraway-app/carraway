@@ -375,6 +375,41 @@ export async function pruefeLauf(tx: Tx, daten: Uint8Array, dateiname: string, a
   plan.organisationen = orgNeu;
   plan.zaehler.organisationen.neu = orgNeu.length;
 
+  // Archivierte Organisationen nehmen keine neuen Daten an (Entscheidung 376, #706): Personen, Beteiligungen, Runden, Positionen (als Investor oder an einer
+  // Runde des Unternehmens) und Einzelzuteilungen an einer bestehenden, archivierten Organisation meldet die Prüfung mit dem Code der API. Bei der Übernahme
+  // (`freigeber`) sind die Organisationen bis zum Schreiben geteilt gesperrt, in fester Reihenfolge: Ein gleichzeitiges Archivieren wartet und sieht danach
+  // die neuen Verknüpfungen, eine schon archivierte Organisation steht hier im Befund.
+  const neueOrgIds = new Set(orgNeu.map((o) => o.id));
+  const bestandOrg = (schluessel: string | undefined) => {
+    const id = schluessel === undefined ? undefined : orgIds.get(schluessel);
+    return id !== undefined && !neueOrgIds.has(id) ? [id] : [];
+  };
+  const verwieseneOrgs = alsListe([
+    ...gueltige("personen").flatMap((z) => bestandOrg(z.w.organisation_schluessel)),
+    ...gueltige("beteiligungen").flatMap((z) => bestandOrg(z.w.organisation_schluessel)),
+    ...gueltige("finanzierungsrunden").flatMap((z) => bestandOrg(z.w.organisation_schluessel)),
+    ...gueltige("rundenpositionen").flatMap((z) => bestandOrg(z.w.investor_schluessel)),
+    ...gueltige("mitarbeiterzuteilungen").flatMap((z) => bestandOrg(z.w.organisation_schluessel)),
+  ]);
+  const verwieseneRunden = alsListe(gueltige("rundenpositionen").flatMap((z) => {
+    const id = z.w.runde_schluessel === undefined ? undefined : bekannt.runde.get(z.w.runde_schluessel);
+    return id === undefined ? [] : [id];
+  }));
+  const orgSperre = mindest === "freigeber" ? sql` ORDER BY id FOR SHARE` : sql` ORDER BY id`;
+  const archivierteOrgs = new Set(
+    verwieseneOrgs.length || verwieseneRunden.length
+      ? (await abfrage<{ id: string; archiviert: boolean }>(tx, sql`SELECT id, archiviert_am IS NOT NULL AS archiviert FROM organisation
+          WHERE id = ANY(${liste(verwieseneOrgs, "uuid")}) OR id IN (SELECT organisation_id FROM finanzierungsrunde WHERE id = ANY(${liste(verwieseneRunden, "uuid")}))${orgSperre}`))
+        .filter((o) => o.archiviert).map((o) => o.id)
+      : [],
+  );
+  /** Meldet die Zeile, wenn sie an eine archivierte Organisation gehen würde; `true` heißt: nicht übernehmen. */
+  const meldeArchiviert = (blatt: Blatt, z: Zeile, spalte: string, orgId: string | undefined) => {
+    if (orgId === undefined || !archivierteOrgs.has(orgId)) return false;
+    melde(blatt, z, spalte, "organization_archived", `Die Organisation zu „${z.w[spalte] ?? ""}“ ist archiviert und nimmt keine neuen Daten an. Eine Verwalterin oder ein Verwalter kann sie wiederherstellen.`, { wert: z.w[spalte] ?? "" });
+    return true;
+  };
+
   // Dubletten: gegen den Bestand und untereinander (pg_trgm auf dem normalisierten Namen, wie bei der Anlage).
   if (orgNeu.length > 0) {
     const nNamen = orgNeu.map((o) => o.w.name!);
@@ -416,6 +451,7 @@ export async function pruefeLauf(tx: Tx, daten: Uint8Array, dateiname: string, a
   for (const z of gueltige("personen")) {
     const k = z.w.person_schluessel!;
     if (bekannt.person.has(k)) plan.zaehler.personen.unveraendert++;
+    else if (meldeArchiviert("personen", z, "organisation_schluessel", z.w.organisation_schluessel === undefined ? undefined : orgIds.get(z.w.organisation_schluessel))) continue;
     else plan.personen.push({ id: randomUUID(), schluessel: k, zeile: z, w: { ...z.w, ...(z.w.organisation_schluessel && orgIds.get(z.w.organisation_schluessel) ? { organisation_id: orgIds.get(z.w.organisation_schluessel)! } : {}) } });
   }
   plan.zaehler.personen.neu = plan.personen.length;
@@ -484,6 +520,7 @@ export async function pruefeLauf(tx: Tx, daten: Uint8Array, dateiname: string, a
       continue;
     }
     if (fid === undefined || oid === undefined) continue; // Verweisfehler sind schon gemeldet
+    if (meldeArchiviert("beteiligungen", z, "organisation_schluessel", oid)) continue;
     const status = z.w.status ?? "aktiv";
     const art = z.w.instrument!;
     const bezeichnung = bezeichnungDer(z);
@@ -558,7 +595,7 @@ export async function pruefeLauf(tx: Tx, daten: Uint8Array, dateiname: string, a
         plan.zaehler.finanzierungsrunden.abweichend++;
         melde("finanzierungsrunden", z, null, "RUNDE_ABWEICHEND", `Die Runde „${k}“ gibt es schon mit anderen Werten; sie wird nicht geändert.`, { schluessel: k }, "warnung");
       } else plan.zaehler.finanzierungsrunden.unveraendert++;
-    } else if (oid !== undefined) {
+    } else if (oid !== undefined && !meldeArchiviert("finanzierungsrunden", z, "organisation_schluessel", oid)) {
       const neu: Neu = { id: randomUUID(), schluessel: k, zeile: z, w: { ...z.w, organisation_id: oid } };
       plan.runden.push(neu);
       rundeIds.set(k, neu.id);
@@ -587,7 +624,8 @@ export async function pruefeLauf(tx: Tx, daten: Uint8Array, dateiname: string, a
         plan.zaehler.rundenpositionen.abweichend++;
         melde("rundenpositionen", z, null, "POSITION_ABWEICHEND", "Diese Position gibt es schon mit anderen Werten; sie wird nicht geändert.", {}, "warnung");
       } else plan.zaehler.rundenpositionen.unveraendert++;
-    } else plan.positionen.push({ id: randomUUID(), schluessel: "", zeile: z, w: { ...z.w, runde_id: rid, ...(fid ? { fonds_id: fid } : { organisation_id: oid! }) } });
+    } else if (meldeArchiviert("rundenpositionen", z, "runde_schluessel", rundeBestand.get(rid)?.organisation_id) || meldeArchiviert("rundenpositionen", z, "investor_schluessel", oid)) continue;
+    else plan.positionen.push({ id: randomUUID(), schluessel: "", zeile: z, w: { ...z.w, runde_id: rid, ...(fid ? { fonds_id: fid } : { organisation_id: oid! }) } });
   }
   plan.zaehler.rundenpositionen.neu = plan.positionen.length;
 
@@ -633,6 +671,7 @@ export async function pruefeLauf(tx: Tx, daten: Uint8Array, dateiname: string, a
         } else plan.zaehler.mitarbeiterzuteilungen.unveraendert++;
         continue;
       }
+      if (meldeArchiviert("mitarbeiterzuteilungen", z, "organisation_schluessel", orgId)) continue;
       plan.zuteilungen.push({ id: randomUUID(), schluessel: k, zeile: z, w: { ...z.w, pool_id: pool.id, organisation_id: orgId, ...(pool.erfassung === "grob" ? { pool_grob: "ja" } : {}) } });
     }
     // Je Pool: Bestand mit den neuen Zuteilungen (Zuteilungen nie über der Größe, wie beim Anlegen über die API).

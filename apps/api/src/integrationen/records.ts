@@ -51,6 +51,23 @@ async function linkedId(tx: Tx, connectionId: string, resource: Resource, extern
   return link.localId;
 }
 
+/**
+ * Archivierte Unternehmen nehmen weder Deals noch Personenverknüpfungen aus dem Abgleich an (Entscheidungen 376, 555). Mit `lock` sperrt die geteilte
+ * Sperre den Abgleich gegen ein gleichzeitiges Archivieren; die Vorschau liest ohne Sperre.
+ */
+export async function requireActiveCompany(tx: Tx, organizationId: string | null | undefined, lock = true) {
+  if (!organizationId) return;
+  const query = tx.select({ archived: organisation.archiviertAm }).from(organisation).where(eq(organisation.id, organizationId));
+  const [company] = await (lock ? query.for("share") : query);
+  if (company?.archived) throw new ProviderError("locally_archived");
+}
+/** Vorschau: lokale Kennung des Unternehmens zu einer Anbieterkennung, ohne dass ein fehlender Bezug hier ein Fehler wäre (das prüft die Vorschau getrennt). */
+export async function linkedCompanyId(tx: Tx, connectionId: string, externalId?: string) {
+  if (!externalId) return null;
+  const [link] = await tx.select({ localId: providerSource.localId }).from(providerSource).where(sourceKey(connectionId, "organization", externalId));
+  return link?.localId ?? null;
+}
+
 /** Only a changed source stage may move an open deal. Legacy links establish a baseline on their next read. */
 export async function dealPhase(tx: Tx, row: RecordData, mapping: Mapping, source?: Source, lock = false) {
   const query = source && tx.select({ phase: deal.phase, status: deal.status }).from(deal).where(eq(deal.id, source.localId));
@@ -118,6 +135,8 @@ export async function saveRecord(tx: Tx, audit: Protokollant, connectionId: stri
     } else if (row.resource === "person") {
       if (!row.firstName && !row.lastName && !row.name) throw new ProviderError("missing_name");
       const organizationId = await linkedId(tx, connectionId, "organization", row.organizationId);
+      // Eine Person wird wie ein Deal übersprungen, statt sie an ein archiviertes Unternehmen zu knüpfen oder die bestehende Verknüpfung zu lösen.
+      await requireActiveCompany(tx, organizationId);
       const data = { vorname: row.firstName ?? "", nachname: row.lastName ?? row.name ?? "", email: row.email ?? null, organisationId: organizationId };
       if (existingId) await tx.update(person).set({ ...data, felder: fields, archiviertAm: null }).where(eq(person.id, id));
       else await tx.insert(person).values({ id, ...data, felder: custom });
@@ -142,6 +161,9 @@ export async function saveRecord(tx: Tx, audit: Protokollant, connectionId: stri
         }
       }
       if (!organizationId || !title) throw new ProviderError("deal_requires_company_and_title");
+      // Archivierte Unternehmen nehmen keine Deals an (Entscheidung 376), auch nicht aus dem Abgleich: Der Datensatz wird mit `locally_archived` übersprungen,
+      // statt das Unternehmen wiederherzustellen (das bleibt globalen Verwaltern vorbehalten). Die geteilte Sperre ordnet den Abgleich gegen ein gleichzeitiges Archivieren.
+      await requireActiveCompany(tx, organizationId);
       const stage = await dealPhase(tx, row, mapping, source, true);
       const changed = stage.previous !== stage.next;
       const data = { titel: title, organisationId: organizationId };

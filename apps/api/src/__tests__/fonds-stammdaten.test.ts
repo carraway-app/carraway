@@ -34,7 +34,7 @@ describe("Fondsstammdaten", () => {
     expect(angelegt.status).toBe(201);
     const neu = await json(angelegt);
     expect(neu).toEqual({ ...eingabe, id: expect.any(String), name: "Neuer Fonds", kurzname: "NF", waehrung: "USD" });
-    expect(await json(await get(`/fonds/${neu.id}`))).toEqual({ ...neu, bewertungsfreigaben: 1, bewertungspruefung: null, kapitalfreigaben: 2, wiederabrufErlaubt: false, anschrift: null, bankKontoinhaber: null, bankName: null, bankIban: null, bankBic: null });
+    expect(await json(await get(`/fonds/${neu.id}`))).toEqual({ ...neu, bewertungsfreigaben: 1, bewertungspruefung: null, kapitalfreigaben: 2, wiederabrufErlaubt: false, anschrift: null, bankKontoinhaber: null, bankName: null, bankIban: null, bankBic: null, runwayWarnungMonate: 12, runwayKritischMonate: 6, quartalsfristen: null });
     expect((await json(await get("/fonds"))).daten).toContainEqual({ ...neu, abgedeckt: "0.00", zusagenVollstaendig: true });
     expect((await json(await get("/fonds", verwalter))).daten).not.toContainEqual(expect.objectContaining({ id: neu.id }));
 
@@ -65,13 +65,13 @@ describe("Fondsstammdaten", () => {
     const detailPfad = `/funds/${fonds.id}`;
     const detail = await app.requestApi(detailPfad);
     expect(detail.status).toBe(200);
-    expect(await json(detail)).toEqual({ ...fonds, valuationApprovalsRequired: 1, valuationReview: null, capitalApprovalsRequired: 2, recallAllowed: false, address: null, bankAccountHolder: null, bankName: null, bankIban: null, bankBic: null });
+    expect(await json(detail)).toEqual({ ...fonds, valuationApprovalsRequired: 1, valuationReview: null, capitalApprovalsRequired: 2, recallAllowed: false, address: null, bankAccountHolder: null, bankName: null, bankIban: null, bankBic: null, runwayWarningMonths: 12, runwayCriticalMonths: 6, quarterDeadlines: null });
 
     const geaendert = await app.requestApi(detailPfad, {
       method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(einstellungen),
     });
     expect(geaendert.status).toBe(200);
-    const ohneBank = { capitalApprovalsRequired: 2, recallAllowed: false, address: null, bankAccountHolder: null, bankName: null, bankIban: null, bankBic: null };
+    const ohneBank = { capitalApprovalsRequired: 2, recallAllowed: false, address: null, bankAccountHolder: null, bankName: null, bankIban: null, bankBic: null, runwayWarningMonths: 12, runwayCriticalMonths: 6, quarterDeadlines: null };
     expect(await json(geaendert)).toEqual({ ...fonds, ...einstellungen, ...ohneBank });
     const gespeichert = await app.requestApi(detailPfad);
     expect(gespeichert.status).toBe(200);
@@ -111,5 +111,40 @@ describe("Fondsstammdaten", () => {
     expect((await json(antwort)).error.code).toBe("subscribed_capital_below_calls");
     expect((await json(await get(pfad))).zeichnungskapital).toBe("10000000.00");
     expect((await patch(pfad, { zeichnungskapital: "100.00" })).status).toBe(200);
+  });
+});
+
+describe("Runway-Schwellen und Quartalsfristen je Fonds (Rückmeldung aus dem Bewertungstest)", () => {
+  it("Vorgabe 12 und 6 Monate ohne Fristen; Verwalter ändern Schwellen und Fristen, ungültige Werte werden abgelehnt", async () => {
+    const { get, patch } = anfragen;
+    expect(await json(await get(pfad))).toMatchObject({ runwayWarnungMonate: 12, runwayKritischMonate: 6, quartalsfristen: null });
+    expect((await patch(pfad, { runwayWarnungMonate: 9 }, betrachter)).status).toBe(403);
+    expect((await patch(pfad, { runwayWarnungMonate: 9 }, verwalter)).status).toBe(200);
+    expect(await json(await get(pfad))).toMatchObject({ runwayWarnungMonate: 9, runwayKritischMonate: 6 });
+    // Die kritische Schwelle liegt unter der Warnschwelle, auch wenn nur eine der beiden geändert wird.
+    const zuHoch = await patch(pfad, { runwayKritischMonate: 9 }, verwalter);
+    expect(zuHoch.status).toBe(400);
+    expect((await json(zuHoch)).error.fields).toContainEqual(expect.objectContaining({ field: "runwayKritischMonate" }));
+    expect((await patch(pfad, { runwayWarnungMonate: 61 }, verwalter)).status).toBe(400);
+    expect((await patch(pfad, { runwayKritischMonate: 0 }, verwalter)).status).toBe(400);
+
+    const fristen = { datenTage: 15, bewertungTage: 20, freigabeTage: 25, meldungTage: 25 };
+    expect((await patch(pfad, { quartalsfristen: fristen }, verwalter)).status).toBe(200);
+    expect((await json(await get(pfad))).quartalsfristen).toEqual(fristen);
+    // Die Datenfrist ist die Vorgabe für Abfragepläne (höchstens 28 Tage nach Periodenende).
+    expect((await patch(pfad, { quartalsfristen: { datenTage: 29 } }, verwalter)).status).toBe(400);
+    expect((await patch(pfad, { quartalsfristen: { bewertungTage: 20 } }, verwalter)).status).toBe(200);
+    expect((await json(await get(pfad))).quartalsfristen).toEqual({ bewertungTage: 20 });
+    expect((await patch(pfad, { quartalsfristen: null }, verwalter)).status).toBe(200);
+    expect((await json(await get(pfad))).quartalsfristen).toBeNull();
+  });
+
+  it("öffentliche Namen über HTTP", async () => {
+    const antwort = await app.requestApi(`/funds/${ID.fonds}`, {
+      method: "PATCH", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ runwayWarningMonths: 9, quarterDeadlines: { dataDays: 15, valuationDays: 20, approvalDays: 25, filingDays: 25 } }),
+    });
+    expect(antwort.status).toBe(200);
+    expect(await json(antwort)).toMatchObject({ runwayWarningMonths: 9, runwayCriticalMonths: 6, quarterDeadlines: { dataDays: 15, valuationDays: 20, approvalDays: 25, filingDays: 25 } });
   });
 });

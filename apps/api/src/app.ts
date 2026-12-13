@@ -6,7 +6,7 @@ import type { Db } from "@carraway/db";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { erstelleAuth } from "./anmeldung/auth";
 import { authRouten, ursprungPruefung } from "./anmeldung/schutz";
-import { internerAufruf } from "./anmeldung/erweiterungs-zugang";
+import { internerAufruf, MCP_DATENSATZ_STAND, McpStandErmittelt } from "./anmeldung/erweiterungs-zugang";
 import { passwortRouten } from "./anmeldung/zuruecksetzen";
 import { fehlerAntwort, Fachfehler } from "./fehler";
 import { ladeKonfiguration, type Konfiguration } from "./konfiguration";
@@ -134,6 +134,11 @@ const standardLogger = loggerAusUmgebung("api");
 
 /** Antwort auf einen Fehler außerhalb der Fachlogik: Fachfehler, Eingabefehler, Sperren und Zeitgrenzen der Datenbank; sonst 500. */
 export function behandleFehler(fehler: unknown, c: Context, logger: Logger = standardLogger) {
+  // Probelauf einer MCP-Änderung: Die Transaktion ist zurückgerollt, die Antwort trägt nur den ermittelten Stand.
+  if (fehler instanceof McpStandErmittelt && typeof internerAufruf.getStore() === "object") {
+    c.header(MCP_DATENSATZ_STAND, fehler.hash);
+    return c.json({ state: fehler.stand }, 200);
+  }
   if (fehler instanceof Fachfehler) return fehlerAntwort(c, fehler.status, fehler.code, fehler.message, undefined, fehler.zusatz);
   if (fehler instanceof HTTPException) {
     if (fehler.status === 404) return fehlerAntwort(c, 404, "not_found", "The requested resource does not exist.");
@@ -222,7 +227,7 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
   const interneAnfrage = (anfrage: Request, operation?: InterneOperation) => internerAufruf.run(operation ? { ...operation } : true, () => app.fetch(anfrage));
   const bearerPruefer = erweiterungen.flatMap((e) => (e.bearerPruefer ? [e.bearerPruefer({ db, konfig })] : []));
   const v1 = new Hono()
-    .use("*", ursprungPruefung(konfig))
+    .use("*", ursprungPruefung(konfig, new Set(erweiterungen.flatMap((e) => (e.browserPfade ?? []).map((p) => `/api/v1${p}`)))))
     .use("*", async (c, next) => {
       if (!wartung || (c.req.method === "POST" && c.req.path === wartung.pfad)) return next();
       const erlaubt = await imLaufendenBetrieb(wartung.db, async () => { await next(); return true; });

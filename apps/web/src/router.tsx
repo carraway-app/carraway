@@ -35,6 +35,15 @@ import { kannWeiterleiten, suchAlias } from "./weiterleitungen.sofort";
 
 const rechte = () => import("./lib/rechte");
 
+/**
+ * Wächter einer Seite, die einen Bereich braucht: ohne ihn zeigt die Seite die Ansicht „Kein Zugriff für Ihre Rolle“ (`Fehleransicht`), noch vor
+ * jeder Anfrage. Dieselbe Prüfung wie in der API für Daten ohne Fonds (`darf` ohne Fonds): der Bereich und die Stufe irgendwo oder über eine Gruppe.
+ */
+const verlangeBereich = (bereich: string) => async ({ context }: { context: RouterKontext }): Promise<void> => {
+  const ich = await context.queryClient.ensureQueryData(ichAbfrage());
+  if (!(await rechte()).darf(ich, "betrachter", null, bereich)) throw new ApiFehler("forbidden", 403);
+};
+
 export function erstelleQueryClient(optionen: { wiederholen?: boolean } = {}) {
   const wiederholen = optionen.wiederholen ?? true;
   return new QueryClient({
@@ -276,7 +285,8 @@ const portfolio = createRoute({
 const kennzahlenabfragen = createRoute({
   getParentRoute: () => fondsRahmen,
   path: "metrics",
-  validateSearch: (suche: Record<string, unknown>): TabSuche => tabSuche(suche),
+  // Stichtag wählt das Quartal der Übersicht (Link von Quartal, Issue #647).
+  validateSearch: (suche: Record<string, unknown>): { stichtag?: string } & TabSuche => ({ ...tabSuche(suche), ...nurStichtag(suche) }),
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(fondsListe());
   },
@@ -287,7 +297,8 @@ const kennzahlenabfragen = createRoute({
 const meldungen = createRoute({
   getParentRoute: () => fondsRahmen,
   path: "filings",
-  validateSearch: (suche: Record<string, unknown>): TabSuche => tabSuche(suche),
+  // Stichtag als Filter der Läufe (Link von Quartal, Issue #647).
+  validateSearch: (suche: Record<string, unknown>): { stichtag?: string } & TabSuche => ({ ...tabSuche(suche), ...nurStichtag(suche) }),
   pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Meldungen"), "MeldungenSeite"),
 });
@@ -403,6 +414,7 @@ const portfolioDashboardRoute = createRoute({
   getParentRoute: () => wurzel,
   path: "/portfolio",
   validateSearch: stichtagUndStand,
+  beforeLoad: verlangeBereich("portfolio"),
   pendingComponent: () => <Seitenskelett kacheln={6} />,
   component: lazyRouteComponent(() => import("./seiten/PortfolioDashboard"), "PortfolioDashboardSeite"),
 });
@@ -434,6 +446,7 @@ const pipelineFilterwert = (wert: unknown): string | undefined =>
 const dealflow = createRoute({
   getParentRoute: () => wurzel,
   path: "/dealflow",
+  beforeLoad: verlangeBereich("dealflow"),
   validateSearch: (suche: Record<string, unknown>): {
     bereich?: "eingang" | "meine" | "pipeline";
     umfang?: "alle" | "meine";
@@ -497,6 +510,7 @@ const deal = createRoute({
 const auswertung = createRoute({
   getParentRoute: () => wurzel,
   path: "/dealflow/analytics",
+  beforeLoad: verlangeBereich("dealflow"),
   validateSearch: (suche: Record<string, unknown>): { von?: string; bis?: string; fondsId?: string } & TabSuche => ({
     ...(istKalendertag(suche.von) ? { von: suche.von } : {}),
     ...(istKalendertag(suche.bis) ? { bis: suche.bis } : {}),
@@ -515,6 +529,7 @@ const auswertung = createRoute({
 const registerUebersicht = createRoute({
   getParentRoute: () => wurzel,
   path: "/register",
+  beforeLoad: verlangeBereich("kontakte"),
   pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/RegisterUebersicht"), "RegisterUebersichtSeite"),
 });
@@ -533,6 +548,7 @@ const kontakte = createRoute({
   // Die frühere Tabelle der Deals (`?objekt=deal`) führt in den Dealflow (Weiterleitungstabelle); ohne Recht im Dealflow bleibt es bei den Kontakten.
   // Die frühere Ansicht Heute (`?objekt=heute`) führt auf Heute (Entscheidung 531).
   beforeLoad: async ({ context, search }) => {
+    await verlangeBereich("kontakte")({ context });
     if (search.objekt === "heute") await leiteWeiter("/contacts", {}, search);
     if (search.objekt !== "deal") return;
     const ich = await context.queryClient.ensureQueryData(ichAbfrage());
@@ -559,12 +575,14 @@ const person = createRoute({
 const kontaktVorschlaege = createRoute({
   getParentRoute: () => wurzel,
   path: "/contacts/suggestions",
+  beforeLoad: verlangeBereich("kontakte"),
   component: lazyRouteComponent(() => import("./seiten/KontaktVorschlaege"), "KontaktVorschlaegeSeite"),
 });
 
 const kontaktImport = createRoute({
   getParentRoute: () => wurzel,
   path: "/contacts/import",
+  beforeLoad: verlangeBereich("kontakte"),
   component: lazyRouteComponent(() => import("./seiten/KontaktImport"), "KontaktImportSeite"),
 });
 
@@ -598,6 +616,7 @@ const wiedervorlagen = createRoute({
 const beschlussvorlagen = createRoute({
   getParentRoute: () => wurzel,
   path: "/decision-proposals",
+  beforeLoad: verlangeBereich("dealflow"),
   validateSearch: (suche: Record<string, unknown>): { fondsId?: string } => ({
     ...(typeof suche.fondsId === "string" && suche.fondsId !== "" ? { fondsId: suche.fondsId } : {}),
   }),
@@ -878,6 +897,7 @@ const datenuebernahme = createRoute({
   beforeLoad: async ({ context }) => {
     const ich = await context.queryClient.fetchQuery(ichAbfrage());
     if (!(await rechte()).hatIrgendwoRolle(ich, "bearbeiter")) throw redirect({ to: "/", replace: true });
+    await verlangeBereich("daten")({ context });
   },
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData((await apiImport()).importLaeufe());
@@ -893,6 +913,7 @@ const datenuebernahmeLauf = createRoute({
   beforeLoad: async ({ context }) => {
     const ich = await context.queryClient.fetchQuery(ichAbfrage());
     if (!(await rechte()).hatIrgendwoRolle(ich, "bearbeiter")) throw redirect({ to: "/", replace: true });
+    await verlangeBereich("daten")({ context });
   },
   loader: async ({ context, params }) => {
     await context.queryClient.ensureQueryData((await apiImport()).importLauf(params.id));

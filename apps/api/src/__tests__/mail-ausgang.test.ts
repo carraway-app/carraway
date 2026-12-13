@@ -131,6 +131,14 @@ describe("Ausgangskorb und Versand", () => {
     expect((await verarbeiteKennzahlAbfragen(db, mail, true, tag)).erinnert).toBe(0);
   });
 
+  it("ohne Plan gilt die Datenfrist des Fonds als Vorgabe für die Fälligkeit (sonst 14 Tage)", async () => {
+    const pfad = `/investments/${ID.eigen}/metrics/request-schedule`;
+    const lese = async () => json(await t.requestEnglisch(pfad, { als: verwalter }));
+    expect(await lese()).toEqual({ schedule: null, defaultDueDays: 14 });
+    await db.update(s.fonds).set({ quartalsfristen: { datenTage: 15, bewertungTage: 20 } }).where(eq(s.fonds.id, ID.fonds));
+    expect(await lese()).toEqual({ schedule: null, defaultDueDays: 15 });
+  });
+
   it("zeigt eine unbrauchbare Kontaktperson im Plan und erlaubt das Löschen", async () => {
     const pfad = `/investments/${ID.eigen}/metrics/request-schedule`;
     const plan = { period: "quarterly", recipientId: PERSON_A, dueDays: 7, language: "de", active: true };

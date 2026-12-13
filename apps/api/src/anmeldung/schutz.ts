@@ -14,13 +14,16 @@ const SCHREIBEND = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 /**
  * Zustandsändernde Anfragen müssen vom konfigurierten Ursprung der Oberfläche kommen (`Origin`). Anfragen mit
  * Bearer-Schlüssel tragen weder Cookie noch Ursprung und sind kein CSRF-Ziel; ein Cookie ohne Ursprung wird abgelehnt.
+ * Ausnahme `browserPfade` (genaue Pfade): Dort darf ein fremder Ursprung anfragen, solange die Anfrage kein Cookie trägt. Ohne Cookie fehlt die Anmeldung,
+ * auf der ein CSRF-Angriff reiten könnte; die Anfrage gleicht einem Aufruf ohne Browser, den die Prüfung ohnehin zulässt.
  */
-export function ursprungPruefung(konfig: Pick<Konfiguration, "appOrigins">): MiddlewareHandler {
+export function ursprungPruefung(konfig: Pick<Konfiguration, "appOrigins">, browserPfade: ReadonlySet<string> = new Set()): MiddlewareHandler {
   return async (c, next) => {
     if (!SCHREIBEND.has(c.req.method)) return next();
     const ursprung = c.req.header("Origin");
     if (ursprung !== undefined) {
-      if (!konfig.appOrigins.includes(ursprung)) throw new Fachfehler(403, "origin_invalid", "The origin of the request is not allowed.");
+      const ohneCookie = c.req.header("Cookie") === undefined && browserPfade.has(c.req.path);
+      if (!konfig.appOrigins.includes(ursprung) && !ohneCookie) throw new Fachfehler(403, "origin_invalid", "The origin of the request is not allowed.");
       return next();
     }
     const mitSchluessel = /^Bearer /i.test(c.req.header("Authorization") ?? "");

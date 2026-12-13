@@ -87,7 +87,7 @@ export function Massenleiste({ objekt, anzahl, felder, listen, inListe, darfSchr
               <Button variante="sekundaer" onClick={schliesse}>
                 {t.crm.abbrechen}
               </Button>
-              <Button disabled={!listeId || laeuft} onClick={() => void onAktion({ art: "liste_hinzufuegen", listeId }).then(schliesse)}>
+              <Button beschaeftigt={laeuft} disabled={!listeId} onClick={() => void onAktion({ art: "liste_hinzufuegen", listeId }).then(schliesse)}>
                 {t.crm.hinzufuegen}
               </Button>
             </>
@@ -117,7 +117,7 @@ export function Massenleiste({ objekt, anzahl, felder, listen, inListe, darfSchr
               <Button variante="sekundaer" onClick={schliesse}>
                 {t.crm.abbrechen}
               </Button>
-              <Button variante="gefahr" disabled={laeuft} onClick={() => void onEntfernen().then(schliesse)}>
+              <Button variante="gefahr" beschaeftigt={laeuft} onClick={() => void onEntfernen().then(schliesse)}>
                 {t.crm.ausListeEntfernen}
               </Button>
             </>
@@ -136,7 +136,7 @@ export function Massenleiste({ objekt, anzahl, felder, listen, inListe, darfSchr
               <Button variante="sekundaer" onClick={schliesse}>
                 {t.crm.abbrechen}
               </Button>
-              <Button disabled={laeuft} onClick={() => void onAktion({ art: "feld_setzen", feld: feld.schluessel, wert: wertFuerApi(feld) }).then(schliesse)}>
+              <Button beschaeftigt={laeuft} onClick={() => void onAktion({ art: "feld_setzen", feld: feld.schluessel, wert: wertFuerApi(feld) }).then(schliesse)}>
                 {t.crm.uebernehmen}
               </Button>
             </>
@@ -187,7 +187,7 @@ export function Massenleiste({ objekt, anzahl, felder, listen, inListe, darfSchr
               <Button variante="sekundaer" onClick={schliesse}>
                 {t.crm.abbrechen}
               </Button>
-              <Button disabled={laeuft} onClick={() => void onAktion({ art: "phase", nachPhase: phase }).then(schliesse)}>
+              <Button beschaeftigt={laeuft} onClick={() => void onAktion({ art: "phase", nachPhase: phase }).then(schliesse)}>
                 {t.crm.uebernehmen}
               </Button>
             </>
@@ -212,7 +212,7 @@ export function Massenleiste({ objekt, anzahl, felder, listen, inListe, darfSchr
               <Button variante="sekundaer" onClick={schliesse}>
                 {t.crm.abbrechen}
               </Button>
-              <Button variante="gefahr" disabled={laeuft} onClick={() => void onAktion({ art: "archivieren" }).then(schliesse)}>
+              <Button variante="gefahr" beschaeftigt={laeuft} onClick={() => void onAktion({ art: "archivieren" }).then(schliesse)}>
                 {t.crm.archivieren}
               </Button>
             </>

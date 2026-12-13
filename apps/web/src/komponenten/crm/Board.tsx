@@ -190,7 +190,7 @@ export function Board({ optionen, spalten, bezuege, beschriftung, spaltenZusatz,
                       >
                         <div className="app-deal__kopf">
                           <KartenTitel className="app-deal__name">
-                            <Datensatzlink objekt={objekt} id={titel.id} draggable={false}>
+                            <Datensatzlink objekt={objekt} id={titel.id} art={objekt === "organisation" && typeof z.art === "string" ? z.art : null} draggable={false}>
                               {titel.text}
                             </Datensatzlink>
                           </KartenTitel>

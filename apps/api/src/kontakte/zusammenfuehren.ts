@@ -4,7 +4,7 @@ import { hatRolle, sichtbareFonds, type Akteur } from "../anmeldung/akteur";
 import { Fachfehler, bereitsZusammengefuehrtFehler } from "../fehler";
 import type { Bereich } from "../rechte/bereiche";
 import { fehlendeBereiche, verlangeBereiche } from "../rechte/uebergreifend";
-import type { Protokollant } from "../schreiben";
+import { organisationArchiviertFehler, type Protokollant } from "../schreiben";
 import { setzeHauptunternehmen, ziehCrmUm } from "../crm/datensatz";
 import type { Tx } from "../zeitlimit";
 
@@ -121,7 +121,11 @@ const sperreOrganisationen = (tx: Tx, zielId: string, quelleId: string, sperren:
     zielId,
     quelleId,
     new Fachfehler(404, "organization_not_found", "Organization not found."),
-  );
+  ).then((beide) => {
+    // Archivierte Organisationen nehmen nichts auf und geben nichts ab; erst wiederherstellen (Entscheidung 376).
+    if (beide.ziel.archiviertAm || beide.quelle.archiviertAm) throw organisationArchiviertFehler();
+    return beide;
+  });
 
 const sperrePersonen = (tx: Tx, zielId: string, quelleId: string, sperren: boolean) =>
   sperreBeide(

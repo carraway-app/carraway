@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { InterneOperation } from "../erweiterung";
 import type { Context } from "hono";
 import type { McpUmfang } from "./umfang";
+import { Fachfehler } from "../fehler";
 
 /**
  * Zugang über ein Token einer Erweiterung (Open Core): Eine Erweiterung kann Bearer-Token mit eigenem Präfix prüfen, etwa die Anmeldung von KI-Clients
@@ -49,4 +50,33 @@ export function zustandsHash(wert: unknown): string {
       ? Object.fromEntries(Object.entries(eintrag).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
       : eintrag);
   return createHash("sha256").update(kanonisch).digest("hex");
+}
+
+/**
+ * Probelauf einer MCP-Änderung (`InterneOperation.mcpStandErmitteln`): Der Schreibweg läuft bis zur Zeilensperre und wirft dann diesen Wert.
+ * Die Transaktion rollt zurück; `behandleFehler` antwortet mit dem Stand im Kopf `X-Carraway-MCP-Record-State` und den Werten als `{ state }`.
+ */
+export class McpStandErmittelt extends Error {
+  constructor(
+    readonly hash: string,
+    readonly stand: unknown,
+  ) {
+    super("MCP-Stand ermittelt");
+  }
+}
+
+/**
+ * Zustandsprüfung für MCP-Änderungen unter Zeilensperre (Deals und Fonds prüfen ihren Stand eigens). `stand` ist die API-Form genau des Ausschnitts,
+ * den der Schreibweg gesperrt hat und ändert; `null`, wenn es ihn noch nicht gibt (Anlegen beim ersten Speichern). Ohne internen MCP-Aufruf wirkungslos.
+ * Im Probelauf wirft sie `McpStandErmittelt`; bei der Ausführung einer freigegebenen Änderung 409 `mcp_state_changed`, wenn sich der Stand geändert hat.
+ */
+export function pruefeMcpStand(stand: unknown): void {
+  const operation = internerAufruf.getStore();
+  if (typeof operation !== "object") return;
+  if (operation.mcpStandErmitteln) throw new McpStandErmittelt(zustandsHash(stand), stand);
+  // Eine freigegebene Änderung an einem geprüften Schreibweg trägt immer den Stand aus der Vorschau; ohne ihn schreibt sie nicht.
+  if (operation.mcpFreigabe && !operation.mcpErwarteterStand) throw new Fachfehler(409, "mcp_state_changed", "The record changed after the MCP preview.");
+  if (operation.mcpErwarteterStand && operation.mcpErwarteterStand !== zustandsHash(stand)) {
+    throw new Fachfehler(409, "mcp_state_changed", "The record changed after the MCP preview.");
+  }
 }

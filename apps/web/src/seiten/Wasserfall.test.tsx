@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import { alsRolle, BET_ID, ORG_A, mitarbeiterpoolDaten, beteiligungDaten, fehler, FONDS_ID, kapitalDaten, KLASSE_ID, klasseDaten, rendereApp, spieleApi, wasserfallDaten, wasserfallGewandeltDaten, letzteRegion, type OffeneWandlungDaten, zeilenAktion } from "../test/hilfen";
+import { alsRolle, BET_ID, ORG_A, ORG_B, mitarbeiterpoolDaten, beteiligungDaten, fehler, FONDS_ID, kapitalDaten, KLASSE_ID, klasseDaten, rendereApp, spieleApi, wasserfallDaten, wasserfallGewandeltDaten, letzteRegion, type OffeneWandlungDaten, zeilenAktion } from "../test/hilfen";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
 
@@ -51,6 +51,29 @@ describe("Kapitaltabelle", () => {
     const klassen = within(abschnitt.getByRole("region", { name: "Captable je Klasse" }));
     expect(klassen.getByText("Rang 1")).toBeTruthy();
     expect(klassen.getByText("12,15 %")).toBeTruthy();
+  });
+
+  it("verlinkt den Investor einer Position mit der Art Unternehmen direkt in die Akte, ohne Art über die frühere Adresse", async () => {
+    const mitArt = {
+      ...kapitalDaten,
+      zeilen: kapitalDaten.zeilen.map((z) => (z.halter.art === "organisation" ? { ...z, halter: { ...z.halter, organisationArt: "unternehmen" } } : z)),
+      inhaber: kapitalDaten.inhaber.map((x) => (x.halter.art === "organisation" ? { ...x, halter: { ...x.halter, organisationArt: "unternehmen" } } : x)),
+    };
+    const api = spieleApi({ [`/api/v1/beteiligungen/${BET_ID}/kapitaltabelle`]: { koerper: mitArt } });
+    rendereApp(kapitalUrl);
+    const abschnitt = within(await screen.findByRole("region", { name: "Beteiligungsverhältnisse" }));
+    const links = await abschnitt.findAllByRole("link", { name: "Beta Medizin" });
+    expect(links.length).toBeGreaterThan(0);
+    for (const l of links) expect(l.getAttribute("href")).toMatch(new RegExp(`^/companies/${ORG_B}\\?`));
+    expect(api.anfragen("GET", `/api/v1/beteiligungen/${BET_ID}/kapitaltabelle`).length).toBeGreaterThan(0);
+  });
+
+  it("verlinkt den Investor einer Position ohne Art über die frühere Adresse", async () => {
+    spieleApi({ [`/api/v1/beteiligungen/${BET_ID}/kapitaltabelle`]: { koerper: kapitalDaten } });
+    rendereApp(kapitalUrl);
+    const abschnitt = within(await screen.findByRole("region", { name: "Beteiligungsverhältnisse" }));
+    const links = await abschnitt.findAllByRole("link", { name: "Beta Medizin" });
+    for (const l of links) expect(l.getAttribute("href")).toMatch(new RegExp(`^/organizations/${ORG_B}\\?`));
   });
 
   it("schaltet voll verwässert offene Wandlungen als Schätzung zu und kennzeichnet nicht schätzbare als offen", async () => {

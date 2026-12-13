@@ -8,7 +8,7 @@ import type { Tx } from "../zeitlimit";
 import { schreibe, type Protokollant } from "../schreiben";
 import type { AbrufOptionen } from "../http/oeffentlicher-abruf";
 import { requestFor } from "./http";
-import { match, dealPhase, customValues, importRecord, type ApplyRecord } from "./records";
+import { match, dealPhase, customValues, importRecord, linkedCompanyId, requireActiveCompany, type ApplyRecord } from "./records";
 import { mappingSchema, ProviderError, streams, type CrmProvider, type Mapping, type RecordData } from "./provider";
 import { providers } from "./providers";
 
@@ -44,6 +44,8 @@ async function inspectRecord(tx: Tx, run: Run, row: RecordData, mapping: Mapping
       .where(and(eq(providerSource.connectionId, run.connectionId), eq(providerSource.resource, resource), eq(providerSource.externalId, id)));
     if (!link || link.archived) throw new ProviderError("missing_related_record");
   }
+  // Wie beim Anwenden: Deals und Personen an einem lokal archivierten Unternehmen werden übersprungen; die Vorschau meldet es vorab (Entscheidung 555).
+  if (row.resource === "deal" || row.resource === "person") await requireActiveCompany(tx, await linkedCompanyId(tx, run.connectionId, row.organizationId), false);
   return !!found.id;
 }
 async function stageRecord(tx: Tx, run: Run, row: RecordData, sequence: number, mapping: Mapping) {

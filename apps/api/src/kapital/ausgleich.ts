@@ -8,6 +8,7 @@ import { ladeVerteilungsgrundlagen } from "../instrumente/lp-verteilung";
 import { pruefePeriodensperre } from "../instrumente/zustand";
 import { heute, type Protokollant } from "../schreiben";
 import type { Tx } from "../zeitlimit";
+import { bemerkungenFuer } from "../bemerkungen";
 
 /**
  * Ausgleich bei weiteren Closings (Issue #615, Equalisation). Die Rechnung steht im Rechenkern (`berechneAusgleich`); hier werden die Posten
@@ -55,11 +56,22 @@ async function gueltigeAusgleiche(tx: Pick<Tx, "execute">, fondsId: string, clos
 /** Ein Closing mit gebuchtem Ausgleich lässt sich nicht stornieren oder korrigieren; ebenso wenig mit offenem Entwurf eines Ausgleichs. */
 export async function pruefeClosingOhneAusgleich(tx: Tx, fondsId: string, closingId: string) {
   if ((await gueltigeAusgleiche(tx, fondsId, closingId)).length) {
-    throw new Fachfehler(409, "lp_closing_equalization_posted", "An equalization has been posted for this closing. The closing can no longer be reversed or corrected.");
+    throw new Fachfehler(409, "lp_closing_equalization_posted", "An equalization has been posted for this closing. Reverse the equalization first (with its own approval), then the closing.");
   }
   const [entwurf] = await tx.select({ id: kapitalbuchungEntwurf.id }).from(kapitalbuchungEntwurf)
     .where(and(eq(kapitalbuchungEntwurf.art, "fonds_ausgleich"), eq(kapitalbuchungEntwurf.bezugId, closingId), eq(kapitalbuchungEntwurf.status, "entwurf"))).limit(1);
   if (entwurf) throw new Fachfehler(409, "lp_closing_equalization_draft", "An equalization for this closing is waiting for approval. Discard the draft first.");
+}
+
+/**
+ * Warum ein Closing nicht stornierbar ist (Issue #661), für die Übersicht der Zugänge: Closings mit gültigem Ausgleich (`gebucht`, auch solange
+ * dessen Storno auf Freigabe wartet) und Closings mit offenem Ausgleichsentwurf (`entwurf`). Dieselben Regeln wie `pruefeClosingOhneAusgleich`.
+ */
+export async function ausgleichSperren(tx: Pick<Tx, "execute" | "select">, fondsId: string) {
+  const gebucht = new Set((await gueltigeAusgleiche(tx, fondsId)).map((g) => g.closingId));
+  const entwuerfe = await tx.select({ bezugId: kapitalbuchungEntwurf.bezugId }).from(kapitalbuchungEntwurf)
+    .where(and(eq(kapitalbuchungEntwurf.fondsId, fondsId), eq(kapitalbuchungEntwurf.art, "fonds_ausgleich"), eq(kapitalbuchungEntwurf.status, "entwurf")));
+  return { gebucht, entwurf: new Set(entwuerfe.map((e) => e.bezugId)) };
 }
 
 /** Ein Abruf oder eine Kostenbuchung, die ein gültiger Ausgleich neu verteilt hat, lässt sich nicht stornieren (die Differenzen blieben stehen). */
@@ -226,7 +238,7 @@ export async function storniereAusgleich(tx: Tx, protokoll: Protokollant, fondsI
   await pruefePeriodensperre(tx, fondsId, valuta);
   const [storno] = await tx.insert(fondsAusgleich).values({
     fondsId, closingId: original.closingId, valuta, zinsSatz: original.zinsSatz, zinsMethode: original.zinsMethode, zinsAb: original.zinsAb, zinsBis: original.zinsBis,
-    zinsBasis: original.zinsBasis, betrag: new Decimal(original.betrag).neg().toFixed(2), rechenweg: null, bemerkung: `Storno: ${grund}`, storniertAusgleichId: original.id,
+    zinsBasis: original.zinsBasis, betrag: new Decimal(original.betrag).neg().toFixed(2), rechenweg: null, bemerkung: (await bemerkungenFuer(tx, protokoll)).storno(grund), storniertAusgleichId: original.id,
   }).returning();
   if (!storno) throw new Error("Storno nicht angelegt");
   const anteile = await tx.select().from(fondsAusgleichAnteil).where(eq(fondsAusgleichAnteil.ausgleichId, original.id));

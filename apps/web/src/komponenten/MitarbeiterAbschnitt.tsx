@@ -219,7 +219,7 @@ function PoolKarte({ organisationId, pool, darfSchreiben, onDialog }: { organisa
           <p className="app-leer-text">{m.grobHinweis}</p>
           {darfSchreiben && pool.einzelSichtbar ? (
             <div>
-              <Button variante="sekundaer" aria-label={m.umstellenFuer(pool.bezeichnung)} disabled={umstellen.isPending} onClick={() => umstellen.mutate({ poolId: pool.id, erfassung: "einzeln" })}>
+              <Button variante="sekundaer" aria-label={m.umstellenFuer(pool.bezeichnung)} beschaeftigt={umstellen.isPending} onClick={() => umstellen.mutate({ poolId: pool.id, erfassung: "einzeln" })}>
                 {m.umstellen}
               </Button>
             </div>
@@ -331,7 +331,7 @@ function DialogKnoepfe({ formular, speichern, laeuft, onAbbrechen }: { formular:
       <Button variante="sekundaer" onClick={onAbbrechen}>
         {f.abbrechen}
       </Button>
-      <Button type="submit" form={formular} disabled={laeuft}>
+      <Button type="submit" form={formular} beschaeftigt={laeuft}>
         {speichern}
       </Button>
     </>
@@ -600,7 +600,7 @@ function AenderungLoeschenDialog({ organisationId, pool, aenderung, onSchliessen
           <Button variante="sekundaer" onClick={onSchliessen}>
             {a.abbrechen}
           </Button>
-          <Button variante="gefahr" disabled={loeschen.isPending} onClick={() => loeschen.mutate({ poolId: pool.id, aenderungId: aenderung.id }, { onSuccess: onSchliessen })}>
+          <Button variante="gefahr" beschaeftigt={loeschen.isPending} onClick={() => loeschen.mutate({ poolId: pool.id, aenderungId: aenderung.id }, { onSuccess: onSchliessen })}>
             {a.loeschen}
           </Button>
         </>
@@ -629,7 +629,7 @@ function ZuteilungBestaetigen({ organisationId, art, pool, zuteilung, onSchliess
           <Button variante="sekundaer" onClick={onSchliessen}>
             {m.form.abbrechen}
           </Button>
-          <Button variante="gefahr" disabled={mutation.isPending} onClick={() => mutation.mutate({ poolId: pool.id, zuteilungId: zuteilung.id }, { onSuccess: onSchliessen })}>
+          <Button variante="gefahr" beschaeftigt={mutation.isPending} onClick={() => mutation.mutate({ poolId: pool.id, zuteilungId: zuteilung.id }, { onSuccess: onSchliessen })}>
             {loescht ? m.loeschen : m.anonymisieren}
           </Button>
         </>
@@ -717,7 +717,7 @@ function ZuteilungDialog({ organisationId, pool, zuteilung, onSchliessen }: { or
     else anlegen.mutate({ poolId: pool.id, ...koerper }, { onSuccess: onSchliessen });
   }
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-mitarbeiterabschnitt-1" disabled={mutation.isPending}>{f.speichern}</Button>}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-mitarbeiterabschnitt-1" beschaeftigt={mutation.isPending}>{f.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <p className="app-leer-text">{pool.bezeichnung}</p>
       <form id="panel-mitarbeiterabschnitt-1"
@@ -833,7 +833,7 @@ function AustritteAbschnitt({ organisationId, pool, zuteilung }: { organisationI
           <Button
             variante="sekundaer"
             aria-label={a.entfernenFuer(formatDatum(x.austrittAm, sprache))}
-            disabled={entfernen.isPending}
+            beschaeftigt={entfernen.isPending}
             onClick={() => entfernen.mutate({ poolId: pool.id, zuteilungId: zuteilung.id, austrittId: x.id }, { onSuccess: () => setOffen((alt) => (alt !== "neu" && alt?.id === x.id ? null : alt)) })}
           >
             {a.entfernen}
@@ -934,7 +934,7 @@ function AustrittFormular({ organisationId, pool, zuteilung, austritt, onFertig 
         {mitRueckkauf ? <Feld label={a.rueckkaufpreis} zahl inputMode="decimal" {...feld("rueckkaufpreis")} fehler={fehler("rueckkaufpreis")} /> : null}
       </div>
       <div className="app-aktionen__knoepfe">
-        <Button type="submit" disabled={mutation.isPending}>
+        <Button type="submit" beschaeftigt={mutation.isPending}>
           {a.speichern}
         </Button>
         <Button type="button" variante="sekundaer" onClick={onFertig}>

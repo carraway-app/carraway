@@ -126,7 +126,7 @@ export function AnmeldenSeite() {
               autoFocus
             />
           )}
-          <Button type="submit" disabled={laeuft || (wiederherstellung ? werte.code.trim() === "" : werte.code.length < 6)}>
+          <Button type="submit" beschaeftigt={laeuft} disabled={wiederherstellung ? werte.code.trim() === "" : werte.code.length < 6}>
             {laeuft ? a.laeuft : a.bestaetigen}
           </Button>
           <div className="app-aktionen__knoepfe">
@@ -166,7 +166,7 @@ export function AnmeldenSeite() {
           {/* Für Passwortmanager: Die Adresse bleibt als Benutzername im Formular, auch wenn sie oben nur gelesen wird. */}
           <input type="email" name="email" className="cw-nur-lesen" tabIndex={-1} aria-hidden="true" autoComplete="username" value={werte.email} readOnly />
           <Feld zugang label={a.passwort} name="passwort" type="password" value={werte.passwort} onChange={(e) => setWerte((alt) => ({ ...alt, passwort: e.target.value }))} autoComplete="current-password" required autoFocus />
-          <Button type="submit" disabled={laeuft || werte.passwort === ""}>
+          <Button type="submit" beschaeftigt={laeuft} disabled={werte.passwort === ""}>
             {laeuft ? a.laeuft : a.anmelden}
           </Button>
         </form>

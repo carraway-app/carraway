@@ -30,7 +30,9 @@ function Zeile({ quelle, z }: { quelle: string; z: HeuteZeile }) {
   const teile = [
     z.fundName && z.fundName !== titel ? z.fundName : null,
     quelle === "valuations" ? t.bewertungen(z.count ?? 0) : null,
-    quelle !== "morningList" && quelle !== "capitalDrafts" ? z.detail : null,
+    quelle === "deadlines" && z.detail ? t.fristSchritt(z.detail) : null,
+    quelle === "deadlines" ? t.fristTage(z.count ?? 0) : null,
+    quelle !== "morningList" && quelle !== "capitalDrafts" && quelle !== "deadlines" ? z.detail : null,
   ].filter((x): x is string => Boolean(x));
   const datum = z.date ? (z.date.length > 10 ? new Date(z.date).toLocaleString(sprache === "en" ? "en-GB" : "de-DE", { dateStyle: "medium", timeStyle: "short" }) : formatDatum(z.date, sprache)) : null;
   const aktion = t.aktionen[quelle] ?? t.aktionen.followUps!;
@@ -77,9 +79,7 @@ export function HeuteSeite() {
   const leer = abfrage.data && abschnitte.length === 0;
   return (
     <div className="app-seite">
-      <Seitenkopf titel={h.titel} />
-      <p className="app-arbeit__einleitung">{h.beschreibung}</p>
-      {ich?.globalVerwalter ? <Suspense fallback={null}><EinrichtungKarte /></Suspense> : null}
+      <Seitenkopf titel={h.titel} untertitel={h.untertitel} info={h.beschreibung} />
       <FehlerHinweis fehler={abfrage.error} />
       {abfrage.isPending ? <section className="app-karte" aria-busy="true" aria-label={h.laedt}><div className="app-skelett app-skelett--zeile" aria-hidden="true" /></section> : null}
       {leer ? (
@@ -94,6 +94,8 @@ export function HeuteSeite() {
         </section>
       ) : null}
       {abschnitte.map((a) => <Abschnitt key={a.source} a={a} />)}
+      {/* Die Einrichtung steht nach der fälligen Arbeit, damit die erste Bildschirmseite zeigt, was jetzt zu tun ist. */}
+      {ich?.globalVerwalter ? <Suspense fallback={null}><EinrichtungKarte /></Suspense> : null}
     </div>
   );
 }

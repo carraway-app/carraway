@@ -224,3 +224,82 @@ it("übernimmt den niedrigeren Anteilspreis nur nach Maßgabe der Richtlinienver
     { value: "300.00" },
   ]);
 });
+
+/** Rückmeldung aus dem Bewertungstest: Ausgangswert aus Einstieg oder manuell, danach eine nicht qualifizierte Runde mit niedrigerem Preis. */
+it("vergleicht ohne Rundenpreis des Ausgangswerts mit der Vorrunde, damit die Ausnahme der Richtlinie greift", async () => {
+  const d = JSON.parse(await readFile(new URL("bewertung-faelle.json", beispiel), "utf8")) as Beispieldaten;
+  const { version } = await leseAntwort(await senden("POST", "/api/v1/valuation-policies", { ...d.richtlinie, allowLowerPriceReference: true }), 201);
+  const { version: ohneOption } = await leseAntwort(await senden("POST", "/api/v1/valuation-policies", { ...d.richtlinie, allowLowerPriceReference: false }), 201);
+  const [erste, zweite] = await db.insert(dbSchema.finanzierungsrunde).values([
+    { datum: "2027-02-15", preisJeAnteil: "12", bezeichnung: "Runde 1" }, { datum: "2027-05-15", preisJeAnteil: "8", bezeichnung: "Runde 2" },
+  ].map((r) => ({ ...r, organisationId: ID.orgC, preMoney: "9000", postMoney: "10000", anteileGesamtNach: "1000" }))).returning();
+  await db.insert(dbSchema.rundenposition).values({ rundeId: erste!.id, fondsId: ID.fonds, betrag: "1200", anteile: "100", rolle: "lead" });
+  const basis = `/api/v1/investments/${ID.wandel}`;
+  const referenzPfad = `${basis}/valuation-references`;
+  await leseAntwort(await senden("POST", referenzPfad, { asOfDate: "2027-03-01", source: "entry", value: "1200.00", justification: "Einstieg" }, erfassung), 201);
+  const vorschau = (richtlinie: number) => app.requestEnglisch(
+    `${basis}/valuation-reference-preview?asOfDate=2027-06-30&roundId=${zweite!.id}&policyVersion=${richtlinie}`, { als: erfassung },
+  );
+  expect(await leseAntwort(await vorschau(version), 200)).toMatchObject({
+    lowerPrice: true, lowerThanReference: true, eligibleWithoutQualification: true,
+    referenceSharePrice: "12.0000", comparisonSource: "previousRound",
+    round: { name: "Runde 2", date: "2027-05-15" }, previousRound: { name: "Runde 1", date: "2027-02-15" },
+    reference: { asOfDate: "2027-03-01", source: "entry", value: "1200.00" }, sharesAsOf: "2027-06-30",
+  });
+  // Ohne die Option bleibt es bei der Prüfung; der Vergleich steht trotzdem fest.
+  expect(await leseAntwort(await vorschau(ohneOption), 200)).toMatchObject({ lowerThanReference: true, eligibleWithoutQualification: false });
+  await leseAntwort(await senden("POST", referenzPfad, {
+    asOfDate: "2027-06-30", source: "financingRound", justification: "Niedrigerer Anteilspreis",
+    round: { id: zweite!.id, policyVersion: version, qualified: false, checks: [false, true] },
+  }, erfassung), 201);
+  const [neueste] = await json(await app.requestEnglisch(referenzPfad, { als: erfassung }));
+  expect(neueste).toMatchObject({ value: "800.00", round: { eligible: true, qualified: false, lowerThanReference: true, comparisonSharePrice: "12.0000", comparisonSource: "previousRound" } });
+});
+
+/** Issue #686: eine nicht qualifizierte Runde bewusst als Ausgangswert übernehmen, als markierte Ausnahme mit Begründung und Vier-Augen-Prinzip. */
+it("übernimmt eine nicht qualifizierte Runde nur als markierte Ausnahme; wer sie setzt, gibt die Bewertung darauf nicht frei", async () => {
+  const d = JSON.parse(await readFile(new URL("bewertung-faelle.json", beispiel), "utf8")) as Beispieldaten;
+  const { version } = await leseAntwort(await senden("POST", "/api/v1/valuation-policies", { ...d.richtlinie, allowLowerPriceReference: false }), 201);
+  const [erste, zweite] = await db.insert(dbSchema.finanzierungsrunde).values([
+    { datum: "2027-07-01", preisJeAnteil: "10", bezeichnung: "Runde A" }, { datum: "2027-08-15", preisJeAnteil: "6", bezeichnung: "Runde B" },
+  ].map((r) => ({ ...r, organisationId: ID.orgB, preMoney: "9000", postMoney: "10000", anteileGesamtNach: "1000" }))).returning();
+  await db.insert(dbSchema.rundenposition).values({ rundeId: erste!.id, fondsId: ID.fonds, betrag: "500", anteile: "50", rolle: "lead" });
+  const basis = `/api/v1/investments/${ID.darlehen}`;
+  const referenzPfad = `${basis}/valuation-references`;
+  await leseAntwort(await senden("POST", referenzPfad, { asOfDate: "2027-07-01", source: "entry", value: "500.00", justification: "Einstieg" }, erfassung), 201);
+  const runde = { id: zweite!.id, policyVersion: version, qualified: false, checks: [false, true] };
+  // Ohne Ausnahme bleibt es bei der Prüfung (Entscheidung 541).
+  await leseAntwort(await senden("POST", referenzPfad, { asOfDate: "2027-09-30", source: "financingRound", justification: "Nur Prüfung", round: runde }, erfassung), 201);
+  expect((await json(await app.requestEnglisch(referenzPfad, { als: erfassung })))[0]).toMatchObject({ value: null, round: { eligible: false } });
+  // Eine qualifizierte Runde braucht keine Ausnahme.
+  const unnoetig = await senden("POST", referenzPfad, { asOfDate: "2027-09-30", source: "financingRound", justification: "x", round: { ...runde, qualified: true, checks: [true, true], exception: true } }, erfassung);
+  expect((await leseAntwort(unnoetig, 400)).error.code).toBe("valuation_round_exception_not_needed");
+  await leseAntwort(await senden("POST", referenzPfad, {
+    asOfDate: "2027-09-30", source: "financingRound", justification: "Runde B bildet den Wert trotz fehlender Prüfpunkte am besten ab", round: { ...runde, exception: true },
+  }, erfassung), 201);
+  const [ausnahme] = await json(await app.requestEnglisch(referenzPfad, { als: erfassung }));
+  expect(ausnahme).toMatchObject({ value: "300.00", justification: "Runde B bildet den Wert trotz fehlender Prüfpunkte am besten ab", round: { exception: true, eligible: false, qualified: false } });
+  const protokoll = await db.select().from(dbSchema.aenderung).where(eq(dbSchema.aenderung.datensatzId, ausnahme.id));
+  expect(protokoll.map((z) => z.aktion).sort()).toEqual(["anlegen", "ausnahme"]);
+
+  // Der Bogen übernimmt die Kennzeichnung; die Person der Ausnahme darf nicht freigeben, auch wenn eine andere den Bogen erfasst hat.
+  const dritte = person("beispiel-dritte");
+  const benutzerId = await legePersonAn(db, dritte);
+  const [gruppe] = await db.select().from(dbSchema.nutzergruppe).where(eq(dbSchema.nutzergruppe.name, "Bewertungstest"));
+  await db.insert(dbSchema.nutzergruppeMitglied).values({ gruppeId: gruppe!.id, benutzerId });
+  const entwurf = await leseAntwort(await senden("POST", `${basis}/valuation-sheets`, {
+    asOfDate: "2027-09-30", policyVersion: version, referenceId: ausnahme.id, justification: "Bogen zur Ausnahme",
+    answers: d.richtlinie.criteria.map(({ key }) => ({ key, level: 0, answer: "unverändert", evidence: "", notes: "" })),
+  }, freigabe), 201);
+  expect(entwurf.valuationSheet).toMatchObject({ referenceValue: "300.00", referenceException: true, referenceExceptionJustification: "Runde B bildet den Wert trotz fehlender Prüfpunkte am besten ab" });
+  const verweigert = await senden("POST", `/api/v1/valuations/${entwurf.id}/approve`, undefined, erfassung);
+  expect((await leseAntwort(verweigert, 409)).error.code).toBe("four_eyes_violated");
+  expect((await senden("POST", `/api/v1/valuations/${entwurf.id}/approve`, undefined, dritte)).status).toBe(200);
+  // Die Bewertungstabelle nennt die Ausnahme in der Begründung.
+  const lauf = await leseAntwort(await senden("POST", "/reporting-runs", { fondsId: ID.fonds, definition: "bewertungstabelle", stichtag: "2027-09-30" }, erfassung), 201);
+  const datei = await app.request(`/reporting-runs/${lauf.id}/file`, { als: erfassung });
+  const tabelle = new ExcelJS.Workbook();
+  await tabelle.xlsx.load(Buffer.from(await datei.arrayBuffer()) as unknown as ExcelJS.Buffer);
+  expect(tabelle.getWorksheet("Meldung")!.getSheetValues().flat()).toContain(
+    "Bogen zur Ausnahme · Ausgangswert als Ausnahme aus einer nicht qualifizierten Runde: Runde B bildet den Wert trotz fehlender Prüfpunkte am besten ab");
+});

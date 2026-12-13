@@ -158,7 +158,7 @@ function FondsrahmenMitKopf() {
           <Hinweis titel={t.portfolio.snapshot.veraltetTitel}>
             {t.portfolio.snapshot.veraltetText}{" "}
             {darf("bearbeiter", fondsId, "portfolio") ? (
-              <Button variante="sekundaer" disabled={neuberechnen.isPending || rechnet} aria-busy={rechnet || undefined} onClick={neuBerechnen}>
+              <Button variante="sekundaer" beschaeftigt={neuberechnen.isPending || rechnet} aria-busy={rechnet || undefined} onClick={neuBerechnen}>
                 {rechnet ? t.portfolio.snapshot.rechnet : t.portfolio.snapshot.neuBerechnen}
               </Button>
             ) : null}

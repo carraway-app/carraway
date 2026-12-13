@@ -2,9 +2,25 @@ import { eq, sql } from "drizzle-orm";
 import type { Db, DbTransaktion } from "../index";
 import * as s from "../schema";
 import type { Demodaten } from "./erzeuge";
+import { demoTexte, type DemoSprache } from "./texte";
 import { ordneDemoVorgaengeRunden } from "./vorgang-runde";
 
 const BLOCK = 1000;
+
+/** Kennung der Beispiel-Bewertungsrichtlinie. */
+export const DEMO_RICHTLINIE_ID = "00000000-0000-4000-8000-000000000538";
+
+/** Prüfpunkte und Kriterien der Beispiel-Bewertungsrichtlinie in der Sprache der Demo; die Schlüssel und Kennzahlen bleiben gleich. */
+export function demoRichtlinie(sprache: DemoSprache) {
+  const r = demoTexte(sprache).richtlinie;
+  return {
+    rundenpruefpunkte: r.rundenpruefpunkte,
+    kriterien: [
+      { key: "liquidity", question: r.liquiditaet.frage, help: r.liquiditaet.hilfe, levels: [{ label: r.rueckgang, discountPercent: 25 }], observation: r.keineVeraenderung, metrics: ["cash_position"] },
+      { key: "revenue_trend", question: r.umsatz.frage, help: r.umsatz.hilfe, levels: [{ label: r.rueckgang, discountPercent: 10 }], observation: r.keineVeraenderung, metrics: ["revenue"] },
+    ],
+  };
+}
 
 async function blockweise<T>(zeilen: T[], einfuegen: (teil: T[]) => Promise<unknown>) {
   for (let i = 0; i < zeilen.length; i += BLOCK) await einfuegen(zeilen.slice(i, i + BLOCK));
@@ -22,24 +38,10 @@ export async function schreibeDemodaten(db: Db, daten: Demodaten) {
 
 export async function fuegeDemodatenEin(tx: DbTransaktion, daten: Demodaten) {
   await tx.insert(s.bewertungsrichtlinie).values({
-    id: "00000000-0000-4000-8000-000000000538",
+    id: DEMO_RICHTLINIE_ID,
     name: "Beispielbewertung",
     erstelltVon: "system:demo",
-    rundenpruefpunkte: ["Sind Ausgabepreis und Konditionen belegt?", "Beteiligen sich unabhängige Investoren?"],
-    kriterien: [
-      {
-        key: "liquidity", question: "Wie hat sich die Liquiditätslage verändert?",
-        help: "Bestätigten Kontostand zum Stichtag prüfen.",
-        levels: [{ label: "Wesentlicher Rückgang", discountPercent: 25 }],
-        observation: "Keine wesentliche Veränderung", metrics: ["cash_position"],
-      },
-      {
-        key: "revenue_trend", question: "Wie hat sich der Umsatz entwickelt?",
-        help: "Umsatz der Berichtsperiode mit dem bisherigen Verlauf vergleichen.",
-        levels: [{ label: "Wesentlicher Rückgang", discountPercent: 10 }],
-        observation: "Keine wesentliche Veränderung", metrics: ["revenue"],
-      },
-    ],
+    ...demoRichtlinie("de"),
   }).onConflictDoNothing();
   await blockweise(daten.organisationen, (z) => tx.insert(s.organisation).values(z));
   await blockweise(daten.personen, (z) => tx.insert(s.person).values(z));

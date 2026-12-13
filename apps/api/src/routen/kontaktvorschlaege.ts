@@ -88,24 +88,24 @@ export function kontaktvorschlaegeRouten(db: Db) {
         const bekannte = zeilen.length > 0 ? await ladeBekannte(tx) : null;
         const domains = zeilen.map((z) => unternehmensDomain(z.adresse)).filter((d): d is string => d !== null);
         const { rows: schon } = domains.length
-          ? await tx.execute<{ domain: string; id: string; name: string }>(sql`SELECT d.domain, o.id, o.name FROM kontakt_domain d JOIN organisation o ON o.id = d.organisation_id WHERE d.domain IN (${sql.join(domains.map((d) => sql`${d}`), sql`, `)})`)
+          ? await tx.execute<{ domain: string; id: string; name: string; art: string }>(sql`SELECT d.domain, o.id, o.name, o.art FROM kontakt_domain d JOIN organisation o ON o.id = d.organisation_id WHERE d.domain IN (${sql.join(domains.map((d) => sql`${d}`), sql`, `)})`)
           : { rows: [] };
         const orgIds = [...new Set(domains.map((d) => bekannte?.domains.get(d)).filter((x): x is string => Boolean(x)))];
         const { rows: namen } = orgIds.length
-          ? await tx.execute<{ id: string; name: string }>(sql`SELECT id, name FROM organisation WHERE id IN (${sql.join(orgIds.map((i) => sql`${i}::uuid`), sql`, `)})`)
+          ? await tx.execute<{ id: string; name: string; art: string }>(sql`SELECT id, name, art FROM organisation WHERE id IN (${sql.join(orgIds.map((i) => sql`${i}::uuid`), sql`, `)})`)
           : { rows: [] };
-        const nameVon = new Map(namen.map((n) => [n.id, n.name]));
+        const nameVon = new Map(namen.map((n) => [n.id, n]));
         return zeilen.map((z) => {
           const domain = unternehmensDomain(z.adresse);
-          const vorhanden = domain ? (schon.find((s) => s.domain === domain) ?? (bekannte?.domains.get(domain) ? { id: bekannte.domains.get(domain)!, name: nameVon.get(bekannte.domains.get(domain)!) ?? domain } : null)) : null;
+          const vorhanden = domain ? (schon.find((s) => s.domain === domain) ?? (bekannte?.domains.get(domain) ? { id: bekannte.domains.get(domain)!, name: nameVon.get(bekannte.domains.get(domain)!)?.name ?? domain, art: nameVon.get(bekannte.domains.get(domain)!)?.art ?? null } : null)) : null;
           return {
             id: z.id,
             adresse: z.adresse,
             name: z.name,
             bereiche: z.bereiche,
             erstelltAm: new Date(z.erstellt_am).toISOString(),
-            // Unternehmen: vorhandenes (wird verknüpft), neu aus der Domain (Name vorläufig) oder keines (Freemail und Ähnliches).
-            unternehmen: vorhanden ? { id: vorhanden.id, name: vorhanden.name, neu: false } : domain ? { id: null, name: unternehmensname(domain), neu: true } : null,
+            // Unternehmen: vorhandenes (wird verknüpft, mit seiner Art für den Link in die Akte), neu aus der Domain (Name vorläufig) oder keines (Freemail und Ähnliches).
+            unternehmen: vorhanden ? { id: vorhanden.id, name: vorhanden.name, art: vorhanden.art, neu: false } : domain ? { id: null, name: unternehmensname(domain), neu: true } : null,
           };
         });
       });

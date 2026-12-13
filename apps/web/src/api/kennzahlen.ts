@@ -19,6 +19,7 @@ const ladeReihe = (beteiligungId: string, query: ReihenFilter) => auspackenPortf
 const ladeUebersicht = (fondsId: string, periode: string) => auspackenPortfolio(api.api.v1.funds[":id"].metrics.overview.$get, { param: { id: fondsId }, query: { periode } });
 const ladeAbfragen = async (fondsId: string) => (await auspackenPortfolio(api.api.v1.funds[":id"].metrics["metric-requests"].$get, { param: { id: fondsId }, query: {} })).daten;
 const ladeAbfrage = (id: string) => auspackenPortfolio(api.api.v1.metrics["metric-requests"][":id"].$get, { param: { id } });
+const ladeAbfragenBeteiligung = async (beteiligungId: string) => (await auspackenPortfolio(api.api.v1.investments[":id"].metrics["metric-requests"].$get, { param: { id: beteiligungId } })).daten;
 
 export type Katalog = Awaited<ReturnType<typeof ladeKatalog>>;
 export type KatalogEintrag = Katalog[number];
@@ -54,6 +55,8 @@ export const useUnternehmensAuswahlSetzen = (id: string) => useApiMutation({
 export const kennzahlReihe = (beteiligungId: string, filter: ReihenFilter = {}) => queryOptions({ queryKey: [...wurzel, "reihe", beteiligungId, filter], queryFn: () => ladeReihe(beteiligungId, filter) });
 export const kennzahlUebersicht = (fondsId: string, periode: string) => queryOptions({ queryKey: [...wurzel, "uebersicht", fondsId, periode], queryFn: () => ladeUebersicht(fondsId, periode) });
 export const kennzahlAbfragen = (fondsId: string) => queryOptions({ queryKey: [...wurzel, "abfragen", fondsId], queryFn: () => ladeAbfragen(fondsId) });
+/** Abfragen einer Beteiligung (Chronik der Position). */
+export const kennzahlAbfragenBeteiligung = (beteiligungId: string) => queryOptions({ queryKey: [...wurzel, "abfragen-beteiligung", beteiligungId], queryFn: () => ladeAbfragenBeteiligung(beteiligungId) });
 export const kennzahlAbfrage = (id: string) => queryOptions({ queryKey: [...wurzel, "abfrage", id], queryFn: () => ladeAbfrage(id) });
 
 const alles = () => [wurzel, ["runden"]] as const;
@@ -63,7 +66,7 @@ export const useDefinitionAnlegen = () =>
 
 export const useVersionAnlegen = () =>
   useApiMutation({
-    aufruf: ({ schluessel, json }: { schluessel: string; json: { bezeichnungDe?: string; bezeichnungEn?: string; einheit?: string; periodizitaet?: "monat" | "quartal" | "jahr"; aggregation?: "summe" | "stand" | "durchschnitt"; pflicht?: boolean; gueltigAb?: string; thresholds?: Schwellen | null } }) =>
+    aufruf: ({ schluessel, json }: { schluessel: string; json: { bezeichnungDe?: string; bezeichnungEn?: string; einheit?: string; periodizitaet?: "monat" | "quartal" | "jahr"; aggregation?: "summe" | "stand" | "durchschnitt"; pflicht?: boolean; pflichtBedingung?: KatalogEintrag["pflichtBedingung"]; gueltigAb?: string; thresholds?: Schwellen | null } }) =>
       auspackenPortfolio(api.api.v1.metrics.catalog[":metricKey"].versions.$post, { param: { schluessel }, json }),
     invalidiert: alles,
   });
@@ -97,7 +100,7 @@ export const useWertVerwerfen = () =>
 
 export const useAbfrageAnlegen = (beteiligungId: string) =>
   useApiMutation({
-    aufruf: async (json: NeueAbfrage) => (await auspackenPortfolio(api.api.v1.investments[":id"].metrics["metric-requests"].$post, { param: { id: beteiligungId }, json })) as { abfrage: { id: string }; link: Link },
+    aufruf: async (json: NeueAbfrage) => (await auspackenPortfolio(api.api.v1.investments[":id"].metrics["metric-requests"].$post, { param: { id: beteiligungId }, json })) as { abfrage: { id: string; bedingtAufgenommen?: { schluessel: string }[] }; link: Link },
     invalidiert: alles,
   });
 

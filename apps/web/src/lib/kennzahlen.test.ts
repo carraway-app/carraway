@@ -24,6 +24,8 @@ describe("Schwellenband", () => {
     expect(periodenartVon("2026-09-01", "2026-09-30")).toBe("monat");
     expect(periodenartVon("2026-01-01", "2026-12-31")).toBe("jahr");
     expect([runwayZone(5.9), runwayZone(6), runwayZone(11.99), runwayZone(12)]).toEqual(["kritisch", "warnung", "warnung", "ruhig"]);
+    // Schwellen des Fonds (Issue #682): Warnung ab 9 Monaten.
+    expect([runwayZone(8.99, 9, 6), runwayZone(9, 9, 6), runwayZone(5.5, 9, 6)]).toEqual(["warnung", "ruhig", "kritisch"]);
   });
 
   it("rundet einen Stichtag auf das letzte Quartalsende", () => {

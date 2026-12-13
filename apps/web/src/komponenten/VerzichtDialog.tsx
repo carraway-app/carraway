@@ -37,7 +37,7 @@ export default function VerzichtDialog({ instrument, beteiligungId, onSchliessen
   const [grund, setGrund] = useState("");
   const plan = JSON.stringify(vorschau.variables) === JSON.stringify(eingabe) ? vorschau.data?.result : undefined;
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-verzicht-1" disabled={vorschau.isPending || buchen.isPending}>{plan ? f.buchen : f.vorschau}</Button>}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-verzicht-1" beschaeftigt={vorschau.isPending || buchen.isPending}>{plan ? f.buchen : f.vorschau}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel} · {instrument.bezeichnung}</h2>
       <form id="panel-verzicht-1" className="app-formular" onSubmit={(e) => {
         e.preventDefault();
@@ -73,7 +73,7 @@ export default function VerzichtDialog({ instrument, beteiligungId, onSchliessen
           storno.mutate({ waiverId: w.id, reason: grund.trim() }, { onSuccess: onSchliessen });
         }}>
           <Feld label={f.grund} required value={grund} onChange={(e) => setGrund(e.target.value)} />
-          <Button type="submit" variante="gefahr" disabled={!grund.trim() || storno.isPending}>{f.storno}</Button>
+          <Button type="submit" variante="gefahr" beschaeftigt={storno.isPending} disabled={!grund.trim()}>{f.storno}</Button>
         </form> : <Button variante="ruhig" onClick={() => { setStornoId(w.id); setGrund(""); }}>{f.storno}</Button>}
       </div>)}
     </Seitenpanel>

@@ -179,7 +179,7 @@ function FreigabeDialog({ fondsId, waehrung, bewegung, ausschuettungen, onSchlie
   });
   const art = aufzaehlung(t.bewegungen.art, bewegung.art);
   return (
-    <Seitenpanel titel={d.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-kapitalbewegungen-1" disabled={freigeben.isPending}>{d.freigeben}</Button>}>
+    <Seitenpanel titel={d.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-kapitalbewegungen-1" beschaeftigt={freigeben.isPending}>{d.freigeben}</Button>}>
       <h2 className="cw-t-untertitel">{d.titel}</h2>
       <p className="app-leer-text">{d.einleitung(art, formatDatum(bewegung.valuta, uiSprache), formatBetragCent(bewegung.betrag, uiSprache, waehrung))}</p>
       <Hinweis>{d.vierAugen}</Hinweis>
@@ -221,7 +221,7 @@ function FreigabeDialog({ fondsId, waehrung, bewegung, ausschuettungen, onSchlie
         {alle("mitteilungMail").map((MitteilungMail, i) => <MitteilungMail key={i} wert={perMail} onChange={setPerMail} />)}
         <p className="app-leer-text">{m.vorschauHilfe}</p>
         <div className="app-aktionen__knoepfe">
-          <Button type="button" variante="sekundaer" disabled={vorschau.isPending} onClick={() => vorschau.mutate()}>
+          <Button type="button" variante="sekundaer" beschaeftigt={vorschau.isPending} onClick={() => vorschau.mutate()}>
             {m.vorschau}
           </Button>
           

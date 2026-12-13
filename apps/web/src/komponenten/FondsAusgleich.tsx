@@ -145,7 +145,7 @@ function AusgleichErfassen({ fondsId, waehrung, closing, onSchliessen }: { fonds
   // Der am Closing vereinbarte Betrag steht nur zum Vergleich unter der Tabelle; so bleibt die Zahlung auch im schmalen Panel sichtbar.
   const vereinbart = (geprueft?.investoren ?? []).filter((i) => i.ausgleichVereinbart !== null);
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-fondsausgleich-1" disabled={vorschau.isPending || erfassen.isPending}>{geprueft ? f.vorlegen : f.vorschau}</Button>}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-fondsausgleich-1" beschaeftigt={vorschau.isPending || erfassen.isPending}>{geprueft ? f.vorlegen : f.vorschau}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.einleitung(formatDatum(closing.wirksamAm, sprache))}</p>
       <form id="panel-fondsausgleich-1"
@@ -252,7 +252,7 @@ function AusgleichStorno({ fondsId, ausgleich, waehrung, onSchliessen }: { fonds
   const storno = useAusgleichStorno(fondsId);
   const [grund, setGrund] = useState("");
   return (
-    <Seitenpanel titel={a.storno.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-fondsausgleich-2" variante="gefahr" disabled={storno.isPending || !grund.trim()}>{a.storno.buchen}</Button>}>
+    <Seitenpanel titel={a.storno.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-fondsausgleich-2" variante="gefahr" beschaeftigt={storno.isPending} disabled={!grund.trim()}>{a.storno.buchen}</Button>}>
       <h2 className="cw-t-untertitel">{a.storno.titel}</h2>
       <p>{a.stand.gebucht(formatDatum(ausgleich.valuta, sprache))} · {formatBetragCent(ausgleich.betrag, sprache, waehrung)}</p>
       <Hinweis>{a.storno.text}</Hinweis>
@@ -292,7 +292,7 @@ function AusgleichMitteilungen({ fondsId, ausgleich, kannFreigeben, stand, onSch
   });
   const wissensstand = stand ?? new Date().toISOString();
   return (
-    <Seitenpanel titel={m.titel} onSchliessen={onSchliessen} hauptaktion={!ausgleich.mitteilungen.length && kannFreigeben ? <Button type="submit" form="panel-fondsausgleich-mitteilungen" disabled={freigeben.isPending}>{m.freigeben}</Button> : undefined}>
+    <Seitenpanel titel={m.titel} onSchliessen={onSchliessen} hauptaktion={!ausgleich.mitteilungen.length && kannFreigeben ? <Button type="submit" form="panel-fondsausgleich-mitteilungen" beschaeftigt={freigeben.isPending}>{m.freigeben}</Button> : undefined}>
       <h2 className="cw-t-untertitel">{m.titel}</h2>
       <p className="app-leer-text">{m.text}</p>
       <FehlerHinweis fehler={freigeben.error ?? vorschau.error} />
@@ -318,7 +318,7 @@ function AusgleichMitteilungen({ fondsId, ausgleich, kannFreigeben, stand, onSch
             <Segment<"de" | "en"> aria-labelledby="ausgleich-sprache" value={sprache} onChange={setSprache} options={[{ wert: "de", label: m.sprachen.de }, { wert: "en", label: m.sprachen.en }]} />
           </div>
           <div className="app-aktionen__knoepfe">
-            <Button type="button" variante="sekundaer" disabled={vorschau.isPending} onClick={() => vorschau.mutate()}>{m.vorschau}</Button>
+            <Button type="button" variante="sekundaer" beschaeftigt={vorschau.isPending} onClick={() => vorschau.mutate()}>{m.vorschau}</Button>
           </div>
         </form>
       )}

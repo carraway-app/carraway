@@ -30,7 +30,7 @@ interface Vorschau {
  * Zusammenführen in drei Schritten: Gegenstück wählen, Vorschau mit Feldwahl, ausführen. Die Seite, von der aus gestartet wird, bleibt
  * standardmäßig der bleibende Datensatz; „Reihenfolge tauschen“ kehrt das um. Der zusammengeführte Datensatz wird nie gelöscht.
  */
-export function ZusammenfuehrenDialog({ art, id, name, vorschlaege, onSchliessen }: { art: "organisation" | "person"; id: string; name: string; vorschlaege: Vorschlag[]; onSchliessen: () => void }) {
+export function ZusammenfuehrenDialog({ art, id, name, organisationsart, vorschlaege, onSchliessen }: { art: "organisation" | "person"; id: string; name: string; /** Art der Organisation, von der aus gestartet wird; sie führt den Link nach dem Zusammenführen in die Akte. */ organisationsart?: string; vorschlaege: Vorschlag[]; onSchliessen: () => void }) {
   const t = useT();
   const z = t.zusammenfuehren;
   const navigate = useNavigate();
@@ -63,7 +63,7 @@ export function ZusammenfuehrenDialog({ art, id, name, vorschlaege, onSchliessen
   function senden() {
     if (!vorschau) return;
     const felder = Object.fromEntries(vorschau.felder.filter((f) => f.abweichend).map((f) => [f.feld, gilt(f)]));
-    const erfolg = { onSuccess: () => void navigate(art === "organisation" ? firmaZiel({ organisationId: zielId }) : { to: "/people/$id", params: { id: zielId } }).then(onSchliessen) };
+    const erfolg = { onSuccess: () => void navigate(art === "organisation" ? firmaZiel({ organisationId: zielId, art: getauscht ? anderer?.art : organisationsart }) : { to: "/people/$id", params: { id: zielId } }).then(onSchliessen) };
     if (art === "organisation") orgAusfuehren.mutate({ id: zielId, json: { quelleId, felder } }, erfolg);
     else personAusfuehren.mutate({ id: zielId, json: { quelleId, felder } }, erfolg);
   }
@@ -151,7 +151,7 @@ export function ZusammenfuehrenDialog({ art, id, name, vorschlaege, onSchliessen
               {vorschau.darfAusfuehren === false ? <Hinweis variante="fehler">{z.keineFreigabe}</Hinweis> : null}
               {(vorschau.ueberschneidungen?.length ?? 0) > 0 || vorschau.ueberschneidungVerdeckt ? <Hinweis variante="fehler">{z.ueberschneidung}</Hinweis> : null}
               <div>
-                <Button variante="gefahr" disabled={blockiert || ausfuehren.isPending} onClick={senden}>
+                <Button variante="gefahr" beschaeftigt={ausfuehren.isPending} disabled={blockiert} onClick={senden}>
                   {z.ausfuehren}
                 </Button>
               </div>

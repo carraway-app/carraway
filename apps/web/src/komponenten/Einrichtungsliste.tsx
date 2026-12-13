@@ -40,15 +40,16 @@ function useStand() {
   return { verwalter, abfrage, stand: abfrage.data };
 }
 
-/** Seitenleiste: nur der Stand, als Link auf Heute (dort steht die Liste). */
-export default function Einrichtungsliste({ schmal }: { schmal?: boolean }) {
+/** Seitenleiste: nur der Stand, als Link auf Heute (dort steht die Liste). In der Bereichsleiste (`mitZaehler`) der Ring mit „3/5“ darunter. */
+export default function Einrichtungsliste({ schmal, mitZaehler }: { schmal?: boolean | undefined; mitZaehler?: boolean | undefined }) {
   const t = useT().onboarding;
   const { verwalter, abfrage, stand } = useStand();
   if (!verwalter || !stand || !einrichtungSichtbar(stand)) return abfrage.isPending && verwalter ? <div className="app-einrichtung app-einrichtung--platz" aria-hidden="true" /> : null;
   const text = stand.done === stand.total ? t.ausloeserFertig : t.ausloeser(stand.done, stand.total);
   return (
     <div className="app-einrichtung" data-schmal={schmal ? "ja" : undefined}>
-      <Link to="/today" hash="einrichtung" className="app-einrichtung__knopf" aria-label={text} title={schmal ? text : undefined}>
+      {/* Der Zähler „3/5“ steht nur im Stil (data-zaehler), damit der Name des Links genau der Stand in Worten bleibt. */}
+      <Link to="/today" hash="einrichtung" className="app-einrichtung__knopf" aria-label={text} data-zaehler={mitZaehler ? `${stand.done}/${stand.total}` : undefined}>
         <span aria-hidden="true"><Fortschrittsring wert={stand.done} max={stand.total} aria-label={t.fortschritt(stand.done, stand.total)} /></span>
         {schmal ? null : <span className="app-einrichtung__text">{text}</span>}
       </Link>
@@ -113,7 +114,7 @@ function Karte({ stand, aktion, navigiere, href }: {
           <p className="app-einrichtung__titel">{t.willkommen.titel}</p>
           <p className="app-einrichtung__beschreibung">{t.willkommen.text}</p>
           <div className="app-einrichtung__aktionen">
-            <Button groesse="s" disabled={aktion.isPending} onClick={() => aktion.mutate("welcome_seen")}>{t.willkommen.start}</Button>
+            <Button groesse="s" beschaeftigt={aktion.isPending} onClick={() => aktion.mutate("welcome_seen")}>{t.willkommen.start}</Button>
           </div>
         </div>
       ) : null}
@@ -126,8 +127,8 @@ function Karte({ stand, aktion, navigiere, href }: {
       ) : null}
       <FehlerHinweis fehler={aktion.error} />
       <div className="app-einrichtung__aktionen app-einrichtung__aktionen--fuss">
-        <Button groesse="s" variante="ruhig" disabled={aktion.isPending} onClick={() => aktion.mutate("snooze")}>{t.spaeter}</Button>
-        <Button groesse="s" variante="ruhig" disabled={aktion.isPending} onClick={() => aktion.mutate("close")}>{t.schliessen}</Button>
+        <Button groesse="s" variante="ruhig" beschaeftigt={aktion.isPending} onClick={() => aktion.mutate("snooze")}>{t.spaeter}</Button>
+        <Button groesse="s" variante="ruhig" beschaeftigt={aktion.isPending} onClick={() => aktion.mutate("close")}>{t.schliessen}</Button>
       </div>
       <p className="app-einrichtung__beschreibung">{t.schliessenHilfe}{" "}
         <a href={href({ to: "/help/setup-list" })} onClick={(e: MouseEvent<HTMLAnchorElement>) => {

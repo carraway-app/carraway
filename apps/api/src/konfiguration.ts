@@ -70,49 +70,49 @@ export function ladeAufbewahrungTage(env: Umgebungsvariablen): number {
   const roh = env.DOKUMENT_AUFBEWAHRUNG_TAGE?.trim();
   if (!roh) return STANDARD_AUFBEWAHRUNG_TAGE;
   const tage = Number(roh);
-  if (!Number.isInteger(tage) || tage < 1 || tage > 3650) throw new KonfigurationsFehler("DOKUMENT_AUFBEWAHRUNG_TAGE muss eine ganze Zahl von 1 bis 3650 sein.");
+  if (!Number.isInteger(tage) || tage < 1 || tage > 3650) throw new KonfigurationsFehler("DOKUMENT_AUFBEWAHRUNG_TAGE must be a whole number from 1 to 3650.");
   return tage;
 }
 
 /** Adresse der Datenbank aus `DATABASE_URL`; nur lokal gibt es eine Vorgabe, bei `NODE_ENV=production` ist sie Pflicht. */
 export function datenbankUrl(env: Umgebungsvariablen = process.env): string {
   if (env.DATABASE_URL) return env.DATABASE_URL;
-  if (env.NODE_ENV === "production") throw new KonfigurationsFehler("DATABASE_URL fehlt.");
+  if (env.NODE_ENV === "production") throw new KonfigurationsFehler("DATABASE_URL is not set.");
   return "postgres://carraway:carraway@localhost:5432/carraway_dev";
 }
 
 export function ladeKonfiguration(env: Umgebungsvariablen = process.env): Konfiguration {
   const roh = env.CARRAWAY_UMGEBUNG;
   if (roh === undefined && env.NODE_ENV === "production") {
-    throw new KonfigurationsFehler("CARRAWAY_UMGEBUNG fehlt (demo, test oder echt).");
+    throw new KonfigurationsFehler("CARRAWAY_UMGEBUNG (or CARRAWAY_ENVIRONMENT) is not set (demo, test or echt).");
   }
   const umgebung = (roh ?? "demo") as Umgebung;
-  if (!UMGEBUNGEN.includes(umgebung)) throw new KonfigurationsFehler(`CARRAWAY_UMGEBUNG "${roh}" ungültig (demo, test oder echt).`);
+  if (!UMGEBUNGEN.includes(umgebung)) throw new KonfigurationsFehler(`CARRAWAY_UMGEBUNG "${roh}" is invalid (use demo, test or echt).`);
 
   const appOrigins = (env.APP_ORIGIN ?? "http://localhost:5173")
     .split(",")
     .map((o) => o.trim().replace(/\/$/, ""))
     .filter(Boolean);
   if (appOrigins.length === 0 || appOrigins.some((o) => !/^https?:\/\/[^/]+$/.test(o))) {
-    throw new KonfigurationsFehler("APP_ORIGIN muss eine oder mehrere Adressen wie https://fonds.example.org enthalten (ohne Pfad).");
+    throw new KonfigurationsFehler("APP_ORIGIN must contain one or more addresses such as https://carraway.example.org (without a path).");
   }
 
   let geheimnis = env.BETTER_AUTH_SECRET;
   if (umgebung === "echt") {
-    if (!geheimnis || geheimnis.length < 32) throw new KonfigurationsFehler("BETTER_AUTH_SECRET (mindestens 32 Zeichen) ist im Echtbestand Pflicht.");
-    if (!appOrigins.every((o) => o.startsWith("https://"))) throw new KonfigurationsFehler("Im Echtbestand muss APP_ORIGIN mit https:// beginnen.");
+    if (!geheimnis || geheimnis.length < 32) throw new KonfigurationsFehler("BETTER_AUTH_SECRET (at least 32 characters) is required for a production installation (CARRAWAY_UMGEBUNG=echt).");
+    if (!appOrigins.every((o) => o.startsWith("https://"))) throw new KonfigurationsFehler("For a production installation (CARRAWAY_UMGEBUNG=echt), APP_ORIGIN must start with https://.");
   }
   // Das öffentliche Entwicklungsgeheimnis ist nur für Rechner gedacht, auf denen die Oberfläche unter localhost läuft.
   const lokal = appOrigins.every((o) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o));
-  if (!lokal && (!geheimnis || geheimnis.length < 32)) throw new KonfigurationsFehler("BETTER_AUTH_SECRET (mindestens 32 Zeichen) ist Pflicht, sobald APP_ORIGIN nicht localhost ist.");
+  if (!lokal && (!geheimnis || geheimnis.length < 32)) throw new KonfigurationsFehler("BETTER_AUTH_SECRET (at least 32 characters) is required when APP_ORIGIN is not localhost.");
   // Ein Produktionsprozess läuft nie mit dem öffentlichen Entwicklungsgeheimnis, auch nicht hinter localhost.
   if (env.NODE_ENV === "production" && (!geheimnis || geheimnis.length < 32 || geheimnis === LOKALES_ENTWICKLUNGSGEHEIMNIS)) {
-    throw new KonfigurationsFehler("BETTER_AUTH_SECRET (mindestens 32 Zeichen, nicht das Entwicklungsgeheimnis) ist Pflicht bei NODE_ENV=production.");
+    throw new KonfigurationsFehler("BETTER_AUTH_SECRET (at least 32 characters, not the development secret) is required when NODE_ENV=production.");
   }
   geheimnis ??= LOKALES_ENTWICKLUNGSGEHEIMNIS;
 
   const metrikenToken = env.METRIKEN_TOKEN || undefined;
-  if (metrikenToken !== undefined && metrikenToken.length < 24) throw new KonfigurationsFehler("METRIKEN_TOKEN muss mindestens 24 Zeichen lang sein.");
+  if (metrikenToken !== undefined && metrikenToken.length < 24) throw new KonfigurationsFehler("METRIKEN_TOKEN must be at least 24 characters long.");
   const webVerzeichnis = istEin(env.WEB_AUSLIEFERN, false) ? (env.WEB_VERZEICHNIS || fileURLToPath(new URL("../../web/dist", import.meta.url))) : undefined;
 
   return {

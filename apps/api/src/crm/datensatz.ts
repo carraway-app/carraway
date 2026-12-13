@@ -13,15 +13,18 @@ import { OBJEKT_DEFS } from "./objekte";
 const TABELLEN = { organisation, person, deal } as const;
 export const TABELLENNAME: Record<Objekt, string> = { organisation: "organisation", person: "person", deal: "deal" };
 
-/** Lädt eine Zeile (gesperrt) und prüft, dass sie existiert und weder zusammengeführt noch archiviert ist. */
-export async function ladeZeile(tx: Tx, objekt: Objekt, id: string, sperren = true) {
+/**
+ * Lädt eine Zeile (gesperrt) und prüft, dass sie existiert und weder zusammengeführt noch archiviert ist. `mitArchivierten` lässt archivierte
+ * Zeilen zu (nur lesend, etwa die Vorschaukarte eines Verweises).
+ */
+export async function ladeZeile(tx: Tx, objekt: Objekt, id: string, sperren = true, mitArchivierten = false) {
   const t = TABELLEN[objekt];
   const abfrage = tx.select().from(t as typeof organisation).where(eq(t.id, id));
   const [zeile] = (sperren ? await abfrage.for("update") : await abfrage) as (typeof organisation.$inferSelect)[];
   if (!zeile) throw new Fachfehler(404, "record_not_found", "Record not found.");
   const roh = zeile as unknown as { zusammengefuehrtIn?: string | null; archiviertAm?: Date | null };
-  if (roh.zusammengefuehrtIn || roh.archiviertAm) throw new Fachfehler(404, "record_not_found", "Record not found.");
-  return zeile as unknown as Record<string, unknown> & { id: string; felder: Record<string, unknown>; fondsId?: string | null; status?: string };
+  if (roh.zusammengefuehrtIn || (roh.archiviertAm && !mitArchivierten)) throw new Fachfehler(404, "record_not_found", "Record not found.");
+  return zeile as unknown as Record<string, unknown> & { id: string; felder: Record<string, unknown>; fondsId?: string | null; status?: string; archiviertAm?: Date | null };
 }
 
 /** Darf die Person den Deal (mit Fonds) schreiben? Deals ohne Fonds darf jede Person mit Bearbeiterrolle ändern. */
@@ -54,6 +57,7 @@ export async function aendereDatensatz(
   objekt: Objekt,
   id: string,
   eingabe: { system?: Record<string, unknown> | undefined; eigene?: Record<string, unknown> | undefined },
+  nachPruefung?: (stand: { system: Record<string, unknown>; eigene: Record<string, unknown> }) => void,
 ) {
   const t = TABELLEN[objekt];
   const vorher = await ladeZeile(tx, objekt, id);
@@ -95,6 +99,14 @@ export async function aendereDatensatz(
     }
     set.felder = neueFelder;
   }
+  // Gesperrt (`ladeZeile`) und geprüft: Stand der gesendeten Systemfelder und aller eigenen Felder für die MCP-Vorschau (#701).
+  nachPruefung?.({
+    system: Object.fromEntries(Object.keys(eingabe.system ?? {}).map((schluessel) => {
+      const spalte = def.felder.find((f) => f.schluessel === schluessel)?.schreibbar?.spalte;
+      return [schluessel, spalte === undefined ? null : vorher[spalte] ?? null];
+    })),
+    eigene: vorher.felder ?? {},
+  });
   if (Object.keys(set).length === 0) return vorher;
   if (objekt === "deal") set.aktualisiertAm = new Date();
   const [nachher] = await tx.update(t as typeof organisation).set(set as never).where(eq(t.id, id)).returning();
@@ -143,6 +155,20 @@ export async function pruefeArchivierbar(tx: Tx, c: Context, id: string): Promis
   const sperren: ArchivSperre[] = [...(z?.bs ? (["investments"] as const) : []), ...(z?.ds ? (["deals"] as const) : []), ...(z?.z && zugaengeSichtbar ? (["investor_accesses"] as const) : [])];
   const verborgen = Boolean((z?.b && !z.bs) || (z?.d && !z.ds) || (z?.z && !zugaengeSichtbar));
   return { archivierbar: !z?.b && !z?.d && !z?.z, sperren, verborgen };
+}
+
+/**
+ * Ohne Anfrage (Synchronisation, Hintergrundläufe): Hat die Organisation Beteiligungen, Deals oder Investor-Zugänge, darf sie nicht archiviert werden
+ * (Entscheidung 376). Die Zeile der Organisation sperrt der Aufrufer vorher mit `FOR UPDATE`, damit kein Deal und keine Beteiligung dazwischenkommt.
+ */
+export async function hatArchivSperre(tx: Tx, id: string): Promise<boolean> {
+  const [z] = (
+    await tx.execute<{ gesperrt: boolean }>(sql`SELECT
+      EXISTS (SELECT 1 FROM ${beteiligung} WHERE ${beteiligung.organisationId} = ${id})
+      OR EXISTS (SELECT 1 FROM ${deal} WHERE ${deal.organisationId} = ${id})
+      OR EXISTS (SELECT 1 FROM ${investorZugang} WHERE ${investorZugang.organisationId} = ${id}) AS gesperrt`)
+  ).rows;
+  return Boolean(z?.gesperrt);
 }
 
 const SPERRE_TEXT: Record<ArchivSperre, string> = { investments: "investments", deals: "deals", investor_accesses: "investor portal accesses" };

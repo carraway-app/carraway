@@ -2,8 +2,8 @@ import { useId, type HTMLAttributes, type ReactNode } from "react";
 import { klassen } from "../hilfen";
 
 /**
- * Seitenraster mit Randspalte (Bogen): nimmt `<Abschnitt />`-Blöcke untereinander auf. Der erste Abschnitt beginnt mit der Abschnittslinie
- * in Textfarbe, jeder weitere mit einer Haarlinie. Auf schmalen Breiten klappt die Randspalte über den Inhalt.
+ * Seitenraster mit Randspalte: nimmt `<Abschnitt />`-Blöcke untereinander auf; jeder Abschnitt ist ein gerahmter Bereich auf dem Grund.
+ * Auf schmalen Breiten klappt die Randspalte über den Inhalt.
  */
 export function Seitenraster({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return <div className={klassen("cw-seitenraster", className)} {...rest} />;
@@ -22,7 +22,7 @@ export interface AbschnittProps extends Omit<HTMLAttributes<HTMLElement>, "title
   rand?: ReactNode;
   /** Leise Aktionen des Abschnitts in der Randspalte unter dem Titel. */
   aktionen?: ReactNode;
-  /** Beginnt mit der Abschnittslinie in Textfarbe, auch außerhalb eines `<Seitenraster />` oder nicht an erster Stelle. */
+  /** Ohne Wirkung seit Entscheidung 572 (jeder Abschnitt ist ein gerahmter Bereich); bleibt für bestehende Aufrufe. */
   erster?: boolean;
 }
 

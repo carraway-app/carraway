@@ -154,7 +154,7 @@ export function ImportDialog({ vorgabe, onSchliessen }: { vorgabe: Ziel; onSchli
               {t.crm.importVorschau}
             </Button>
             <Button
-              disabled={!vorschau || importieren.isPending || ergebnis !== null}
+              beschaeftigt={importieren.isPending} disabled={!vorschau || ergebnis !== null}
               onClick={() =>
                 importieren.mutate(eingabe(), {
                   onSuccess: (r) => setErgebnis(r),

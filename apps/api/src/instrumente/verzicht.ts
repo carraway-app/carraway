@@ -14,6 +14,7 @@ import { ordneRundeZu } from "./vorgang-runde";
 import { korrigiereNullperioden } from "./zinsperioden";
 import { berechneAbgrenzung, ladeZinskontexte } from "./zinsen";
 import { berechneZustand, buchwertVon, offenesKapital, pruefePeriodensperre, sperreBeteiligung, verlangeAktiv, verlangeDarlehensartig } from "./zustand";
+import { bemerkungenFuer } from "../bemerkungen";
 
 interface Eingabe {
   date: string;
@@ -71,10 +72,11 @@ export async function verzichte(tx: Tx, id: string, e: Eingabe, akteur: Akteur, 
     { art: "interest_waiver", betrag: plan.gebucht },
     ...plan.aufgelaufen.map((p) => ({ art: "interest_waiver" as const, ...p })),
   ];
+  const bemerkung = (await bemerkungenFuer(tx, protokoll)).verzicht(e.reason);
   for (const zeile of zeilen.filter((v) => !v.betrag.isZero())) {
     const [v] = await tx.insert(vorgang).values({
       beteiligungId: instrument.beteiligungId, instrumentId: id, valuta: e.date, art: zeile.art, betrag: zeile.betrag.toFixed(2),
-      verzichtId: w!.id, zinsverzichtBis: zeile.bis, bemerkung: `Verzicht: ${e.reason}`,
+      verzichtId: w!.id, zinsverzichtBis: zeile.bis, bemerkung,
     }).returning();
     await protokoll("anlegen", "vorgang", v!.id, null, v);
     await ordneRundeZu(tx, protokoll, v!);

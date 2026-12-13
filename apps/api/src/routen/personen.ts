@@ -11,7 +11,7 @@ import { setzeHauptunternehmen } from "../crm/datensatz";
 import { findePersonenDubletten } from "../dubletten";
 import { Fachfehler, fehlerAntwort } from "../fehler";
 import { fuehrePersonenZusammen, PERSON_FELDER, vorschauPersonen } from "../kontakte/zusammenfuehren";
-import { idParam, ladeOrganisation, ladePerson, MINDESTENS_EIN_FELD, mindestensEins, nurGesetzte, optionalerText, schreibe, textEingabe } from "../schreiben";
+import { idParam, ladePerson, MINDESTENS_EIN_FELD, mindestensEins, nurGesetzte, optionalerText, schreibe, textEingabe, ladeOrganisationZumSchreiben } from "../schreiben";
 import { herkunftVon } from "../postfach/kontakte";
 import { lese } from "../zeitlimit";
 
@@ -136,7 +136,7 @@ export function personRouten(db: Db) {
     .post("/", pruefeKontakt("json", neuePerson), async (c) => {
       const { dubletteBestaetigt, ...werte } = c.req.valid("json");
       const neu = await schreibe(db, c, async (tx, protokoll) => {
-        if (werte.organisationId) await ladeOrganisation(tx, werte.organisationId);
+        if (werte.organisationId) await ladeOrganisationZumSchreiben(tx, werte.organisationId);
         if (!dubletteBestaetigt) {
           const kandidaten = await findePersonenDubletten(tx, werte);
           if (kandidaten.length > 0) throw new Fachfehler(409, "possible_duplicate", "Similar persons already exist.", { kandidaten });
@@ -154,7 +154,7 @@ export function personRouten(db: Db) {
       const aenderungen = nurGesetzte(c.req.valid("json"));
       const neu = await schreibe(db, c, async (tx, protokoll) => {
         const vorher = await ladePerson(tx, id);
-        if (aenderungen.organisationId) await ladeOrganisation(tx, aenderungen.organisationId);
+        if (aenderungen.organisationId) await ladeOrganisationZumSchreiben(tx, aenderungen.organisationId);
         const [nachher] = await tx.update(person).set(aenderungen).where(eq(person.id, id)).returning();
         await protokoll("aendern", "person", id, vorher, nachher);
         if (nachher && (aenderungen.organisationId !== undefined || aenderungen.funktion !== undefined)) await setzeHauptunternehmen(tx, id, nachher.organisationId, nachher.funktion);

@@ -154,7 +154,9 @@ export const useBenutzerAnlegen = () =>
 
 export const useEinladungSenden = () =>
   useApiMutation({
-    aufruf: ({ id, sprache }: { id: string; sprache: "de" | "en" }) => auspacken(api.api.v1.users[":id"].invitation.$post({ param: { id }, json: { language: sprache } })),
+    /** `link`: neuer Link zum Kopieren statt Mail (ohne Mailversand für Einladungen); die Antwort enthält ihn einmal. */
+    aufruf: async ({ id, sprache, link = false }: { id: string; sprache: "de" | "en"; link?: boolean }) =>
+      ((await auspacken(api.api.v1.users[":id"].invitation.$post({ param: { id }, json: { language: sprache, ...(link && { delivery: "link" as const }) } }))) ?? null) as { link: string } | null,
     invalidiert: () => [[...verwaltung, "benutzer"]],
   });
 

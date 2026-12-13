@@ -146,7 +146,7 @@ export function SzenarioEditor({
       </div>
 
       <div className="app-aktionen__knoepfe">
-        <Button type="submit" disabled={anlegen.isPending || aendern.isPending}>
+        <Button type="submit" beschaeftigt={anlegen.isPending || aendern.isPending}>
           {e.speichern}
         </Button>
         <Button type="button" variante="sekundaer" onClick={onAbbrechen}>

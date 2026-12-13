@@ -1,13 +1,15 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Outlet, useParams, useRouter, useRouterState, useSearch, type NavigateOptions } from "@tanstack/react-router";
-import { ListIcon, MagnifyingGlassIcon, type NavGruppe } from "@carraway/ui";
+import { BankIcon, BriefcaseIcon, HandshakeIcon, ListIcon, MagnifyingGlassIcon, TableIcon, TrayIcon, type NavGruppe } from "@carraway/ui";
 import { KontextLeisteKontext, KruemelKontext, type ObjektKontext, type SeitenKruemel } from "./kontextLeiste";
 import { sicheresZiel } from "../api/anmeldung";
 import { rundenListe } from "../api/abfragen";
-import { fondsListe } from "../api/abfragen-kern";
+import { fondsListe, heuteAnzahl } from "../api/abfragen-kern";
 import { dokumentDetail, kontextDesDokuments } from "../api/dokumente";
-import { Seitenleiste } from "./Seitenleiste";
+import { LeistenFuss, Seitenleiste } from "./Seitenleiste";
+import { Hinweisgeber } from "./Hinweisgeber";
+import { Gebietsleiste, type Gebiet } from "./Gebietsleiste";
 import { brotkruemel, type Brotkrume, hauptNavigation, leistenZiele, type Kontext, type NavGruppeDefinition } from "./navigation";
 import { HeuteZaehler } from "./HeuteZaehler";
 import { useRechte } from "../lib/rechte";
@@ -20,6 +22,12 @@ import { SuchDialogRahmen, bereiteSuchDialogVor } from "./SuchDialogRahmen";
 
 // Das Thema der Person kommt vom Server, sobald die Anmeldung steht; der Abgleich lädt nach dem ersten Zeichnen (Budget des Anfangsumfangs).
 const ThemaAbgleich = lazy(() => import("./ThemaAbgleich"));
+
+/** Fachgebiete der Bereichsleiste (Entscheidung 554) in ihrer Reihenfolge, die Gruppen der Hauptnavigation darin und ihr Zeichen. */
+const GEBIETE = ["arbeit", "portfolio", "fonds", "beziehungen", "daten"] as const;
+type GebietId = (typeof GEBIETE)[number];
+const GEBIET_DER_GRUPPE: Record<string, GebietId | undefined> = { arbeit: "arbeit", portfolio: "portfolio", fonds: "fonds", finanzen: "fonds", beziehungen: "beziehungen", daten: "daten" };
+const GEBIET_ZEICHEN: Record<GebietId, ReactNode> = { arbeit: <TrayIcon />, portfolio: <BriefcaseIcon />, fonds: <BankIcon />, beziehungen: <HandshakeIcon />, daten: <TableIcon /> };
 
 /** `true`, solange das Fenster schmal ist (bis 807 px): Dann ist die Seitenleiste ein Menü über dem Inhalt. */
 function useSchmalesFenster(): boolean {
@@ -142,9 +150,11 @@ export function AnwendungsHuelle() {
   const freigaben = useQuery({ ...rundenListe(kontextFonds?.id ?? ""),
     enabled: Boolean(!objekt && kontextFonds && darf("freigeber", kontextFonds.id, "portfolio")), refetchInterval: 60_000 });
   const wartend = freigaben.data?.pendingValuations ?? [];
+  // Zähler in der Leiste (Entscheidung 552): offene Zeilen von Heute aus derselben Abfrage wie die Kopfzeile.
+  const heute = useQuery(heuteAnzahl).data?.count ?? 0;
   const kontext: Kontext = objekt
     ? { art: "objekt", ...objekt, gruppen: objekt.aktivId === undefined ? objekt.gruppen : objekt.gruppen.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, aktiv: () => i.id === objekt.aktivId })) })) }
-    : { art: kontextFonds ? "fonds" : "global", gruppen: hauptNavigation(t, ich, kontextFonds?.id ?? null, wartend.length, wartend[0]?.asOfDate), pfad: [], suchVorsilbe: kontextFonds?.name };
+    : { art: kontextFonds ? "fonds" : "global", gruppen: hauptNavigation(t, ich, kontextFonds?.id ?? null, wartend.length, wartend[0]?.asOfDate, heute), pfad: [], suchVorsilbe: kontextFonds?.name };
   // Fonds-Umschalter oben in der Leiste (Entscheidung 530): „Alle Fonds“ oder ein Fonds; das Ziel ist dieselbe Sache im anderen Zustand.
   const umschalterOrt = { routeId: fondsRoute, search: roh as Record<string, unknown> };
   const fondsUmschalter = kontext.art === "objekt" ? undefined : {
@@ -184,7 +194,26 @@ export function AnwendungsHuelle() {
       label: g.label,
       items: g.items.map((i) => ({ id: i.id, label: i.label, icon: i.icon, aktiv: i.aktiv(ort), zaehler: i.zaehler, status: i.status, taste: folgenAn && kontext.art !== "objekt" ? tasteFuer(i.id) : undefined, ...linkAn(i.ziel) })),
     }));
-  const gruppen = zuNav(kontext.gruppen);
+  // Bereichsleiste (Entscheidung 554, nicht auf schmalen Fenstern): ein Zeichen je Fachgebiet, die Seitenleiste zeigt nur die Gruppen des gewählten.
+  // Das Fachgebiet folgt der Seite (Gruppe des markierten Eintrags), sonst dem zuletzt gewählten. Tastenfolgen gelten weiter für alle Einträge der
+  // Hauptnavigation. Einrichtung und Konto stehen unten in der Bereichsleiste; die Schublade schmaler Fenster zeigt alles untereinander.
+  const mitLeiste = !schmalesFenster;
+  const hauptGruppen = kontext.art === "objekt" ? hauptNavigation(t, ich, kontextFonds?.id ?? null) : kontext.gruppen;
+  const gebietAusSeite = hauptGruppen.find((g) => g.items.some((i) => i.aktiv(ort)))?.id;
+  const letztesGebiet = useRef<GebietId>("arbeit");
+  if (gebietAusSeite) letztesGebiet.current = GEBIET_DER_GRUPPE[gebietAusSeite] ?? letztesGebiet.current;
+  // Objektseiten ohne Eintrag in der Hauptnavigation (Verwaltung, Einstellungen) gehören zu keinem Fachgebiet.
+  const aktivesGebiet: GebietId | undefined = !gebietAusSeite && kontext.art === "objekt" ? undefined : letztesGebiet.current;
+  const gebiete: Gebiet[] = mitLeiste
+    ? GEBIETE.flatMap((id) => {
+        const erstes = hauptGruppen.find((g) => GEBIET_DER_GRUPPE[g.id] === id && g.items.length > 0)?.items[0];
+        if (!erstes) return [];
+        const label = id === "arbeit" ? t.nav.gebiete.arbeit : t.nav.gruppen[id];
+        // Markiert nur, wenn die Seite selbst zum Fachgebiet gehört; Seiten aus dem Kontomenü (Einstellungen, Hilfe) markieren kein Zeichen.
+        return [{ id, label, icon: GEBIET_ZEICHEN[id], aktiv: gebietAusSeite !== undefined && id === aktivesGebiet, ...linkAn(erstes.ziel) }];
+      })
+    : [];
+  const gruppen = zuNav(mitLeiste && kontext.art !== "objekt" ? kontext.gruppen.filter((g) => (GEBIET_DER_GRUPPE[g.id] ?? aktivesGebiet) === aktivesGebiet) : kontext.gruppen);
   const krumen: Brotkrume[] = seitenKruemel?.krumen ?? brotkruemel(t, ort, kontext);
   const kopfDerLeiste = kontext.kopf
     ? {
@@ -217,16 +246,16 @@ export function AnwendungsHuelle() {
     <KontextLeisteKontext.Provider value={setObjekt}>
     <KruemelKontext.Provider value={setSeitenKruemel}>
     <Umgebungsbanner />
-    <div className="app">
+    <div className="app" data-gebiet={mitLeiste ? aktivesGebiet : undefined}>
       <a className="app-sprung" href="#inhalt" inert={mobilOffen}>
         {t.uebersprungLink}
       </a>
+      {mitLeiste ? <Gebietsleiste gebiete={gebiete} label={t.nav.gebiete.leiste} fuss={<LeistenFuss schmal inLeiste />} /> : null}
       <Seitenleiste
         gruppen={gruppen}
         schmal={nav.schmal && !schmalesFenster}
         onSchmal={(schmal) => aendereNav({ ...nav, schmal })}
-        eingeklappt={nav.eingeklappt}
-        onGruppe={(id, zu) => aendereNav({ ...nav, eingeklappt: zu ? [...nav.eingeklappt.filter((g) => g !== id), id] : nav.eingeklappt.filter((g) => g !== id) })}
+        fussInLeiste={mitLeiste}
         kontextArt={kontext.art}
         kopf={kopfDerLeiste}
         fondsUmschalter={fondsUmschalter}
@@ -294,6 +323,7 @@ export function AnwendungsHuelle() {
         </main>
       </div>
     </div>
+    {mitLeiste ? <Hinweisgeber /> : null}
     {sucheOffen ? (
       <SuchDialogRahmen onSchliessen={schliesseSuche} orte={suchOrte(kontext, kontext.art === "global" ? [] : leistenZiele({ art: "global", gruppen: hauptNavigation(t, ich, null), pfad: [] }))} />
     ) : null}

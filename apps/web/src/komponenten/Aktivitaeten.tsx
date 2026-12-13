@@ -53,7 +53,7 @@ export function AktivitaetDialog({
   const f = t.aktivitaetForm;
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-aktivitaeten-1" disabled={anlegen.isPending}>{f.speichern}</Button>}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-aktivitaeten-1" beschaeftigt={anlegen.isPending}>{f.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <form id="panel-aktivitaeten-1"
         className="app-formular"
@@ -160,7 +160,7 @@ export function AktivitaetenListe({ aktivitaeten }: { aktivitaeten: Aktivitaet[]
                   {!a.wiedervorlageErledigtAm && darf("bearbeiter") ? (
                     <Button
                       variante="sekundaer"
-                      disabled={erledigt.isPending && offen === a.id}
+                      beschaeftigt={erledigt.isPending && offen === a.id}
                       aria-label={t.aktivitaeten.erledigtMelden(a.titel)}
                       onClick={() => {
                         setOffen(a.id);
@@ -229,7 +229,7 @@ function AnhaengeDialog({ aktivitaet, onSchliessen }: { aktivitaet: Aktivitaet; 
                 <Button
                   variante="sekundaer"
                   aria-label={a.uebernehmenFuer(x.name)}
-                  disabled={importieren.isPending}
+                  beschaeftigt={importieren.isPending}
                   onClick={() => importieren.mutate({ id: aktivitaet.id, anhangId: x.id }, { onSuccess: (r) => setFertig((f) => ({ ...f, [x.id]: r.dokumentId })) })}
                 >
                   {a.uebernehmen}
@@ -260,7 +260,7 @@ function EntfernenDialog({ aktivitaet, onSchliessen }: { aktivitaet: Aktivitaet;
       <p>{z.entfernenFrage(aktivitaet.titel)}</p>
       <FehlerHinweis fehler={entfernen.error} />
       <div className="app-zusammenhang">
-        <Button disabled={entfernen.isPending} onClick={() => entfernen.mutate(aktivitaet.id, { onSuccess: onSchliessen })}>
+        <Button beschaeftigt={entfernen.isPending} onClick={() => entfernen.mutate(aktivitaet.id, { onSuccess: onSchliessen })}>
           {z.entfernenBestaetigen}
         </Button>
         <Button variante="sekundaer" onClick={onSchliessen}>

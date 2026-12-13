@@ -1,6 +1,5 @@
 import { useId, type HTMLAttributes, type MouseEventHandler, type ReactNode } from "react";
 import { klassen } from "../hilfen";
-import { CaretDownIcon } from "../icons";
 import { useUiTexte } from "../sprache";
 
 export interface NavEintrag {
@@ -34,17 +33,14 @@ export interface NavGruppe {
 
 export interface NavLeisteProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
   gruppen: NavGruppe[];
-  /** Ids der eingeklappten Gruppen. Eine eingeklappte Gruppe zeigt nur noch den aktiven Eintrag. */
-  eingeklappt?: string[];
-  onGruppe?: (id: string, eingeklappt: boolean) => void;
-  /** Schmale Leiste: nur Zeichen, Namen als Tooltip (title) und für Screenreader. */
+  /** Schmale Leiste: nur Zeichen, Namen als sofortiger Hinweis (`data-hinweis`, siehe `Hinweisgeber`) und für Screenreader. */
   schmal?: boolean;
   /** Lange Namen in der breiten Leiste umbrechen. */
   zeilenumbruch?: boolean;
 }
 
-/** Gruppierte Navigation mit einklappbaren Gruppen und Zeichen; Gruppen ohne Namen zeigen ihre Einträge ohne Kopf. */
-export function NavLeiste({ gruppen, eingeklappt = [], onGruppe, schmal, zeilenumbruch, className, onKeyDown, "aria-label": ariaLabel, ...rest }: NavLeisteProps) {
+/** Gruppierte Navigation mit Zeichen; jede Gruppe zeigt immer alle Einträge unter einer schlichten Überschrift, Gruppen ohne Namen ohne Kopf. */
+export function NavLeiste({ gruppen, schmal, zeilenumbruch, className, onKeyDown, "aria-label": ariaLabel, ...rest }: NavLeisteProps) {
   const t = useUiTexte();
   const basis = useId();
   return (
@@ -56,7 +52,7 @@ export function NavLeiste({ gruppen, eingeklappt = [], onGruppe, schmal, zeilenu
         onKeyDown?.(e);
         if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
-        const elemente = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("a[href], button"));
+        const elemente = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("a[href]"));
         const aktuell = elemente.indexOf(e.target as HTMLElement);
         if (aktuell < 0) return;
         const zuletzt = elemente.length - 1;
@@ -66,26 +62,24 @@ export function NavLeiste({ gruppen, eingeklappt = [], onGruppe, schmal, zeilenu
       }}
     >
       {gruppen.map((g) => {
-        const zu = !schmal && Boolean(g.label) && eingeklappt.includes(g.id);
-        const listeId = `${basis}-${g.id}`;
-        // Eine eingeklappte Gruppe zeigt den aktiven Eintrag weiter, damit die Orientierung bleibt.
-        const sichtbar = zu ? g.items.filter((i) => i.aktiv) : g.items;
+        const kopfId = `${basis}-${g.id}`;
+        const mitKopf = Boolean(g.label) && !schmal;
         return (
           <div key={g.id} className="cw-nav__gruppe">
-            {g.label && !schmal ? (
-              <button type="button" className="cw-nav__gruppenkopf" aria-expanded={!zu} aria-controls={listeId} onClick={() => onGruppe?.(g.id, !zu)}>
-                <CaretDownIcon aria-hidden="true" />
+            {mitKopf ? (
+              <span id={kopfId} className="cw-nav__gruppenkopf">
                 {g.label}
-              </button>
+              </span>
             ) : null}
-            <ul id={listeId} className="cw-nav__liste">
-              {sichtbar.map((i) => (
+            <ul className="cw-nav__liste" aria-labelledby={mitKopf ? kopfId : undefined}>
+              {g.items.map((i) => (
                 <li key={i.id}>
                   <a
                     className="cw-nav__eintrag"
                     href={i.href}
                     aria-current={i.aktiv ? "page" : undefined}
-                    title={schmal ? (i.taste ? `${i.label} (${i.taste})` : i.label) : i.taste ? `${i.label} (${i.taste})` : undefined}
+                    title={!schmal && i.taste ? `${i.label} (${i.taste})` : undefined}
+                    data-hinweis={schmal ? (i.taste ? `${i.label} (${i.taste})` : i.label) : undefined}
                     aria-keyshortcuts={i.taste ? i.taste.toLowerCase() : undefined}
                     onClick={i.onClick}
                     onPointerEnter={i.onVorladen}

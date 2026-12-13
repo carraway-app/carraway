@@ -63,7 +63,7 @@ export function DealArbeitslisten({ bereich, deals, benutzerId, darfZuordnen, la
       schluessel: "aktionen", kopf: t.deal.aktionen, zelle: (d: Arbeitsdeal) => darfZuordnen(d.id) ? (
         <div className="app-dealflow__zeilenaktionen">
           {eingang && benutzerId ? (
-            <Button groesse="s" variante="sekundaer" aria-label={f.uebernehmenFuer(d.titel)} disabled={uebernehmen.isPending} onClick={() => {
+            <Button groesse="s" variante="sekundaer" aria-label={f.uebernehmenFuer(d.titel)} beschaeftigt={uebernehmen.isPending} onClick={() => {
               setMeldung("");
               uebernehmen.mutate({ deal: d, investmentmanagerId: benutzerId }, {
                 onSuccess: () => {

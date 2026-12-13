@@ -65,12 +65,12 @@ export function PasswortAendernSeite() {
           autoComplete="new-password"
           required
         />
-        <Button type="submit" disabled={laeuft || werte.alt === "" || werte.neu === ""}>
+        <Button type="submit" beschaeftigt={laeuft} disabled={werte.alt === "" || werte.neu === ""}>
           {p.speichern}
         </Button>
       </form>
       <div>
-        <Button variante="ruhig" disabled={abmelden.laeuft} onClick={() => void abmelden.abmelden()}>
+        <Button variante="ruhig" beschaeftigt={abmelden.laeuft} onClick={() => void abmelden.abmelden()}>
           {t.konto.abmelden}
         </Button>
       </div>

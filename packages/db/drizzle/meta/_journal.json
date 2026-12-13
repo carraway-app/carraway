@@ -974,6 +974,34 @@
       "when": 1796995093955,
       "tag": "0138_bewertungstabelle-ausgangswert",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1797016362495,
+      "tag": "0139_abfragen-rueckmeldungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1797034886071,
+      "tag": "0140_aenderung-closing-fonds",
+      "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1797085419931,
+      "tag": "0141_mcp-client-metadaten",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1797115027820,
+      "tag": "0142_pflicht-bedingung",
+      "breakpoints": true
     }
   ]
 }

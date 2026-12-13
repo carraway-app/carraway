@@ -25,7 +25,7 @@ import {
 import { Seitenpanel } from "@carraway/ui";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { KennzahlAuswahl } from "../komponenten/KennzahlAuswahl";
-import { EmpfaengerAuswahl, PerMailDialog } from "../komponenten/MailEmpfaenger";
+import { EmpfaengerAuswahl, PerMailDialog, VersandWahl } from "../komponenten/MailEmpfaenger";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { letztesQuartal, formatKennzahlWert, kennzahlName, passtZeitraum, periodeKurz, zeitraum, type Periodenart } from "../lib/kennzahlen";
 import { useRechte } from "../lib/rechte";
@@ -48,10 +48,17 @@ export function KennzahlenabfragenSeite() {
   const f = t.kennzahlen.fonds;
   const { fundId: fondsId } = route.useParams();
   const { darf } = useRechte();
-  const q = letztesQuartal();
-  const [art, setArt] = useState<Periodenart>("quartal");
-  const [jahr, setJahr] = useState(String(q.jahr));
-  const [nummer, setNummer] = useState(String(q.nummer));
+  const suche = route.useSearch();
+  const navigieren = route.useNavigate();
+  // Stichtag aus der Adresse (Link von Quartal, Issue #647) wählt das Quartal dieses Stichtags; eine andere Wahl nimmt ihn aus der Adresse.
+  const q = suche.stichtag ? { jahr: Number(suche.stichtag.slice(0, 4)), nummer: Math.ceil(Number(suche.stichtag.slice(5, 7)) / 3) } : letztesQuartal();
+  const [art, setArtWert] = useState<Periodenart>("quartal");
+  const [jahr, setJahrWert] = useState(String(q.jahr));
+  const [nummer, setNummerWert] = useState(String(q.nummer));
+  const ohneStichtag = () => { if (suche.stichtag) void navigieren({ search: (s) => ({ ...s, stichtag: undefined }), replace: true }); };
+  const setArt = (x: Periodenart) => { setArtWert(x); ohneStichtag(); };
+  const setJahr = (x: string) => { setJahrWert(x); ohneStichtag(); };
+  const setNummer = (x: string) => { setNummerWert(x); ohneStichtag(); };
   const jahrZahl = Number(jahr);
   const gueltig = Number.isInteger(jahrZahl) && jahrZahl >= 2000 && jahrZahl <= 2100;
   const z = zeitraum(art, gueltig ? jahrZahl : q.jahr, Number(nummer));
@@ -59,10 +66,10 @@ export function KennzahlenabfragenSeite() {
   const { data: abfragen } = useQuery(kennzahlAbfragen(fondsId));
   const [planen, setPlanen] = useState<Zeile | null>(null);
   const [anlegen, setAnlegen] = useState<Zeile | null>(null);
-  const [link, setLink] = useState<{ link: AbfrageLink; name: string } | null>(null);
+  const [link, setLink] = useState<{ link: AbfrageLink; name: string; aufgenommen?: string[] } | null>(null);
   const [pruefen, setPruefen] = useState<Zeile | null>(null);
   const [perMail, setPerMail] = useState<{ zeile: Zeile; abfrageId: string } | null>(null);
-  const { tab, setzeTab } = useTabs(route.useSearch(), route.useNavigate(), ["uebersicht", "erinnerungen", "auswahl"] as const);
+  const { tab, setzeTab } = useTabs(suche, navigieren, ["uebersicht", "erinnerungen", "auswahl"] as const);
   const neuerLink = useNeuerLink();
   const widerrufen = useAbfrageWiderrufen();
   const schreiben = darf("bearbeiter", fondsId, "kennzahlen");
@@ -99,15 +106,16 @@ export function KennzahlenabfragenSeite() {
     { schluessel: "angefordert", kopf: f.spalten.angefordert, zahl: true, zelle: (u) => u.angefordert },
     { schluessel: "eingereicht", kopf: f.spalten.eingereicht, zahl: true, zelle: (u) => u.eingereicht },
     { schluessel: "bestaetigt", kopf: f.spalten.bestaetigt, zahl: true, zelle: (u) => u.bestaetigt },
-    {
-      schluessel: "fehlend",
-      kopf: f.spalten.fehlend,
+    // Fehlt = weder eingereicht noch bestätigt; eingereichte, noch nicht bestätigte Werte stehen getrennt (Rückmeldung aus dem Bewertungstest).
+    ...(["fehlend", "zuPruefen"] as const).map((feld): TabelleSpalte<Zeile> => ({
+      schluessel: feld,
+      kopf: f.spalten[feld],
       umbruch: "voll",
       zelle: (u) =>
-        u.fehlend.length === 0
+        u[feld].length === 0
           ? f.keineKennzahlenFuerUnternehmen
-          : u.fehlend.map((s) => kennzahlName(uebersicht!.kennzahlen.find((k) => k.schluessel === s) ?? { bezeichnungDe: s, bezeichnungEn: s }, sprache)).join(", "),
-    },
+          : u[feld].map((s) => kennzahlName(uebersicht!.kennzahlen.find((k) => k.schluessel === s) ?? { bezeichnungDe: s, bezeichnungEn: s }, sprache)).join(", "),
+    })),
     {
       schluessel: "anfrage",
       kopf: f.spalten.anfrage,
@@ -214,7 +222,7 @@ export function KennzahlenabfragenSeite() {
       />
 
       {planen ? <AbfragePlanDialog zeile={planen} schliessen={() => setPlanen(null)} /> : null}
-      {anlegen ? <AbfrageDialog zeile={anlegen} zeitraumKurz={z} art={art} voreinstellung={anlegen.angeforderteSchluessel} onFertig={(l) => { setLink({ link: l, name: anlegen.organisation }); setAnlegen(null); }} onSchliessen={() => setAnlegen(null)} /> : null}
+      {anlegen ? <AbfrageDialog zeile={anlegen} zeitraumKurz={z} art={art} voreinstellung={anlegen.angeforderteSchluessel} onFertig={(l, aufgenommen) => { setLink({ link: l, name: anlegen.organisation, aufgenommen }); setAnlegen(null); }} onSchliessen={() => setAnlegen(null)} /> : null}
       {perMail ? (
         <PerMailDialog
           name={perMail.zeile.organisation}
@@ -227,7 +235,7 @@ export function KennzahlenabfragenSeite() {
           onSchliessen={() => setPerMail(null)}
         />
       ) : null}
-      {link ? <LinkDialog name={link.name} link={link.link} onSchliessen={() => setLink(null)} /> : null}
+      {link ? <LinkDialog name={link.name} link={link.link} {...(link.aufgenommen ? { aufgenommen: link.aufgenommen } : {})} onSchliessen={() => setLink(null)} /> : null}
       {pruefen?.abfrage ? <PruefDialog name={pruefen.organisation} abfrageId={pruefen.abfrage.id} schreiben={schreiben} onSchliessen={() => setPruefen(null)} /> : null}
     </div>
   );
@@ -248,18 +256,18 @@ export function AbfragePlanDialog({ zeile, schliessen }: { zeile: AbfrageUnterne
     <Seitenpanel titel={titel} onSchliessen={schliessen}>
       <p>{zeile.organisation}</p>
       <FehlerHinweis fehler={plan.error} />
-      {plan.isSuccess ? <AbfragePlanFormular zeile={zeile} plan={plan.data.schedule} queryKey={queryKey} schliessen={schliessen} /> : null}
+      {plan.isSuccess ? <AbfragePlanFormular zeile={zeile} plan={plan.data.schedule} vorgabeTage={plan.data.defaultDueDays} queryKey={queryKey} schliessen={schliessen} /> : null}
     </Seitenpanel>
   );
 }
 
-function AbfragePlanFormular({ zeile, plan, queryKey, schliessen }: { zeile: AbfrageUnternehmen; plan: Plan | null; queryKey: string[]; schliessen: () => void }) {
+function AbfragePlanFormular({ zeile, plan, vorgabeTage, queryKey, schliessen }: { zeile: AbfrageUnternehmen; plan: Plan | null; vorgabeTage: number; queryKey: string[]; schliessen: () => void }) {
   const sprache = useSprache();
   const texte = useT().kennzahlen.fonds.plan;
   const client = useQueryClient();
   const [period, setPeriod] = useState<Plan["period"]>(plan?.period ?? "quarterly");
   const [recipientId, setRecipientId] = useState(plan?.recipientValid ? plan.recipientId ?? "" : "");
-  const [dueDays, setDueDays] = useState(String(plan?.dueDays ?? 14));
+  const [dueDays, setDueDays] = useState(String(plan?.dueDays ?? vorgabeTage));
   const [language, setLanguage] = useState<Plan["language"]>(plan?.language ?? sprache);
   const [active, setActive] = useState(plan?.active ?? true);
   const speichern = useMutation({
@@ -284,14 +292,15 @@ function AbfragePlanFormular({ zeile, plan, queryKey, schliessen }: { zeile: Abf
       <Auswahl label={texte.sprache} value={language} onChange={(e) => setLanguage(e.target.value === "en" ? "en" : "de")}>
         <option value="de">Deutsch</option><option value="en">English</option>
       </Auswahl>
-      {active ? <EmpfaengerAuswahl organisationId={zeile.organisationId} wert={recipientId} onChange={setRecipientId} pflicht /> : null}
+      <p className="app-leer-text">{texte.immerMail}</p>
+      {active ? <EmpfaengerAuswahl organisationId={zeile.organisationId} wert={recipientId} onChange={setRecipientId} /> : null}
       {active && recipientId ? <AbfrageZugang id={zeile.beteiligungId} personId={recipientId} /> : null}
-      <Button type="submit" disabled={(active && !recipientId) || speichern.isPending}>{texte.speichern}</Button>
+      <Button type="submit" beschaeftigt={speichern.isPending} disabled={(active && !recipientId)}>{texte.speichern}</Button>
     </form>
   );
 }
 
-function AbfrageDialog({ zeile, zeitraumKurz, art, voreinstellung, onFertig, onSchliessen }: { zeile: Zeile; zeitraumKurz: { beginn: string; ende: string }; art: Periodenart; voreinstellung: string[]; onFertig: (link: AbfrageLink) => void; onSchliessen: () => void }) {
+function AbfrageDialog({ zeile, zeitraumKurz, art, voreinstellung, onFertig, onSchliessen }: { zeile: Zeile; zeitraumKurz: { beginn: string; ende: string }; art: Periodenart; voreinstellung: string[]; onFertig: (link: AbfrageLink, aufgenommen: string[]) => void; onSchliessen: () => void }) {
   const t = useT();
   const sprache = useSprache();
   const d = t.kennzahlen.fonds.dialog;
@@ -310,9 +319,11 @@ function AbfrageDialog({ zeile, zeitraumKurz, art, voreinstellung, onFertig, onS
   const [aenderungen, setAenderungen] = useState<Record<string, boolean>>({});
   const alleGewaehlt = passend.filter((k) => aenderungen[k.schluessel] ?? voreinstellung.includes(k.schluessel)).map((k) => k.schluessel);
   const umschalten = (s: string) => setAenderungen((alt) => ({ ...alt, [s]: !alleGewaehlt.includes(s) }));
+  // Kennzahlen mit Pflichtbedingung (Issue #699), die nicht gewählt sind: der Server nimmt sie bei erfüllter Bedingung selbst dazu.
+  const bedingte = passend.filter((k) => k.pflichtBedingung && !k.pflicht && !alleGewaehlt.includes(k.schluessel));
 
   return (
-    <Seitenpanel titel={d.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-kennzahlenabfragen-1" disabled={anlegen.isPending || alleGewaehlt.length === 0}>{d.anlegen}</Button>}>
+    <Seitenpanel titel={d.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-kennzahlenabfragen-1" beschaeftigt={anlegen.isPending} disabled={alleGewaehlt.length === 0}>{d.anlegen}</Button>}>
       <h2 className="cw-t-untertitel">{t.kennzahlen.fonds.anlegenFuer(zeile.organisation)}</h2>
       <p className="app-leer-text">{periodeKurz(zeitraumKurz.beginn, zeitraumKurz.ende)}</p>
       <form id="panel-kennzahlenabfragen-1"
@@ -321,7 +332,7 @@ function AbfrageDialog({ zeile, zeitraumKurz, art, voreinstellung, onFertig, onS
           e.preventDefault();
           anlegen.mutate(
             { periodeBeginn: zeitraumKurz.beginn, periodeEnde: zeitraumKurz.ende, faelligAm: faellig, sprache: seite, gueltigTage: Number(tage), ...(hinweis.trim() ? { hinweis: hinweis.trim() } : {}), ...(alleGewaehlt.length ? { schluessel: alleGewaehlt } : {}), ...(empfaenger ? { empfaengerPersonId: empfaenger } : {}) },
-            { onSuccess: (r) => onFertig(r.link) },
+            { onSuccess: (r) => onFertig(r.link, (r.abfrage.bedingtAufgenommen ?? []).map((x) => kennzahlName(passend.find((k) => k.schluessel === x.schluessel) ?? { bezeichnungDe: x.schluessel, bezeichnungEn: x.schluessel }, sprache))) },
           );
         }}
       >
@@ -342,7 +353,8 @@ function AbfrageDialog({ zeile, zeitraumKurz, art, voreinstellung, onFertig, onS
           ))}
         </Formulargruppe>
         <p className="app-leer-text">{d.kennzahlenHilfe}</p>
-        <EmpfaengerAuswahl organisationId={zeile.organisationId} wert={empfaenger} onChange={setEmpfaenger} />
+        {bedingte.length ? <p className="app-leer-text">{d.bedingtHinweis(bedingte.map((k) => kennzahlName(k, sprache)).join(", "))}</p> : null}
+        <VersandWahl organisationId={zeile.organisationId} wert={empfaenger} onChange={setEmpfaenger} />
         {empfaenger ? <AbfrageZugang id={zeile.beteiligungId} personId={empfaenger} /> : null}
         {anlegen.error ? <FehlerHinweis fehler={anlegen.error} /> : null}
         
@@ -352,7 +364,7 @@ function AbfrageDialog({ zeile, zeitraumKurz, art, voreinstellung, onFertig, onS
 }
 
 /** Zeigt den Link einmalig zum Kopieren; die Datenbank hält nur den Hash, der Link lässt sich später nicht mehr anzeigen. */
-export function LinkDialog({ name, link, onSchliessen }: { name: string; link: AbfrageLink; onSchliessen: () => void }) {
+export function LinkDialog({ name, link, aufgenommen = [], onSchliessen }: { name: string; link: AbfrageLink; aufgenommen?: string[]; onSchliessen: () => void }) {
   const t = useT();
   const sprache = useSprache();
   const l = t.kennzahlen.fonds.link;
@@ -374,6 +386,7 @@ export function LinkDialog({ name, link, onSchliessen }: { name: string; link: A
       <Hinweis>{l.hinweis}</Hinweis>
       <Feld label={l.feld} className="app-kz-link" value={url} readOnly onFocus={(e) => e.currentTarget.select()} />
       <p className="app-leer-text">{l.gueltig(formatDatum(link.ablauf, sprache))}</p>
+      {aufgenommen.length ? <p className="app-leer-text">{l.aufgenommen(aufgenommen.join(", "))}</p> : null}
       <Button onClick={() => void kopieren()}>{l.kopieren}</Button>
       <p role="status">{stand === "ok" ? l.kopiert : stand === "fehler" ? l.kopierFehler : ""}</p>
     </Seitenpanel>
@@ -392,7 +405,19 @@ export function PruefDialog({ name, abfrageId, schreiben, onSchliessen }: { name
   const verwerfen = useWertVerwerfen();
   const eingereicht = (data?.kennzahlen ?? []).filter((x) => x.wert?.status === "eingereicht" && x.wert.verworfenAm === null);
   const spalten: TabelleSpalte<NonNullable<typeof data>["kennzahlen"][number]>[] = [
-    { schluessel: "kennzahl", kopf: p.kennzahl, umbruch: "voll", zeilenkopf: true, zelle: (x) => x.monat ? `${kennzahlName(x, sprache)} · ${formatDatum(x.periodeEnde, sprache)}` : kennzahlName(x, sprache) },
+    {
+      schluessel: "kennzahl", kopf: p.kennzahl, umbruch: "voll", zeilenkopf: true,
+      zelle: (x) => {
+        const name = x.monat ? `${kennzahlName(x, sprache)} · ${formatDatum(x.periodeEnde, sprache)}` : kennzahlName(x, sprache);
+        // Bedingte Pflicht (Issues #583, #699): derselbe Grund wie auf der Abfrageseite, damit die Prüfung nachvollziehen kann, warum das Feld verlangt war.
+        const g = x.bedingtePflicht;
+        if (!g) return name;
+        const grund = g.art === "runway"
+          ? p.pflichtRunway(new Intl.NumberFormat(sprache === "de" ? "de-DE" : "en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Number(g.wert)), g.warnungMonate, g.ausAbfrage)
+          : p.pflichtKennzahl(sprache === "de" ? g.bezeichnungDe : g.bezeichnungEn, formatKennzahlWert(g.typ, g.wert, g.einheit, sprache, t), formatKennzahlWert(g.typ, g.critical, g.einheit, sprache, t), g.ausAbfrage);
+        return <>{name}<span className="app-leer-text app-kz-pflichtgrund">{grund}</span></>;
+      },
+    },
     { schluessel: "wert", kopf: p.wert, zahl: true, zelle: (x) => (x.wert && x.wert.verworfenAm === null ? formatKennzahlWert(x.typ, x.wert.wert, x.einheit, sprache, t) : p.keineWerte) },
     ...(data?.abfrage.art === "esg"
       ? [
@@ -407,7 +432,7 @@ export function PruefDialog({ name, abfrageId, schreiben, onSchliessen }: { name
   return (
     <Seitenpanel titel={p.titel(name)} breit onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      {schreiben && eingereicht.length > 0 ? <Button disabled={alle.isPending} onClick={() => alle.mutate(abfrageId)}>
+      {schreiben && eingereicht.length > 0 ? <Button beschaeftigt={alle.isPending} onClick={() => alle.mutate(abfrageId)}>
         {p.alleBestaetigen}
       </Button> : null}
     </>}>

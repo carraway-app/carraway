@@ -1,3 +1,4 @@
+import { pruefeMcpStand } from "../anmeldung/erweiterungs-zugang";
 import { and, asc, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -151,8 +152,10 @@ export function fondsBuchhaltungRouten(db: Db) {
       const { id } = c.req.valid("param");
       const e = insDeutsche(c.req.valid("json"));
       const nachher = await schreibe(db, c, async (tx, protokoll) => {
-        await ladeFonds(tx, id);
+        // Die Zeile des Fonds sperrt gleichzeitige Änderungen der Einstellungen (sie ersetzen die ganze Konfiguration).
+        await ladeFonds(tx, id, { sperren: true });
         const vorher = await ladeKonfiguration(tx, id);
+        pruefeMcpStand(vorher ? insEnglische(vorher) : null);
         const werte = { ...e, geaendertVon: protokoll.akteur, geaendertAm: new Date() };
         const [neu] = vorher ? await tx.update(fondsBuchhaltung).set(werte).where(eq(fondsBuchhaltung.fondsId, id)).returning() : await tx.insert(fondsBuchhaltung).values({ fondsId: id, ...werte }).returning();
         await protokoll(vorher ? "aendern" : "anlegen", "fonds_buchhaltung", id, vorher, neu);

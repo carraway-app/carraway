@@ -109,10 +109,10 @@ export function OffeneRunde({ runde, fondsId, onSchliessen }: { runde: RundeZeil
     <Seitenpanel titel={r.offeneRunde(formatDatum(runde.stichtag, sprache))} breit onSchliessen={onSchliessen} aktionen={
     <>
         <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-        <Button disabled={aktion.isPending || grund !== null || !data?.bewertungen.some((x) => x.status === "entwurf")} aria-describedby={grund ? `runde-grund-${runde.id}` : undefined} onClick={() => ausfuehren("freigeben")}>
+        <Button beschaeftigt={aktion.isPending} disabled={grund !== null || !data?.bewertungen.some((x) => x.status === "entwurf")} aria-describedby={grund ? `runde-grund-${runde.id}` : undefined} onClick={() => ausfuehren("freigeben")}>
           {r.freigeben}
         </Button>
-        <Button variante="gefahr" disabled={aktion.isPending || !darfFreigeben || !data?.bewertungen.some((x) => x.status === "entwurf")} onClick={() => ausfuehren("verwerfen")}>
+        <Button variante="gefahr" beschaeftigt={aktion.isPending} disabled={!darfFreigeben || !data?.bewertungen.some((x) => x.status === "entwurf")} onClick={() => ausfuehren("verwerfen")}>
           {r.verwerfen}
         </Button>
     </>
@@ -184,7 +184,7 @@ export function EntwurfAendernDialog({ entwurf, onSchliessen }: { entwurf: Entwu
   return (
     <Seitenpanel titel={r.aendernForm.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-seiten-bewertungsrunde-1" disabled={aendern.isPending}>
+      <Button type="submit" form="panel-seiten-bewertungsrunde-1" beschaeftigt={aendern.isPending}>
             {r.aendernForm.speichern}
           </Button>
     </>}>

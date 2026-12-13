@@ -272,7 +272,11 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
 
   logger("info", "Worker gestartet", { name });
 
+  // Ein zweites Signal (SIGINT nach SIGTERM) startet keinen zweiten Stopp; laufende Jobs enden vor dem Schließen der Pools.
+  let stoppt = false;
   const beenden = async () => {
+    if (stoppt) return;
+    stoppt = true;
     logger("info", "Worker beendet sich");
     clearInterval(takt);
     clearInterval(webhookAufraeumen);

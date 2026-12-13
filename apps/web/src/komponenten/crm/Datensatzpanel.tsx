@@ -239,7 +239,7 @@ function AufgabeZeile({ a, schreiben, heute, mitBezug }: { a: Aufgabe; schreiben
       ) : (
         <span className="app-dubletten__info">{name ?? t.crm.nichtZugewiesen}</span>
       )}
-      {mitBezug && a.organisation ? <Datensatzlink objekt="organisation" id={a.organisation.id}>{a.organisation.name}</Datensatzlink> : null}
+      {mitBezug && a.organisation ? <Datensatzlink objekt="organisation" id={a.organisation.id} art={a.organisation.art}>{a.organisation.name}</Datensatzlink> : null}
       {mitBezug && a.person ? <Datensatzlink objekt="person" id={a.person.id}>{`${a.person.vorname} ${a.person.nachname}`}</Datensatzlink> : null}
       {mitBezug && a.deal ? <Datensatzlink objekt="deal" id={a.deal.id}>{a.deal.titel}</Datensatzlink> : null}
       {ueberfaellig ? <Status variante="fehlt">{t.crm.ueberfaellig}</Status> : null}
@@ -319,7 +319,7 @@ export function AufgabenAbschnitt({ bezug, fondsId }: { bezug: Bezug; fondsId?: 
             <span className="cw-t-beschriftung">{t.crm.zustaendig}</span>
             <ZustaendigWahl name={gewaehlterName} beschriftung={`${gewaehlterName ?? t.crm.nichtZugewiesen}: ${t.crm.zustaendigWaehlen}`} {...(bezug.dealId ? { dealId: bezug.dealId } : {})} onWaehlen={setWer} />
           </div>
-          <Button type="submit" disabled={anlegen.isPending}>
+          <Button type="submit" beschaeftigt={anlegen.isPending}>
             {t.crm.aufgabeAnlegen}
           </Button>
         </form>

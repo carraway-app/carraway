@@ -129,7 +129,7 @@ function UebertragungDialog({ beteiligungId, organisationId, onSchliessen }: { b
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-uebertragungen-1" disabled={anlegen.isPending || !kaeufer || !quelle}>
+      <Button type="submit" form="panel-komponenten-uebertragungen-1" beschaeftigt={anlegen.isPending} disabled={!kaeufer || !quelle}>
             {f.speichern}
           </Button>
     </>}>
@@ -207,7 +207,7 @@ function UebertragungStornoDialog({ organisationId, zeile, onSchliessen }: { org
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-uebertragungen-2" variante="gefahr" disabled={storno.isPending}>
+      <Button type="submit" form="panel-komponenten-uebertragungen-2" variante="gefahr" beschaeftigt={storno.isPending}>
             {f.stornieren}
           </Button>
     </>}>

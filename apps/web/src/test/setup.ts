@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, vi } from "vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
+import { warteBisRouterRuhen } from "./router-ruhe";
 import { ladeTexte, nachgeladen, registriereTexte, setzeTexteZurueck } from "../i18n";
 
 /**
@@ -29,10 +30,12 @@ if (lazy) {
  */
 configure({ asyncUtilTimeout: 10_000 });
 
-afterEach(() => {
+afterEach(async () => {
+  // Echte Uhr zuerst, dann auf den Router warten, dann abbauen (siehe `router-ruhe.ts`).
+  vi.useRealTimers();
+  await warteBisRouterRuhen();
   cleanup();
   vi.unstubAllGlobals();
-  vi.useRealTimers();
   localStorage.clear();
   document.documentElement.lang = "de";
 });

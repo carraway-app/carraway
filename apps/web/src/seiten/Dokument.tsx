@@ -175,9 +175,11 @@ function DokumentZiel({ ziel, stichtag, stand }: {
   stand?: string;
 }) {
   const t = useT();
+  const { hatBereich } = useRechte();
   const name = ziel.name ?? t.gemeinsam.keinWert;
   const text = `${name} · ${t.tabs.dokumente}`;
-  if (!ziel.name) return name;
+  // Beteiligung und Deal gehören zu Portfolio und Dealflow: ohne den Bereich bleibt der Name stehen (der Link gäbe 403).
+  if (!ziel.name || (ziel.typ === "beteiligung" && !hatBereich("portfolio")) || (ziel.typ === "deal" && !hatBereich("dealflow"))) return name;
   const search = { tab: "dokumente" };
   switch (ziel.typ) {
     case "beteiligung": return <Link {...firmaZiel(verweis(ziel), { ...search, stichtag, stand })}>{text}</Link>;

@@ -1,8 +1,8 @@
 import { portfolioAnApi } from "@carraway/api/portfolio-vertrag";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
-import { alsRolle, bewertungZeile, FONDS_ID, ICH_ID, RUNDE_ID, rendereApp, rundenListeDaten, spieleApi } from "../test/hilfen";
+import { describe, expect, it, vi } from "vitest";
+import { alsRolle, bewertungZeile, FONDS_ID, fondsDaten, ICH_ID, RUNDE_ID, rendereApp, rundenListeDaten, spieleApi } from "../test/hilfen";
 
 const URL = `/funds/${FONDS_ID}/valuation-round?stichtag=2026-12-31`;
 const API = `/api/v1/funds/${FONDS_ID}/valuation-workspace`;
@@ -108,6 +108,20 @@ describe("Quartalsablauf außerhalb des Arbeitsraums", () => {
     expect(band.getAllByRole("button")).toHaveLength(1);
     expect(band.getByRole("button", { name: "Bewerten" })).toBeTruthy();
     expect(band.getByRole("link", { name: "In den Bewertungen zum Stichtag öffnen" }).getAttribute("href")).toContain("/valuation-round");
+  });
+
+  it("nennt im Quartalsband die Frist der aktuellen Stufe aus den Stammdaten des Fonds (Rückmeldung aus dem Bewertungstest)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-22T10:00:00"));
+    try {
+      spieleApi({ [API]: daten([{ ...erster, abfrage: { id: "a1", status: "bestaetigt" } }]), [`/api/v1/fonds/${FONDS_ID}`]: { koerper: { ...fondsDaten.daten[0], quartalsfristen: { datenTage: 15, bewertungTage: 20 } } } });
+      rendereApp("/investments/b1?asOf=2026-12-31");
+      const band = within(await screen.findByRole("region", { name: "Quartal Q4 2026" }));
+      // Aktuelle Stufe ist „Bewertet“: Frist Bewertung am 20.01.2027, zwei Tage überfällig.
+      expect(await band.findByText("Frist 20.01.2027, seit 2 Tagen überfällig")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("zeigt ohne eigenen Schritt den Stand", async () => {

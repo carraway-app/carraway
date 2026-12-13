@@ -20,7 +20,6 @@ import { RundenAbschnitt } from "../Runden";
 import { SchluesselAbschnitt } from "../SchluesselAbschnitt";
 import { TransaktionenAbschnitt } from "../TransaktionenAbschnitt";
 import { filterWert, formatBetragMitCent, gruppeWert, type TxFilter, type TxGruppe } from "../../lib/transaktionen";
-import { StornoDialog } from "../VorgangDialoge";
 import { NurLesen } from "../NurLesen";
 import { Quartalsband } from "../Quartalsband";
 import { letztesQuartalsende, quartalsendeBis } from "../../lib/kennzahlen";
@@ -47,6 +46,8 @@ import { firmaZiel } from "../../lib/firma";
  */
 
 // Die Bereiche Instrumente und Zinsen laden erst, wenn jemand sie öffnet.
+// Der Dialog lädt erst, wenn jemand ihn öffnet (gemeinsam mit dem Vorgangsdialog der Instrumente in einem eigenen Abschnitt).
+const StornoDialog = lazy(() => import("../VorgangDialoge").then((m) => ({ default: m.StornoDialog })));
 const InstrumenteAbschnitt = lazy(() => import("../InstrumenteAbschnitt").then((m) => ({ default: m.InstrumenteAbschnitt })));
 const ZinsenAbschnitt = lazy(() => import("../ZinsenAbschnitt").then((m) => ({ default: m.ZinsenAbschnitt })));
 const RichtlinienBogen = lazy(() => import("../Bewertungsrichtlinie").then((m) => ({ default: m.RichtlinienBogen })));
@@ -117,6 +118,7 @@ export function usePositionsakte({ id, suche, aendern, springe }: { id: string; 
   const [markiert, setMarkiert] = useState<string | null>(null);
   const { darf } = useRechte();
   const mitBerichten = useBereich("berichte");
+  const mitDealflow = useBereich("dealflow");
   const schreiben = darf("bearbeiter", d.fonds.id, "portfolio");
   const [storno, setStorno] = useState<Vorgang | null>(null);
   const [belegFuer, setBelegFuer] = useState<Vorgang | null>(null);
@@ -264,9 +266,11 @@ export function usePositionsakte({ id, suche, aendern, springe }: { id: string; 
                   {
                     label: b.deal.titel,
                     wert: (
-                      <Link to="/deals/$id" params={{ id: d.deal.id }}>
-                        {b.deal.zumDeal}: {d.deal.titel}
-                      </Link>
+                      mitDealflow ? (
+                        <Link to="/deals/$id" params={{ id: d.deal.id }}>
+                          {b.deal.zumDeal}: {d.deal.titel}
+                        </Link>
+                      ) : d.deal.titel
                     ),
                   },
                   { label: t.deal.phase, wert: aufzaehlung(t.dealPhase, d.deal.phase) },
@@ -409,7 +413,7 @@ export function usePositionsakte({ id, suche, aendern, springe }: { id: string; 
     ...(["beteiligung", "instrument"] as const).map((o) => ({
       id: `felder-${o}`,
       label: o === "beteiligung" ? t.tabs.felderBeteiligung : t.tabs.felderInstrument,
-      inhalt: () => <Zusatzfelder key={o} objekt={o} id={d.beteiligung.id} fondsId={d.fonds.id} stand={stand} />,
+      inhalt: () => <Zusatzfelder key={o} objekt={o} id={d.beteiligung.id} fondsId={d.fonds.id} stand={stand} titel={t.zusatzfelder.felderVon(t.zusatzfelder.unterTabs[o])} />,
     })),
   ];
   // Rechte je Sicht (Kennungen wie in `lib/bereiche.ts`): Zinsen, Förderschlüssel, Kennzahlen, Dokumente, eigene Felder, Erweiterungen.
@@ -471,7 +475,11 @@ export function usePositionsakte({ id, suche, aendern, springe }: { id: string; 
 
   const dialoge = (
     <>
-      {storno ? <StornoDialog vorgang={storno} onSchliessen={() => setStorno(null)} /> : null}
+      {storno ? (
+        <Suspense fallback={null}>
+          <StornoDialog vorgang={storno} onSchliessen={() => setStorno(null)} />
+        </Suspense>
+      ) : null}
       {belegFuer ? <BelegPanel art={belegArt(belegFuer)} bezugArt="vorgang" bezugId={belegFuer.id} fondsId={d.fonds.id} onSchliessen={() => setBelegFuer(null)} /> : null}
       {felderPanel ? (
         <Seitenpanel titel={felderPanel.titel} onSchliessen={() => setFelderPanel(null)}>

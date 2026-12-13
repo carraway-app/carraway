@@ -207,29 +207,20 @@ export function useFirmenakte(id: string): Firmenakte {
   // Ort und weitere Angaben stehen in den Attributen (bearbeitbar), hier nur Art und Sektor.
   const etikett = [aufzaehlung(t.organisationArt, o.art), o.sektor].filter(Boolean).join(" · ");
 
-  const aktionen = (
-    <>
-      <Schnellaktionen werte={{ telefon: o.telefon, linkedin: o.linkedin }} name={o.name} />
-      {o.email ? (
-        <a className="cw-button cw-button--sekundaer" href={`mailto:${o.email}`}>
-          {t.crm.mailSchreiben}
-        </a>
-      ) : null}
-      {schreiben ? (
-        <Button variante="sekundaer" onClick={() => setOffen("zusammenfuehren")}>
-          {t.zusammenfuehren.knopf}
-        </Button>
-      ) : null}
-      {schreiben ? (
-        <Button variante="sekundaer" onClick={() => setOffen("bearbeiten")}>
-          {t.organisation.bearbeiten}
-        </Button>
-      ) : null}
-    </>
-  );
-
+  // Im Seitenkopf bleiben nur die Schnellaktionen sichtbar; Mail, Zusammenführen, Bearbeiten und Archivieren stehen im Menü „⋯“, damit die
+  // Hauptaktion der Position allein steht.
+  const aktionen = <Schnellaktionen werte={{ telefon: o.telefon, linkedin: o.linkedin }} name={o.name} />;
   // Archivieren im Menü; mit Beteiligung, Deal oder Zugang erklärt der Dialog, warum es nicht geht.
-  const mehr: MenueEintrag[] = schreiben ? [{ id: "archivieren", label: t.organisation.archivieren, onClick: () => setOffen("archivieren") }] : [];
+  const mehr: MenueEintrag[] = [
+    ...(o.email ? [{ id: "mail", label: t.crm.mailSchreiben, href: `mailto:${o.email}` }] : []),
+    ...(schreiben
+      ? [
+          { id: "bearbeiten", label: t.organisation.bearbeiten, onClick: () => setOffen("bearbeiten") },
+          { id: "zusammenfuehren", label: t.zusammenfuehren.knopf, onClick: () => setOffen("zusammenfuehren") },
+          { id: "archivieren", label: t.organisation.archivieren, onClick: () => setOffen("archivieren"), trennerDavor: true },
+        ]
+      : []),
+  ];
 
   const hinweise = (
     <>
@@ -242,7 +233,7 @@ export function useFirmenakte(id: string): Firmenakte {
       {weg ? (
         <Hinweis>
           {t.organisation.zusammengefuehrt}{" "}
-          <Link {...firmaZiel({ organisationId: o.zusammengefuehrtIn! })}>
+          <Link {...firmaZiel({ organisationId: o.zusammengefuehrtIn!, art: o.zusammengefuehrtInArt })}>
             {t.organisation.zumBleibenden}
           </Link>
         </Hinweis>
@@ -257,7 +248,8 @@ export function useFirmenakte(id: string): Firmenakte {
           art="organisation"
           id={o.id}
           name={o.name}
-          vorschlaege={(dubletten.data ?? []).filter((k) => k.id !== o.id).map((k) => ({ id: k.id, label: k.name, info: [aufzaehlung(t.organisationArt, k.art), k.ort].filter(Boolean).join(" · ") }))}
+          organisationsart={o.art}
+          vorschlaege={(dubletten.data ?? []).filter((k) => k.id !== o.id).map((k) => ({ id: k.id, label: k.name, art: k.art, info: [aufzaehlung(t.organisationArt, k.art), k.ort].filter(Boolean).join(" · ") }))}
           onSchliessen={schliessen}
         />
       ) : null}

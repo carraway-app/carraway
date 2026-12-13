@@ -156,6 +156,17 @@ describe("Meldungen am Fonds", () => {
     expect(defs.getAllByRole("row")).toHaveLength(3);
   });
 
+  it("ein Stichtag aus der Adresse (Link von Quartal) zeigt nur Läufe mit diesem Periodenende, mit Entfernen", async () => {
+    spieleApi({ ...standard, [LAEUFE]: { koerper: { daten: [laufZeile(), laufZeile({ id: "lauf-q2", periodeKennung: "2026-Q2", periodeBeginn: "2026-04-01", periodeEnde: "2026-06-30" })] } } });
+    rendereApp(`/funds/${FONDS_ID}/filings?asOf=2026-06-30`);
+    const zeilen = async () => within(await screen.findByRole("table", { name: "Meldeläufe des Fonds" })).getAllByRole("row");
+    expect(await zeilen()).toHaveLength(2);
+    expect((await zeilen())[1]!.textContent).toContain("Q2 2026");
+    expect(screen.getByText(/Stichtag 30\.06\.2026/)).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Stichtag entfernen" }));
+    await waitFor(async () => expect(await zeilen()).toHaveLength(3));
+  });
+
   it("aktiviert eine Definition mit Förderprogramm und deaktiviert eine andere", async () => {
     const api = spieleApi({
       ...standard,

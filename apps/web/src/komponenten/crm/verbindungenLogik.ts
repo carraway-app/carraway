@@ -15,6 +15,8 @@ export interface Verbindung {
   schluessel: string;
   /** ID des Kontakts bzw. des Unternehmens auf der Gegenseite. */
   gegenId: string;
+  /** Art des Unternehmens auf der Gegenseite, wenn die Zeile ein Unternehmen ist und die Antwort sie nennt (Link direkt in die Akte). */
+  gegenArt?: string | null | undefined;
   name: string;
   email: string | null;
   telefon: string | null;
@@ -54,6 +56,7 @@ export function baueVerbindungen(seite: "organisation" | "person", beschaeftigun
     return {
       schluessel: b.id,
       gegenId: gegen.id,
+      gegenArt: seite === "person" ? b.organisation.art : null,
       name: seite === "organisation" ? `${b.person.vorname} ${b.person.nachname}`.trim() : b.organisation.name,
       email: gegen.email,
       telefon: gegen.telefon,

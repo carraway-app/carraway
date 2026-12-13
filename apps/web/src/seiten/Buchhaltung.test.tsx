@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { ANDERE_ID, FONDS_ID, ICH_ID, ZL_ID, alsRolle, fehler, fondsDaten, namenDaten, rendereApp, spieleApi, zinslaufDaten, zinslaufListeDaten, waehleFonds } from "../test/hilfen";
+import { ANDERE_ID, FONDS_ID, ICH_ID, ZL_ID, alsRolle, fehler, fondsDaten, namenDaten, rendereApp, spieleApi, zinslaufDaten, zinslaufListeDaten, waehleFonds, alsSchmalesFenster } from "../test/hilfen";
 
 async function einstellungsAbschnitt(name: string) {
   const abschnitt = await screen.findByRole("region", { name });
@@ -97,6 +97,7 @@ describe("Belege: Liste", () => {
   });
 
   it("ist über die Navigation erreichbar", async () => {
+    alsSchmalesFenster();
     spieleApi({ "/api/v1/vouchers": { koerper: { data: [] } } });
     rendereApp(`/funds/${FONDS_ID}`);
     await userEvent.setup().click(await screen.findByRole("link", { name: "Belege" }));

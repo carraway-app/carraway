@@ -1,7 +1,7 @@
 import { begruendungAnzeigen } from "../lib/bewertungstexte";
 import { useQuery } from "@tanstack/react-query";
 import { portfolioMetrikVonApi } from "@carraway/api/portfolio-vertrag";
-import { Button, Dialog, Fakten, Hinweis, Markdown, formatDatum } from "@carraway/ui";
+import { Button, Dialog, Fakten, Hinweis, Markdown, Status, formatDatum } from "@carraway/ui";
 import { fondsListe, type BewertungZeile } from "../api/abfragen";
 import { useBewertungAktion } from "../api/mutationen";
 import { useRechte } from "../lib/rechte";
@@ -9,7 +9,7 @@ import { kennzahlKatalog } from "../api/kennzahlen";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { formatKennzahlWert, kennzahlName, periodeKurz } from "../lib/kennzahlen";
 import { formatBetragCent } from "../lib/zahl";
-import { richtlinien } from "./Bewertungsrichtlinie";
+import { formatDifferenz, richtlinien } from "./Bewertungsrichtlinie";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { Skelettzeilen } from "./Skelett";
 
@@ -30,7 +30,8 @@ export function BewertungsbogenPanel({ zeile, bogen, waehrung, fondsId, organisa
   const aktion = useBewertungAktion();
   const kannFreigeben = Boolean(fondsId && darf("freigeber", fondsId, "portfolio"));
   const eigenerBogen = Boolean(fondsId && ich?.id === zeile.erstelltVon && darf("bearbeiter", fondsId, "portfolio"));
-  const selbst = ich !== undefined && (zeile.erstelltVon === ich.id || zeile.entwurfUrheber?.includes(ich.id));
+  // Wer den Ausgangswert als Ausnahme übernommen hat, gibt ebenfalls nicht frei (Issue #686).
+  const selbst = ich !== undefined && (zeile.erstelltVon === ich.id || zeile.entwurfUrheber?.includes(ich.id) || zeile.bogen?.referenceExceptionBy === ich.id);
   const sperrgrund = selbst ? t.rechte.vierAugenBewertung
     : !kannFreigeben ? t.rechte.braucht(aufzaehlung(t.rolle, "freigeber"))
     : neueresEreignis ? b.ereignisAbgeloest
@@ -67,6 +68,16 @@ export function BewertungsbogenPanel({ zeile, bogen, waehrung, fondsId, organisa
     return bezeichnung ? `${prozent(a.level)} · ${bezeichnung}` : prozent(a.level);
   };
   const freitext = (text: string) => <span className="app-mehrzeilig">{text}</span>;
+  /** Fehlende Stufe und fehlende Antwort getrennt; beides zusammen macht ein Kriterium unvollständig. */
+  const kriteriumFehlt = (key: string) => {
+    const a = bogen.answers.find((x) => x.key === key);
+    if (!a) return f.kriteriumOffen(frage(key));
+    const stufe = a.level === null;
+    const antwort = !a.answer.trim();
+    return stufe && antwort ? f.beidesFehlt(frage(key)) : stufe ? f.stufeFehlt(frage(key)) : antwort ? f.antwortFehlt(frage(key)) : f.kriteriumOffen(frage(key));
+  };
+  const differenz = Number(zeile.wert) - Number(bogen.proposedValue);
+  const weichtAb = Math.abs(differenz) >= 0.005;
   const betrag = (wert: string) => formatBetragCent(wert, sprache, waehrung);
   const kennzahlenAusgeblendet = bogen.metrics.length === 0 && regel?.criteria.some((k) => k.metrics.length > 0);
   const titel = `${f.titel(bogen.policyVersion)} · ${organisation}`;
@@ -75,10 +86,10 @@ export function BewertungsbogenPanel({ zeile, bogen, waehrung, fondsId, organisa
     <Dialog titel={titel} breit scrollbarerInhalt onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
       {fondsId && zeile.status === "entwurf" ? <>
-        {!zeile.ereignisbewertung && (kannFreigeben || eigenerBogen) ? <Button variante="ruhig" disabled={aktion.isPending}
+        {!zeile.ereignisbewertung && (kannFreigeben || eigenerBogen) ? <Button variante="ruhig" beschaeftigt={aktion.isPending}
           onClick={() => aktion.mutate({ id: zeile.id, aktion: "verwerfen" }, { onSuccess: onSchliessen })}>{b.verwerfen}</Button> : null}
         {eigenerBogen && onAendern ? <Button variante="sekundaer" onClick={onAendern}>{t.runde.aendern}</Button> : null}
-        <Button disabled={aktion.isPending || sperrgrund !== null}
+        <Button beschaeftigt={aktion.isPending} disabled={sperrgrund !== null}
           onClick={() => aktion.mutate({ id: zeile.id, aktion: "freigeben" }, { onSuccess: onSchliessen })}>{b.freigeben}</Button>
       </> : null}
     </>}>
@@ -101,8 +112,22 @@ export function BewertungsbogenPanel({ zeile, bogen, waehrung, fondsId, organisa
                 { id: "abschlag", label: f.abschlag, wert: prozent(bogen.discountPercent) },
                 { id: "vorschlag", label: f.vorschlag, wert: betrag(bogen.proposedValue) },
                 { id: "wert", label: f.erfassterWert, wert: betrag(zeile.wert) },
+                ...(weichtAb ? [{ id: "abweichung", label: f.abweichung, wert: <span className="app-zahl">{formatDifferenz(differenz, sprache, waehrung ?? "EUR")}</span> }] : []),
+                ...(bogen.referenceException ? [{ id: "ausnahme", label: f.ausnahme, wert: <Status variante="fehlt">{f.ausnahmeWert}</Status> }] : []),
               ]}
             />
+            {bogen.referenceException ? (
+              <section className="app-unterabschnitt">
+                <h3 className="cw-t-untertitel">{f.ausnahmeBegruendung}</h3>
+                {bogen.referenceExceptionJustification ? freitext(bogen.referenceExceptionJustification) : <p className="app-leer-text">{t.gemeinsam.keinWert}</p>}
+              </section>
+            ) : null}
+            {weichtAb ? (
+              <section className="app-unterabschnitt">
+                <h3 className="cw-t-untertitel">{f.abweichungsbegruendung}</h3>
+                {bogen.overrideJustification ? freitext(bogen.overrideJustification) : <p className="app-leer-text">{t.gemeinsam.keinWert}</p>}
+              </section>
+            ) : null}
             <section className="app-unterabschnitt">
               <h3 className="cw-t-untertitel">{b.spalten.begruendung}</h3>
               <Markdown text={begruendungAnzeigen(zeile.begruendung, bogen.policyVersion, t, sprache)} />
@@ -113,7 +138,7 @@ export function BewertungsbogenPanel({ zeile, bogen, waehrung, fondsId, organisa
               {bogen.missing.length ? (
                 <ul className="app-liste-klein">
                   {bogen.missing.map((m) => (
-                    <li key={m}>{m.startsWith(KRITERIUM) ? f.kriteriumOffen(frage(m.slice(KRITERIUM.length))) : f.kennzahlFehlt(kennzahl(m))}</li>
+                    <li key={m}>{m.startsWith(KRITERIUM) ? kriteriumFehlt(m.slice(KRITERIUM.length)) : f.kennzahlFehlt(kennzahl(m))}</li>
                   ))}
                 </ul>
               ) : kennzahlenAusgeblendet ? null : (

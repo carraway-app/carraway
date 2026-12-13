@@ -144,12 +144,12 @@ export function ZinslaufSeite() {
         {moeglich.weiter || moeglich.verwerfen ? (
           <div className="app-aktionen__knoepfe">
             {moeglich.weiter ? (
-              <Button disabled={aktion.isPending || sperrgrund !== null} aria-describedby={sperrgrund ? "zinslauf-sperrgrund" : undefined} onClick={() => aktion.mutate(moeglich.weiter!)}>
+              <Button beschaeftigt={aktion.isPending} disabled={sperrgrund !== null} aria-describedby={sperrgrund ? "zinslauf-sperrgrund" : undefined} onClick={() => aktion.mutate(moeglich.weiter!)}>
                 {z.aktionen[moeglich.weiter]}
               </Button>
             ) : null}
             {moeglich.verwerfen ? (
-              <Button variante="gefahr" disabled={aktion.isPending || !darfFreigeben} aria-describedby={sperrgrund ? "zinslauf-sperrgrund" : undefined} onClick={() => aktion.mutate("verwerfen")}>
+              <Button variante="gefahr" beschaeftigt={aktion.isPending} disabled={!darfFreigeben} aria-describedby={sperrgrund ? "zinslauf-sperrgrund" : undefined} onClick={() => aktion.mutate("verwerfen")}>
                 {z.aktionen.verwerfen}
               </Button>
             ) : null}

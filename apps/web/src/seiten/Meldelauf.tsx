@@ -99,7 +99,7 @@ export function MeldelaufSeite() {
           <div className="app-meldelauf__aktion">
             <Button
               variante="sekundaer"
-              disabled={neueFassung.isPending}
+              beschaeftigt={neueFassung.isPending}
               onClick={() =>
                 neueFassung.mutate(
                   {
@@ -235,11 +235,11 @@ function Stufen({ lauf, person }: { lauf: MeldeLauf; person: Namen }) {
           <Textbereich label={s.kommentar} value={kommentar} onChange={(e) => setKommentar(e.target.value)} fehler={lokal ?? undefined} rows={2} />
           {aktion.error ? <FehlerHinweis fehler={aktion.error} /> : null}
           <div className="app-knoepfe">
-            <Button disabled={aktion.isPending || sperrgrund !== null} onClick={() => ausfuehren("ok")}>
+            <Button beschaeftigt={aktion.isPending} disabled={sperrgrund !== null} onClick={() => ausfuehren("ok")}>
               {s.erteilen(name)}
             </Button>
             {lauf.naechsteStufe > 0 ? (
-              <Button variante="sekundaer" disabled={aktion.isPending} onClick={() => ausfuehren("zurueck")}>
+              <Button variante="sekundaer" beschaeftigt={aktion.isPending} onClick={() => ausfuehren("zurueck")}>
                 {s.zurueckgeben(name)}
               </Button>
             ) : null}
@@ -298,7 +298,7 @@ function Befunde({ lauf, person }: { lauf: MeldeLauf; person: Namen }) {
                 }}
               >
                 <Feld label={b.kommentarFuer(x.meldung[sprache])} value={texte[x.regelId] ?? ""} onChange={(e) => setTexte((alt) => ({ ...alt, [x.regelId]: e.target.value }))} />
-                <Button type="submit" variante="sekundaer" disabled={kommentieren.isPending}>
+                <Button type="submit" variante="sekundaer" beschaeftigt={kommentieren.isPending}>
                   {b.kommentieren}
                 </Button>
               </form>
@@ -416,11 +416,11 @@ function Eingabe({ lauf, feld, schluessel, wert }: { lauf: MeldeLauf; feld: Feld
       }}
     >
       <Feld label={w.eingabeFuer(name)} labelVersteckt kompakt title={aufzaehlung(w.hilfe, feld.format)} value={text} onChange={(e) => setText(e.target.value)} fehler={speichern.error ? <FehlerHinweis fehler={speichern.error} /> : undefined} />
-      <Button type="submit" variante="sekundaer" disabled={speichern.isPending}>
+      <Button type="submit" variante="sekundaer" beschaeftigt={speichern.isPending}>
         {w.speichern}
       </Button>
       {wert !== null ? (
-        <Button type="button" variante="ruhig" disabled={speichern.isPending} onClick={() => (setText(""), speichern.mutate({ schluessel, wert: null }))}>
+        <Button type="button" variante="ruhig" beschaeftigt={speichern.isPending} onClick={() => (setText(""), speichern.mutate({ schluessel, wert: null }))}>
           {w.leeren}
         </Button>
       ) : null}

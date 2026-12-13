@@ -61,7 +61,7 @@ export function FondsClosingDialog({ fondsId, zeichnungskapital, waehrung, beste
   const ausgleichPflicht = (wert: string, anderes: string) => (wert.trim() === "" && anderes.trim() !== "" ? { code: "pflicht" as const } : undefined);
 
   return (
-    <Seitenpanel titel={korrektur ? c.korrigierenTitel : c.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-fondsclosingdialog-1" disabled={anlegen.isPending}>{korrektur ? c.korrigieren : c.speichern}</Button>}>
+    <Seitenpanel titel={korrektur ? c.korrigierenTitel : c.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-fondsclosingdialog-1" beschaeftigt={anlegen.isPending}>{korrektur ? c.korrigieren : c.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{korrektur ? c.korrigierenTitel : c.titel}</h2>
       <p>{korrektur ? c.korrigierenBeschreibung : c.beschreibung}</p>
       <Hinweis>{c.wirkung}</Hinweis>

@@ -75,7 +75,7 @@ export function KonditionDialog({ beteiligungId, instrumentId, konditionen, onSc
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-instrumentdialoge-1" disabled={anlegen.isPending}>
+      <Button type="submit" form="panel-komponenten-instrumentdialoge-1" beschaeftigt={anlegen.isPending}>
             {f.speichern}
           </Button>
     </>}>
@@ -135,7 +135,7 @@ export function ErfuelltDialog({ tranche, onSchliessen }: { tranche: { id: strin
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-instrumentdialoge-2" disabled={erfuellt.isPending}>
+      <Button type="submit" form="panel-komponenten-instrumentdialoge-2" beschaeftigt={erfuellt.isPending}>
             {f.speichern}
           </Button>
     </>}>
@@ -172,7 +172,7 @@ export function UeberschussDialog({ beteiligungId, jahr, betrag, onSchliessen }:
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-instrumentdialoge-3" disabled={speichern.isPending}>
+      <Button type="submit" form="panel-komponenten-instrumentdialoge-3" beschaeftigt={speichern.isPending}>
             {f.speichern}
           </Button>
     </>}>
@@ -202,7 +202,7 @@ export function ForderungDialog({ forderungId, onSchliessen }: { forderungId: st
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-instrumentdialoge-4" disabled={erfuellen.isPending}>
+      <Button type="submit" form="panel-komponenten-instrumentdialoge-4" beschaeftigt={erfuellen.isPending}>
             {f.speichern}
           </Button>
     </>}>

@@ -94,7 +94,7 @@ function NeueArt({ fondsId, onFertig }: { fondsId: string; onFertig: (neueId: st
       {fehlt ? <Hinweis>{k.pflichtName}</Hinweis> : null}
       <FehlerHinweis fehler={anlegen.error} />
       <div className="app-aktionen__knoepfe">
-        <Button type="submit" disabled={anlegen.isPending}>
+        <Button type="submit" beschaeftigt={anlegen.isPending}>
           {k.anlegen}
         </Button>
         <Button type="button" variante="sekundaer" onClick={() => onFertig(null)}>
@@ -132,7 +132,7 @@ function ArtEinstellungen({ fondsId, vorlage, aenderbar, onGeloescht }: { fondsI
       {frage ? (
         <Hinweis titel={k.loeschenFrage(vorlage.bezeichnungDe ?? "")}>
           <span className="app-aktionen__knoepfe">
-            <Button disabled={loeschen.isPending} onClick={() => loeschen.mutate(undefined, { onSuccess: onGeloescht })}>
+            <Button beschaeftigt={loeschen.isPending} onClick={() => loeschen.mutate(undefined, { onSuccess: onGeloescht })}>
               {k.loeschenBestaetigen}
             </Button>
             <Button variante="sekundaer" onClick={() => setFrage(false)}>
@@ -143,7 +143,7 @@ function ArtEinstellungen({ fondsId, vorlage, aenderbar, onGeloescht }: { fondsI
       ) : null}
       {aenderbar ? (
         <div className="app-aktionen__knoepfe">
-          <Button disabled={aendern.isPending || !form.de.trim() || !form.en.trim()} onClick={() => aendern.mutate({ bezeichnungDe: form.de.trim(), bezeichnungEn: form.en.trim(), aktiv: form.aktiv })}>
+          <Button beschaeftigt={aendern.isPending} disabled={!form.de.trim() || !form.en.trim()} onClick={() => aendern.mutate({ bezeichnungDe: form.de.trim(), bezeichnungEn: form.en.trim(), aktiv: form.aktiv })}>
             {k.aendern}
           </Button>
           <Button variante="sekundaer" onClick={() => setFrage(true)}>
@@ -261,7 +261,7 @@ function VorlageEditor({ fondsId, vorlage, aenderbar }: { fondsId: string; vorla
       {setzen.isSuccess ? <Hinweis>{e.gespeichert}</Hinweis> : null}
       {aenderbar ? (
         <div>
-          <Button disabled={setzen.isPending || liste.some((f) => f.manuell && (!f.bezeichnungDe?.trim() || !f.bezeichnungEn?.trim()))} onClick={() => setzen.mutate({ felder: liste, ...texte })}>
+          <Button beschaeftigt={setzen.isPending} disabled={liste.some((f) => f.manuell && (!f.bezeichnungDe?.trim() || !f.bezeichnungEn?.trim()))} onClick={() => setzen.mutate({ felder: liste, ...texte })}>
             {`${e.speichern}: ${art}`}
           </Button>
         </div>

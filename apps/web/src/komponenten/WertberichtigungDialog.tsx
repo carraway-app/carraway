@@ -36,7 +36,7 @@ export function WertberichtigungDialog({ beteiligungId, vorschlag, onSchliessen 
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      {buchwert === null ? <Button type="submit" form="panel-komponenten-wertberichtigungdialog-1" disabled={anlegen.isPending || instrumentId === ""}>
+      {buchwert === null ? <Button type="submit" form="panel-komponenten-wertberichtigungdialog-1" beschaeftigt={anlegen.isPending} disabled={instrumentId === ""}>
               {f.speichern}
             </Button> : null}
     </>}>

@@ -167,6 +167,7 @@ function MailEinstellungenKarte() {
               ]}
             />
           </div>
+          <p className="app-leer-text">{m.spracheHilfe}</p>
           <label className="app-schalter">
             <Kontrollfeld checked={abfrage.data.mailBerichtFreigegeben} disabled={aendern.isPending} onChange={(ev) => speichern({ mailBerichtFreigegeben: ev.target.checked })} />
             <span>{m.berichtOptIn}</span>
@@ -283,7 +284,7 @@ function BereichZeile({
             <Button
               variante="sekundaer"
               aria-label={p.abgleichenFuer(name)}
-              disabled={abgleichen.isPending}
+              beschaeftigt={abgleichen.isPending}
               onClick={() => abgleichen.mutate(verbindung.id, { onSuccess: () => setAngefordert(true) })}
             >
               {p.abgleichen}
@@ -300,7 +301,7 @@ function BereichZeile({
           <FehlerHinweis fehler={start.error} />
           <div className="app-zusammenhang">
             {oauthAnbieter.map((a) => (
-              <Button key={a} variante="sekundaer" disabled={!kannVerbinden || start.isPending} onClick={() => oauth(a)}>
+              <Button key={a} variante="sekundaer" beschaeftigt={start.isPending} disabled={!kannVerbinden} onClick={() => oauth(a)}>
                 {p.verbinden(name, aufzaehlung(p.anbieter, a))}
               </Button>
             ))}
@@ -328,7 +329,7 @@ function TrennenDialog({ verbindung, onSchliessen }: { verbindung: PostfachVerbi
       <p>{p.trennenHinweis}</p>
       <FehlerHinweis fehler={trennen.error} />
       <div className="app-zusammenhang">
-        <Button disabled={trennen.isPending} onClick={() => trennen.mutate(verbindung.id, { onSuccess: onSchliessen })}>
+        <Button beschaeftigt={trennen.isPending} onClick={() => trennen.mutate(verbindung.id, { onSuccess: onSchliessen })}>
           {p.trennen}
         </Button>
         <Button variante="sekundaer" onClick={onSchliessen}>
@@ -346,7 +347,7 @@ function ImapDialog({ onSchliessen }: { onSchliessen: () => void }) {
   const [werte, setWerte] = useState({ host: "", port: "993", sicherheit: "tls" as "tls" | "starttls" | "keine", benutzer: "", passwort: "", adresse: "", ordner: "INBOX", inhaltSpeichern: false });
   const setze = (name: keyof typeof werte) => (ev: { target: { value: string } }) => setWerte((w) => ({ ...w, [name]: ev.target.value }));
   return (
-    <Seitenpanel titel={i.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-einstellungenpostfach-1" disabled={verbinden.isPending}>{i.verbinden}</Button>}>
+    <Seitenpanel titel={i.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-einstellungenpostfach-1" beschaeftigt={verbinden.isPending}>{i.verbinden}</Button>}>
       <h2 className="cw-t-untertitel">{i.titel}</h2>
       <Hinweis>{i.hinweis}</Hinweis>
       <form id="panel-einstellungenpostfach-1"
@@ -414,11 +415,11 @@ function KalenderKarte() {
           </p>
           {aktiv ? <p className="app-leer-text">{k.ersetzenHinweis}</p> : null}
           <div className="app-zusammenhang">
-            <Button variante="sekundaer" disabled={erzeugen.isPending} onClick={() => erzeugen.mutate(undefined, { onSuccess: setLink })}>
+            <Button variante="sekundaer" beschaeftigt={erzeugen.isPending} onClick={() => erzeugen.mutate(undefined, { onSuccess: setLink })}>
               {aktiv ? k.ersetzen : k.erzeugen}
             </Button>
             {aktiv ? (
-              <Button variante="ruhig" disabled={widerrufen.isPending} onClick={() => widerrufen.mutate()}>
+              <Button variante="ruhig" beschaeftigt={widerrufen.isPending} onClick={() => widerrufen.mutate()}>
                 {k.widerrufen}
               </Button>
             ) : null}

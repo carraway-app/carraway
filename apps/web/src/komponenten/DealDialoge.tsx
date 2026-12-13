@@ -27,7 +27,7 @@ export function AbsageDialog({ dealId, onSchliessen }: { dealId: string; onSchli
   const { werte, feld } = useFormular({ grund: "" });
   const f = t.absage;
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-dealdialoge-1" variante="gefahr" disabled={absagen.isPending}>{f.absagen}</Button>}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-dealdialoge-1" variante="gefahr" beschaeftigt={absagen.isPending}>{f.absagen}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <form id="panel-dealdialoge-1"
         className="app-formular"
@@ -61,7 +61,7 @@ export function BeschlussDialog({ dealId, dealFondsId, fonds, onSchliessen }: { 
   const f = t.beschlussForm;
   const fehler = (name: string) => feldText(t, anlegen.error, name);
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-dealdialoge-2" disabled={anlegen.isPending || (mitFonds && werte.fondsId === "")}>{f.speichern}</Button>}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-dealdialoge-2" beschaeftigt={anlegen.isPending} disabled={(mitFonds && werte.fondsId === "")}>{f.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <form id="panel-dealdialoge-2"
         className="app-formular"
@@ -149,7 +149,7 @@ export function UebernahmeDialog({ deal, fonds, onSchliessen }: { deal: DealDeta
   }
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-dealdialoge-3" disabled={uebernehmen.isPending || !werte.fondsId || fonds.length === 0}>{f.uebernehmen}</Button>}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-dealdialoge-3" beschaeftigt={uebernehmen.isPending} disabled={!werte.fondsId || fonds.length === 0}>{f.uebernehmen}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
       <form id="panel-dealdialoge-3"

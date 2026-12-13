@@ -1,15 +1,17 @@
 /*
  * Öffentliche Abfrageseite: einspaltig, große Eingabefelder (16 px gegen das Zoomen auf iOS, 44 px Höhe), Farben nur aus den Tokens von @carraway/ui.
+ * Kontor: Kopf auf dem Grund, das Formular als gerahmter Bereich.
  */
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; background: var(--cw-bg); color: var(--cw-text); font-family: var(--font-sans); font-size: 16px; line-height: 1.5; }
+body { margin: 0; background: var(--cw-ground); color: var(--cw-text); font-family: var(--font-sans); font-size: 16px; line-height: 1.5; }
 .extern { min-height: 100vh; max-width: 40rem; margin: 0 auto; padding: var(--s-2) var(--s-2) var(--s-6); }
-.extern__kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-2) 0 var(--s-3); border-bottom: 1px solid var(--cw-rule); }
+.extern__kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-2) 0 0; }
 .extern__sprache { display: inline-flex; gap: var(--s-1); }
 .extern__sprache-knopf { min-height: 44px; min-width: 44px; padding: 0 var(--s-2); border: 1px solid var(--cw-line-strong); border-radius: var(--r-s); background: transparent; color: var(--cw-text); font: inherit; cursor: pointer; }
 .extern__sprache-knopf[aria-pressed="true"] { background: var(--cw-inverse); border-color: var(--cw-inverse); color: var(--cw-on-inverse); font-weight: 600; }
 .extern__sprache-knopf:focus-visible, .extern__eingabe:focus-visible, .extern input:focus-visible, .extern summary:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 2px; }
-.extern__haupt { padding-top: var(--s-3); }
+.extern__haupt { margin-top: var(--s-3); padding: var(--s-2) var(--s-3) var(--s-3); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); }
+@media (max-width: 599px) { .extern { padding-inline: var(--s-1); } .extern__haupt { padding: var(--s-2); } }
 .extern__titel { margin: 0 0 var(--s-2); font-family: var(--font-display); font-weight: var(--fw-display, 400); font-size: var(--fs-display); line-height: var(--lh-display, 1.1); overflow-wrap: anywhere; }
 .extern__frist { margin: var(--s-1) 0; }
 .extern__klein { margin: var(--s-1) 0; font-size: var(--fs-text); color: var(--cw-text-muted); }

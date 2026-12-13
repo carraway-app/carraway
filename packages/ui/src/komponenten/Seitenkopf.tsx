@@ -10,11 +10,13 @@ export interface SeitenkopfProps extends Omit<HTMLAttributes<HTMLElement>, "titl
   meta?: ReactNode;
   /** Titel der Seite (Ebene 1), einmal je Seite. */
   titel: ReactNode;
+  /** Zweck der Seite in einem Satz, als eigene Zeile unter dem Titel. Längere Erklärungen gehören in `info`. */
+  untertitel?: ReactNode;
   /** Status des Objekts direkt hinter dem Titel (zum Beispiel ein `<Status />`). */
   status?: ReactNode;
   /** Stichtag-Menü und zugehörige Zeitwahl, rechts vor den Aktionen. */
   zeitbezug?: ReactNode;
-  /** Die Hauptaktion der Seite (höchstens eine oder zwei Schaltflächen); alles Weitere gehört in `mehr`. */
+  /** Die Hauptaktion der Seite (eine Schaltfläche, ganz rechts); alles Weitere gehört in `mehr`. */
   aktionen?: ReactNode;
   /** Weitere Aktionen im Menü „⋯“, sichtbar auf der Seite (nie nur über die Suche). */
   mehr?: MenueEintrag[];
@@ -36,11 +38,12 @@ export interface SeitenkopfProps extends Omit<HTMLAttributes<HTMLElement>, "titl
 }
 
 /**
- * Kontextkopf: eine Zeile mit Titel, Status und kurzen Angaben links, rechts Stichtag-Menü, Hauptaktion und „⋯“. Angaben, Links und das
+ * Kontextkopf: eine Zeile mit Titel, Status und kurzen Angaben links, rechts in fester Reihenfolge Stichtag-Menü, „⋯“ und die Hauptaktion ganz
+ * außen. Ein `untertitel` steht als eigene Zeile unter dem Titel. Angaben, Links und das
  * Info-Symbol neben dem Titel stehen in kleinerer Schrift auf seiner Grundlinie. Mit `zweizeilig` stehen Status und Angaben in einer zweiten Zeile.
  * In der Anwendung bleibt er beim Scrollen unter der Kopfleiste stehen; Kennzahlen und Erklärungen darunter scrollen weg.
  */
-export function Seitenkopf({ meta, titel, status, zeitbezug, aktionen, mehr, info, titelSprache, zusatz, zweizeilig, className, ...rest }: SeitenkopfProps) {
+export function Seitenkopf({ meta, titel, untertitel, status, zeitbezug, aktionen, mehr, info, titelSprache, zusatz, zweizeilig, className, ...rest }: SeitenkopfProps) {
   const t = useUiTexte();
   const mitMehr = Boolean(mehr && mehr.length > 0);
   const kopf = useRef<HTMLElement>(null);
@@ -70,10 +73,11 @@ export function Seitenkopf({ meta, titel, status, zeitbezug, aktionen, mehr, inf
     (mitZeit && zeitbezug) || aktionen || mitMehr ? (
       <div className="cw-seitenkopf__aktionen">
         {mitZeit && zeitbezug ? <div className="cw-seitenkopf__zeitbezug">{zeitbezug}</div> : null}
-        {aktionen}
         {mitMehr ? <Menue aria-label={t.weitereAktionen} title={t.weitereAktionen} ausloeserKlasse="cw-button cw-button--sekundaer cw-button--s cw-seitenkopf__mehr" ausloeser={<DotsThreeIcon size={18} />} eintraege={mehr!} /> : null}
+        {aktionen}
       </div>
     ) : null;
+  const unterzeileText = untertitel ? <p className="cw-seitenkopf__untertitel">{untertitel}</p> : null;
   const titelzeile = (
     <div className="cw-seitenkopf__text">
       <h1 className="cw-seitenkopf__titel" lang={titelSprache}>
@@ -85,8 +89,15 @@ export function Seitenkopf({ meta, titel, status, zeitbezug, aktionen, mehr, inf
   );
   if (!zweizeilig) {
     return (
-      <header ref={kopf} className={klassen("cw-seitenkopf", className)} {...rest}>
-        {titelzeile}
+      <header ref={kopf} className={klassen("cw-seitenkopf", Boolean(untertitel) && "cw-seitenkopf--mit-untertitel", className)} {...rest}>
+        {unterzeileText ? (
+          <div className="cw-seitenkopf__block">
+            {titelzeile}
+            {unterzeileText}
+          </div>
+        ) : (
+          titelzeile
+        )}
         {aktionsleiste(true)}
       </header>
     );
@@ -97,6 +108,7 @@ export function Seitenkopf({ meta, titel, status, zeitbezug, aktionen, mehr, inf
         {titelzeile}
         {zeitbezug ? <div className="cw-seitenkopf__zeitbezug">{zeitbezug}</div> : null}
       </div>
+      {unterzeileText}
       <div className="cw-seitenkopf__zeile">
         {status || meta ? <div className="cw-seitenkopf__unterzeile">{angaben}</div> : <span />}
         {aktionsleiste(false)}

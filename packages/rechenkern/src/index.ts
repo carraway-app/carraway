@@ -33,3 +33,4 @@ export * from "./allokation.js";
 export * from "./darlehensabgang.js";
 export * from "./bewertungsreferenz.js";
 export * from "./bewertungspruefung.js";
+export * from "./quartalsfristen.js";

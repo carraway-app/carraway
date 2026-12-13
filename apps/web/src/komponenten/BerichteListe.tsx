@@ -16,17 +16,22 @@ import { Seitenpanel } from "@carraway/ui";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { useFormular } from "./formular";
 import { Skelettzeilen } from "./Skelett";
+import { StichtagFilter } from "./StichtagFilter";
 import { FONDS_SICHT, istWaehrungscode, sichtAnfrage, WaehrungssichtWahl, type SichtZustand } from "./WaehrungssichtWahl";
 
 export const BERICHT_STATUS: Record<string, StatusVariante> = { entwurf: "entwurf", geprueft: "pruefung", freigegeben: "freigegeben" };
 const FELDER = ["art", "format", "fondsId", "beteiligungId", "stichtag", "sprache", "stand", "waehrungssicht", "vergleichswaehrung"];
 
-/** Berichte des Fonds mit Status und aktueller Stufe. Die Aktion „Bericht anlegen“ steht im Kopf der Seite, der Leerzustand wiederholt sie nicht. */
-export function BerichteListe({ fondsId }: { fondsId: string }) {
+/**
+ * Berichte des Fonds mit Status und aktueller Stufe. Die Aktion „Bericht anlegen“ steht im Kopf der Seite, der Leerzustand wiederholt sie nicht.
+ * Ein Stichtag in der Adresse (Link von Quartal, Issue #647) zeigt nur Berichte zu diesem Stichtag, wie die Zelle auf Quartal zählt.
+ */
+export function BerichteListe({ fondsId, stichtag }: { fondsId: string; stichtag?: string | undefined }) {
   const t = useT();
   const sprache = useSprache();
   const l = t.bericht.liste;
-  const { data, error, isPending } = useQuery(berichtListe(fondsId));
+  const { data: alle, error, isPending } = useQuery(berichtListe(fondsId));
+  const data = alle && stichtag ? alle.filter((z) => z.stichtag === stichtag) : alle;
   const zeilen = data ?? [];
   const person = useNamen(zeilen.map((z) => z.erstelltVon));
 
@@ -59,6 +64,7 @@ export function BerichteListe({ fondsId }: { fondsId: string }) {
   return (
     <div className="app-karte">
       <p className="app-leer-text">{l.beschreibung}</p>
+      <StichtagFilter />
       {isPending ? <Skelettzeilen anzahl={3} /> : null}
       {error ? <FehlerHinweis fehler={error} /> : null}
       {data && data.length === 0 ? <Leer titel={l.keine} beschreibung={l.keineHilfe} /> : null}
@@ -121,7 +127,7 @@ export function BerichtDialog({ fondsId, stichtag, stand, onSchliessen }: { fond
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-berichteliste-1" disabled={anlegen.isPending || (mitBeteiligung && (!beteiligungId || auswahl.isError))}>
+      <Button type="submit" form="panel-komponenten-berichteliste-1" beschaeftigt={anlegen.isPending} disabled={(mitBeteiligung && (!beteiligungId || auswahl.isError))}>
             {f.anlegen}
           </Button>
     </>}>

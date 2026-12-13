@@ -59,6 +59,9 @@ const stammDetails = {
   bankName: fonds.bankName,
   bankIban: fonds.bankIban,
   bankBic: fonds.bankBic,
+  runwayWarnungMonate: fonds.runwayWarnungMonate,
+  runwayKritischMonate: fonds.runwayKritischMonate,
+  quartalsfristen: fonds.quartalsfristen,
 };
 
 /** IBAN mit Prüfziffer nach ISO 13616 (Modulo 97); Leerzeichen sind erlaubt und werden entfernt. */
@@ -102,10 +105,20 @@ const fondsAenderung = fondsAnlage.omit({ waehrung: true }).extend({
     grossMonate: z.int().min(1).max(120),
     grossProzent: z.number().min(0).max(100),
   }).nullable(),
+  /** Runway-Warnung (Issue #682): Warnschwelle und kritische Schwelle in Monaten, kritisch liegt darunter. */
+  runwayWarnungMonate: z.int().min(2).max(60),
+  runwayKritischMonate: z.int().min(1).max(59),
+  /** Fristen in Tagen nach Quartalsende (Issue #683); `null` = keine Fristen. Die Datenfrist ist die Vorgabe neuer Abfragepläne (1 bis 28). */
+  quartalsfristen: z.strictObject({
+    datenTage: z.int().min(1).max(28).optional(),
+    bewertungTage: z.int().min(1).max(120).optional(),
+    freigabeTage: z.int().min(1).max(120).optional(),
+    meldungTage: z.int().min(1).max(120).optional(),
+  }).nullable(),
 }).partial().refine(mindestensEins, MINDESTENS_EIN_FELD);
 
-const stammAuszug = ({ id, name, kurzname, vintage, zeichnungskapital, waehrung, bewertungsfreigaben, bewertungspruefung, kapitalfreigaben, wiederabrufErlaubt, anschrift, bankKontoinhaber, bankName, bankIban, bankBic }: typeof fonds.$inferSelect) =>
-  ({ id, name, kurzname, vintage, zeichnungskapital, waehrung, bewertungsfreigaben, bewertungspruefung, kapitalfreigaben, wiederabrufErlaubt, anschrift, bankKontoinhaber, bankName, bankIban, bankBic });
+const stammAuszug = ({ id, name, kurzname, vintage, zeichnungskapital, waehrung, bewertungsfreigaben, bewertungspruefung, kapitalfreigaben, wiederabrufErlaubt, anschrift, bankKontoinhaber, bankName, bankIban, bankBic, runwayWarnungMonate, runwayKritischMonate, quartalsfristen }: typeof fonds.$inferSelect) =>
+  ({ id, name, kurzname, vintage, zeichnungskapital, waehrung, bewertungsfreigaben, bewertungspruefung, kapitalfreigaben, wiederabrufErlaubt, anschrift, bankKontoinhaber, bankName, bankIban, bankBic, runwayWarnungMonate, runwayKritischMonate, quartalsfristen });
 
 const kurznameVergeben = () => new Fachfehler(409, "fund_short_name_taken", "This fund short name is already taken.");
 
@@ -169,6 +182,10 @@ export function fondsRouten(db: Db) {
               throw new Fachfehler(409, "subscribed_capital_below_calls", "The subscribed capital is below the amounts already called.");
             }
             await pruefeNeuesZeichnungskapital(tx, protokoll, vorher, eingabe.zeichnungskapital, aktuellerAkteur(c).globalVerwalter);
+          }
+          if ((eingabe.runwayKritischMonate ?? vorher.runwayKritischMonate) >= (eingabe.runwayWarnungMonate ?? vorher.runwayWarnungMonate)) {
+            const feld = eingabe.runwayKritischMonate === undefined ? "runwayWarnungMonate" : "runwayKritischMonate";
+            throw new Fachfehler(400, "invalid_input", "The input is invalid.", { felder: [{ feld, code: "custom", meldung: "The critical runway threshold must be below the warning threshold" }] });
           }
           const [zeile] = await tx.update(fonds).set(eingabe).where(eq(fonds.id, id)).returning(stammDetails);
           if (!zeile) throw new Error("Fonds konnte nicht aktualisiert werden.");

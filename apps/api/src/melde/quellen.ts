@@ -25,7 +25,7 @@ import {
 } from "@carraway/berichte";
 import { Decimal, geltendeWerte, verteileAnteilig } from "@carraway/rechenkern";
 import { offeneForderungen, wirksameBewertung } from "../kennzahlen/fonds";
-import { bewertungsbegruendung, bewertungsmethode } from "./bewertungen";
+import { bewertungsbegruendung, bewertungsmethode, mitAusnahme } from "./bewertungen";
 import { ermittleBeteiligungsstatus } from "../kennzahlen/beteiligungsstatus";
 import type { Tx } from "../zeitlimit";
 import { ladeGeldloseIds } from "../instrumente/geldfluss";
@@ -172,14 +172,15 @@ export async function ladeAuswertungsEingabe(tx: Abfrage, p: LaufParameter): Pro
   const abgaenge = new Map<string, string>();
   const forderungen = new Map<string, string>();
   if (ids.length) {
-    const { rows } = await tx.execute<{ beteiligung_id: string; id: string; wert: string; stichtag: string; methode: string; begruendung: string | null; referenzwert: string | null; abschlag: string | null; richtlinie: string | null }>(sql`
+    const { rows } = await tx.execute<{ beteiligung_id: string; id: string; wert: string; stichtag: string; methode: string; begruendung: string | null; referenzwert: string | null; abschlag: string | null; richtlinie: string | null; ausnahme: string | null }>(sql`
       SELECT DISTINCT ON (w.beteiligung_id) w.beteiligung_id, w.id, w.wert::text AS wert, w.stichtag::text AS stichtag,
-        w.methode::text AS methode, w.begruendung, w.bogen->>'referenceValue' AS referenzwert, w.bogen->>'discountPercent' AS abschlag, w.bogen->>'policyVersion' AS richtlinie
+        w.methode::text AS methode, w.begruendung, w.bogen->>'referenceValue' AS referenzwert, w.bogen->>'discountPercent' AS abschlag, w.bogen->>'policyVersion' AS richtlinie,
+        CASE WHEN (w.bogen->>'referenceException')::boolean THEN coalesce(w.bogen->>'referenceExceptionJustification', '') END AS ausnahme
       FROM bewertung w
       WHERE w.beteiligung_id IN (SELECT id FROM beteiligung WHERE fonds_id = ${fondsId}) AND w.stichtag <= ${periode.ende}::date AND ${wirksameBewertung("w", stand)}
       ORDER BY w.beteiligung_id, w.stichtag DESC, w.erfasst_am DESC, w.id`);
     for (const r of rows) bewertungen.set(r.beteiligung_id, { id: r.id, wert: r.wert, stichtag: r.stichtag, methode: bewertungsmethode(r.methode, p.sprache ?? "de"), referenzwert: r.referenzwert, abschlag: r.abschlag,
-      begruendung: bewertungsbegruendung(r.begruendung, r.richtlinie, p.sprache ?? "de") });
+      begruendung: mitAusnahme(bewertungsbegruendung(r.begruendung, r.richtlinie, p.sprache ?? "de"), r.ausnahme, p.sprache ?? "de") });
     for (const r of await offeneForderungen(tx, { fondsId }, periode.ende, stand)) forderungen.set(r.beteiligung_id, r.summe);
     // Buchwertabgang früherer Teilverkäufe: bis zum Stichtag und Wissensstand erfasst, nicht storniert (oder erst nach dem Wissensstand storniert)
     const { rows: verkaeufe } = await tx.execute<{ beteiligung_id: string; summe: string }>(sql`

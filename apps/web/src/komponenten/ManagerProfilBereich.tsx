@@ -28,15 +28,15 @@ export function ManagerProfilBereich() {
     aendern.mutate({ name: name.trim() === "" ? null : name.trim(), homeCurrency: waehrung });
   };
   return (
-    <form className="app-formular" onSubmit={absenden} aria-label={p.titel}>
-      <h2 className="cw-t-untertitel">{p.titel}</h2>
+    <form className="app-karte app-formular" onSubmit={absenden} aria-label={p.titel}>
+      <h2 className="app-karte__titel">{p.titel}</h2>
       <p className="app-leer-text">{p.beschreibung}</p>
       <Feld label={p.name} fehler={namensfehler} value={name} maxLength={200} onChange={(e) => setName(e.currentTarget.value)} />
       <WaehrungAuswahl label={p.hauswaehrung} value={waehrung} onChange={(e) => setWaehrung(e.target.value)} />
       {aendern.error && !namensfehler ? <FehlerHinweis fehler={aendern.error} /> : null}
       <div className="app-formular__fuss">
         <p className="app-leer-text" role="status">{aendern.isSuccess ? p.gespeichert : null}</p>
-        <Button type="submit" disabled={aendern.isPending || !/^[A-Z]{3}$/.test(waehrung)}>
+        <Button type="submit" beschaeftigt={aendern.isPending} disabled={!/^[A-Z]{3}$/.test(waehrung)}>
           {p.speichern}
         </Button>
       </div>

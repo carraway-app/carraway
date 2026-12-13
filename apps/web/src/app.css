@@ -1,6 +1,7 @@
 /*
  * Layout der internen Anwendung. Die semantischen Farben kommen aus @carraway/ui.
- * Rahmen nach „Bogen“ (design/README.md): Seitenleiste, Kopfzeile und Inhalt liegen auf derselben Fläche (`--cw-bg`), getrennt durch Haarlinien.
+ * Rahmen nach „Kontor“ (design/README.md): links die Bereichsleiste nahe Tinte und die Seitenleiste in tiefem Petrol, rechts Kopfzeile und Seitenkopf
+ * auf dem getönten Grund (`--cw-ground`), darauf die Bereiche als gerahmte Flächen.
  */
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -17,7 +18,10 @@ main:focus-visible { outline: none; }
 .app-sprung:focus { top: var(--s-1); }
 
 /* Seitenleiste */
-.app-seitenleiste { position: sticky; top: var(--umgebung-h, 0px); flex: none; width: var(--leiste); height: calc(100vh - var(--umgebung-h, 0px)); display: flex; flex-direction: column; background: var(--cw-bg); border-right: 1px solid var(--cw-line); z-index: 30; }
+.app-seitenleiste { position: sticky; top: var(--umgebung-h, 0px); flex: none; width: var(--leiste); height: calc(100vh - var(--umgebung-h, 0px)); display: flex; flex-direction: column; background: var(--cw-sidebar); border-right: 1px solid transparent; z-index: 30; color-scheme: dark;
+  --cw-text: var(--cw-sidebar-text); --cw-text-muted: var(--cw-sidebar-text-muted); --cw-text-subtle: var(--cw-sidebar-text-muted);
+  --cw-line: var(--cw-sidebar-line); --cw-hover: var(--cw-sidebar-hover); --cw-selected: var(--cw-sidebar-selected); --cw-accent: var(--cw-sidebar-accent); --cw-focus: var(--cw-sidebar-accent);
+}
 .app-seitenleiste[data-schmal] { width: var(--leiste-schmal); }
 .app-seitenleiste__kopf { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s-1); min-height: var(--kopf-h, var(--h-l)); padding: var(--s-1) var(--s-1h); }
 .app-seitenleiste[data-schmal] .app-seitenleiste__kopf { flex-direction: column; padding: var(--s-1h) var(--s-1) var(--s-1); }
@@ -87,12 +91,13 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 .app-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--h-xs); height: var(--h-xs); border-radius: var(--r-voll); background: var(--cw-tile); color: var(--cw-on-tile); font-family: var(--font-sans); font-size: var(--fs-beschriftung); font-weight: 600; }
 .app-avatar::after { content: attr(data-initialen); }
 
-/* Kopfzeile mit zentriertem Suchfeld im internen Arbeitsbereich */
+/* Kopfzeile mit Pfad, Suchfeld und Heute im internen Arbeitsbereich */
 .app-kopf { position: sticky; top: var(--umgebung-h, 0px); z-index: 20; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--s-2); height: var(--kopf-h); padding: 0 var(--seitenrand); background: var(--cw-bg); border-bottom: 1px solid var(--cw-line); }
 .app-kopf__gruppe { display: flex; align-items: center; gap: var(--s-1); min-width: 0; }
 .app-kopf--mit-suche {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(8rem, 28%, 22rem) minmax(0, 1fr);
+  /* Der Pfad bekommt doppelt so viel Platz wie die rechte Spalte (mindestens ihr Inhalt), damit er nicht gekürzt wird, solange Platz ist. */
+  grid-template-columns: minmax(0, 2fr) clamp(8rem, 28%, 22rem) minmax(max-content, 1fr);
   container: kopf / inline-size;
 }
 .app-kopf--mit-suche > :last-child { justify-content: flex-end; }
@@ -152,7 +157,7 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
   }
   .app-kopfsuche { white-space: nowrap; }
   .app-kopfsuche, .app .app-zaehler { min-height: 44px; min-width: 44px; }
-  .app-seitenleiste :is(.cw-nav__eintrag, .cw-nav__gruppenkopf, .app-auswahl, .app-konto__knopf, .app-kontext__zurueck, .app-kontext__kopf) { min-height: 44px; }
+  .app-seitenleiste :is(.cw-nav__eintrag, .app-auswahl, .app-konto__knopf, .app-kontext__zurueck, .app-kontext__kopf) { min-height: 44px; }
   body:has(.app-seitenleiste[data-mobil-offen]) { overflow: hidden; }
   .app-kopf__text { display: none; }
   .app-pfad li:not(:last-child) { display: none; }
@@ -160,7 +165,7 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 }
 
 /* Seite: dicht, damit mehr Inhalt in den Blick passt */
-.app-seite { display: flex; flex-direction: column; gap: var(--s-1h); padding: var(--s-2) var(--s-3) var(--s-4); min-width: 0; }
+.app-seite { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-2) var(--s-3) var(--s-4); min-width: 0; }
 .app-seite .app-seite { padding: 0; }
 .app #inhalt > .app-seite { gap: var(--s-2); padding: var(--s-3) var(--seitenrand) var(--s-4); }
 /* Kontextkopf: bleibt unter der Kopfleiste stehen, über die volle Breite des Inhalts, mit Grund und Trennlinie. */
@@ -179,8 +184,13 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 @media (max-width: 807px) { .app-seite { padding: var(--s-2); } .app #inhalt > .app-seite { padding-block: 14px var(--s-3); } }
 .app-kennzahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--s-2); }
 /* Karte der Anwendung = Abschnitt ohne Kasten: Abschnittslinie in Textfarbe oben, Inhalt auf dem Grund (Ebenenregel, design/README.md). */
-.app-karte { min-width: 0; padding: var(--s-1h) 0 var(--s-1); border: 0; border-top: 1px solid var(--cw-rule); border-radius: 0; background: transparent; --tabelle-grund: var(--cw-bg); }
+/* Karte der Seite = gerahmter Bereich (wie `cw-karte`); beginnt sie mit ihrem Kopf, wird er zur Kopfleiste. In einem Bereich wird sie Unterabschnitt (komponenten.css). */
+.app-karte { min-width: 0; padding: var(--s-1h) var(--s-2) var(--s-2); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); --tabelle-grund: var(--cw-bg); }
+.app-karte:not(.app-karte--tabelle) > :is(.app-karte__kopf, h2.app-karte__titel, h2.cw-t-untertitel):first-child { margin: calc(-1 * var(--s-1h)) calc(-1 * var(--s-2)) 0; padding: var(--s-1) var(--s-2); border-bottom: 1px solid var(--cw-area-line); border-radius: var(--r-l) var(--r-l) 0 0; background: var(--cw-area-head); }
+:is(.app-karte, .cw-karte, .cw-abschnitt, .cw-detailbereich, .cw-sprungabschnitt:not(.cw-sprungabschnitt--raster):has(> .cw-sprungabschnitt__kopf)) .app-karte > :is(.app-karte__kopf, h2.app-karte__titel, h2.cw-t-untertitel):first-child { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .app-karte__titel { margin: 0 0 var(--s-2); }
+/* Orte, die die Rolle öffnen kann (Ansicht „Kein Zugriff“): Links in einer umbrechenden Reihe. */
+.app-linkliste { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); margin: 0; padding: 0; list-style: none; }
 .app-leer-text { margin: 0; color: var(--cw-text-muted); }
 /* Bei Kapitaltransaktionen steht die Berechnungsbasis einzeilig hinter dem Investor. */
 .app-kapitalaufteilung__basis { display: inline-flex; flex-wrap: nowrap; gap: 0 var(--s-1); margin-left: var(--s-1); color: var(--cw-text-muted); font-size: var(--fs-klein); }
@@ -297,6 +307,10 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 .app-fakten { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--s-2); margin: 0; }
 .app-fakten dt { font-family: var(--font-sans); font-size: var(--fs-klein); font-weight: 500; color: var(--cw-text-muted); }
 .app-fakten dd { font-size: var(--fs-titel); margin: var(--s-1) 0 0; overflow-wrap: anywhere; }
+/* Breiter Fakt (Bankverbindung): zwei Spalten, jede Angabe auf einer eigenen Zeile (die IBAN mit geschützten Leerzeichen). */
+.app-fakten > .app-fakt--breit { grid-column: span 2; }
+@media (max-width: 599px) { .app-fakten > .app-fakt--breit { grid-column: 1 / -1; } }
+.app-fakt__zeile { display: block; }
 .app-aktionen { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2); margin-bottom: var(--s-2); }
 .app-aktionen .cw-feld { min-width: 240px; }
 .app-aktionen__knoepfe { display: flex; flex-wrap: wrap; gap: var(--s-2); }
@@ -356,6 +370,12 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 .app-abschnittskopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); margin-bottom: var(--s-2); }
 .app-abschnittskopf .app-karte__titel { margin: 0; }
 .app-knoepfe { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+/* Wahl zwischen Wegen in einem Dialog: je Zeile ein Knopf und ein Satz, was er tut; die Empfehlung steht als Status davor. */
+.app-dialog__einleitung { margin: 0 0 var(--s-2); color: var(--cw-text-muted); }
+.app-wahlliste { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.app-wahlliste > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-2); }
+.app-wahlliste > li > .cw-button { flex: none; min-width: 10rem; justify-content: center; }
+.app-wahlliste__text { flex: 1 1 16rem; font-size: var(--fs-klein); color: var(--cw-text-muted); }
 .app-unterabschnitt { display: flex; flex-direction: column; gap: var(--s-2); padding-top: var(--s-3); margin-top: var(--s-3); border-top: 1px solid var(--cw-line); }
 .app-unterabschnitt:first-of-type { padding-top: 0; margin-top: 0; border-top: 0; }
 .app-unterabschnitt__titel { margin: 0; font-family: var(--font-display); font-size: var(--fs-untertitel); font-weight: var(--fw-untertitel); }
@@ -389,7 +409,9 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 }
 .app-auth__inhalt { display: flex; justify-content: center; }
 .app-auth__inhalt:focus-visible { outline: none; }
-.app-auth__karte { display: flex; flex-direction: column; gap: var(--s-2); width: min(440px, 100%); padding: var(--s-4) 0; border-top: 1px solid var(--cw-rule); border-radius: 0; background: transparent; }
+/* Anmeldung, Einrichtung und Betreiberzugang: ein gerahmter Bereich auf dem Grund (Kontor). */
+.app-auth__karte { display: flex; flex-direction: column; gap: var(--s-2); width: min(440px, 100%); padding: var(--s-4); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); }
+@media (max-width: 599px) { .app-auth__karte { padding: var(--s-3) var(--s-2); } }
 .app-auth__karte h1 { font-family: var(--font-display); font-size: var(--fs-titel); font-weight: var(--fw-titel); line-height: var(--lh-titel); }
 .app-auth__karte--breit { width: min(640px, 100%); }
 .app-auth__karte h1 { margin: 0; }
@@ -424,7 +446,11 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 
 /* Etappe 5: Bewertungen, Runden, Berichte */
 .cw-tabelle .app-zusammenhang { flex-wrap: nowrap; white-space: nowrap; }
+/* Status unter dem Text statt daneben: macht die Spalte nicht breiter. */
+.cw-tabelle .app-zusammenhang--stapel { flex-direction: column; align-items: flex-start; gap: 2px; padding-block: var(--s-0); }
 .cw-tabelle :is(.app-knoepfe, .app-aktionen__knoepfe, .app-aktionen, .app-zeilenaktionen) { flex-wrap: nowrap; white-space: nowrap; }
+/* In Karten (schmale Listen, Entscheidung 573) brechen Knopfreihen um und stehen rechts. */
+@media (max-width: 599px) { .cw-tabelle.cw-tabelle--karten td :is(.app-knoepfe, .app-aktionen__knoepfe, .app-aktionen, .app-zeilenaktionen) { flex-wrap: wrap; justify-content: flex-end; white-space: normal; } }
 .cw-tabelle :is(ul.app-liste, ul.app-kapital-liste) { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--s-2); white-space: nowrap; }
 .cw-tabelle .app-wert-stapel { flex-direction: row; align-items: baseline; gap: var(--s-1); white-space: nowrap; }
 .app-wert-stapel { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
@@ -493,6 +519,7 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-kz-einheit { font-size: var(--fs-beschriftung); color: var(--cw-text-muted); }
 .app-kz-kein { color: var(--cw-text-subtle); }
 .app-kz-hinweis { margin-top: var(--s-2); font-size: var(--fs-klein); }
+.app-kz-pflichtgrund { display: block; font-size: var(--fs-klein); }
 .app-kz-abw { font-size: var(--fs-beschriftung); color: var(--cw-text-muted); }
 .app-kz-abw--stark { font-weight: 600; color: var(--cw-text); }
 .app-kz-multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--s-2); }
@@ -588,7 +615,7 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 /* Etappe 19b: dichtere Seiten. Lücken 12 px; Instrument der Beteiligung als Kartenraster. */
 .app-karte__titel { margin: 0 0 var(--s-1h); }
 .app-abschnittskopf { margin-bottom: var(--s-1h); }
-.app-instrument { display: flex; flex-direction: column; gap: var(--s-1h); min-width: 0; }
+.app-instrument { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
 .app-instrument__meta { margin: 0; font-size: var(--fs-klein); line-height: var(--lh-klein); color: var(--cw-text-muted); }
 
 /* Kopf-Werkzeugleiste (Stichtag, Wissensstand) und Stand der Berechnung in der Metazeile */
@@ -611,7 +638,13 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .cw-popover__flaeche .app-wissensstand { flex-direction: column; flex-wrap: nowrap; }
 .cw-popover__flaeche .app-wissensstand .cw-feld { min-width: 0; max-width: none; width: 100%; }
 .cw-popover__flaeche .app-wissensstand .cw-button { margin-top: 0; align-self: flex-start; }
-.app-karte--tabelle { padding: 0; border: 0; background: transparent; --tabelle-grund: var(--cw-bg); }
+/* Erläuterung und Hinweis direkt auf dem Grund der Seite: als schmaler gerahmter Bereich, damit nichts lose auf dem Grund liegt (Kontor). */
+.app-seite > p.app-leer-text, .app-seite > .cw-hinweis, .cw-tabs__panel > p.app-leer-text:first-child { margin: 0; padding: var(--s-1) var(--s-2); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); }
+.app-seite > .cw-hinweis { border-inline-start: 2px solid var(--cw-accent); }
+.app-seite > .cw-leer { padding: var(--s-2); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); }
+.app-seite > .cw-hinweis--fehler { border-inline-start-color: var(--cw-danger); }
+/* Karte nur mit Tabelle: gerahmter Bereich ohne Innenabstand; die Tabelle füllt ihn bis an den Rahmen. */
+.app-karte--tabelle { padding: 0; overflow: clip; --tabelle-grund: var(--cw-bg); }
 
 /* Karten ordnen ihren Inhalt selbst: gleiche Lücke zwischen Titel, Text, Feldern und Tabellen (kein Außenabstand der Kinder nötig) */
 .app-karte { display: flex; flex-direction: column; gap: var(--s-1h); }
@@ -639,7 +672,11 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-journal-filter__gruppe { grid-column: 1 / -1; color: var(--cw-text-muted); font-size: var(--fs-klein); font-weight: 500; }
 .app-journal-filter__valuta .cw-feld, .app-journal-filter__valuta .cw-feld__eingabe { min-width: 0; }
 .app-journal-filter__valuta .cw-feld__eingabe { width: 100%; }
-.app-journal-buchungen { display: grid; gap: var(--s-1); min-width: 0; }
+/* Fondsbereiche (Berichtsarbeit, Morgenliste): gestapelte Bereiche mit gleichem Abstand. */
+.app-fondsbereich { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+/* Buchungen = gerahmter Bereich mit Kopfleiste (Titel und Export), darin die Liste ohne eigenen Rahmen. */
+.app-journal-buchungen { display: grid; gap: var(--s-1h); min-width: 0; padding: 0 var(--s-2) var(--s-2); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); }
+.app-journal-buchungen > .app-journal-buchungen__kopf { margin: 0 calc(-1 * var(--s-2)); padding: var(--s-1) var(--s-2); border-bottom: 1px solid var(--cw-area-line); border-radius: var(--r-l) var(--r-l) 0 0; background: var(--cw-area-head); }
 .app-journal-buchungen__kopf { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s-1); }
 .app-journal-buchungen__kopf h2, .app-journal-buchungen__kopf .app-aktionen { margin: 0; }
 .app-journal-buchungen__kopf h2 { font: var(--fw-untertitel) var(--fs-untertitel)/var(--lh-untertitel) var(--font-display); }
@@ -659,10 +696,9 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 
 /* Ein Scroll-Fenster für beide Achsen; Kopf und Aktionsspalte bleiben sichtbar. */
 .app-journal {
-  --journal-spalten: 5.5rem 5.5rem 7.5rem minmax(9rem, 1fr) 9rem 8.5rem 12rem 5.75rem 7rem 3.25rem;
-  --journal-mindestbreite: 81rem;
-  border: 1px solid var(--cw-line);
-  border-radius: var(--r-s);
+  --journal-spalten: 5.5rem 5.5rem 7.5rem minmax(8.5rem, 1fr) 7.5rem 7.25rem 10.5rem 4rem 4.25rem 3.25rem;
+  --journal-mindestbreite: 69.75rem;
+  border-block: 1px solid var(--cw-line);
   overflow: auto;
   scroll-padding-block-start: 40px;
   scroll-padding-inline-end: 3.25rem;
@@ -918,11 +954,18 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 
 .app-kz-filter { display: flex; flex-wrap: wrap; align-items: start; gap: var(--s-2); margin-block: var(--s-2); }
 .app-kz-filter .app-kz-schalter { align-self: flex-end; }
-.app-kz-zeilenkopf { width: clamp(7rem, 34vw, 14rem); min-width: clamp(7rem, 34vw, 12rem); max-width: clamp(7rem, 34vw, 16rem); }
+/* Namensspalte der Kennzahlentabelle: eine feste Breite, unabhängig von Szenario und Spaltenzahl. */
+.app-kz-zeilenkopf { width: clamp(7rem, 34vw, 16rem); min-width: clamp(7rem, 34vw, 16rem); max-width: clamp(7rem, 34vw, 16rem); }
+/* Die Resttabelle füllt nur ein leerer Ausgleich am Zeilenende. Ohne ihn verteilte die Tabelle die freie Breite auf die Namensspalte, sobald keine weitere Spalte sie aufnahm (Plan, Forecast, Zeitraum ohne Werte). */
+.app-kz-tabelle tr::after { content: ""; display: table-cell; padding: 0; }
+.app-kz-tabelle thead tr::after { border-bottom: 1px solid var(--cw-rule); }
+.app-kz-tabelle tbody tr + tr::after { border-top: 1px solid var(--cw-line); }
 @media (max-width: 560px) {
   .app-kz-trend svg { max-width: 2rem; }
 }
 .app-kz-zeilentitel { display: grid; gap: var(--s-1); overflow-wrap: anywhere; }
+/* Einheit und „angefordert“ folgen dem Namen und brechen nur als Ganzes in die nächste Zeile um. */
+.app-kz-zeilentitel .app-kz-einheit { white-space: nowrap; }
 .app-kz-trend { display: inline-flex; align-items: center; gap: var(--s-1); white-space: nowrap; color: var(--cw-text-muted); font-size: var(--fs-beschriftung); }
 .app-kz-trend svg { width: 4.125rem; height: 1.25rem; stroke: var(--cw-chart-1); }
 .app-kz-kritisch { padding-inline: var(--s-1); border-radius: var(--r-s); background: var(--cw-danger-tint); color: var(--cw-danger); }
@@ -943,8 +986,9 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 }
 
 /* Quartalsband der Beteiligung: fünf Stufen, Stand und genau ein nächster Schritt. */
-.app-quartalsband { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1h) var(--s-3); align-items: center; padding: var(--s-1h) 0 var(--s-2); border: 0; border-top: 1px solid var(--cw-rule); border-bottom: 1px solid var(--cw-line); border-radius: 0; background: transparent; }
-.app-quartalsband__titel { grid-column: 1 / -1; margin: 0; color: var(--cw-text-muted); }
+/* Quartalsband als Bereich mit Kopfleiste (Titel des Quartals). */
+.app-quartalsband { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1h) var(--s-3); align-items: center; padding: 0 var(--s-2) var(--s-2); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); }
+.app-quartalsband__titel { grid-column: 1 / -1; margin: 0 calc(-1 * var(--s-2)); padding: var(--s-1) var(--s-2); border-bottom: 1px solid var(--cw-area-line); border-radius: var(--r-l) var(--r-l) 0 0; background: var(--cw-area-head); font-family: var(--font-display); font-size: var(--fs-untertitel); font-weight: var(--fw-untertitel); line-height: var(--lh-untertitel); }
 .app-quartalsband__stufen { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s-1) var(--s-2); margin: 0; padding: 0; list-style: none; }
 .app-quartalsband__stufen:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 2px; }
 .app-quartalsband__stufe { display: inline-flex; flex: none; align-items: center; gap: var(--s-1); white-space: nowrap; font-size: var(--fs-klein); color: var(--cw-text-muted); }
@@ -992,6 +1036,10 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-bogen-kopfzeile { display: flex; flex-wrap: wrap; align-items: start; gap: var(--s-2) var(--s-3); }
 .app-bogen-kopfzeile > .cw-feld { flex: 0 1 14rem; }
 .app-bogen-kopfzeile > .app-bogen-schalter { flex: 1 1 12rem; margin-top: var(--cw-beschriftung-versatz); }
+/* Versionen der Bewertungsrichtlinie: eine Zeile je Version unter einer Haarlinie, die aktive mit Etikett. */
+.app-richtlinien-versionen { list-style: none; margin: 0; padding: 0; }
+.app-richtlinien-versionen > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); min-height: var(--h-s); padding-block: var(--s-0); border-top: 1px solid var(--cw-line); }
+.app-richtlinien-versionen > li > span:first-child { flex: 1 1 auto; }
 /* Link „Ausgangswert festlegen“ auf der linken Kante von Überschrift und Text. */
 .app-ausgangswert .cw-button--ruhig { padding-inline: 0; }
 .app-ausgangswert .cw-button--ruhig:hover { background: transparent; }
@@ -1002,15 +1050,65 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 :is(.app-szenario-zeile, .app-zielfonds__formular, .app-karte .app-formular--zeile, .app-kz-filter, .app-filter, .app-optionszeile, .cw-aufgabenformular, .app-crm__listenzeile) > :is(.cw-button, a.cw-button, label, .cw-segment, .app-knoepfe), :is(.app-szenario-zeile, .app-zielfonds__formular, .app-karte .app-formular--zeile, .app-kz-filter, .app-filter, .app-optionszeile, .cw-aufgabenformular, .app-crm__listenzeile) > .cw-feld:has(> .cw-feld__label.cw-nur-lesen) { margin-top: var(--cw-beschriftung-versatz); }
 :is(.app-szenario-zeile, .app-zielfonds__formular, .app-karte .app-formular--zeile, .app-kz-filter, .app-filter, .app-optionszeile, .cw-aufgabenformular, .app-crm__listenzeile) > label { display: flex; align-items: center; min-height: var(--h-s); }
 
-/* Bogen: Seitenraster mit Randspalte. Eine Karte der Seite (`app-karte`, nicht in einer anderen Karte) steht wie ein `Abschnitt`: links Name und Aktion,
+/* Seitenraster mit Randspalte. Eine Karte der Seite (`app-karte`, nicht in einer anderen Karte) steht wie ein `Abschnitt`: links Name und Aktion,
    rechts der Inhalt. Auf schmalen Breiten bleibt sie gestapelt. */
 @media (min-width: 1100px) {
-  .cw-seitenraster .app-karte:not(.app-karte .app-karte) { display: grid; grid-template-columns: var(--randspalte) minmax(0, 1fr); align-items: start; gap: 0 var(--randspalte-luecke); padding: var(--s-3) 0; border-top-color: var(--cw-line); }
-  .cw-seitenraster > :first-child .app-karte:not(.app-karte .app-karte), .cw-seitenraster > .app-karte:first-child { border-top-color: var(--cw-rule); }
+  .cw-seitenraster .app-karte:not(.app-karte .app-karte) { display: grid; grid-template-columns: var(--randspalte) minmax(0, 1fr); align-items: start; gap: 0 var(--randspalte-luecke); }
   .cw-seitenraster .app-karte:not(.app-karte .app-karte) > :is(.app-karte__kopf, .app-attribute__kopf, .app-karte__titel) { grid-column: 1; grid-row: 1 / span 30; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: var(--s-1); }
+  /* In der Randspalte ist der Kopf keine Kopfleiste (wie beim `Abschnitt`). */
+  .cw-seitenraster .app-karte:not(.app-karte .app-karte) > :is(.app-karte__kopf, h2.app-karte__titel, h2.cw-t-untertitel):first-child { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
   .cw-seitenraster .app-karte:not(.app-karte .app-karte) > :not(.app-karte__kopf, .app-attribute__kopf, .app-karte__titel) { grid-column: 2; min-width: 0; }
   .cw-seitenraster .app-karte:not(.app-karte .app-karte) > :not(.app-karte__kopf, .app-attribute__kopf, .app-karte__titel) ~ :not(.app-karte__kopf, .app-attribute__kopf, .app-karte__titel) { margin-top: var(--s-1h); }
 }
 .cw-seitenraster .app-fakten dd { font-size: var(--fs-text); }
 /* Bogen, Einstellungen und Verwaltung (Seitenraster mit Randspalte): Formulare behalten eine Lesebreite, Tabellen nutzen die ganze Breite. */
 .cw-abschnitt__inhalt > :is(form, .app-formular, .cw-formularstapel) { max-inline-size: var(--lesebreite); }
+
+/* Kopfzeile, Seitenkopf und feste Reiter liegen auf dem Grund. */
+:is(.app-kopf, .app #inhalt > .app-seite > .cw-seitenkopf, .app #inhalt .cw-tabs--fest > .cw-tabs__leiste, .app #inhalt .cw-sprungmarken--fest) { background: var(--cw-ground); }
+.app-seitenleiste .cw-nav__eintrag[aria-current="page"] { background: var(--cw-sidebar-selected); }
+.app-seitenleiste .cw-nav__eintrag:hover { background: var(--cw-sidebar-hover); }
+/* Lange Namen brechen um statt abgeschnitten zu werden (auch fett im markierten Eintrag). */
+.app-seitenleiste .cw-nav:not(.cw-nav--schmal) .cw-nav__text { overflow: visible; white-space: normal; overflow-wrap: break-word; }
+/* Der Tastenhinweis (erst bei Zeiger oder Fokus sichtbar) liegt über dem Zeilenende und nimmt dem Namen keinen Platz. */
+.app-seitenleiste .cw-nav:not(.cw-nav--schmal) .cw-nav__eintrag { position: relative; }
+.app-seitenleiste .cw-nav:not(.cw-nav--schmal) .cw-nav__taste { position: absolute; inset-inline-end: var(--s-1); top: 50%; transform: translateY(-50%); padding: 0 var(--s-0); border-radius: var(--r-s); background: var(--cw-sidebar-hover); }
+/* Menüs und Popover, die in der Seitenleiste oder der Bereichsleiste aufgehen, behalten die Farben der Seite. */
+:is(.app-seitenleiste, .app-gebiete) :is(.cw-menue__liste, .cw-popover) {
+  --cw-text: var(--wurzel-text); --cw-text-muted: var(--wurzel-text-muted); --cw-text-subtle: var(--wurzel-text-subtle); --cw-line: var(--wurzel-line);
+  --cw-hover: var(--wurzel-hover); --cw-selected: var(--wurzel-selected); --cw-accent: var(--wurzel-accent); --cw-focus: var(--wurzel-focus);
+}
+:root[data-theme="hell"] :is(.app-seitenleiste, .app-gebiete) :is(.cw-menue__liste, .cw-popover) { color-scheme: light; }
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] :is(.app-seitenleiste, .app-gebiete) :is(.cw-menue__liste, .cw-popover) { color-scheme: light; }
+}
+
+/* Bereichsleiste (Entscheidung 554): schmale Spalte nahe Tinte vor der Seitenleiste, ein Zeichen je Fachgebiet. */
+.app-gebiete { position: sticky; top: var(--umgebung-h, 0px); z-index: 31; flex: none; display: flex; flex-direction: column; width: 56px; height: calc(100vh - var(--umgebung-h, 0px)); background: var(--cw-areabar); color-scheme: dark;
+  --cw-text: var(--cw-sidebar-text); --cw-text-muted: var(--cw-areabar-icon); --cw-line: var(--cw-areabar-hover); --cw-focus: var(--cw-areabar-mark); --cw-accent: var(--cw-areabar-mark); }
+/* Die Zeichen scrollen bei niedriger Fensterhöhe für sich; der Fuß bleibt unten und wird nie überdeckt. */
+.app-gebiete__nav { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: var(--s-1) 0; }
+.app-gebiete__fuss { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--s-1); padding: var(--s-1) 0 var(--s-1h); border-top: 1px solid var(--cw-areabar-hover); }
+.app-gebiete__fuss :is(.app-menue, .cw-menue) { display: flex; }
+.app-gebiete__fuss .app-einrichtung { padding: 0; }
+.app-gebiete__fuss .app-einrichtung__knopf { flex-direction: column; justify-content: center; gap: 2px; width: 40px; height: auto; min-height: 40px; padding: var(--s-0) 0; border-radius: var(--r-s); color: var(--cw-areabar-icon); }
+.app-gebiete__fuss .app-einrichtung__knopf:hover { background: var(--cw-areabar-hover); color: var(--cw-areabar-icon-active); }
+.app-einrichtung__knopf[data-zaehler]::after { content: attr(data-zaehler); font-family: var(--font-zahl); font-size: var(--fs-beschriftung); line-height: 1; font-variant-numeric: tabular-nums; }
+.app-gebiete__fuss .app-konto__knopf { justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: var(--r-s); }
+.app-gebiete__fuss .app-konto__knopf:hover { background: var(--cw-areabar-hover); }
+.app-gebiete__fuss .app-avatar { width: var(--h-s); height: var(--h-s); }
+.app-gebiete ul { display: flex; flex-direction: column; align-items: center; gap: var(--s-0); margin: 0; padding: 0; list-style: none; }
+.app-gebiete__eintrag { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-s); color: var(--cw-areabar-icon); }
+.app-gebiete__eintrag svg { width: 22px; height: 22px; }
+.app-gebiete__eintrag:hover { background: var(--cw-areabar-hover); color: var(--cw-areabar-icon-active); }
+.app-gebiete__eintrag[aria-current="true"] { background: var(--cw-areabar-active); color: var(--cw-areabar-icon-active); box-shadow: inset 2px 0 0 var(--cw-areabar-mark); }
+.app-gebiete__eintrag:focus-visible { outline: 2px solid var(--cw-areabar-mark); outline-offset: -2px; }
+/* Sofortiger Hinweis für Zeichen der Bereichsleiste und der eingeklappten Seitenleiste (Hinweisgeber): fest über der Seite, nie abgeschnitten. */
+.app-hinweis { position: fixed; z-index: 80; padding: var(--s-0) var(--s-1); border-radius: var(--r-s); background: var(--cw-inverse); color: var(--cw-on-inverse); font-size: var(--fs-klein); line-height: var(--lh-klein); white-space: nowrap; pointer-events: none; transform: translateY(-50%); box-shadow: 0 2px 8px var(--cw-schatten); }
+/* Farbe des Fachgebiets nur als kleine Marke vor dem Titel im Seitenkopf. */
+.app[data-gebiet="arbeit"] { --gebiet-marke: var(--cw-accent); }
+.app[data-gebiet="portfolio"] { --gebiet-marke: var(--cw-kat-blau); }
+.app[data-gebiet="fonds"] { --gebiet-marke: var(--cw-kat-violett); }
+.app[data-gebiet="beziehungen"] { --gebiet-marke: var(--cw-kat-gruen); }
+.app[data-gebiet="daten"] { --gebiet-marke: var(--cw-kat-grau); }
+.app[data-gebiet] #inhalt > .app-seite > .cw-seitenkopf .cw-seitenkopf__titel::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: var(--s-1); border-radius: var(--r-s); background: var(--gebiet-marke); vertical-align: middle; }

@@ -175,7 +175,7 @@ export function KontaktImportSeite() {
               deaktiviert={vorschau.isPending || uebernehmen.isPending}
               onDateien={([datei]) => void waehleDatei(datei)}
             />
-            <Button type="submit" disabled={!datei || vorschau.isPending}>
+            <Button type="submit" beschaeftigt={vorschau.isPending} disabled={!datei}>
               {k.pruefen}
             </Button>
           </form>
@@ -193,7 +193,7 @@ export function KontaktImportSeite() {
           <Tabelle beschriftung={k.vorschau} spalten={spalten} zeilen={daten.zeilen} zeilenSchluessel={(z) => z.zeile} />
           <Hinweis>{k.uebernehmenHinweis}</Hinweis>
           <div>
-            <Button disabled={uebernehmen.isPending || !datei} onClick={() => datei && uebernehmen.mutate({ ...datei, entscheidungen: entscheidungen() })}>
+            <Button beschaeftigt={uebernehmen.isPending} disabled={!datei} onClick={() => datei && uebernehmen.mutate({ ...datei, entscheidungen: entscheidungen() })}>
               {k.uebernehmen}
             </Button>
           </div>

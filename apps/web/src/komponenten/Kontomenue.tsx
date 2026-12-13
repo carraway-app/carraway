@@ -1,11 +1,12 @@
 import { useRouter, useRouterState, type NavigateOptions } from "@tanstack/react-router";
 import { lazy, Suspense, type MouseEvent } from "react";
-import { CaretUpIcon, GearIcon, GlobeSimpleIcon, ListChecksIcon, LockIcon, Menue, QuestionIcon, SignOutIcon, type MenueEintrag, type Sprache } from "@carraway/ui";
+import { ArrowSquareOutIcon, CaretUpIcon, GearIcon, GlobeSimpleIcon, ListChecksIcon, LockIcon, Menue, QuestionIcon, SignOutIcon, type MenueEintrag, type Sprache } from "@carraway/ui";
 import { aufzaehlung, useSetzeSprache, useSprache, useT } from "../i18n";
 import { hoechsteRolle, useRechte } from "../lib/rechte";
 import { einrichtungSichtbar, useEinrichtung, useEinrichtungAktion } from "../api/onboarding";
 import { useAbmelden } from "./abmelden";
 import { FehlerHinweis } from "./FehlerHinweis";
+import { useRechtsverweise } from "./Rechtsverweise";
 
 // Die Wahl des Themas lädt erst mit dem geöffneten Menü (Budget des Anfangsumfangs).
 const ThemaWahl = lazy(() => import("./ThemaWahl").then((m) => ({ default: m.ThemaWahl })));
@@ -21,8 +22,9 @@ export function initialen(name: string): string {
 /**
  * Konto unten links in der Seitenleiste: Avatar und Name öffnen nach oben ein Menü mit Sprache, Thema (System, Hell, Dunkel), Einstellungen, Verwaltung (nur
  * globale Verwalter) und Abmelden. Mailversand und API-Hilfe gehören zur Verwaltung (Bereiche „Mailversand“ und „API-Schlüssel“). In der schmalen Leiste bleibt nur der Avatar.
+ * In der Bereichsleiste (`mitRechtsverweisen`) stehen Impressum und die weiteren Rechtsverweise als eigene Einträge im Menü.
  */
-export function Kontomenue({ schmal }: { schmal?: boolean }) {
+export function Kontomenue({ schmal, mitRechtsverweisen }: { schmal?: boolean | undefined; mitRechtsverweisen?: boolean | undefined }) {
   const t = useT();
   const { ich } = useRechte();
   const router = useRouter();
@@ -38,6 +40,7 @@ export function Kontomenue({ schmal }: { schmal?: boolean }) {
   const einrichtung = useEinrichtung(ich?.globalVerwalter === true);
   const einrichtungAktion = useEinrichtungAktion();
   const einrichtungAus = einrichtung.data !== undefined && !einrichtungSichtbar(einrichtung.data);
+  const rechtsverweise = useRechtsverweise();
   if (!ich) return null;
   const rolle = hoechsteRolle(ich);
 
@@ -63,10 +66,12 @@ export function Kontomenue({ schmal }: { schmal?: boolean }) {
     ...(ich.globalVerwalter ? [{ id: "verwaltung", label: t.nav.verwaltung, icon: <LockIcon />, ...nach({ to: "/administration", search: mitHerkunft as never }) }] : []),
     { id: "hilfe", label: t.konto.hilfe, icon: <QuestionIcon />, ...nach({ to: "/help", search: mitHerkunft as never }) },
     ...(einrichtungAus ? [{ id: "einrichtung", label: t.konto.einrichtungAnzeigen, icon: <ListChecksIcon />, onClick: () => einrichtungAktion.mutate("reopen") }] : []),
+    ...(mitRechtsverweisen ? rechtsverweise.map(([href, label], i): MenueEintrag => ({ id: `recht-${i}`, label, href, extern: true, icon: <ArrowSquareOutIcon />, trennerDavor: i === 0 })) : []),
     { id: "abmelden", label: t.konto.abmelden, icon: <SignOutIcon />, trennerDavor: true, deaktiviert: laeuft, onClick: () => void abmelden() },
   ];
   return (
-    <div className="app-konto">
+    // Der Hinweis am Avatar nennt nur das Menü; der volle Name steht im Menü und im Namen des Knopfs für Screenreader.
+    <div className="app-konto" data-hinweis-knopf={schmal ? t.konto.menue : undefined}>
       <FehlerHinweis fehler={fehler} />
       <Menue
         aria-label={t.konto.menue}
@@ -74,7 +79,6 @@ export function Kontomenue({ schmal }: { schmal?: boolean }) {
         richtung="oben"
         kante="links"
         ausloeserKlasse="app-konto__knopf"
-        title={schmal ? ich.name : undefined}
         ausloeser={
           <>
             {/* Die Buchstaben stehen im Stil, nicht im Text: Der Name des Knopfs enthält so genau den sichtbaren Namen. */}

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useInfiniteQuery, useQuery, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query";
-import { getRouteApi, Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { Auswahl, Button, Etikett, formatDatum, Seitenkopf, Status, Tabelle, Werkzeugleiste, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { Auswahl, Button, formatDatum, Seitenkopf, Status, Tabelle, Werkzeugleiste, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
 import { fondsListe } from "../api/abfragen-kern";
 import { KeinFonds } from "./Platzhalter";
 import {
@@ -15,6 +15,7 @@ import {
   type StichtagZeile,
 } from "../api/uebergreifend";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
+import { StichtagFilter } from "../komponenten/StichtagFilter";
 import { Skelettzeilen } from "../komponenten/Skelett";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { useRechte } from "../lib/rechte";
@@ -76,30 +77,12 @@ function Liste<Z, S extends { daten: Z[] }>({ titel, beschreibung, fondsZiel, be
       {abfrage.isPending ? <Skelettzeilen anzahl={5} /> : <Tabelle dicht beschriftung={tabelle} spalten={spalten} zeilen={zeilen} zeilenSchluessel={schluessel} leer={leer} />}
       {abfrage.hasNextPage ? (
         <div>
-          <Button variante="sekundaer" disabled={abfrage.isFetchingNextPage} onClick={() => void abfrage.fetchNextPage()}>
+          <Button variante="sekundaer" beschaeftigt={abfrage.isFetchingNextPage} onClick={() => void abfrage.fetchNextPage()}>
             {abfrage.isFetchingNextPage ? u.laedt : u.mehr}
           </Button>
         </div>
       ) : null}
     </div>
-  );
-}
-
-/** Stichtag aus der Adresse (Link von Quartal): als Hinweis mit „Entfernen“, damit die Zahl der Liste nachvollziehbar bleibt. */
-function StichtagFilter() {
-  const t = useT();
-  const sprache = useSprache();
-  const navigate = useNavigate();
-  const stichtag = useSearch({ strict: false, select: (s: { stichtag?: string }) => s.stichtag });
-  if (!stichtag) return null;
-  const u = t.tabs.uebergreifend;
-  return (
-    <span className="app-uebergreifend__stichtag">
-      <Etikett>{u.stichtag(formatDatum(stichtag, sprache))}</Etikett>
-      <Button variante="ruhig" groesse="s" onClick={() => void navigate({ to: ".", search: (s: Record<string, unknown>) => ({ ...s, stichtag: undefined }), replace: true })}>
-        {u.stichtagEntfernen}
-      </Button>
-    </span>
   );
 }
 

@@ -3,7 +3,7 @@ import * as s from "@carraway/db";
 import { sql } from "drizzle-orm";
 import { json, leeren, oeffneTestdb } from "./hilfen";
 import { erstelleTestApp, legeInvestorAn, legePersonAn, person, type Testperson } from "./hilfen-auth";
-import { letztesQuartalsende } from "../routen/quartal";
+import { fristenErledigt, letztesQuartalsende } from "../routen/quartal";
 
 /**
  * Quartal (Entscheidung 533): `GET /quarter?asOf=` zählt je Fonds und Stufe nach Status. Jede Zahl stimmt mit der Liste der Fachseite überein, auf die
@@ -134,6 +134,37 @@ describe("GET /quarter", () => {
         }
       }
     }
+  });
+
+  it("Fristen des Fonds im Quartal mit Fälligkeit und Erledigt-Stand aus den Zählern (Rückmeldung aus dem Bewertungstest)", async () => {
+    const ohne = await quartal(ADMIN);
+    expect(ohne.funds.every((f) => (f as unknown as { deadlines: unknown[] }).deadlines.length === 0)).toBe(true);
+    await db.update(s.fonds).set({ quartalsfristen: { datenTage: 15, freigabeTage: 25, meldungTage: 40 } }).where(sql`${s.fonds.id} = ${F1}`);
+    try {
+      const q = await quartal(ADMIN);
+      const eins = q.funds.find((f) => f.fundId === F1) as unknown as { deadlines: { step: string; dueOn: string; daysLeft: number; done: boolean | null }[] };
+      expect(eins.deadlines.map(({ step, dueOn, done }) => ({ step, dueOn, done }))).toEqual([
+        // Eine Abfrage ist noch offen, aber es gibt schon Bewertungen: die Datenfrist gilt als erledigt. Eine Bewertung ist noch Entwurf, der Meldelauf auch.
+        { step: "data", dueOn: "2026-07-15", done: true },
+        { step: "approval", dueOn: "2026-07-25", done: false },
+        { step: "filing", dueOn: "2026-08-09", done: false },
+      ]);
+      expect(typeof eins.deadlines[0]!.daysLeft).toBe("number");
+      // Ohne Bereich Meldewesen ist der Stand der Meldung unbekannt.
+      const gemischtF1 = (await quartal(gemischt)).funds.find((f) => f.fundId === F1) as unknown as { deadlines: { step: string; done: boolean | null }[] };
+      expect(gemischtF1.deadlines.find((d) => d.step === "filing")!.done).toBeNull();
+    } finally {
+      await db.update(s.fonds).set({ quartalsfristen: null }).where(sql`${s.fonds.id} = ${F1}`);
+    }
+  });
+
+  it("ein späterer erledigter Schritt erledigt die früheren mit (Werte ohne Abfrage, Bewertungen freigegeben)", () => {
+    expect(fristenErledigt({ requests: { open: 0, submitted: 0, confirmed: 0, revoked: 0 }, valuations: { draft: 0, approved: 11 }, filings: { draft: 1, reviewed: 0, approved: 0 } }))
+      .toEqual({ daten: true, bewertung: true, freigabe: true, meldung: false });
+    expect(fristenErledigt({ requests: { open: 2, submitted: 1, confirmed: 0, revoked: 0 }, valuations: { draft: 1, approved: 0 } }))
+      .toEqual({ daten: true, bewertung: true, freigabe: false, meldung: null });
+    expect(fristenErledigt({ requests: { open: 2, submitted: 1, confirmed: 0, revoked: 0 }, valuations: { draft: 0, approved: 0 } }))
+      .toEqual({ daten: false, bewertung: false, freigabe: false, meldung: null });
   });
 
   it("Investor-Benutzer erhalten 403; ein Stichtag außerhalb eines Quartalsendes wird abgelehnt", async () => {

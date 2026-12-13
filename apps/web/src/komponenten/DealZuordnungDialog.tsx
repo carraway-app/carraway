@@ -60,9 +60,9 @@ export function DealZuordnungDialog({ deal, onSchliessen, onGespeichert }: {
 
   return (
     <Seitenpanel titel={f.zuordnen} onSchliessen={onSchliessen} hauptaktion={konflikt && !nichtVerfuegbar ? (
-      <Button disabled={laedtNeu} onClick={() => void neuLaden()}>{f.neuLaden}</Button>
+      <Button beschaeftigt={laedtNeu} onClick={() => void neuLaden()}>{f.neuLaden}</Button>
     ) : (
-      <Button type="submit" form="panel-dealzuordnungdialog-1" disabled={!hatAenderung || !zustaendige.isSuccess || speichern.isPending || nichtVerfuegbar}>{t.crm.speichern}</Button>
+      <Button type="submit" form="panel-dealzuordnungdialog-1" beschaeftigt={speichern.isPending} disabled={!hatAenderung || !zustaendige.isSuccess || nichtVerfuegbar}>{t.crm.speichern}</Button>
     )}>
       <form id="panel-dealzuordnungdialog-1" className="app-formular" onSubmit={(e) => {
         e.preventDefault();
@@ -74,7 +74,7 @@ export function DealZuordnungDialog({ deal, onSchliessen, onGespeichert }: {
         {basis.betreuung ? <p>{f.altBetreuung} · {basis.betreuung}</p> : null}
         {vorschlag && !konflikt && !nichtVerfuegbar ? (
           <div>
-            <Button variante="sekundaer" disabled={speichern.isPending} onClick={() => {
+            <Button variante="sekundaer" beschaeftigt={speichern.isPending} onClick={() => {
               setEntwurf((alt) => ({ ...alt, investmentmanagerId: vorschlag.id }));
               document.getElementById(`${idPrefix}-investmentmanagerId`)?.focus();
             }}>{f.altBetreuungUebernehmen(vorschlag.name)}</Button>

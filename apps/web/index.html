@@ -9,7 +9,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="description" content="Carraway: Dealflow und Portfolio-Management für Beteiligungsgesellschaften" />
     <title>Carraway</title>
-    <!-- Thema vor dem ersten Anstrich: data-theme aus dem Merkzettel des Browsers (ohne Wert: system), Browserleiste aus --cw-bg. Logik und Schlüssel wie packages/ui/src/thema.ts. -->
+    <!-- Thema vor dem ersten Anstrich: data-theme aus dem Merkzettel des Browsers (ohne Wert: system), Browserleiste aus dem Grund (--cw-ground). Logik und Schlüssel wie packages/ui/src/thema.ts. -->
     <script>
       (function () {
         var wurzel = document.documentElement;
@@ -23,7 +23,7 @@
         meta.name = "theme-color";
         document.head.appendChild(meta);
         var farbe = function () {
-          var grund = getComputedStyle(wurzel).getPropertyValue("--cw-bg").trim();
+          var grund = getComputedStyle(wurzel).getPropertyValue("--cw-ground").trim();
           if (grund) meta.content = grund;
         };
         document.addEventListener("DOMContentLoaded", farbe);

@@ -11,7 +11,7 @@ export function PortalHinweis() {
       <h1 id="portal-hinweis" className="cw-t-titel">{t.portalFehlt}</h1>
       <p>{t.fehler.portal_only}</p>
       <FehlerHinweis fehler={fehler} />
-      <Button onClick={() => void abmelden()} disabled={laeuft}>{t.konto.abmelden}</Button>
+      <Button onClick={() => void abmelden()} beschaeftigt={laeuft}>{t.konto.abmelden}</Button>
     </section>
   );
 }

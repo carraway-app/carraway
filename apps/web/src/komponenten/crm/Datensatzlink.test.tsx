@@ -47,6 +47,14 @@ describe("Vorschaukarte an Verweisen", () => {
     expect(api.anfragen("GET", "/api/v1/crm/datensaetze/person/p1/karte")).toHaveLength(1);
   });
 
+  it("kennzeichnet archivierte Datensätze, statt die Karte zu verweigern", async () => {
+    spieleApi(seite({ koerper: { ...karte, archiviert: true } }));
+    rendereApp(`/organizations/${ORG_A}`);
+    const nutzer = userEvent.setup();
+    await nutzer.hover(await verweis());
+    expect(await screen.findByText("archiviert", { selector: ".app-vorschau__zeile" }, { timeout: 3000 })).toBeTruthy();
+  });
+
   it("öffnet beim Fokus per Tastatur, nimmt dem Verweis den Fokus nicht und schließt mit Escape", async () => {
     spieleApi(seite());
     rendereApp(`/organizations/${ORG_A}`);

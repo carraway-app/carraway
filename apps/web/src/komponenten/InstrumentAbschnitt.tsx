@@ -88,10 +88,11 @@ export function InstrumentAktionen({ beteiligungId, schreibgeschuetzt, weitere =
   const eintraege = [...weitere, ...eigene.map((e, i) => (i === 0 && weitere.length > 0 ? { ...e, trennerDavor: true } : e))];
   return (
     <>
-      {schreiben ? <Button onClick={() => setOffen("vorgang")}>{a.vorgang}</Button> : null}
+      {/* Feste Reihenfolge im Seitenkopf: „⋯“ vor der Hauptaktion, die Hauptaktion ganz außen. */}
       {eintraege.length > 0 ? (
         <Menue aria-label={a.weitere} title={a.weitere} ausloeser={<DotsThreeIcon size={18} />} ausloeserKlasse="cw-button cw-button--sekundaer cw-seitenkopf__mehr" eintraege={eintraege} />
       ) : null}
+      {schreiben ? <Button onClick={() => setOffen("vorgang")}>{a.vorgang}</Button> : null}
       {data && schreiben ? (
         <>
           <Suspense fallback={null}>
@@ -141,9 +142,11 @@ function Inhalt({ daten, schreibgeschuetzt, onWahl, onHerkunft, children }: { da
 
   return (
     <>
+      {/* Ein Bereich mit Kopfleiste: Stand, Hinweise, Buchwert, Kapitalbewegung und was noch fehlt. */}
+      <Karte titel={t.inst.kapitalTitel} breit>
+      <p className="app-leer-text app-klein">{t.inst.stand}</p>
       {!aktiv ? <Hinweis>{t.inst.nichtAktiv}</Hinweis> : null}
       {exitMitRest ? <Hinweis>{t.inst.exitMitRest}</Hinweis> : null}
-      <p className="app-leer-text app-klein">{t.inst.stand}</p>
       <KennzahlenReihe aria-label={b.titel}>
         <Kennzahl titel={b.titel} wert={formatBetragCent(daten.buchwert.wert, sprache)} hervorgehoben onHerkunft={onHerkunft} />
         <Kennzahl titel={b.investiert} wert={formatBetragCent(z.investiert, sprache)} />
@@ -166,10 +169,9 @@ function Inhalt({ daten, schreibgeschuetzt, onWahl, onHerkunft, children }: { da
           },
         ]}
       />
-
-
       {!darlehensartig ? <Leer kompakt beschreibung={t.inst.nichtDarlehen} /> : null}
       {ohneUeberschuesse ? <NochNicht schreiben={schreiben} teile={[{ id: "ueberschuss", titel: t.inst.ueberschuesse.titel, aktion: t.inst.ueberschuesse.erfassen, onWahl: () => onWahl({ art: "ueberschuss" }) }]} /> : null}
+      </Karte>
 
       <KartenRaster>
         {darlehensartig && !ohneUeberschuesse ? <Ueberschuesse daten={daten} schreiben={schreiben} onWahl={onWahl} /> : null}
@@ -194,7 +196,7 @@ function Inhalt({ daten, schreibgeschuetzt, onWahl, onHerkunft, children }: { da
               <BelegKnopf art="wandlung" bezugArt="wandlung" bezugId={daten.wandlung.id} fondsId={daten.beteiligung.fondsId} />
               {/* Das Ziel ist ein neues Instrument derselben Beteiligung; nur bei Altdaten liegt es in einer anderen Beteiligung. */}
               {daten.wandlung.zielBeteiligungId && daten.wandlung.zielBeteiligungId !== daten.wandlung.darlehenBeteiligungId ? (
-                <Link {...firmaZiel({ beteiligungId: daten.wandlung.zielBeteiligungId })}>
+                <Link {...firmaZiel({ beteiligungId: daten.wandlung.zielBeteiligungId, organisationId: daten.wandlung.zielBeteiligung?.organisationId, fondsId: daten.wandlung.zielBeteiligung?.fondsId })}>
                   {t.inst.wandlung.ziel}
                 </Link>
               ) : daten.wandlung.zielInstrumentId ? (

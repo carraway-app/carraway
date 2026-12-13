@@ -162,7 +162,8 @@ export type Ausgleichsanteil = { ausgleichId: string; valuta: string; postenArt:
 
 /**
  * Anteile der gebuchten Ausgleiche bis Stichtag und Wissensstand. Ein Ausgleich und sein Storno fallen gemeinsam heraus, sobald das Storno
- * im selben Schnitt sichtbar ist (wie Fondsbewegungen); vorher zählt der Ausgleich.
+ * im selben Schnitt sichtbar ist (wie Fondsbewegungen); vorher zählt der Ausgleich. Ist das Closing selbst storniert (nur nach dem Storno
+ * seines Ausgleichs möglich, Issue #661), fällt der Ausgleich für alle Stichtage heraus, wie das Closing aus der Verteilungsgrundlage.
  */
 async function ladeAusgleichsanteile(tx: Abfrage, fondsId: string, stichtag: string, stand?: string) {
   const { rows } = await tx.execute<Ausgleichsanteil>(sql`
@@ -172,6 +173,7 @@ async function ladeAusgleichsanteile(tx: Abfrage, fondsId: string, stichtag: str
     WHERE g.fonds_id = ${fondsId} AND g.valuta <= ${stichtag}::date${bisStand(sql.raw("g.erfasst_am"), stand)}
       AND g.storniert_ausgleich_id IS NULL
       AND NOT EXISTS (SELECT 1 FROM fonds_ausgleich s WHERE s.storniert_ausgleich_id = g.id AND s.valuta <= ${stichtag}::date${bisStand(sql.raw("s.erfasst_am"), stand)})
+      AND NOT EXISTS (SELECT 1 FROM fonds_closing_storno cs WHERE cs.closing_id = g.closing_id${bisStand(sql.raw("cs.storniert_am"), stand)})
     ORDER BY g.valuta, g.erfasst_am, a.posten_id, a.organisation_id`);
   return rows;
 }

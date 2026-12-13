@@ -43,7 +43,7 @@ export function TrancheAnlegenDialog({ instrumente, instrumentId, onSchliessen }
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-tranchedialoge-1" disabled={anlegen.isPending || !instrument}>
+      <Button type="submit" form="panel-komponenten-tranchedialoge-1" beschaeftigt={anlegen.isPending} disabled={!instrument}>
             {f.speichern}
           </Button>
     </>}>
@@ -103,7 +103,7 @@ export function TrancheBearbeitenDialog({ tranche, onSchliessen }: { tranche: Tr
   return (
     <Seitenpanel titel={f.titelBearbeiten} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-tranchedialoge-2" disabled={aendern.isPending}>
+      <Button type="submit" form="panel-komponenten-tranchedialoge-2" beschaeftigt={aendern.isPending}>
             {f.speichern}
           </Button>
     </>}>
@@ -229,7 +229,7 @@ export function InstrumentAnlegenDialog({ beteiligungId, organisationId, onSchli
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-tranchedialoge-3" disabled={anlegen.isPending || tranche.isPending}>
+      <Button type="submit" form="panel-komponenten-tranchedialoge-3" beschaeftigt={anlegen.isPending || tranche.isPending}>
             {f.anlegen}
           </Button>
     </>}>
@@ -325,7 +325,7 @@ export function InstrumentBearbeitenDialog({ instrument, organisationId, artGesp
   return (
     <Seitenpanel titel={f.titelBearbeiten} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-tranchedialoge-4" disabled={aendern.isPending}>
+      <Button type="submit" form="panel-komponenten-tranchedialoge-4" beschaeftigt={aendern.isPending}>
             {f.speichern}
           </Button>
     </>}>

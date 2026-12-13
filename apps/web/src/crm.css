@@ -14,6 +14,11 @@
 .app-schnell { position: relative; display: inline-flex; align-items: center; gap: var(--app-schnell-luecke, 2px); }
 .app-schnell[data-raster] { flex: none; flex-wrap: nowrap; }
 .app-schnellspalte { display: flex; justify-content: flex-end; }
+/* Als Karte (Tabelle mit `karten`, unter 600 px) stehen die Schnellaktionen bündig unter dem Namen, ohne die leeren Plätze des Rasters. */
+@media (max-width: 599px) {
+  .cw-tabelle--karten .app-schnellspalte { justify-content: flex-start; margin-inline-start: calc((1em - var(--h-xs)) / 2); }
+  .cw-tabelle--karten .app-schnell__platz { display: none; }
+}
 .app-schnell__platz { flex: none; width: var(--h-xs); height: var(--h-xs); pointer-events: none; }
 .app-schnell__knopf { display: inline-flex; align-items: center; justify-content: center; width: var(--h-xs); height: var(--h-xs); padding: 0; border: 0; border-radius: var(--r-s); background: transparent; color: var(--cw-text-muted); cursor: pointer; }
 .app-schnell__knopf:hover { background: var(--cw-hover); color: var(--cw-text); }
@@ -31,6 +36,8 @@
 /* Tabelle (Datengitter) */
 .app-gitter-aussen { container: datengitter / inline-size; border: 0; border-bottom: 1px solid var(--cw-line); border-radius: 0; overflow: hidden; }
 .app-gitter { --app-schnell-luecke: 2px; --app-gitter-aktion: calc(5 * var(--h-xs) + 4 * var(--app-schnell-luecke) + 2 * var(--s-1)); --app-gitter-schatten: color-mix(in srgb, var(--cw-text) 30%, transparent); position: relative; overflow: auto; overscroll-behavior-x: contain; scroll-padding-inline-end: var(--app-gitter-aktion); }
+/* Steht das Gitter nicht in einem Bereich, ist es selbst ein gerahmter Bereich (Kontor). */
+.app-gitter:not(:is(.app-karte, .cw-karte, .cw-detailbereich) .app-gitter) { border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); }
 .app-gitter:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: -2px; }
 .app-gitter__scroll { display: flex; flex-direction: column; }
 /* Auch leere Randzellen füllen die Rasterspur bis zur durchgehenden Zeilenlinie. */
@@ -91,6 +98,26 @@ span.app-gitter__sortieren { cursor: default; }
 .app-gitter__fuss { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-0) var(--s-2); padding: var(--s-1); border-top: 1px solid var(--cw-rule); font-size: var(--fs-klein); font-variant-numeric: tabular-nums; color: var(--cw-text-muted); }
 .app-zelle__leer { color: var(--cw-text-subtle); }
 .app-zelle__name { font-weight: 600; }
+/* Schmale Fenster (unter 600 px, Gitter setzt data-karten; Entscheidung 574): jede Zeile eine Karte wie `karten` an der Tabelle (Entscheidung 573).
+   Auswahl links, der Name als Titel, das Menü der Schnellaktionen rechts oben, darunter jedes Feld mit seinem Namen (data-feldname). Der Kopf bleibt eine
+   Zeile: Alle wählen und die Köpfe zum Sortieren, seitlich scrollbar; Breitengriffe und Ziehen entfallen. Nichts klebt, nichts scrollt seitlich. */
+/* Das Fenster der Karten reicht fast über die ganze Höhe, damit mehr als eine Karte darin steht. */
+.app-gitter[data-karten] { max-height: max(276px, calc(100vh - var(--umgebung-h, 0px) - 160px)); scroll-padding-inline-end: 0; }
+.app-gitter[data-karten] .app-gitter__kopf { display: flex; align-items: center; gap: var(--s-1); overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+.app-gitter[data-karten] .app-gitter__kopf > * { flex: none; }
+.app-gitter[data-karten] .app-gitter__kopf > .app-gitter__auswahl { inline-size: 40px; align-self: stretch; }
+.app-gitter[data-karten] .app-gitter__kopfzelle { padding: 0; }
+.app-gitter[data-karten] .app-gitter__griff { display: none; }
+.app-gitter[data-karten] :is(.app-gitter__links, .app-gitter__rechts) { position: static; box-shadow: none; }
+.app-gitter[data-karten] .app-gitter__zeile:not(.app-gitter__kopf) { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-rows: none; align-items: start; padding-block: var(--s-1); padding-inline-end: var(--s-1); }
+.app-gitter[data-karten] .app-gitter__zeile[data-gewaehlt] { box-shadow: inset 2px 0 0 var(--cw-accent); }
+.app-gitter[data-karten] .app-gitter__zeile[data-gewaehlt] > :first-child { box-shadow: none; }
+.app-gitter[data-karten] .app-gitter__zeile:not(.app-gitter__kopf) > .app-gitter__auswahl { grid-area: 1 / 1; block-size: var(--h-xs); }
+.app-gitter[data-karten] .app-gitter__zeile:not(.app-gitter__kopf) > .app-gitter__erste { grid-area: 1 / 2; min-block-size: var(--h-xs); padding-inline: 0 var(--s-1); white-space: normal; overflow-wrap: anywhere; }
+.app-gitter[data-karten] .app-gitter__zeile:not(.app-gitter__kopf) > .app-gitter__aktionen { grid-area: 1 / 3; block-size: var(--h-xs); padding: 0; }
+.app-gitter[data-karten] .app-gitter__zeile:not(.app-gitter__kopf) > .app-gitter__aktionen > * { opacity: 1; }
+.app-gitter[data-karten] .app-gitter__zelle:not(.app-gitter__erste) { grid-column: 2 / -1; justify-content: space-between; align-items: baseline; gap: var(--s-1h); min-block-size: 24px; padding: 2px 0; text-align: end; }
+.app-gitter[data-karten] .app-gitter__zelle[data-feldname]::before { content: attr(data-feldname); flex: none; max-inline-size: 45%; overflow: hidden; text-overflow: ellipsis; text-align: start; font-size: var(--fs-klein); color: var(--cw-text-muted); }
 .app-zelleneingabe { width: 100%; height: calc(var(--zeile) - 6px); padding: 0 var(--s-1); border: 1px solid var(--cw-focus); border-radius: var(--r-s); background: var(--cw-bg); color: var(--cw-text); font: inherit; }
 .app-zelleneingabe:focus-visible { outline: none; }
 .app-zelleneingabe.cw-auswahl { --cw-auswahl-innenabstand: var(--s-1); }
@@ -136,9 +163,12 @@ span.app-gitter__sortieren { cursor: default; }
 .app-deal__griff[aria-pressed="true"] { background: var(--cw-inverse); color: var(--cw-on-inverse); box-shadow: inset 0 -2px 0 var(--cw-accent); }
 
 /* Datensatzseite: Reiter links, Attribute rechts (nie gestapelte Abschnitte) */
-.app-attribute { display: flex; flex-direction: column; gap: var(--s-1h); min-width: 0; padding: var(--s-1h) 0 0; border-top: 1px solid var(--cw-rule); border-radius: 0; background: transparent; }
+.app-attribute { display: flex; flex-direction: column; gap: var(--s-1h); min-width: 0; padding: var(--s-1h) var(--s-2) var(--s-2); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); }
 .app-attribute__kopf { display: flex; align-items: center; justify-content: space-between; gap: var(--s-1); }
 .app-attribute__kopf h2 { margin: 0; }
+/* Als eigener Bereich trägt der Kopf die Kopfleiste wie eine Karte; im Detailbereich oder in einem anderen Bereich nicht. */
+.app-attribute > .app-attribute__kopf:first-child { margin: calc(-1 * var(--s-1h)) calc(-1 * var(--s-2)) 0; padding: var(--s-1) var(--s-2); border-bottom: 1px solid var(--cw-area-line); border-radius: var(--r-l) var(--r-l) 0 0; background: var(--cw-area-head); }
+:is(.app-crm__mit-detail, .cw-abschnitt, .cw-karte, .app-karte, .cw-detailbereich) .app-attribute > .app-attribute__kopf:first-child { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .app-attribute__liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--s-1) var(--s-3); margin: 0; }
 .app-attribute__zeile { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--s-1); align-items: start; }
 .app-attribute__zeile dt { font-size: var(--fs-klein); color: var(--cw-text-muted); padding-top: 4px; }
@@ -169,7 +199,7 @@ span.app-gitter__sortieren { cursor: default; }
 }
 
 /* Feinschliff (19b auf CRM): eine Werkzeugleiste je Ansicht, Tabelle und Board ohne Rahmen um den Rahmen, Beschriftungen neben dem Feld */
-.app-crm.app-karte { padding: 0; background: transparent; gap: var(--s-1h); }
+.app-crm.app-karte { padding: var(--s-1h) var(--s-2) var(--s-2); gap: var(--s-1h); }
 .app-crm__listenzeile { align-items: center; gap: var(--s-1); }
 .cw-crm-werkzeuge, .cw-crm-werkzeuge__zeile, .cw-crm-werkzeuge__ansicht, .cw-crm-ansichten { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
 .cw-crm-werkzeuge > .cw-hinweis { flex-basis: 100%; }
@@ -384,7 +414,7 @@ span.app-gitter__sortieren { cursor: default; }
 
 /* Kontakte: Detailbereich rechts neben der Tabelle; Zeilensymbole und Unterstreichung erst beim Überfahren oder Fokus. */
 .app-crm__mit-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); align-items: start; gap: var(--s-2); --detail-oben: calc(var(--fest-oben, 0px) + var(--kontextkopf-h, 0px) + var(--h-hauptreiter) + var(--s-1)); }
-.app-crm__mit-detail .app-attribute { padding: 0; background: transparent; }
+:is(.app-crm__mit-detail, .cw-abschnitt, .cw-karte, .app-karte, .cw-detailbereich) .app-attribute { padding: 0; border: 0; border-radius: 0; background: transparent; }
 @media (max-width: 1100px) {
   :is(.app-crm__mit-detail, .app-dealflow__mit-detail) { grid-template-columns: minmax(0, 1fr); }
   .app-crm__mit-detail > .app-ergebnisse, .app-dealflow__mit-detail > .app-dealflow__ergebnisse { display: none; }

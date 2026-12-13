@@ -35,7 +35,7 @@ export function KontaktVorschlaegeSeite() {
         v.unternehmen === null ? (
           <span className="app-leer-text">{k.ohneUnternehmen}</span>
         ) : v.unternehmen.id ? (
-          <Link {...firmaZiel({ organisationId: v.unternehmen.id })}>
+          <Link {...firmaZiel({ organisationId: v.unternehmen.id, art: v.unternehmen.art })}>
             {v.unternehmen.name}
           </Link>
         ) : (
@@ -51,7 +51,7 @@ export function KontaktVorschlaegeSeite() {
           <Button
             groesse="s"
             aria-label={k.uebernehmenFuer(v.adresse)}
-            disabled={uebernehmen.isPending}
+            beschaeftigt={uebernehmen.isPending}
             onClick={() => {
               setMeldung(null);
               uebernehmen.mutate(v.id, { onSuccess: () => setMeldung(k.uebernommen) });
@@ -62,7 +62,7 @@ export function KontaktVorschlaegeSeite() {
           <Button groesse="s" variante="sekundaer" aria-label={k.zusammenfuehrenFuer(v.adresse)} onClick={() => setZusammen(v)}>
             {k.zusammenfuehren}
           </Button>
-          <Button groesse="s" variante="sekundaer" aria-label={k.verwerfenFuer(v.adresse)} disabled={verwerfen.isPending} onClick={() => verwerfen.mutate(v.id)}>
+          <Button groesse="s" variante="sekundaer" aria-label={k.verwerfenFuer(v.adresse)} beschaeftigt={verwerfen.isPending} onClick={() => verwerfen.mutate(v.id)}>
             {k.verwerfen}
           </Button>
         </div>
@@ -111,7 +111,7 @@ function ZusammenfuehrenDialog({ vorschlag, onSchliessen, onFertig }: { vorschla
           <Button variante="sekundaer" onClick={onSchliessen}>
             {k.abbrechen}
           </Button>
-          <Button disabled={!ziel || zusammenfuehren.isPending} onClick={() => ziel && zusammenfuehren.mutate({ id: vorschlag.id, personId: ziel.id }, { onSuccess: onFertig })}>
+          <Button beschaeftigt={zusammenfuehren.isPending} disabled={!ziel} onClick={() => ziel && zusammenfuehren.mutate({ id: vorschlag.id, personId: ziel.id }, { onSuccess: onFertig })}>
             {k.zusammenfuehren}
           </Button>
         </>

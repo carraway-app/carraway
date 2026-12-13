@@ -22,7 +22,7 @@ function VorlageDialog({ dealId, fondsId, ersetzt, onSchliessen }: { dealId: str
   const vorlagen = abfrage.data?.daten ?? [];
   const gewaehlt = vorlageId || vorlagen[0]?.id || "";
   return (
-    <Seitenpanel titel={b.dialogTitel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-beschlussvorschlag-1" disabled={!gewaehlt || einsetzen.isPending}>{b.einsetzen}</Button>}>
+    <Seitenpanel titel={b.dialogTitel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-beschlussvorschlag-1" beschaeftigt={einsetzen.isPending} disabled={!gewaehlt}>{b.einsetzen}</Button>}>
       <h2 className="cw-t-untertitel">{b.dialogTitel}</h2>
       <form id="panel-beschlussvorschlag-1"
         className="app-formular"
@@ -76,7 +76,7 @@ function HandDialog({ dealId, text, onSchliessen }: { dealId: string; text: stri
   return (
     <Seitenpanel titel={b.handTitel} onSchliessen={onSchliessen} breit aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-beschlussvorschlag-1" disabled={aendern.isPending}>
+      <Button type="submit" form="panel-komponenten-beschlussvorschlag-1" beschaeftigt={aendern.isPending}>
             {b.speichern}
           </Button>
     </>}>

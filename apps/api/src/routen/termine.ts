@@ -36,7 +36,7 @@ export function terminRouten(db: Db) {
           ende: aktivitaetSync.ende,
           anbieter: aktivitaetSync.anbieter,
           eigene: sql<boolean>`${aktivitaetSync.benutzerId} = ${akteur.id}`,
-          organisation: { id: organisation.id, name: organisation.name },
+          organisation: { id: organisation.id, name: organisation.name, art: organisation.art },
           person: { id: person.id, vorname: person.vorname, nachname: person.nachname },
           deal: { id: deal.id, titel: deal.titel },
         })

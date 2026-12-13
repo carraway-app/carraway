@@ -1,8 +1,8 @@
 /*
- * Carraway „Bogen“ – Komponenten. Liest nur Tokens aus tokens.css; hier steht kein fester Farbwert und keine eigene Schriftgröße.
- * Ebenenregel (design/README.md, „Levels“): eine Hauptfläche (`--cw-bg`). Gruppen entstehen durch Linien: die Abschnittslinie
- * (`--cw-rule`, Textfarbe) eröffnet einen Abschnitt, die Haarlinie (`--cw-line`) trennt Zeilen. Karten haben keinen Rahmenkasten;
- * nur schwebende Flächen (Dialog, Menü, Popover) liegen auf `--cw-raised` mit Schatten. Kein Kasten im Kasten.
+ * Carraway „Kontor“ – Komponenten. Liest nur Tokens aus tokens.css; hier steht kein fester Farbwert und keine eigene Schriftgröße.
+ * Ebenenregel (design/README.md, „Levels“): Grund (`--cw-ground`) hinter allem, Bereiche (Karte, Abschnitt, Kennzahlenreihe) als gerahmte
+ * Flächen (`--cw-bg`, Rahmen `--cw-area-line`, Radius `--r-l`) mit Kopfleiste (`--cw-area-head`). Ein Bereich im Bereich wird Unterabschnitt
+ * mit Haarlinie (`--cw-line`): kein Kasten im Kasten. Nur schwebende Flächen (Dialog, Menü, Popover) liegen auf `--cw-raised` mit Schatten.
  * Dichte: Standardhöhe von Bedienelementen 32 px (h-s), dicht 28 px (h-xs), Tabellenzeilen 40 px. Maße sind Vielfache von 4 px,
  * Abstände im 8er-Raster (innerhalb von Bedienelementen 4 und 12 px). Haarlinien (1 px, 2 px) sind kein Abstand.
  */
@@ -10,7 +10,7 @@
 /* Auf Geräten mit grobem Zeiger wachsen die Bedienelemente (Mindestfläche 36 und 40 px). */
 @media (pointer: coarse) { :root { --h-xs: 36px; --h-s: 40px; } }
 
-body { margin: 0; background: var(--cw-bg); color: var(--cw-text); font-family: var(--font-sans); font-size: var(--fs-text); line-height: var(--lh-text); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--cw-ground); color: var(--cw-text); font-family: var(--font-sans); font-size: var(--fs-text); line-height: var(--lh-text); -webkit-font-smoothing: antialiased; }
 html { scrollbar-color: var(--cw-line-control) transparent; }
 ::selection { background: var(--cw-selected); color: var(--cw-text); }
 input, textarea { caret-color: var(--cw-focus); }
@@ -44,7 +44,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cw-accent); }
 .cw-button--icon.cw-button--l { width: var(--h-m); padding: 0; }
 .cw-button--icon:not(.cw-button--sekundaer):not(.cw-button--ruhig):not(.cw-button--gefahr) { background: transparent; border-color: transparent; color: var(--cw-text); }
 .cw-button--icon:not(.cw-button--sekundaer):not(.cw-button--ruhig):not(.cw-button--gefahr):hover { background: var(--cw-hover); }
-.cw-button:disabled, .cw-button[aria-disabled="true"], .cw-button:disabled:hover { background: transparent; border-color: var(--cw-line); color: var(--cw-text-disabled); text-decoration-color: var(--cw-line); cursor: not-allowed; }
+.cw-button:disabled, .cw-button[aria-disabled="true"], .cw-button:disabled:hover, .cw-button[aria-disabled="true"]:hover { background: transparent; border-color: var(--cw-line); color: var(--cw-text-disabled); text-decoration-color: var(--cw-line); cursor: not-allowed; }
 .cw-button--ruhig:disabled, .cw-button--ruhig[aria-disabled="true"] { border-color: transparent; }
 .cw-button svg { width: 16px; height: 16px; flex: none; }
 
@@ -172,15 +172,16 @@ select.cw-auswahl {
 
 /* Status */
 /* Status: Punkt und Text in Satzschreibung, keine Pille. Die Farbe des Punkts trägt den Zustand mit, der Text sagt ihn. */
-.cw-status { display: inline-flex; align-items: center; gap: 6px; min-height: 20px; padding: 0; border: 0; border-radius: var(--r-s); font-size: var(--fs-klein); line-height: var(--lh-klein); color: var(--cw-text-muted); white-space: nowrap; }
+/* Statuschip: Punkt und Wort auf der Tönung des Status (Entscheidung 552); das Wort trägt die Bedeutung, die Farbe stützt sie nur. */
+.cw-status { display: inline-flex; align-items: center; gap: 6px; min-height: 20px; padding: 0 6px; border: 0; border-radius: var(--r-s); background: var(--cw-neutral-tint); font-size: var(--fs-klein); line-height: var(--lh-klein); color: var(--cw-text-muted); white-space: nowrap; }
 .cw-status::before { content: ""; display: block; flex: none; width: 6px; height: 6px; border-radius: var(--r-voll); background: var(--cw-text-subtle); }
-.cw-status--pruefung { color: var(--cw-text); }
+.cw-status--pruefung { background: var(--cw-warning-tint); color: var(--cw-text); }
 .cw-status--pruefung::before { background: var(--cw-warning); }
-.cw-status--freigegeben { color: var(--cw-text); }
+.cw-status--freigegeben { background: var(--cw-success-tint); color: var(--cw-text); }
 .cw-status--freigegeben::before { background: var(--cw-success); }
-.cw-status--fehlt { color: var(--cw-text); }
+.cw-status--fehlt { background: var(--cw-danger-tint); color: var(--cw-text); }
 .cw-status--fehlt::before { background: var(--cw-danger); }
-.cw-status--beispiel { padding: 0 var(--s-1); border: 1px dashed var(--cw-text-subtle); }
+.cw-status--beispiel { padding: 0 var(--s-1); border: 1px dashed var(--cw-text-subtle); background: transparent; }
 .cw-status--beispiel::before { display: none; }
 
 /* Veränderung */
@@ -189,14 +190,14 @@ select.cw-auswahl {
 .cw-delta--null { color: var(--cw-text-muted); }
 
 /*
- * Kennzahlen: Werte in Newsreader, groß und mit Versal- und Tabellenziffern. Die Reihe steht zwischen einer Abschnittslinie oben und einer
- * Haarlinie unten, die Zellen trennen feine senkrechte Linien. Eine einzelne Kennzahl ist kein Kasten, sondern ein Wert über einer Haarlinie.
+ * Kennzahlen: Werte in Newsreader, groß und mit Versal- und Tabellenziffern. Die Reihe ist ein gerahmter Bereich, die Zellen trennen feine
+ * senkrechte Linien. Eine einzelne Kennzahl ist kein Kasten, sondern ein Wert über einer Haarlinie.
  */
-.cw-kennzahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0 var(--s-3); overflow-x: clip; border-top: 1px solid var(--cw-rule); border-bottom: 1px solid var(--cw-line); background: transparent; --kennzahl-reihenwert: var(--fs-kennzahl-reihe); }
+.cw-kennzahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0; overflow: hidden; border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); --kennzahl-reihenwert: var(--fs-kennzahl-reihe); }
 .cw-kennzahl { display: flex; flex-direction: column; gap: 2px; padding: var(--s-1h) 0; border: 0; border-top: 1px solid var(--cw-line); border-radius: 0; background: transparent; min-width: 0; container-type: inline-size; }
-/* Trennlinie in der Lücke vor jeder Zelle; am Anfang jeder Zeile liegt sie außerhalb und wird abgeschnitten, auch wenn die Reihe umbricht. */
-.cw-kennzahlen > .cw-kennzahl { position: relative; padding: var(--s-1h) 0 var(--s-2); border-top: 0; border-radius: 0; background: transparent; }
-.cw-kennzahlen > .cw-kennzahl::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: calc(var(--s-3) / -2); border-inline-start: 1px solid var(--cw-line); pointer-events: none; }
+/* Trennlinie als linker Rand jeder Zelle, um 1 px nach links versetzt: am Anfang jeder Zeile wird sie abgeschnitten, auch wenn die Reihe umbricht. */
+.cw-kennzahlen > .cw-kennzahl { position: relative; margin-inline-start: -1px; padding: var(--s-1h) var(--s-2) var(--s-2); border-top: 0; border-inline-start: 1px solid var(--cw-line); border-radius: 0; background: transparent; }
+.cw-kennzahlen__fuss { grid-column: 1 / -1; margin: 0; padding: var(--s-1) var(--s-2); border-top: 1px solid var(--cw-line); color: var(--cw-text-muted); font-size: var(--fs-klein); line-height: var(--lh-klein); }
 .cw-kennzahlen .cw-kennzahl__rechenweg { inset-block-start: var(--s-1); width: 24px; height: 24px; }
 .cw-kennzahl__kopf { hyphens: auto; min-height: var(--s-2); font-family: var(--font-sans); font-size: var(--fs-klein); font-weight: 400; line-height: var(--lh-klein); color: var(--cw-text-muted); }
 .cw-kennzahl__wert { font-family: var(--font-display); font-size: var(--kennzahl-reihenwert, var(--fs-kennzahl)); font-weight: var(--fw-kennzahl); line-height: var(--lh-kennzahl); letter-spacing: -0.01em; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
@@ -212,8 +213,6 @@ select.cw-auswahl {
 }
 @media (max-width: 807px) {
   .cw-kennzahlen { grid-template-columns: repeat(3, minmax(0, 1fr)); --kennzahl-reihenwert: var(--fs-kennzahl); }
-  .cw-kennzahlen { column-gap: var(--s-2); }
-  .cw-kennzahlen > .cw-kennzahl::before { inset-inline-start: calc(var(--s-2) / -2); }
 }
 @media (max-width: 479px) {
   .cw-kennzahlen { grid-template-columns: repeat(var(--kennzahl-spalten-schmal, 2), minmax(0, 1fr)); }
@@ -254,6 +253,8 @@ button.cw-kennzahl:focus-visible { outline: 2px solid var(--cw-focus); outline-o
 
 /* Tabelle: dicht, Kopf bleibt bei langen Tabellen stehen, Zahlen rechtsbündig */
 .cw-tabelle-rahmen { position: relative; min-width: 0; max-width: 100%; }
+/* Eine Tabelle, die nicht in einem Bereich steht, wird selbst zum gerahmten Bereich (Kontor): nichts liegt lose auf dem Grund. */
+.cw-tabelle-rahmen:not(:is(.cw-karte, .app-karte, .cw-abschnitt, .cw-sprungabschnitt:has(> .cw-sprungabschnitt__kopf), .cw-detailbereich, .cw-dialog, .cw-seitenpanel, .cw-popover__flaeche, .app-gitter, .app-tabellenbereich, .app-portfolio__bestand) .cw-tabelle-rahmen) { overflow: clip; border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); --tabelle-grund: var(--cw-bg); }
 /* Kanten beim waagerechten Scrollen: Hier folgen noch Spalten. */
 .cw-tabelle-rahmen::before, .cw-tabelle-rahmen::after { content: ""; position: absolute; z-index: 3; inset-block: 0; width: var(--s-2); pointer-events: none; opacity: 0; transition: opacity 120ms ease; }
 .cw-tabelle-rahmen::before { inset-inline-start: 0; background: linear-gradient(to right, color-mix(in srgb, var(--cw-text) 14%, transparent), transparent); }
@@ -262,7 +263,7 @@ button.cw-kennzahl:focus-visible { outline: 2px solid var(--cw-focus); outline-o
 .cw-tabelle-huelle { position: relative; overflow-x: auto; max-width: 100%; }
 .cw-tabelle-huelle--lang { max-height: min(70vh, 640px); overflow: auto; }
 .cw-tabelle-huelle:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 2px; }
-.cw-tabelle { --tabelle-zeile: var(--zeile); width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-text); line-height: var(--lh-zahl); }
+.cw-tabelle { --tabelle-zeile: var(--zeile); width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-text); line-height: var(--lh-zahl); }
 .cw-tabelle--dicht { --tabelle-zeile: var(--zeile-dicht); }
 /* Kopf: leise Beschriftung über einer Abschnittslinie in Textfarbe; Zeilen trennt eine Haarlinie, keine Streifen. */
 .cw-tabelle th { position: sticky; top: 0; z-index: 1; box-sizing: border-box; height: var(--zeile-dicht); padding: 0 var(--s-1h); background: var(--tabelle-grund, var(--cw-bg)); border-bottom: 1px solid var(--cw-rule); font-family: var(--font-sans); font-size: var(--fs-klein); font-weight: 500; line-height: var(--lh-klein); text-align: left; color: var(--cw-text-muted); white-space: nowrap; }
@@ -286,7 +287,7 @@ button.cw-kennzahl:focus-visible { outline: 2px solid var(--cw-focus); outline-o
 .cw-tabelle :is(th, td).cw-tabelle__umbruch { min-width: 16ch; max-width: 32ch; }
 /* Umbrechende Zellen halten Abstand zu den Zeilenlinien, auch wenn der Text mehrzeilig wird. */
 .cw-tabelle td.cw-tabelle__umbruch:not(:has(> .cw-tabelle__vorschau)) { padding-block: var(--s-0); }
-.cw-tabelle__inhalt, .cw-tabelle__vorschau { white-space: normal; overflow-wrap: anywhere; }
+.cw-tabelle__inhalt, .cw-tabelle__vorschau { white-space: normal; overflow-wrap: break-word; hyphens: auto; }
 .cw-tabelle__vorschau { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-height: calc(var(--tabelle-zeile) - 2px); overflow: hidden; line-height: calc((var(--tabelle-zeile) - 2px) / 2); }
 .cw-tabelle__vorschau .cw-md { line-height: inherit; }
 .cw-tabelle__vorschau:has(:focus-visible) { display: block; max-height: none; overflow: visible; }
@@ -312,32 +313,63 @@ a.cw-tabelle__name:focus-visible { outline: 2px solid var(--cw-focus); outline-o
 .cw-tabelle td .cw-menue > .cw-button--icon:is(:hover, [aria-expanded="true"]) { background: var(--cw-hover-raised); }
 .cw-tabelle td .cw-menue > .cw-button--icon:focus-visible { outline-offset: 0; }
 /* Summenzeile: über einer Abschnittslinie, Zahlen halbfett. */
-.cw-tabelle tfoot :is(th, td) { position: static; top: auto; height: var(--tabelle-zeile); padding: 0 var(--s-1h); border-top: 1px solid var(--cw-rule); border-bottom: 0; background: var(--tabelle-grund, var(--cw-bg)); font-family: var(--font-sans); font-size: var(--fs-text); font-weight: 600; line-height: var(--lh-zahl); color: var(--cw-text); text-align: left; white-space: nowrap; }
+.cw-tabelle tfoot :is(th, td) { position: static; top: auto; height: var(--tabelle-zeile); padding: 0 var(--s-1h); border-top: 2px solid var(--cw-rule); border-bottom: 0; background: var(--tabelle-grund, var(--cw-bg)); font-family: var(--font-sans); font-size: var(--fs-text); font-weight: 600; line-height: var(--lh-zahl); color: var(--cw-text); text-align: left; white-space: nowrap; }
 .cw-tabelle--dicht tfoot :is(th, td):not(.cw-tabelle__aktion) { padding-inline: var(--s-1); }
 .cw-tabelle tfoot :is(th, td).cw-zahl { text-align: right; font-family: var(--font-zahl); font-size: var(--fs-zahl); font-variant-numeric: tabular-nums; }
 .cw-tabelle tfoot .cw-fest { position: sticky; left: 0; z-index: 1; background: var(--tabelle-grund, var(--cw-bg)); }
 .cw-tabelle tfoot .cw-fest--zweite { left: calc(var(--h-s) + var(--s-2)); }
 .cw-tabelle tfoot td.cw-tabelle__aktion { position: sticky; right: 0; background: var(--tabelle-grund, var(--cw-bg)); }
+/* Linienstufen (Entscheidung 552): Haarlinie zwischen Zeilen, Kopfband über der Abschnittslinie, getönte Zwischensumme unter kräftiger Haarlinie, Ergebnis unter 2 px Linie in Textfarbe. */
+.cw-tabelle thead th, .cw-tabelle thead .cw-fest { background: var(--cw-table-head); }
+.cw-tabelle tbody tr.cw-tabelle__gruppe > th { height: var(--zeile-dicht); padding: var(--s-1) var(--s-1h) 0; border-top: 0; background: transparent; font-size: var(--fs-beschriftung); font-weight: 600; line-height: var(--lh-klein); color: var(--cw-text-muted); text-align: left; vertical-align: bottom; }
+.cw-tabelle tbody tr + tr.cw-tabelle__gruppe > th { border-top: 1px solid var(--cw-line-strong); }
+.cw-tabelle tbody tr.cw-tabelle__gruppe + tr > :is(td, th) { border-top-color: var(--cw-line-strong); }
+.cw-tabelle tbody tr.cw-tabelle__zwischensumme { --zeile-ton: var(--cw-subtotal); }
+.cw-tabelle tbody tr.cw-tabelle__zwischensumme > :is(td, th) { border-top-color: var(--cw-line-strong); font-weight: 600; }
+.cw-tabelle tbody tr.cw-tabelle__gruppe:is(:hover, :focus-within) { --zeile-ton: transparent; }
 .cw-tabelle__leer td { height: auto; padding: 0; }
+.cw-tabelle__leer td:not(:has(> .cw-leer)) { padding: var(--s-1h) var(--s-1h); color: var(--cw-text-muted); }
 .cw-tabelle__leer .cw-leer { border-radius: 0; background: transparent; }
+/* Listen (`karten`) in schmalen Fenstern: jede Zeile eine Karte im Rahmen, Linien zwischen den Karten, jeder Wert mit dem Namen seiner Spalte.
+   Der Kopf entfällt (die Namen stehen an den Werten), feste Spalten, Kanten und die Höhenbegrenzung gelten nicht; nichts scrollt seitlich. */
+@media (max-width: 599px) {
+  .cw-tabelle-rahmen:has(.cw-tabelle--karten)::before, .cw-tabelle-rahmen:has(.cw-tabelle--karten)::after { content: none; }
+  .cw-tabelle-huelle:has(> .cw-tabelle.cw-tabelle--karten) { max-height: none; overflow: visible; }
+  .cw-tabelle.cw-tabelle--karten, .cw-tabelle.cw-tabelle--karten > tbody, .cw-tabelle.cw-tabelle--karten > tbody > tr, .cw-tabelle.cw-tabelle--karten > tbody > tr > :is(td, th) { display: block; }
+  .cw-tabelle.cw-tabelle--karten > thead { display: none; }
+  .cw-tabelle.cw-tabelle--karten > tbody > tr { position: relative; padding: var(--s-1h) var(--s-1h); }
+  .cw-tabelle.cw-tabelle--karten > tbody > tr + tr { border-top: 1px solid var(--cw-line); }
+  .cw-tabelle.cw-tabelle--karten > tbody > tr > :is(td, th) { position: static; height: auto; padding: 2px 0; border: 0; background: none; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+  /* Name links, Wert rechts; ein langer Wert bricht neben dem Namen um. */
+  .cw-tabelle.cw-tabelle--karten > tbody > tr > :is(td, th)[data-kopf] { text-align: end; }
+  .cw-tabelle.cw-tabelle--karten > tbody > tr > :is(td, th)[data-kopf]::before { content: attr(data-kopf); float: inline-start; max-width: 45%; margin-inline-end: var(--s-1h); text-align: start; font-family: var(--font-sans); font-size: var(--fs-klein); font-weight: 400; line-height: inherit; color: var(--cw-text-muted); }
+  .cw-tabelle.cw-tabelle--karten td :is(ul, ol) { flex-direction: column; align-items: flex-end; gap: 2px; white-space: normal; }
+  /* Die erste Spalte ist der Titel der Karte, ohne Namen; das Menü der Zeile steht oben rechts. */
+  .cw-tabelle.cw-tabelle--karten > tbody > tr:not(.cw-tabelle__leer, .cw-tabelle__laden) > :first-child { display: block; padding-inline-end: calc(var(--h-s) + var(--s-1)); font-weight: 600; text-align: start; }
+  .cw-tabelle.cw-tabelle--karten > tbody > tr > :first-child[data-kopf]::before { content: none; }
+  .cw-tabelle.cw-tabelle--karten .cw-fest--kante::after { content: none; }
+  .cw-tabelle.cw-tabelle--karten > tbody > tr > :is(td, th):not(:first-child):empty { display: none; }
+  .cw-tabelle.cw-tabelle--karten > tbody > tr > .cw-tabelle__aktion { position: absolute; inset-block-start: var(--s-1); inset-inline-end: var(--s-1); width: auto; padding: 0; }
+  .cw-tabelle.cw-tabelle--karten > tbody > tr[aria-current="true"] { box-shadow: inset 2px 0 0 var(--cw-accent); }
+  .cw-tabelle.cw-tabelle--karten > tbody > tr[aria-current="true"] > :first-child { box-shadow: none; }
+  .cw-tabelle.cw-tabelle--karten .cw-tabelle__vorschau { display: block; max-height: none; overflow: visible; -webkit-line-clamp: none; line-height: inherit; }
+  .cw-tabelle.cw-tabelle--karten > tbody > tr.cw-tabelle__leer, .cw-tabelle.cw-tabelle--karten > tbody > tr.cw-tabelle__laden { padding: 0; }
+  .cw-tabelle.cw-tabelle--karten > tbody > tr.cw-tabelle__leer > td:not(:has(> .cw-leer)) { padding: var(--s-1h); }
+}
 .cw-skelett { display: block; height: var(--s-2); border-radius: var(--r-s); background: var(--cw-surface-2); animation: cw-puls 1.4s ease-in-out infinite; }
 @keyframes cw-puls { 50% { opacity: 0.55; } }
 
 /* Navigation: Seitenleiste mit Gruppen, Zeichen und Schmal-Modus */
 .cw-nav { display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--fs-text); }
 .cw-nav__gruppe { display: flex; flex-direction: column; gap: var(--s-0); }
-.cw-nav__gruppenkopf { display: flex; align-items: center; gap: var(--s-0); height: var(--h-xs); padding: 0 var(--s-1h); border: 0; border-radius: 0; background: transparent; color: var(--cw-text-subtle); font-family: var(--font-sans); font-size: var(--fs-beschriftung); font-weight: var(--fw-beschriftung); letter-spacing: 0.01em; text-align: left; cursor: pointer; }
-.cw-nav__gruppenkopf:hover { color: var(--cw-text); }
-.cw-nav__gruppenkopf:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: -2px; }
-.cw-nav__gruppenkopf svg { width: 12px; height: 12px; flex: none; transition: transform 150ms ease-out; }
-.cw-nav__gruppenkopf[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.cw-nav__gruppenkopf { display: flex; align-items: flex-end; height: var(--h-xs); padding: 0 var(--s-1h) var(--s-0); color: var(--cw-text-subtle); font-size: var(--fs-beschriftung); font-weight: var(--fw-beschriftung); letter-spacing: 0.01em; }
 .cw-nav__liste { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 /* Einträge: Text in Nebenfarbe, Hover unterstreicht, der aktive Eintrag steht in Textfarbe mit einem Strich im Akzent links. */
 .cw-nav__eintrag { display: flex; align-items: center; gap: var(--s-1h); height: var(--h-s); padding: 0 var(--s-1h); border: 0; border-radius: 0; color: var(--cw-text-muted); font-size: var(--fs-text); text-decoration: none; }
 .cw-nav__eintrag svg { flex: none; width: 18px; height: 18px; }
 .cw-nav__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :where(.cw-nav--mehrzeilig:not(.cw-nav--schmal)) .cw-nav__eintrag { height: auto; min-height: var(--h-s); padding-block: var(--s-0); }
-:where(.cw-nav--mehrzeilig:not(.cw-nav--schmal)) .cw-nav__text { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+:where(.cw-nav--mehrzeilig:not(.cw-nav--schmal)) .cw-nav__text { overflow: visible; white-space: normal; overflow-wrap: break-word; }
 .cw-nav__eintrag:hover { background: transparent; color: var(--cw-text); }
 .cw-nav__eintrag:hover .cw-nav__text { text-decoration: underline; text-decoration-color: var(--cw-line-control); text-underline-offset: 4px; }
 .cw-nav__eintrag:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: -2px; }
@@ -403,7 +435,8 @@ a.cw-tabs__tab, a.cw-untertabs__tab { text-decoration: none; }
 .cw-hinweis--fehler svg { color: var(--cw-danger); }
 .cw-hinweis--fehler .cw-hinweis__text { color: var(--cw-text); }
 
-/* Seitenkopf (Kontextkopf): eine Zeile. Links Titel, Status und kurze Angaben, rechts Stichtag-Menü, Hauptaktion und „⋯“. */
+/* Seitenkopf (Kontextkopf): eine Zeile. Links Titel, Status und kurze Angaben, rechts in fester Reihenfolge Stichtag-Menü, „⋯“ und die
+   Hauptaktion ganz außen. Der Untertitel (ein Satz) steht als eigene Zeile unter dem Titel. */
 .cw-seitenkopf { display: flex; align-items: center; gap: var(--s-1) var(--s-2); min-height: var(--h-l); min-width: 0; }
 /* Angaben, Links und Info-Symbol stehen auf der Grundlinie des Titels (kleinere Schrift, gemeinsame Linie statt mittig). */
 .cw-seitenkopf__text { display: flex; flex: 1 1 auto; align-items: baseline; gap: var(--s-1); min-width: 0; }
@@ -431,6 +464,10 @@ a.cw-tabs__tab, a.cw-untertabs__tab { text-decoration: none; }
 .cw-seitenkopf__zeitbezug { display: flex; align-items: center; gap: var(--s-1); min-width: 0; }
 .cw-seitenkopf__mehr { width: var(--h-s); height: var(--h-s); padding: 0; justify-content: center; }
 .cw-seitenkopf__aktionen :is(.cw-button, .cw-feld--kompakt > input) { min-height: var(--h-s); }
+/* Neben der Hauptaktion sind weitere Knöpfe leiser: Rand in der Farbe der Bedienelemente statt in Textfarbe. */
+.cw-seitenkopf__aktionen .cw-button--sekundaer:not(:hover, :focus-visible, [aria-expanded="true"]) { border-color: var(--cw-line-control); }
+.cw-seitenkopf__block { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--s-0); min-width: 0; }
+.cw-seitenkopf__untertitel { max-width: var(--lesebreite); margin: 0; font-size: var(--fs-text); line-height: var(--lh-text); color: var(--cw-text-muted); }
 /* Zweizeiliger Kopf (Akten): Titelzeile mit Stichtag und Aktionen oben rechts, darunter Status und Angaben klein. */
 .cw-seitenkopf--zweizeilig { flex-direction: column; align-items: stretch; gap: var(--s-0); }
 .cw-seitenkopf__zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); min-width: 0; }
@@ -442,7 +479,7 @@ a.cw-tabs__tab, a.cw-untertabs__tab { text-decoration: none; }
 @media (max-width: 807px) {
   .cw-seitenkopf__zusatz { font-size: var(--fs-kennzahl); }
   .cw-seitenkopf { flex-wrap: wrap; }
-  .cw-seitenkopf__text { flex-basis: 100%; flex-wrap: wrap; }
+  .cw-seitenkopf__text, .cw-seitenkopf__block { flex-basis: 100%; flex-wrap: wrap; }
   .cw-seitenkopf__titel { font-size: var(--fs-display-mobil); line-height: var(--lh-display-mobil); white-space: normal; overflow-wrap: break-word; hyphens: auto; }
   .cw-seitenkopf__meta { flex-wrap: wrap; white-space: normal; }
   .cw-seitenkopf__aktionen { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-start; }
@@ -493,15 +530,26 @@ a.cw-tabs__tab, a.cw-untertabs__tab { text-decoration: none; }
 .cw-code__ziffer:disabled { color: var(--cw-text-disabled); cursor: not-allowed; }
 .cw-code--fehler .cw-code__ziffer { border-color: var(--cw-danger); }
 
-.cw-logo { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--cw-text); }
-.cw-logo__zeichen { container-type: inline-size; flex: none; width: var(--h-s); height: var(--h-s); }
-.cw-logo__zeichen::before { content: ""; display: block; height: 100%; background: center / contain no-repeat url("../zeichen/carraway-mark.svg"); }
-@container (width > 32px) {
-  .cw-logo__zeichen::before { background-image: url("../zeichen/carraway-mark-gross.svg"); }
+/*
+ * Logo: Zeichen als Bild in fester Fassung je Grund, nicht über das Farbschema des Betriebssystems. Auf dunklem Grund (Thema Dunkel oder
+ * `cw-logo--licht` auf der Seitenleiste) die helle Fassung, sonst die dunkle. Ab 33 px Breite die Fassung mit feineren Bögen.
+ */
+:root { --logo-zeichen: url("../zeichen/carraway-mark-licht.svg"); --logo-zeichen-gross: url("../zeichen/carraway-mark-gross-licht.svg"); }
+:root[data-theme="hell"] { --logo-zeichen: url("../zeichen/carraway-mark-tinte.svg"); --logo-zeichen-gross: url("../zeichen/carraway-mark-gross-tinte.svg"); }
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] { --logo-zeichen: url("../zeichen/carraway-mark-tinte.svg"); --logo-zeichen-gross: url("../zeichen/carraway-mark-gross-tinte.svg"); }
 }
-.cw-logo__wort { font-family: var(--font-display); font-size: var(--fs-titel); font-weight: 500; letter-spacing: -0.01em; line-height: 1; }
+.cw-logo { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--cw-text); }
+.cw-logo--licht { --logo-zeichen: url("../zeichen/carraway-mark-licht.svg"); --logo-zeichen-gross: url("../zeichen/carraway-mark-gross-licht.svg"); color: var(--cw-sidebar-text); }
+.cw-logo__zeichen { container-type: inline-size; flex: none; width: var(--h-s); height: var(--h-s); }
+.cw-logo__zeichen::before { content: ""; display: block; height: 100%; background: center / contain no-repeat var(--logo-zeichen); }
+@container (width > 32px) {
+  .cw-logo__zeichen::before { background-image: var(--logo-zeichen-gross); }
+}
+/* Die Serifenschrift sitzt in der Zeile hoch; um die wahrgenommene Mitte (zwischen Kleinbuchstaben-Höhe und Versalhöhe) auf die Mitte des Zeichens zu bringen, etwas nach unten rücken. */
+.cw-logo__wort { position: relative; top: 0.08em; font-family: var(--font-display); font-size: var(--fs-titel); font-weight: 500; letter-spacing: -0.01em; line-height: 1; }
 
-@media (prefers-reduced-motion: reduce) { .cw-button, .cw-skelett, .cw-nav__gruppenkopf svg { transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cw-button, .cw-skelett { transition: none; animation: none; } }
 /* Themenwechsel: weicher Farbübergang für 250 ms (die Klasse setzt `setzeThema`), nie bei Wunsch nach reduzierter Bewegung. */
 @media (prefers-reduced-motion: no-preference) { :root.cw-thema-wechsel, :root.cw-thema-wechsel * { transition: background-color 200ms ease-out, color 200ms ease-out, border-color 200ms ease-out, fill 200ms ease-out, stroke 200ms ease-out; } }
 
@@ -638,11 +686,19 @@ html:has(body > .cw-ueberlagerung) { overflow: hidden; overscroll-behavior: none
 
 /* Etappe 19b: Karte mit Kopf (Titel links, eine Aktion rechts), Kartenraster, Popover, einzeilige Leerzeile, Fakten als Liste oder Reihe */
 /*
- * Karte = Abschnitt ohne Kasten (design/README.md, „Levels“): eine Abschnittslinie in Textfarbe oben, darunter Titel und Inhalt auf dem Grund.
- * Eine Karte in einer Karte (auch die Hook-Klasse `cw-ebene-karte`) wird zum Unterabschnitt mit Haarlinie: so entsteht nie ein Kasten im Kasten.
+ * Karte = gerahmter Bereich (design/README.md, „Levels“): Fläche `--cw-bg` auf dem Grund, Rahmen und Radius `--r-l`; beginnt sie mit ihrem Kopf,
+ * wird er zur Kopfleiste. Ein Bereich im Bereich (auch die Hook-Klasse `cw-ebene-karte`) wird zum Unterabschnitt mit Haarlinie: nie ein Kasten im Kasten.
  */
-.cw-karte { display: flex; flex-direction: column; gap: var(--s-1h); --tabelle-grund: var(--cw-bg); min-width: 0; padding: var(--s-1h) 0 var(--s-1); border: 0; border-top: 1px solid var(--cw-rule); border-radius: 0; background: transparent; }
-:is(.cw-karte, .app-karte, .cw-ebene-karte) :is(.cw-karte, .app-karte:not(.app-karte--tabelle), .cw-ebene-karte) { padding-inline: 0; border: 0; border-top: 1px solid var(--cw-line); border-radius: 0; background: transparent; }
+.cw-karte { display: flex; flex-direction: column; gap: var(--s-1h); --tabelle-grund: var(--cw-bg); min-width: 0; padding: var(--s-1h) var(--s-2) var(--s-2); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); }
+.cw-karte > .cw-karte__kopf:first-child { margin: calc(-1 * var(--s-1h)) calc(-1 * var(--s-2)) 0; padding: var(--s-1) var(--s-2); border-bottom: 1px solid var(--cw-area-line); border-radius: var(--r-l) var(--r-l) 0 0; background: var(--cw-area-head); }
+:is(.cw-karte, .app-karte, .cw-ebene-karte, .cw-abschnitt, .cw-sprungabschnitt:not(.cw-sprungabschnitt--raster):has(> .cw-sprungabschnitt__kopf), .cw-detailbereich) :is(.cw-karte, .app-karte:not(.app-karte--tabelle), .cw-ebene-karte, .cw-abschnitt, .cw-sprungabschnitt:not(.cw-sprungabschnitt--raster)) { padding-inline: 0; border: 0; border-top: 1px solid var(--cw-line); border-radius: 0; background: transparent; }
+/* Nur echte Verschachtelung: der Vorfahr muss außerhalb der eigenen Karte liegen (in `:is()` zählte sonst die eigene Karte). */
+:is(.cw-karte, .app-karte, .cw-abschnitt, .cw-sprungabschnitt:not(.cw-sprungabschnitt--raster):has(> .cw-sprungabschnitt__kopf), .cw-detailbereich) :is(.cw-karte, .cw-sprungabschnitt) > :is(.cw-karte__kopf, .cw-sprungabschnitt__kopf):first-child { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+/* Kennzahlenreihe im Bereich: ohne eigenen Rahmen, zwischen zwei Haarlinien. */
+:is(.cw-karte, .app-karte) .cw-kennzahlen { margin-inline: calc(-1 * var(--s-2)); border-width: 1px 0; border-color: var(--cw-line); border-radius: 0; background: transparent; }
+.cw-abschnitt .cw-kennzahlen { border-width: 1px 0; border-color: var(--cw-line); border-radius: 0; background: transparent; }
+/* Folgt eine Gruppe mit eigener Haarlinie, entfällt die untere Linie der Reihe (keine doppelte Linie). */
+:is(.cw-karte, .app-karte, .cw-abschnitt) .cw-kennzahlen:has(+ :is(.cw-kennwerte, .cw-leer)) { border-bottom-width: 0; }
 :is(.cw-dialog, .cw-popover__flaeche, .cw-seitenpanel) :is(.cw-karte, .app-karte) { --tabelle-grund: var(--cw-raised); }
 .cw-karte__kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1); min-height: var(--h-xs); }
 .cw-karte__titel { margin: 0; font-family: var(--font-display); font-size: var(--fs-untertitel); font-weight: var(--fw-untertitel); line-height: var(--lh-untertitel); }
@@ -663,7 +719,7 @@ html:has(body > .cw-ueberlagerung) { overflow: hidden; overscroll-behavior: none
 .cw-fakten--liste { display: flex; flex-direction: column; gap: 0; max-width: 44rem; }
 .cw-fakten--liste > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); padding: var(--s-0) 0; border-top: 1px solid var(--cw-line); }
 .cw-fakten--liste > div:first-child { border-top: 0; }
-.cw-fakten--liste dt { min-width: 0; text-transform: none; font-family: var(--font-sans); font-size: var(--fs-klein); font-weight: 400; letter-spacing: 0; }
+.cw-fakten--liste dt { flex: none; max-width: 50%; min-width: 0; overflow-wrap: normal; text-transform: none; font-family: var(--font-sans); font-size: var(--fs-klein); font-weight: 400; letter-spacing: 0; }
 .cw-fakten--liste dd { margin: 0; min-width: 0; text-align: right; font-size: var(--fs-klein); }
 .cw-fakten--reihe { display: flex; flex-wrap: wrap; gap: var(--s-1h) var(--s-3); }
 .cw-fakten--reihe > div { min-width: 0; max-width: 100%; }
@@ -678,6 +734,8 @@ html:has(body > .cw-ueberlagerung) { overflow: hidden; overscroll-behavior: none
 
 /* Leerer Zustand: eine Zeile, gedämpft (Titel und Text nebeneinander, Aktion am Ende) */
 .cw-leer { gap: var(--s-1h); padding: var(--s-1h) 0; }
+/* Leerer Zustand als erstes Element eines Bereichs: keine Haarlinie direkt unter dem Rahmen. */
+:is(.cw-karte, .app-karte, .cw-abschnitt__inhalt, .cw-sprungabschnitt, .cw-detailbereich) > .cw-leer:first-child { border-top: 0; padding-top: 0; }
 .cw-leer__text { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-1h); max-width: none; }
 .cw-leer__titel { font-size: var(--fs-text); }
 .cw-leer__aktion { margin-top: 0; }
@@ -719,9 +777,12 @@ html:has(body > .cw-ueberlagerung) { overflow: hidden; overscroll-behavior: none
 .cw-sprungmarken__marke:hover { color: var(--cw-text); text-decoration: underline; text-underline-offset: 4px; }
 .cw-sprungmarken__marke[aria-current] { box-shadow: inset 0 -2px 0 var(--cw-rule); color: var(--cw-text); font-weight: 600; }
 .cw-sprungmarken__marke:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 2px; }
-.cw-sprungabschnitt { display: flex; flex-direction: column; gap: var(--s-1h); min-width: 0; padding-top: var(--s-1h); border-top: 1px solid var(--cw-rule); scroll-margin-top: var(--sprung-abstand, var(--s-3)); }
+/* Sprungabschnitt = gerahmter Bereich wie `cw-karte`; sein Kopf wird zur Kopfleiste. */
+.cw-sprungabschnitt { display: flex; flex-direction: column; gap: var(--s-1h); min-width: 0; padding: var(--s-1h) var(--s-2) var(--s-2); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); --tabelle-grund: var(--cw-bg); scroll-margin-top: var(--sprung-abstand, var(--s-3)); }
+.cw-sprungabschnitt > .cw-sprungabschnitt__kopf:first-child { margin: calc(-1 * var(--s-1h)) calc(-1 * var(--s-2)) 0; padding: var(--s-1) var(--s-2); border-bottom: 1px solid var(--cw-area-line); border-radius: var(--r-l) var(--r-l) 0 0; background: var(--cw-area-head); }
 .cw-sprungabschnitt:focus { outline: none; }
-.cw-sprungabschnitt--raster { gap: 0; padding-top: 0; border-top: 0; }
+/* Ohne eigenen Titel ist der Sprungabschnitt nur Sprungziel; der Bereich ist sein Inhalt (Karte, Abschnitt). */
+.cw-sprungabschnitt--raster, .cw-sprungabschnitt:not(:has(> .cw-sprungabschnitt__kopf)) { gap: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .cw-sprungabschnitt__kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); }
 .cw-sprungabschnitt__kopf h2 { margin: 0; }
 .cw-sprungabschnitt__aktionen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
@@ -737,7 +798,9 @@ html:has(body > .cw-ueberlagerung) { overflow: hidden; overscroll-behavior: none
 .cw-nav__zaehler { margin-left: auto; font-family: var(--font-zahl); font-size: var(--fs-klein); font-variant-numeric: tabular-nums; color: var(--cw-text-subtle); }
 
 /* Detailbereich rechts neben Listen (nicht modal), steht beim Scrollen unter den festen Ebenen */
-.cw-detailbereich { position: sticky; top: var(--detail-oben, var(--s-2)); display: flex; flex-direction: column; gap: var(--s-1h); min-width: 0; max-height: calc(100vh - var(--detail-oben, var(--s-2)) - var(--s-2)); overflow-y: auto; padding: var(--s-1h) 0 var(--s-2) var(--s-3); border: 0; border-inline-start: 1px solid var(--cw-line); border-top: 1px solid var(--cw-rule); border-radius: 0; background: var(--cw-bg); }
+.cw-detailbereich { position: sticky; top: var(--detail-oben, var(--s-2)); display: flex; flex-direction: column; gap: var(--s-1h); min-width: 0; max-height: calc(100vh - var(--detail-oben, var(--s-2)) - var(--s-2)); overflow-y: auto; padding: var(--s-1h) var(--s-2) var(--s-2); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); }
+/* In einem Bereich (Liste mit Detail) trennt eine Linie, ein zweiter Rahmen entfällt. */
+:is(.cw-karte, .app-karte, .cw-abschnitt) .cw-detailbereich { padding-block: 0; padding-inline-end: 0; border: 0; border-inline-start: 1px solid var(--cw-line); border-radius: 0; background: transparent; }
 .cw-detailbereich__kopf { display: flex; align-items: flex-start; gap: var(--s-1); }
 .cw-detailbereich__titelblock { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--s-0); min-width: 0; }
 .cw-detailbereich__titel { margin: 0; font-family: var(--font-display); font-size: var(--fs-titel); font-weight: var(--fw-titel); line-height: var(--lh-titel); overflow-wrap: anywhere; }
@@ -903,18 +966,17 @@ html:has(body > .cw-ueberlagerung) { overflow: hidden; overscroll-behavior: none
 .cw-schrittliste__aktion { margin-top: var(--s-0h, 2px); }
 
 /*
- * Seitenraster mit Randspalte (Bogen): links die Randspalte mit Abschnittsname, kurzer Angabe und Randnotizen, rechts der Inhalt.
- * Der erste Abschnitt beginnt mit der Abschnittslinie in Textfarbe, jeder weitere mit einer Haarlinie. Wird der Platz zu schmal
+ * Seitenraster mit Randspalte: links die Randspalte mit Abschnittsname, kurzer Angabe und Randnotizen, rechts der Inhalt.
+ * Jeder Abschnitt ist ein gerahmter Bereich auf dem Grund. Wird der Platz zu schmal
  * (Inhalt unter rund 60 % der Breite), klappt die Randspalte über den Inhalt (Muster „Seitenleiste“ mit flex-wrap, ohne Container-Abfrage).
  * Fließtext im Inhalt bleibt bei rund 70 Zeichen (`--lesebreite`); Tabellen und Raster nutzen die volle Breite.
  */
-.cw-seitenraster { display: flex; flex-direction: column; min-width: 0; }
-.cw-abschnitt { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-1h) var(--randspalte-luecke); min-width: 0; padding: var(--s-3) 0; border-top: 1px solid var(--cw-line); scroll-margin-top: var(--sprung-abstand, var(--s-3)); }
+.cw-seitenraster { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.cw-abschnitt { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-1h) var(--randspalte-luecke); min-width: 0; padding: var(--s-1h) var(--s-2) var(--s-2); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); scroll-margin-top: var(--sprung-abstand, var(--s-3)); }
 .cw-abschnitt:focus { outline: none; }
-:is(.cw-seitenraster > .cw-abschnitt:first-child, .cw-seitenraster > .cw-sprungabschnitt--raster:first-child > .cw-abschnitt, .cw-abschnitt--erster) { border-top-color: var(--cw-rule); }
 .cw-abschnitt__rand { display: flex; flex: 1 1 var(--randspalte); flex-direction: column; gap: var(--s-1); min-width: 0; }
 .cw-abschnitt__inhalt { display: flex; flex: 999 1 0; flex-direction: column; gap: var(--s-2); min-width: min(100%, 60%); }
-.cw-abschnitt__titel { margin: 0; font-family: var(--font-display); font-size: var(--fs-untertitel); font-weight: var(--fw-untertitel); line-height: var(--lh-untertitel); overflow-wrap: break-word; hyphens: auto; }
+.cw-abschnitt__titel { margin: 0; font-family: var(--font-display); font-size: var(--fs-untertitel); font-weight: var(--fw-untertitel); line-height: var(--lh-untertitel); overflow-wrap: break-word; hyphens: manual; }
 .cw-abschnitt__marke { display: block; font-family: var(--font-display); font-size: var(--fs-display); font-weight: var(--fw-display); line-height: 1; font-variant-numeric: lining-nums; }
 .cw-abschnitt__unterzeile { margin: 0; font-size: var(--fs-klein); line-height: var(--lh-klein); color: var(--cw-text-muted); }
 .cw-abschnitt__aktionen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
@@ -925,4 +987,6 @@ html:has(body > .cw-ueberlagerung) { overflow: hidden; overscroll-behavior: none
 .cw-randnotiz--fehler { border-inline-start-color: var(--cw-danger); }
 .cw-randnotiz .cw-button--ruhig { height: auto; padding: 0; color: var(--cw-accent); text-decoration-color: var(--cw-accent); }
 .cw-randnotiz .cw-button--ruhig:hover { color: var(--cw-text); text-decoration-color: var(--cw-text); }
-@media (max-width: 599px) { .cw-abschnitt { padding: var(--s-2) 0; } }
+
+/* Farben der Seite für Menüs und Popover, die in der Seitenleiste aufgehen (dort gelten die Farben der Leiste). */
+:root { --wurzel-text: var(--cw-text); --wurzel-text-muted: var(--cw-text-muted); --wurzel-text-subtle: var(--cw-text-subtle); --wurzel-line: var(--cw-line); --wurzel-hover: var(--cw-hover); --wurzel-selected: var(--cw-selected); --wurzel-accent: var(--cw-accent); --wurzel-focus: var(--cw-focus); }

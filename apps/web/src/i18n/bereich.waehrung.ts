@@ -7,6 +7,7 @@ export const waehrungBereichDe = {
       freigabenAufHeute: (anzahl: number) => (anzahl === 1 ? "1 Bewertung wartet auf Ihre Freigabe: zu Heute" : `${anzahl} Bewertungen warten auf Ihre Freigabe: zu Heute`),
       etikett: "Übersicht",
       titel: "Alle Fonds",
+      untertitel: (waehrung: string) => `Alle Fonds, die Sie sehen dürfen, in der Hauswährung ${waehrung}.`,
       beschreibung: (waehrung: string) => `Alle Fonds, die Sie sehen dürfen, in der Hauswährung ${waehrung}. Anteile eines Fonds an einem anderen sichtbaren Fonds zählen nur einmal.`,
       kennzahlen: "Kennzahlen über alle Fonds",
       nav: "NAV",

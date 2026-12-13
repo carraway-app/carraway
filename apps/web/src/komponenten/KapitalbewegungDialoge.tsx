@@ -106,7 +106,7 @@ export function KapitalbewegungAnlegen({ fondsId, art, waehrung, onSchliessen }:
   return (
     <Seitenpanel breit titel={titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-kapitalbewegungdialoge-1" disabled={vorschau.isPending || anlegen.isPending}>{buchbar ? k.buchen[art] : k.vorschau}</Button>
+      <Button type="submit" form="panel-komponenten-kapitalbewegungdialoge-1" beschaeftigt={vorschau.isPending || anlegen.isPending}>{buchbar ? k.buchen[art] : k.vorschau}</Button>
     </>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <form id="panel-komponenten-kapitalbewegungdialoge-1"

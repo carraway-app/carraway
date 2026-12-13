@@ -15,7 +15,8 @@ import { FehlerHinweis } from "./FehlerHinweis";
  * Ohne `schreibbar` oder mit Wissensstand (`stand`) nur Anzeige; Vorgänge sind unveränderlich und zeigen nur ihre Werte. Globale Verwalter pflegen
  * die Felder selbst über „Felder verwalten“. Die Bausteine sind dieselben wie bei den Attributen im CRM (Anzeige, Editor).
  */
-export function Zusatzfelder({ objekt, id, fondsId, stand, schreibbar = true, ohneKopf = false }: { objekt: PortfolioObjekt; id: string; fondsId: string; stand?: string | undefined; schreibbar?: boolean; ohneKopf?: boolean }) {
+/** `titel` ersetzt „Eigene Felder“, wenn mehrere Bereiche mit eigenen Feldern nebeneinander stehen (etwa Beteiligung und Instrument in den Stammdaten). */
+export function Zusatzfelder({ objekt, id, fondsId, stand, schreibbar = true, ohneKopf = false, titel }: { objekt: PortfolioObjekt; id: string; fondsId: string; stand?: string | undefined; schreibbar?: boolean; ohneKopf?: boolean; titel?: string }) {
   const t = useT();
   const z = t.zusatzfelder;
   const { darf, ich } = useRechte();
@@ -40,7 +41,7 @@ export function Zusatzfelder({ objekt, id, fondsId, stand, schreibbar = true, oh
     <div className={ohneKopf ? "app-zusatzfelder" : "app-zusatzfelder app-karte"}>
       {ohneKopf ? null : (
         <div className="app-attribute__kopf">
-          <h2 className="cw-t-untertitel">{z.titel}</h2>
+          <h2 className="cw-t-untertitel">{titel ?? z.titel}</h2>
           {istVerwalter && !stand ? (
             <Button variante="sekundaer" groesse="s" onClick={() => setVerwalten(true)}>
               {z.verwalten}

@@ -163,7 +163,7 @@ Roles have `bereichStufen` (area → maximum level). Groups have `bereicheJeFond
 
 `GET /ich` also returns `bereiche` (`null` means all, union across funds) and `stufeOhneFonds`, plus `bereicheJeFonds` (fund → area → level) and `stufeOhneFondsJeBereich`. The last two are `null` for people outside groups, where `rollen` and `bereiche` apply. The sidebar hides inaccessible areas. Without portfolio the start page opens contacts.
 
-**Within pages**, the UI shows only permitted sections to avoid a 403.
+**Within pages**, the UI shows only permitted sections to avoid a 403. A page opened directly without its area (for example `/dealflow` for a role without dealflow) shows the view “No access for your role” instead of an error: the router checks the area before the first request (`verlangeBereich` in `router.tsx`), and a 403 `forbidden` from the API leads to the same view (`components/KeinZugriff.tsx`). It lists the places in the sidebar that the role can open.
 
 - `apps/web/src/lib/bereiche.ts` maps page and navigation entries through `BEREICH_JE_ABSCHNITT`. `useSichtbar(seite, eintraege)` filters entries before `useInhalt`. A URL for a hidden entry falls back to the first visible entry.
 - `useBereich(bereich)` from `lib/rechte.ts` checks individual sections. `darf(stufe, fondsId, bereich)` also requires the area, for example finance to create a voucher even from an investment page.

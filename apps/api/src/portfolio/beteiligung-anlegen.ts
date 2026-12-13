@@ -3,7 +3,7 @@ import { and, asc, eq, ilike, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { Fachfehler } from "../fehler";
 import { legeHauptinstrumentAn } from "../instrumente/hauptinstrument";
-import type { Protokollant } from "../schreiben";
+import { organisationArchiviertFehler, type Protokollant } from "../schreiben";
 import type { Tx } from "../zeitlimit";
 
 export const beteiligungEingabe = z.object({
@@ -27,9 +27,11 @@ export function sucheBeteiligungsunternehmen(tx: Tx, fondsId: string, q: string)
 }
 
 export async function legeBeteiligungDirektAn(tx: Tx, protokoll: Protokollant, fondsId: string, eingabe: z.output<typeof beteiligungEingabe>) {
-  const [unternehmen] = await tx.select({ id: organisation.id }).from(organisation)
-    .where(and(aktivesUnternehmen, eq(organisation.id, eingabe.organisationId))).for("share");
+  // Gesperrt wie jeder Schreibweg an einem Unternehmen; ein archiviertes antwortet wie dort mit 409 statt 404 (#706).
+  const [unternehmen] = await tx.select({ id: organisation.id, archiviertAm: organisation.archiviertAm }).from(organisation)
+    .where(and(eq(organisation.art, "unternehmen"), isNull(organisation.zusammengefuehrtIn), eq(organisation.id, eingabe.organisationId))).for("share");
   if (!unternehmen) throw new Fachfehler(404, "organization_not_found", "Company not found.");
+  if (unternehmen.archiviertAm) throw organisationArchiviertFehler();
 
   const [neu] = await tx.insert(beteiligung).values({ fondsId, ...eingabe })
     .onConflictDoNothing({ target: [beteiligung.fondsId, beteiligung.organisationId] }).returning();

@@ -43,6 +43,58 @@ describe("Button", () => {
     void (<Button icon={<svg />} />);
   });
 
+  it("beschäftigt: behält den Fokus, löst aber weder Klick noch Absenden aus (Entscheidung 563)", () => {
+    const klick = vi.fn();
+    const absenden = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+    const { rerender } = render(
+      <form onSubmit={absenden}>
+        <Button type="submit" onClick={klick}>Speichern</Button>
+      </form>,
+    );
+    const b = screen.getByRole("button", { name: "Speichern" });
+    b.focus();
+    fireEvent.click(b);
+    expect(klick).toHaveBeenCalledTimes(1);
+    expect(absenden).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <form onSubmit={absenden}>
+        <Button type="submit" onClick={klick} beschaeftigt>Speichern</Button>
+      </form>,
+    );
+    expect(document.activeElement).toBe(b);
+    expect(b.hasAttribute("disabled")).toBe(false);
+    expect(b.getAttribute("aria-disabled")).toBe("true");
+    expect(b.getAttribute("aria-busy")).toBe("true");
+    fireEvent.click(b);
+    fireEvent.click(b);
+    expect(klick).toHaveBeenCalledTimes(1);
+    expect(absenden).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <form onSubmit={absenden}>
+        <Button type="submit" onClick={klick} beschaeftigt={false}>Speichern</Button>
+      </form>,
+    );
+    expect(b.hasAttribute("aria-disabled")).toBe(false);
+    expect(b.hasAttribute("aria-busy")).toBe(false);
+    fireEvent.click(b);
+    expect(klick).toHaveBeenCalledTimes(2);
+    expect(absenden).toHaveBeenCalledTimes(2);
+  });
+
+  it("beschäftigt: auch ein Knopf außerhalb des Formulars (Attribut form) sendet nicht ab", () => {
+    const absenden = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+    render(
+      <>
+        <form id="f-test" onSubmit={absenden} />
+        <Button type="submit" form="f-test" beschaeftigt>Anlegen</Button>
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Anlegen" }));
+    expect(absenden).not.toHaveBeenCalled();
+  });
+
   it("ButtonLink ist ein <a>", () => {
     render(<ButtonLink href="/bericht">Bericht öffnen</ButtonLink>);
     expect(screen.getByRole("link", { name: "Bericht öffnen" }).getAttribute("href")).toBe("/bericht");
@@ -245,22 +297,19 @@ describe("NavLeiste", () => {
     fireEvent.focus(screen.getByRole("link", { name: "Fonds" }));
     expect(vorladen).toHaveBeenCalledTimes(2);
   });
-  it("Gruppen lassen sich einklappen; die eingeklappte Gruppe zeigt nur den aktiven Eintrag", () => {
-    const onGruppe = vi.fn();
-    const { rerender } = render(<NavLeiste gruppen={gruppen} onGruppe={onGruppe} />);
-    const kopf = screen.getByRole("button", { name: "Übersicht" });
-    expect(kopf.getAttribute("aria-expanded")).toBe("true");
-    fireEvent.click(kopf);
-    expect(onGruppe).toHaveBeenCalledWith("a", true);
-    rerender(<NavLeiste gruppen={gruppen} onGruppe={onGruppe} eingeklappt={["a"]} />);
-    expect(screen.getByRole("button", { name: "Übersicht" }).getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("link", { name: "Kontakte" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Fonds" })).toBeTruthy();
+  it("Gruppenköpfe sind schlichte Überschriften ohne Knopf; jede Gruppe zeigt immer alle Einträge und ist nach ihrem Kopf benannt", () => {
+    render(<NavLeiste gruppen={gruppen} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("list", { name: "Übersicht" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Kontakte" })).toBeTruthy();
+    expect(screen.getAllByRole("link").filter((l) => l.getAttribute("aria-current") === "page")).toHaveLength(1);
   });
-  it("Schmal: nur Zeichen, Name als Tooltip, keine Gruppenköpfe", () => {
-    render(<NavLeiste gruppen={gruppen} schmal eingeklappt={["a"]} />);
-    expect(screen.queryByRole("button", { name: "Übersicht" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Kontakte" }).getAttribute("title")).toBe("Kontakte");
+  it("Schmal: nur Zeichen, Name als sofortiger Hinweis statt title, keine Gruppenköpfe", () => {
+    render(<NavLeiste gruppen={gruppen} schmal />);
+    expect(screen.queryByText("Übersicht")).toBeNull();
+    const kontakte = screen.getByRole("link", { name: "Kontakte" });
+    expect(kontakte.getAttribute("data-hinweis")).toBe("Kontakte");
+    expect(kontakte.getAttribute("title")).toBeNull();
   });
   it("englischer Navigationsname", () => {
     render(<UiSprache sprache="en"><NavLeiste gruppen={[]} /></UiSprache>);
@@ -315,22 +364,33 @@ describe("Etikett, Leer, Seitenkopf, Logo", () => {
     expect(css).toMatch(/\.cw-seitenkopf__text \{[^}]*align-items: baseline/);
     expect(css).toMatch(/\.cw-seitenkopf__meta \{[^}]*align-items: baseline/);
   });
-  it("Ebenen (Bogen): Karte ohne Kasten mit Abschnittslinie, Karte in Karte wird zum Unterabschnitt mit Haarlinie", () => {
+  it("Ebenen (Kontor): Karte als gerahmter Bereich auf dem Grund, Bereich im Bereich wird zum Unterabschnitt mit Haarlinie", () => {
     const css = readFileSync("src/styles/komponenten.css", "utf8");
-    expect(css).toMatch(/\.cw-karte \{[^}]*border-top: 1px solid var\(--cw-rule\)[^}]*background: transparent/);
-    expect(css).toMatch(/:is\(\.cw-karte, \.app-karte, \.cw-ebene-karte\) :is\([^)]*\)[^{]*\{[^}]*border-top: 1px solid var\(--cw-line\)[^}]*background: transparent/);
+    expect(css).toMatch(/\.cw-karte \{[^}]*border: 1px solid var\(--cw-area-line\)[^}]*border-radius: var\(--r-l\)[^}]*background: var\(--cw-bg\)/);
+    expect(css).toMatch(/\.cw-abschnitt \{[^}]*border: 1px solid var\(--cw-area-line\)[^}]*background: var\(--cw-bg\)/);
+    expect(css).toMatch(/:is\(\.cw-karte, \.app-karte, \.cw-ebene-karte, \.cw-abschnitt[^{]*\{[^}]*border-top: 1px solid var\(--cw-line\)[^}]*background: transparent/);
+    // Sprungabschnitt und Detailbereich sind ebenfalls Bereiche; eine Tabelle außerhalb eines Bereichs bekommt selbst einen Rahmen.
+    expect(css).toMatch(/\.cw-sprungabschnitt \{[^}]*border: 1px solid var\(--cw-area-line\)/);
+    expect(css).toMatch(/\.cw-tabelle-rahmen:not\([^{]*\{[^}]*border: 1px solid var\(--cw-area-line\)/);
+    expect(css).not.toContain("data-flaeche");
   });
-  it("Logo mit Namen; die Farben folgen dem Thema, es gibt keine Variante für den Grund", () => {
+  it("Logo mit Namen; das Zeichen folgt dem Thema in fester Fassung, auf dunklem Grund die helle Fassung", () => {
     const { rerender } = render(<Logo />);
     expect(screen.getByRole("img", { name: "Carraway" }).className).toBe("cw-logo");
     const logo = screen.getByRole("img", { name: "Carraway" });
     expect(logo.querySelector(".cw-logo__wort")?.textContent).toBe("Carraway");
     expect(logo.querySelector(".cw-logo__zeichen")).toBeTruthy();
     const css = readFileSync("src/styles/komponenten.css", "utf8");
-    expect(css).toContain('url("../zeichen/carraway-mark.svg")');
-    expect(css).toMatch(/@container \(width > 32px\)[^{]*\{\s*\.cw-logo__zeichen::before[^}]*carraway-mark-gross\.svg/);
-    rerender(<Logo nurZeichen />);
+    // Feste Fassungen statt prefers-color-scheme im Bild: das Thema der Anwendung kann vom Betriebssystem abweichen.
+    expect(css).toMatch(/:root\[data-theme="hell"\] \{[^}]*carraway-mark-tinte\.svg/);
+    expect(css).toMatch(/\.cw-logo--licht \{[^}]*carraway-mark-licht\.svg[^}]*carraway-mark-gross-licht\.svg/);
+    expect(css).toMatch(/@container \(width > 32px\)[^{]*\{\s*\.cw-logo__zeichen::before[^}]*--logo-zeichen-gross/);
+    for (const datei of ["carraway-mark-licht.svg", "carraway-mark-tinte.svg", "carraway-mark-gross-licht.svg", "carraway-mark-gross-tinte.svg"]) {
+      expect(readFileSync(`src/zeichen/${datei}`, "utf8")).not.toContain("prefers-color-scheme");
+    }
+    rerender(<Logo nurZeichen className="cw-logo--licht" />);
     expect(screen.getByRole("img", { name: "Carraway" }).textContent).toBe("");
+    expect(screen.getByRole("img", { name: "Carraway" }).className).toBe("cw-logo cw-logo--licht");
   });
 });
 

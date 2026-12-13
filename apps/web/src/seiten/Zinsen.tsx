@@ -33,15 +33,16 @@ export function FondsZinsenSeite() {
     {
       schluessel: "unternehmen",
       kopf: z.spalten.unternehmen,
+      umbruch: "voll",
       zelle: (r) => (
         <Link {...firmaZiel({ beteiligungId: r.beteiligungId, organisationId: r.organisation.id, fondsId }, { tab: "zahlungen", unter: "zinsen", ...(data ? { stichtag: data.stichtag } : {}) })} aria-label={z.zurBeteiligung(r.organisation.name)}>
           {r.organisation.name}
         </Link>
       ),
     },
-    { schluessel: "instrument", kopf: z.spalten.instrument, zelle: (r) => r.bezeichnung },
-    { schluessel: "art", kopf: z.spalten.art, zelle: (r) => aufzaehlung(t.instrument, r.art) },
-    { schluessel: "satz", kopf: z.spalten.satz, zelle: (r) => (r.konditionen ? `${formatSatz(r.konditionen.satzFix, sprache)} · ${aufzaehlung(t.zinsmethode, r.konditionen.methode)}` : keinWert) },
+    { schluessel: "instrument", kopf: z.spalten.instrument, umbruch: "voll", zelle: (r) => r.bezeichnung },
+    { schluessel: "art", kopf: z.spalten.art, umbruch: "voll", zelle: (r) => aufzaehlung(t.instrument, r.art) },
+    { schluessel: "satz", kopf: z.spalten.satz, umbruch: "voll", zelle: (r) => (r.konditionen ? `${formatSatz(r.konditionen.satzFix, sprache)} · ${aufzaehlung(t.zinsmethode, r.konditionen.methode)}` : keinWert) },
     { schluessel: "aufgelaufen", kopf: z.spalten.aufgelaufen, zahl: true, zelle: (r) => betrag(r.aufgelaufen) },
     { schluessel: "gebucht", kopf: z.spalten.gebucht, zahl: true, zelle: (r) => betrag(r.gebucht) },
     { schluessel: "kapitalisiert", kopf: z.spalten.kapitalisiert, zahl: true, zelle: (r) => betrag(r.kapitalisiert) },

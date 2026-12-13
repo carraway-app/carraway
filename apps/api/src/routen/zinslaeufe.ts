@@ -15,6 +15,7 @@ import { fondsSichtbar } from "../rechte/sichtbarkeit";
 import { akteurAus, idParam, ladeFonds, schreibe } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
 import { ordneRundeZu } from "../instrumente/vorgang-runde";
+import { bemerkungenFuer } from "../bemerkungen";
 
 const neuerLauf = z.object({ fondsId: z.uuid(), stichtag: z.iso.date() });
 const listenAbfrage = z.object({ fondsId: z.uuid().optional(), geaendertSeit: geaendertSeitEingabe });
@@ -374,7 +375,7 @@ export function zinslaufRouten(db: Db) {
                 valuta: p.bis,
                 betrag: p.betragGebucht,
                 kapitalisiert: p.kapitalisiert,
-                bemerkung: `Zinslauf zum ${vorher.stichtag}: Zinsen ${p.von} bis ${p.bis}${p.gestundet ? `, gestundet bis ${p.faelligAm}` : ""}`,
+                bemerkung: (await bemerkungenFuer(tx, protokoll)).zinslauf(vorher.stichtag, p.von, p.bis, p.gestundet ? p.faelligAm : null),
               })
               .returning();
             vorgangId = neu!.id;

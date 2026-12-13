@@ -13,6 +13,8 @@ const SCHLIESSEN_NACH = 200;
 interface Props {
   objekt: Objekt;
   id: string;
+  /** Art der Organisation, wenn der Aufrufer sie kennt (Zeile der Liste, Karte); spart bei Unternehmen die Weiterleitung. */
+  art?: string | null | undefined;
   className?: string;
   draggable?: boolean;
   children: ReactNode;
@@ -23,7 +25,7 @@ interface Props {
  * beim Fokussieren per Tastatur. Die Karte ist eine Beschreibung des Verweises (`aria-describedby`), sie fängt den Fokus nicht ein, Escape schließt sie. Auf Touch-Geräten
  * öffnet der Verweis wie gewohnt die Seite.
  */
-export function Datensatzlink({ objekt, id, className, draggable, children }: Props) {
+export function Datensatzlink({ objekt, id, art, className, draggable, children }: Props) {
   const [offen, setOffen] = useState(false);
   const anker = useRef<HTMLAnchorElement>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -57,7 +59,7 @@ export function Datensatzlink({ objekt, id, className, draggable, children }: Pr
     <>
       <Link
         ref={anker}
-        {...recordLink(objekt, id)}
+        {...recordLink(objekt, id, art)}
         {...(className ? { className } : {})}
         {...(draggable === undefined ? {} : { draggable })}
         aria-describedby={offen ? karteId : undefined}

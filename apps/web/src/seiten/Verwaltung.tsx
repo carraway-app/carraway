@@ -3,7 +3,7 @@ import { ApiFehler } from "../api/client";
 import { lazy, Suspense, useState } from "react";
 import { useQueries, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Abschnitt, AddressBookIcon, ArrowsClockwiseIcon, Auswahl, BuildingsIcon, Button, ButtonLink, ChartLineUpIcon, DownloadSimpleIcon, EnvelopeSimpleIcon, Feld, FileTextIcon, Formulargruppe, GearIcon, GlobeSimpleIcon, Hinweis, KeyIcon, Kontrollfeld, LinkSimpleIcon, LockIcon, MonitorIcon, Randnotiz, Seitenkopf, Seitenraster, Status, Tabelle, Tabs, TreeStructureIcon, UsersIcon, formatDatum, type IconKomponente, type TabelleSpalte } from "@carraway/ui";
+import { Abschnitt, AddressBookIcon, ArrowsClockwiseIcon, Auswahl, BuildingsIcon, Button, ButtonLink, ChartLineUpIcon, DownloadSimpleIcon, EnvelopeSimpleIcon, Feld, FileTextIcon, Formulargruppe, GearIcon, GlobeSimpleIcon, Hinweis, KeyIcon, Kontrollfeld, LinkSimpleIcon, LockIcon, MonitorIcon, Randnotiz, Seitenkopf, Seitenraster, Status, Tabelle, Tabs, TreeStructureIcon, UsersIcon, formatDatum, type IconKomponente, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
 import { fondsListe, type FondsEintrag } from "../api/abfragen";
 import { umgebungAbfrage } from "../api/anmeldung";
 import { DOKU_URL, EXPORT_URL } from "../api/import";
@@ -150,14 +150,16 @@ export function VerwaltungSeite() {
       inhalt: () => <Seitenraster>{inhalte[k]()}</Seitenraster>,
     };
   };
+  // Seitentitel und Kopf der Bereichsleiste nennen den aktiven Ort.
+  const seitentitel = v.orte[aktiv?.id ?? ORTE[0]!.id];
   return (
     <div className="app-seite">
-      <Seitenkopf meta={v.etikett} titel={v.titel} />
+      <Seitenkopf meta={v.etikett} titel={seitentitel} />
       <BereichsLeiste
         aria-label={v.bereiche}
         aktiv={aktiv?.id ?? ORTE[0]!.id}
         zurueck={{ label: t.nav.zurueck, ziel: { to: "/funds", search: {} } }}
-        kopf={{ titel: v.titel, untertitel: v.etikett }}
+        kopf={{ titel: seitentitel, untertitel: v.etikett }}
         pfad={[{ label: t.konto.beschriftung }, { label: t.nav.verwaltung, ziel: { to: "/administration", search: {} } }]}
         gruppen={[{
           id: "verwaltung",
@@ -193,6 +195,11 @@ function BenutzerBereich({ selbstId }: { selbstId: string }) {
   const [neu, setNeu] = useState(false);
   const [angelegt, setAngelegt] = useState<{ name: string; einladung: boolean } | null>(null);
   const [erneut, setErneut] = useState<string | null>(null);
+  const [neuerLink, setNeuerLink] = useState("");
+  const { data: umgebung } = useQuery(umgebungAbfrage());
+  // Ohne Mailversand für Einladungen erzeugt der Knopf einen neuen Link zum Kopieren statt einer Mail (kein 409 mehr).
+  const einladungsmail = Boolean(umgebung?.anmeldung.einladungsmail);
+  const zeitpunkt = (iso: string) => new Date(iso).toLocaleString(sprache === "en" ? "en-GB" : "de-DE", { dateStyle: "short", timeStyle: "short" });
   // Technische Benutzer (je API-Schlüssel einer) gehören zur Schlüsselverwaltung.
   const personen = (data ?? []).filter((b) => !b.technisch);
 
@@ -205,50 +212,36 @@ function BenutzerBereich({ selbstId }: { selbstId: string }) {
       schluessel: "zweiFaktor",
       kopf: v.spalten.zweiFaktor,
       zelle: (b) => (
-        <span className="app-zusammenhang">
+        <span className="app-zusammenhang app-zusammenhang--stapel">
           {b.zweiFaktorAktiv ? v.zweiFaktorAktiv : v.zweiFaktorFehlt}
-          {b.einladungOffen ? <Status variante="pruefung">{t.verwaltung.einladung.offen}</Status> : b.passwortAendern ? <Status variante="pruefung">{v.startpasswort}</Status> : null}
+          {b.einladungOffen ? (
+            b.einladungBis && new Date(b.einladungBis).getTime() < Date.now()
+              ? <Status variante="fehlt">{t.verwaltung.einladung.abgelaufen(zeitpunkt(b.einladungBis))}</Status>
+              : <Status variante="pruefung">{b.einladungBis ? t.verwaltung.einladung.offenBis(zeitpunkt(b.einladungBis)) : t.verwaltung.einladung.offen}</Status>
+          ) : b.passwortAendern ? <Status variante="pruefung">{v.startpasswort}</Status> : null}
         </span>
       ),
     },
-    {
-      schluessel: "aktion",
-      kopf: <span className="cw-nur-lesen">{v.spalten.aktion}</span>,
-      zelle: (b) => {
-        const selbst = b.id === selbstId;
-        return (
-          <span className="app-knoepfe">
-            {b.einladungOffen && b.aktiv ? (
-              <Button
-                variante="sekundaer"
-                disabled={einladen.isPending}
-                aria-label={t.verwaltung.einladung.erneutFuer(b.name)}
-                onClick={() => einladen.mutate({ id: b.id, sprache }, { onSuccess: () => setErneut(b.name) })}
-              >
-                {t.verwaltung.einladung.erneut}
-              </Button>
-            ) : null}
-            <Button
-              variante="sekundaer"
-              disabled={aendern.isPending || selbst}
-              aria-label={b.aktiv ? v.sperrenFuer(b.name) : v.entsperrenFuer(b.name)}
-              onClick={() => aendern.mutate({ id: b.id, json: { aktiv: !b.aktiv } })}
-            >
-              {b.aktiv ? v.sperren : v.entsperren}
-            </Button>
-            <Button
-              variante="sekundaer"
-              disabled={aendern.isPending || selbst}
-              aria-label={b.globalVerwalter ? v.verwaltungEntziehenFuer(b.name) : v.zumVerwalterFuer(b.name)}
-              onClick={() => aendern.mutate({ id: b.id, json: { globalVerwalter: !b.globalVerwalter } })}
-            >
-              {b.globalVerwalter ? v.verwaltungEntziehen : v.zumVerwalter}
-            </Button>
-          </span>
-        );
-      },
-    },
   ];
+
+  // Die Aktionen liegen im Zeilenmenü am Zeilenende: Die Tabelle bleibt schmal und der Einladungsstatus wird nicht abgeschnitten.
+  const aktionen = (b: BenutzerZeile): MenueEintrag[] => {
+    const selbst = b.id === selbstId;
+    return [
+      ...(b.einladungOffen && b.aktiv
+        ? [{
+            id: "einladung",
+            label: einladungsmail ? t.verwaltung.einladung.erneut : t.verwaltung.einladung.neuerLink,
+            deaktiviert: einladen.isPending,
+            onClick: () => einladen.mutate({ id: b.id, sprache, link: !einladungsmail }, {
+              onSuccess: (antwort) => (antwort?.link ? setNeuerLink(antwort.link) : setErneut(b.name)),
+            }),
+          }]
+        : []),
+      { id: "sperre", label: b.aktiv ? v.sperren : v.entsperren, deaktiviert: aendern.isPending || selbst, onClick: () => aendern.mutate({ id: b.id, json: { aktiv: !b.aktiv } }) },
+      { id: "verwalter", label: b.globalVerwalter ? v.verwaltungEntziehen : v.zumVerwalter, deaktiviert: aendern.isPending || selbst, onClick: () => aendern.mutate({ id: b.id, json: { globalVerwalter: !b.globalVerwalter } }) },
+    ];
+  };
 
   return (
     <Abschnitt titel={v.titel} rand={<Randnotiz>{v.einleitung}</Randnotiz>} aktionen={<Button onClick={() => setNeu(true)}>{v.anlegen}</Button>}>
@@ -257,8 +250,10 @@ function BenutzerBereich({ selbstId }: { selbstId: string }) {
       {einladen.error instanceof ApiFehler && einladen.error.code === "mail_not_configured" && <MailEinrichtungHinweis />}
       <FehlerHinweis fehler={error ?? aendern.error ?? einladen.error} />
       {isPending ? <p className="app-leer-text">{t.gemeinsam.laedt}</p> : null}
-      {data ? <Tabelle beschriftung={v.titel} spalten={spalten} zeilen={personen} zeilenSchluessel={(b) => b.id} /> : null}
+      {data ? <Tabelle karten beschriftung={v.titel} spalten={spalten} zeilen={personen} zeilenSchluessel={(b) => b.id} aktionen={aktionen} aktionenName={(b) => v.aktionenFuer(b.name)} /> : null}
       <p className="app-leer-text">{v.selbstHinweis}</p>
+      {/* Der Link steht nur in diesem Panel und verschwindet mit ihm; er wird nicht gespeichert. */}
+      {neuerLink ? <Einladungslink link={neuerLink} onSchliessen={() => setNeuerLink("")} /> : null}
       {neu ? (
         <BenutzerDialog
           onSchliessen={() => setNeu(false)}
@@ -398,7 +393,7 @@ function RollenFuerFonds({ fondsId }: { fondsId: string }) {
       schluessel: "aktion",
       kopf: <span className="cw-nur-lesen">{v.spalten.aktion}</span>,
       zelle: (r) => (
-        <Button variante="gefahr" disabled={entziehen.isPending} aria-label={v.entziehenFuer(r.name)} onClick={() => entziehen.mutate(r.benutzerId)}>
+        <Button variante="gefahr" beschaeftigt={entziehen.isPending} aria-label={v.entziehenFuer(r.name)} onClick={() => entziehen.mutate(r.benutzerId)}>
           {v.entziehen}
         </Button>
       ),
@@ -435,7 +430,7 @@ function RollenFuerFonds({ fondsId }: { fondsId: string }) {
             </option>
           ))}
         </Auswahl>
-        <Button type="submit" disabled={setzen.isPending || person === ""}>
+        <Button type="submit" beschaeftigt={setzen.isPending} disabled={person === ""}>
           {v.zuweisen}
         </Button>
       </form>
@@ -485,7 +480,7 @@ function SchluesselBereich() {
         s.status === "aktiv" ? (
           sicher === s.id ? (
             <span className="app-knoepfe">
-              <Button variante="gefahr" disabled={widerrufen.isPending} aria-label={v.endgueltigFuer(s.name)} onClick={() => widerrufen.mutate(s.id, { onSettled: () => setSicher(null) })}>
+              <Button variante="gefahr" beschaeftigt={widerrufen.isPending} aria-label={v.endgueltigFuer(s.name)} onClick={() => widerrufen.mutate(s.id, { onSettled: () => setSicher(null) })}>
                 {v.endgueltig}
               </Button>
               <Button variante="ruhig" onClick={() => setSicher(null)}>
@@ -578,7 +573,7 @@ function SchluesselDialog({ fonds, onSchliessen }: { fonds: FondsEintrag[]; onSc
   }
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-verwaltung-1" disabled={anlegen.laeuft}>{f.anlegen}</Button>}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-verwaltung-1" beschaeftigt={anlegen.laeuft}>{f.anlegen}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
       <form id="panel-verwaltung-1"
@@ -676,7 +671,7 @@ function VariantenAbschnitt() {
     <Abschnitt titel={x.titel} rand={<Randnotiz>{x.text}</Randnotiz>}>
       <FehlerHinweis fehler={nachholen.error} />
       <div>
-        <Button variante="sekundaer" disabled={nachholen.isPending} onClick={() => nachholen.mutate()}>
+        <Button variante="sekundaer" beschaeftigt={nachholen.isPending} onClick={() => nachholen.mutate()}>
           {nachholen.isPending ? x.laeuft : x.knopf}
         </Button>
       </div>
@@ -830,7 +825,7 @@ function BetriebBereich() {
         </>
       ) : null}
       <div className="app-aktionen__knoepfe">
-        <Button variante="sekundaer" disabled={isFetching} onClick={() => void refetch()}>
+        <Button variante="sekundaer" beschaeftigt={isFetching} onClick={() => void refetch()}>
           {b.aktualisieren}
         </Button>
       </div>

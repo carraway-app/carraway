@@ -37,7 +37,7 @@ export function ProviderMetric({ targets, suggestionId, organizationId, field, v
     <Feld label={de ? "Beginn der Berichtsperiode" : "Reporting period start"} type="date" max={end} required value={periodStart} onChange={e => setStart(e.target.value)} />
     </div>
     <div className="cw-formularzeile">
-      <Button type="submit" disabled={save.isPending}>{de ? "Kennzahlenentwurf speichern" : "Save draft metric"}</Button>
+      <Button type="submit" beschaeftigt={save.isPending}>{de ? "Kennzahlenentwurf speichern" : "Save draft metric"}</Button>
       <Button variante="sekundaer" onClick={() => setOpen(false)}>{de ? "Abbrechen" : "Cancel"}</Button>
     </div>
     {(catalog.error || save.error) && <FehlerHinweis fehler={catalog.error ?? save.error} />}

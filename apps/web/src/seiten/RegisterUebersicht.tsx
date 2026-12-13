@@ -66,7 +66,7 @@ function MeldungenKarte() {
         x.gelesenAm ? (
           <span className="app-leer-text">{m.gelesenAm(formatZeitpunkt(x.gelesenAm, sprache))}</span>
         ) : (
-          <Button variante="sekundaer" aria-label={t.register.meldungen.gelesenFuer(x.text)} disabled={gelesen.isPending} onClick={() => gelesen.mutate(x.id)}>
+          <Button variante="sekundaer" aria-label={t.register.meldungen.gelesenFuer(x.text)} beschaeftigt={gelesen.isPending} onClick={() => gelesen.mutate(x.id)}>
             {t.register.meldungen.gelesen}
           </Button>
         ),
@@ -183,10 +183,10 @@ function DateiKarte() {
           ) : null}
           {ergebnis ? <Hinweis>{ergebnis.nurGeprueft ? d.geprueft(ergebnis.zeilen) : d.uebernommen(ergebnis.zeilen, ergebnis.angelegt, ergebnis.unveraendert, ergebnis.ereignisse)}</Hinweis> : null}
           <div className="app-aktionen__knoepfe">
-            <Button variante="sekundaer" disabled={importieren.isPending} onClick={() => senden(true)}>
+            <Button variante="sekundaer" beschaeftigt={importieren.isPending} onClick={() => senden(true)}>
               {d.pruefen}
             </Button>
-            <Button disabled={importieren.isPending} onClick={() => senden(false)}>
+            <Button beschaeftigt={importieren.isPending} onClick={() => senden(false)}>
               {d.importieren}
             </Button>
           </div>
@@ -243,7 +243,7 @@ function SucheKarte() {
           {lokal ? <Hinweis variante="fehler">{lokal}</Hinweis> : null}
           <FehlerHinweis fehler={treffer.error} />
           <div>
-            <Button type="submit" disabled={treffer.isFetching}>
+            <Button type="submit" beschaeftigt={treffer.isFetching}>
               {s.suchen}
             </Button>
           </div>

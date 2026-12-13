@@ -1,3 +1,4 @@
+import { pruefeMcpStand } from "../anmeldung/erweiterungs-zugang";
 import { portfolioAnApi } from "../portfolio-vertrag";
 import { pruefePortfolio } from "../portfolio-pruefung";
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -12,7 +13,7 @@ import { entschaerfeZeilen, fasseWasserfallZusammen, rechenwegHeikel, schritteFu
 import { siehtEinzelzuteilungen } from "./mitarbeiterbeteiligung";
 import { standardSicht } from "../kapital/sicht";
 import { anteilBruch, kernEingabe, ladeBeteiligungKurz, ladeKapital, STAMM_ID, type Halter, type Kapital, type KlasseZeile, type MitarbeiterZeile, type OptionsscheinZeile } from "../kapital/wasserfall";
-import { heute, idParam, ladeOrganisation, MINDESTENS_EIN_FELD, mindestensEins, nurGesetzte, schreibe, textEingabe, type Protokollant } from "../schreiben";
+import { heute, idParam, ladeOrganisation, MINDESTENS_EIN_FELD, mindestensEins, nurGesetzte, schreibe, textEingabe, type Protokollant, ladeOrganisationZumSchreiben } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
 
 /**
@@ -97,7 +98,7 @@ async function pruefeNameFrei(tx: Tx, organisationId: string, name: string, auss
 export async function legeKlasseAn(tx: Tx, protokoll: Protokollant, organisationId: string, e: z.infer<typeof neueKlasse>): Promise<KlasseZeile> {
   const capFaktor = e.capFaktor ?? null;
   pruefeKlasse({ partizipierend: e.partizipierend, praeferenzFaktor: e.praeferenzFaktor, capFaktor });
-  await ladeOrganisation(tx, organisationId);
+  await ladeOrganisationZumSchreiben(tx, organisationId);
   await pruefeNameFrei(tx, organisationId, e.name);
   const [zeile] = await tx
     .insert(anteilsklasse)
@@ -135,6 +136,7 @@ export function organisationAnteilsklassenRouten(db: Db) {
       const { id, klasseId } = c.req.valid("param");
       const e = c.req.valid("json");
       const nachher = await schreibe(db, c, async (tx, protokoll) => {
+        await ladeOrganisationZumSchreiben(tx, id);
         const [vorher] = await tx.select().from(anteilsklasse).where(and(eq(anteilsklasse.id, klasseId), eq(anteilsklasse.organisationId, id))).for("update");
         if (!vorher) throw new Fachfehler(404, "share_class_not_found", "Share class not found.");
         const werte = nurGesetzte(e);
@@ -164,6 +166,8 @@ export function rundenpositionRouten(db: Db) {
         .where(eq(rundenposition.id, id))
         .for("update", { of: rundenposition });
       if (!zeile) throw new Fachfehler(404, "round_position_not_found", "Round position not found.");
+      await ladeOrganisationZumSchreiben(tx, zeile.organisationId);
+      pruefeMcpStand(portfolioAnApi(zeile.p));
       if (anteilsklasseId !== null) {
         const [k] = await tx.select().from(anteilsklasse).where(eq(anteilsklasse.id, anteilsklasseId));
         if (!k) throw new Fachfehler(404, "share_class_not_found", "Share class not found.");
@@ -264,7 +268,7 @@ function kapitalAntwort(basis: Kapital, beteiligungId: string, wandlungen: Offen
     const zahl = summe(mitglieder, "anteile");
     const vehikel = new Map(mitglieder.flatMap((z) => (z.halter.vehikel ? [[z.halter.vehikel.id, z.halter.vehikel] as const] : [])));
     return {
-      halter: { art: erster.halter.art, id: erster.halter.id, name: erster.halter.name },
+      halter: { art: erster.halter.art, id: erster.halter.id, name: erster.halter.name, ...(erster.halter.organisationArt ? { organisationArt: erster.halter.organisationArt } : {}) },
       vehikel: [...vehikel.values()].sort((a, b) => a.name.localeCompare(b.name, "de")),
       positionen: erster.halter.art === "stamm" ? 0 : mitglieder.length,
       anteile: zahl.toFixed(0),
@@ -418,7 +422,7 @@ function inhaberDesWasserfalls(zeilen: WasserfallWert["zeilen"], quellen: Quelle
     const investiert = summe(mitglieder, "investiert");
     const gesamt = summe(mitglieder, "gesamt");
     return {
-      halter: { art: h.art, id: h.id, name: erster.mitarbeiter ? erster.mitarbeiter.pool.bezeichnung : h.name },
+      halter: { art: h.art, id: h.id, name: erster.mitarbeiter ? erster.mitarbeiter.pool.bezeichnung : h.name, ...(h.organisationArt ? { organisationArt: h.organisationArt } : {}) },
       vehikel: [...vehikel.values()].sort((a, b) => a.name.localeCompare(b.name, "de")),
       positionen: h.art === "stamm" ? 0 : mitglieder.length,
       anteile: summe(mitglieder, "anteile").toFixed(0),

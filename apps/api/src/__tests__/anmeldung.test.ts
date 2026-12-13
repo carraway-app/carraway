@@ -582,7 +582,7 @@ describe("Konfiguration", () => {
 
   it("im Betrieb (NODE_ENV=production) muss die Umgebung benannt sein; unbekannte Werte werden abgelehnt", () => {
     expect(() => ladeKonfiguration({ NODE_ENV: "production" })).toThrow(KonfigurationsFehler);
-    expect(() => ladeKonfiguration({ CARRAWAY_UMGEBUNG: "produktiv" })).toThrow(/ungültig/);
+    expect(() => ladeKonfiguration({ CARRAWAY_UMGEBUNG: "produktiv" })).toThrow(/invalid/);
   });
 
   it("außerhalb von localhost ist ein eigenes Geheimnis Pflicht, auch in demo und test", () => {

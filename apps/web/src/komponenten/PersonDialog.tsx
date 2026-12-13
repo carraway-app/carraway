@@ -83,7 +83,7 @@ export function PersonDialog({ organisationId, person, namensvorschlag, onAngele
               </li>
             ))}
           </ul>
-          <Button variante="gefahr" onClick={() => senden(true)} disabled={aktion.isPending}>
+          <Button variante="gefahr" onClick={() => senden(true)} beschaeftigt={aktion.isPending}>
             {t.personDubletten.trotzdemAnlegen}
           </Button>
         </Hinweis>

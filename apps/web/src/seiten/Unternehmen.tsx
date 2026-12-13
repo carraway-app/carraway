@@ -79,7 +79,7 @@ export function UnternehmenSeite() {
           ))}
         </Auswahl>
       </Werkzeugleiste>
-      <Tabelle dicht beschriftung={t.nav.reiter.unternehmen} spalten={spalten} zeilen={liste.data?.daten ?? []} zeilenSchluessel={(f) => f.id} leer={liste.isPending ? undefined : l.keine} />
+      <Tabelle dicht karten beschriftung={t.nav.reiter.unternehmen} spalten={spalten} zeilen={liste.data?.daten ?? []} zeilenSchluessel={(f) => f.id} leer={liste.isPending ? undefined : l.keine} />
     </div>
   );
 }

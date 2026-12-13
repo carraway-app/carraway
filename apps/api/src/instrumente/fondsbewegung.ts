@@ -7,6 +7,7 @@ import type { Tx } from "../zeitlimit";
 import { ladeVerteilungsgrundlageZum, verteileBewegungsbetrag } from "./lp-verteilung";
 import { pruefeZusagenVollstaendig } from "./zusagen";
 import { pruefePeriodensperre } from "./zustand";
+import { bemerkungenFuer } from "../bemerkungen";
 
 /**
  * Abrufe und Ausschüttungen des Fonds (`fonds_bewegung`), von Hand erfasst. Wie Vorgänge sind sie unveränderlich: Korrektur = Storno
@@ -199,7 +200,7 @@ export async function storniereFondsbewegung(tx: Tx, protokoll: Protokollant, id
       art: original.art,
       valuta: stornoValuta,
       betrag: new Decimal(original.betrag).neg().toFixed(2),
-      bemerkung: `Storno: ${grund}`,
+      bemerkung: (await bemerkungenFuer(tx, protokoll)).storno(grund),
       // Die Aufschlüsselung bleibt als Gewicht erhalten; der wieder abrufbare Teil wird mit negiert.
       positionen: original.positionen,
       wiederabrufbar: original.wiederabrufbar === null ? null : new Decimal(original.wiederabrufbar).neg().toFixed(2),

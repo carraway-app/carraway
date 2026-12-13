@@ -94,7 +94,7 @@ export interface Aufgabe {
   erledigtAm: string | null;
   zustaendigId: string | null;
   zustaendigName: string | null;
-  organisation: { id: string; name: string } | null;
+  organisation: { id: string; name: string; art: string } | null;
   person: { id: string; vorname: string; nachname: string } | null;
   deal: { id: string; titel: string } | null;
 }
@@ -128,7 +128,7 @@ export interface Beschaeftigung {
   bis: string | null;
   haupt: boolean;
   person: { id: string; vorname: string; nachname: string; email: string | null; telefon: string | null; linkedin: string | null };
-  organisation: { id: string; name: string; email: string | null; telefon: string | null; website: string | null; linkedin: string | null };
+  organisation: { id: string; name: string; art?: string | null | undefined; email: string | null; telefon: string | null; website: string | null; linkedin: string | null };
 }
 
 const wurzel = ["crm"] as const;
@@ -240,6 +240,8 @@ export interface Kurzkarte {
   telefon: string | null;
   linkedin: string | null;
   website: string | null;
+  /** Archivierte Unternehmen und Personen: Verweise bleiben, die Karte kennzeichnet sie. */
+  archiviert: boolean;
 }
 
 /** Wird beim ersten Überfahren eines Verweises geladen und eine Minute lang aus dem Zwischenspeicher bedient. */

@@ -106,7 +106,7 @@ function SchluesselFormular({ daten, beteiligungId, fondsId, lesend }: { daten: 
         <div className="app-formular__fuss">
           <span className="app-leer-text">{daten.geaendertAm ? s.geaendertVon(formatZeitpunkt(daten.geaendertAm, sprache)) : null}</span>
           {aenderbar ? (
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" beschaeftigt={pending}>
               {s.speichern}
             </Button>
           ) : null}

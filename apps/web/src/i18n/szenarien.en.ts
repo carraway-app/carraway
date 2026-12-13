@@ -25,7 +25,7 @@ export const szenarienEn: typeof szenarienDe = {
   titel: "Scenarios",
   beschreibung: "What-if for exits, follow-on investments and fees based on the booked position. The result is a projection, not a promise.",
   navigation: "Scenarios",
-  tabs: { szenarien: "Scenarios", bewertung: "Valuation scenarios" },
+  tabs: { szenarien: "Fund scenarios", bewertung: "Valuation scenarios" },
   bewertung: {
     titel: "Valuation scenarios",
     beschreibung: "Several cases per investment (base, bear, bull or your own) with probability and valuation method, giving the expected value and the effect on the fund's NAV, TVPI, DPI and carry preview. Amounts in fund currency. A projection, not a promise.",

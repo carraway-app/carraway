@@ -2,9 +2,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DateiSpeicher } from "../berichte/speicher";
+import ExcelJS from "exceljs";
 import { erzeugeXlsx } from "./hilfen-dokumente";
 import { createHash } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as s from "@carraway/db";
 import { leseZip } from "./hilfen-zip";
@@ -286,6 +287,8 @@ describe("Quartalsabfrage für den Runway", () => {
         { schluessel: "mittelabfluss_monat:1", periodeEnde: "2026-07-31", pflicht: true },
         { schluessel: "mittelabfluss_monat:2", periodeEnde: "2026-08-31", pflicht: true },
         { schluessel: "mittelabfluss_monat:3", periodeEnde: "2026-09-30", pflicht: true },
+        // Der Stand der Finanzierung hängt am Runway dieser Abfrage und kommt darum ohne Auswahl dazu, Pflicht erst bei kurzem Runway (Issue #699).
+        { schluessel: "finanzierungsstand", pflicht: false },
       ],
     });
     const werte = [
@@ -297,21 +300,31 @@ describe("Quartalsabfrage für den Runway", () => {
     expect((await oeffentlich(pfad, "PUT", { werte: werte.slice(0, 3) })).status).toBe(200);
     expect((await oeffentlich(`${pfad}/einreichen`, "POST", {})).status).toBe(400);
     expect((await oeffentlich(pfad, "PUT", { werte })).status).toBe(200);
+    // 600 ÷ 100 = 6 Monate liegt unter der Warnschwelle: der Stand der Finanzierung ist jetzt Pflicht.
+    expect((await oeffentlich(`${pfad}/einreichen`, "POST", {})).status).toBe(400);
+    expect((await oeffentlich(pfad, "PUT", { werte: [{ schluessel: "finanzierungsstand", wert: "Gespräche laufen" }] })).status).toBe(200);
     expect((await oeffentlich(`${pfad}/einreichen`, "POST", {})).status).toBe(200);
     const reihe = () => get(`/beteiligungen/${ID.eigen}/kennzahlen?von=2026-01-01&bis=2026-12-31`, betrachter).then(json);
     expect((await reihe()).runway).toBeNull();
     const uebersicht = async () => (await json(await get(`/fonds/${ID.fonds}/kennzahlen/uebersicht?periode=2026-Q3`, betrachter)))
       .unternehmen.find((u: { beteiligungId: string }) => u.beteiligungId === ID.eigen);
-    expect((await uebersicht()).fehlend).toContain("mittelabfluss_monat");
+    // Nach dem Einreichen fehlt nichts mehr; die Werte stehen zur Prüfung, bis sie bestätigt sind.
+    expect((await uebersicht()).fehlend).not.toContain("mittelabfluss_monat");
+    expect((await uebersicht()).zuPruefen).toEqual(["mittelabfluss_monat"]);
     const monate = (await db.select().from(s.kennzahlWert)).filter((w) => w.periodeBeginn !== Q3.periodeBeginn || w.periodeEnde !== Q3.periodeEnde);
     for (const w of monate.slice(0, 2)) {
       expect((await post(`/kennzahlen/werte/${w.id}/bestaetigen`, undefined, bearbeiter)).status).toBe(200);
     }
-    expect((await uebersicht()).fehlend).toContain("mittelabfluss_monat");
+    expect((await uebersicht()).zuPruefen).toContain("mittelabfluss_monat");
     expect((await post(`/kennzahlen/abfragen/${a.abfrage.id}/bestaetigen`, undefined, bearbeiter)).status).toBe(200);
     expect((await reihe()).runway).toMatchObject({ monate: "6.00" });
     expect((await reihe()).runwayVorquartal).toBeNull();
+    // Schwellen der Runway-Warnung kommen aus dem Fonds (Vorgabe 12 und 6 Monate).
+    expect((await reihe()).runwaySchwellen).toEqual({ warnungMonate: 12, kritischMonate: 6 });
+    await db.update(s.fonds).set({ runwayWarnungMonate: 9 }).where(eq(s.fonds.id, ID.fonds));
+    expect((await reihe()).runwaySchwellen).toEqual({ warnungMonate: 9, kritischMonate: 6 });
     expect((await uebersicht()).fehlend).not.toContain("mittelabfluss_monat");
+    expect((await uebersicht()).zuPruefen).toEqual([]);
     // Vorquartal: Kontostand zum 30.06. und die drei Monatsabflüsse davor ergeben die Reichweite drei Monate früher.
     const erfassen = (periodeBeginn: string, periodeEnde: string, schluessel: string, wert: string) =>
       post(`/beteiligungen/${ID.eigen}/kennzahlen/werte`, { periodeBeginn, periodeEnde, schluessel, szenario: "ist", wert, confirm: true }, bearbeiter);
@@ -324,6 +337,45 @@ describe("Quartalsabfrage für den Runway", () => {
     expect(mitVorquartal.runwayVorquartal).toMatchObject({ monate: "9.00" });
   });
 
+  it("verlangt den Stand der Finanzierung, sobald der Runway aus den Angaben unter der Warnschwelle des Fonds liegt (Issue #583)", async () => {
+    await db.insert(s.fondsKennzahl).values([{ fondsId: ID.fonds, schluessel: "mittelabfluss_monat" }, { fondsId: ID.fonds, schluessel: "finanzierungsstand" }]);
+    const a = await neueAbfrage(ID.eigen, ["mittelabfluss_monat", "finanzierungsstand"]);
+    const pfad = extern(a.token);
+    const stand = async () => (await json(await oeffentlich(pfad))).kennzahlen.find((k: { schluessel: string }) => k.schluessel === "finanzierungsstand");
+    // Ohne Angaben ist der Runway offen: keine Pflicht.
+    expect(await stand()).toMatchObject({ typ: "text", pflicht: false });
+    const monate = [
+      { schluessel: "mittelabfluss_monat:1", wert: "50" },
+      { schluessel: "mittelabfluss_monat:2", wert: "100" },
+      { schluessel: "mittelabfluss_monat:3", wert: "150" },
+    ];
+    // 1500 ÷ 100 = 15 Monate: über der Vorgabe von 12 Monaten, keine Pflicht.
+    expect((await oeffentlich(pfad, "PUT", { werte: [{ schluessel: "liquiditaet", wert: "1500" }, ...monate] })).status).toBe(200);
+    expect(await stand()).toMatchObject({ pflicht: false });
+    // 600 ÷ 100 = 6 Monate: unter der Warnschwelle, Pflicht mit Begründung; das Einreichen nennt das fehlende Feld.
+    expect((await oeffentlich(pfad, "PUT", { werte: [{ schluessel: "liquiditaet", wert: "600" }] })).status).toBe(200);
+    expect(await stand()).toMatchObject({ pflicht: true, erlaeuterungDe: expect.stringContaining("Pflichtangabe wegen der finanziellen Reichweite nach Ihren Angaben."), erlaeuterungEn: expect.stringContaining("Required because of the cash runway based on your figures.") });
+    // Nach außen weder Runway noch Warnschwelle des Fonds (Einstellung des Fonds).
+    const sichtbar = JSON.stringify(await json(await oeffentlich(pfad)));
+    expect(sichtbar).not.toMatch(/12 Monat|12 month|6[.,]0/);
+    const fehlt = await oeffentlich(`${pfad}/einreichen`, "POST", {});
+    expect(fehlt.status).toBe(400);
+    expect((await json(fehlt)).error.fehlend).toEqual(["finanzierungsstand"]);
+    // Mit der Warnschwelle des Fonds bei 6 Monaten liegt der Runway nicht darunter.
+    await db.update(s.fonds).set({ runwayWarnungMonate: 6, runwayKritischMonate: 3 }).where(eq(s.fonds.id, ID.fonds));
+    expect(await stand()).toMatchObject({ pflicht: false });
+    await db.update(s.fonds).set({ runwayWarnungMonate: 12, runwayKritischMonate: 6 }).where(eq(s.fonds.id, ID.fonds));
+    expect((await oeffentlich(pfad, "PUT", { werte: [{ schluessel: "finanzierungsstand", wert: "Folgerunde in Verhandlung, Abschluss im ersten Quartal geplant" }] })).status).toBe(200);
+    expect((await oeffentlich(`${pfad}/einreichen`, "POST", {})).status).toBe(200);
+    // Der interne Prüfdialog nennt den Grund der bedingten Pflicht aus derselben Regel; andere Felder haben keinen.
+    const detail = await json(await get(`/kennzahlen/abfragen/${a.abfrage.id}`, betrachter));
+    const zeile = (schluessel: string) => detail.kennzahlen.find((k: { schluessel: string }) => k.schluessel === schluessel);
+    expect(zeile("finanzierungsstand").bedingtePflicht).toEqual({ art: "runway", wert: "6.00", warnungMonate: 12, ausAbfrage: true, stichtag: "2026-09-30" });
+    expect(zeile("liquiditaet").bedingtePflicht).toBeNull();
+    const englisch = await json(await get(`/metrics/metric-requests/${a.abfrage.id}`, betrachter));
+    expect(englisch.metrics.find((k: { metricKey: string }) => k.metricKey === "finanzierungsstand").conditionalRequirement).toEqual({ type: "runway", value: "6.00", warningMonths: 12, fromRequest: true, asOf: "2026-09-30" });
+  });
+
   it("bestätigt selbst erfasste Werte direkt mit den vorhandenen Bearbeiterrechten", async () => {
     const pfad = `/beteiligungen/${ID.eigen}/kennzahlen/werte`;
     const werte = { ...Q3, schluessel: "umsatz", szenario: "ist", wert: "100", confirm: true };
@@ -331,6 +383,97 @@ describe("Quartalsabfrage für den Runway", () => {
     const antwort = await post(pfad, werte, bearbeiter);
     expect(antwort.status).toBe(201);
     expect(await json(antwort)).toMatchObject({ status: "bestaetigt", wert: "100" });
+  });
+});
+
+describe("Bedingte Pflicht je Kennzahl (Issue #699)", () => {
+  const global = person("ab-katalog", { globalVerwalter: true });
+  const definition = (schluessel: string, extra: object = {}) => ({ schluessel, bezeichnungDe: `Test ${schluessel}`, bezeichnungEn: `Test ${schluessel}`, einheit: "EUR", typ: "betrag", kategorie: "finanzen", periodizitaet: "quartal", aggregation: "stand", gueltigAb: "2026-01-01", ...extra });
+  /** Bezug mit kritischer Schwelle 100 (höher ist besser) und ein Freitext, der Pflicht wird, sobald der Bezug die Schwelle erreicht. */
+  async function katalog() {
+    await legePersonAn(db, global);
+    expect((await post("/kennzahlen/katalog", definition("test_kasse", { thresholds: { direction: "higher", warning: "200", critical: "100" } }), global)).status).toBe(201);
+    const antwort = await post("/kennzahlen/katalog", definition("test_plan", { typ: "text", einheit: "", pflichtBedingung: { art: "metric", schluessel: "test_kasse" } }), global);
+    expect(antwort.status, await antwort.clone().text()).toBe(201);
+    expect(await json(antwort)).toMatchObject({ pflichtBedingung: { art: "metric", schluessel: "test_kasse" } });
+  }
+  const erfassen = (schluessel: string, wert: string) => post(`/beteiligungen/${ID.eigen}/kennzahlen/werte`, { periodeBeginn: "2026-04-01", periodeEnde: "2026-06-30", schluessel, szenario: "ist", wert, confirm: true }, bearbeiter);
+
+  it("Katalog: Bedingung prüfen, in neue Versionen übernehmen, entfernen; englische Namen", async () => {
+    await katalog();
+    const falsch = async (koerper: object, status = 400) => expect((await post("/kennzahlen/katalog", definition("test_falsch", koerper), global)).status).toBe(status);
+    await falsch({ typ: "text", pflicht: true, pflichtBedingung: { art: "runway" } });
+    await falsch({ pflichtBedingung: { art: "metric", schluessel: "test_falsch" } });
+    await falsch({ pflichtBedingung: { art: "metric", schluessel: "test_plan" } }); // Freitext hat keine Schwellen
+    await falsch({ pflichtBedingung: { art: "metric", schluessel: "test_gibtsnicht" } }, 404);
+    await falsch({ pflichtBedingung: { art: "metric" } });
+    const version = await post("/kennzahlen/katalog/test_plan/versionen", { einheit: "", gueltigAb: "2026-02-01" }, global);
+    expect(await json(version)).toMatchObject({ katalogVersion: 2, pflichtBedingung: { art: "metric", schluessel: "test_kasse" } });
+    expect((await post("/kennzahlen/katalog/test_plan/versionen", { pflicht: true, gueltigAb: "2026-03-01" }, global)).status).toBe(400);
+    const englisch = await post("/metrics/catalog/test_plan/versions", { requiredWhen: { type: "runway" }, validFrom: "2026-03-01" }, global);
+    expect(englisch.status, await englisch.clone().text()).toBe(201);
+    expect(await json(englisch)).toMatchObject({ requiredWhen: { type: "runway" } });
+    expect(await json(await post("/kennzahlen/katalog/test_plan/versionen", { pflichtBedingung: null, gueltigAb: "2026-04-01" }, global))).toMatchObject({ pflichtBedingung: null });
+  });
+
+  it("kommt bei erfüllter Bedingung ohne Auswahl in die Abfrage, ist Pflicht mit Grund, lockert sich mit neuen Angaben", async () => {
+    await katalog();
+    // Ohne bestätigten Wert und ohne Bezug in der Abfrage: nicht dabei.
+    const ohne = await neueAbfrage(ID.eigen, ["umsatz"]);
+    expect((await json(await oeffentlich(extern(ohne.token)))).kennzahlen.map((k: { schluessel: string }) => k.schluessel)).toEqual(["umsatz"]);
+    await post(`/kennzahlen/abfragen/${ohne.abfrage.id}/widerrufen`, undefined, bearbeiter);
+    // Zuletzt bestätigt 80 im Vorquartal: kritisch, das Feld kommt automatisch dazu und ist Pflicht.
+    expect((await erfassen("test_kasse", "80")).status).toBe(201);
+    const antwort = await post(`/beteiligungen/${ID.eigen}/kennzahlen/abfragen`, { ...Q3, faelligAm: faellig(), schluessel: ["umsatz"] }, bearbeiter);
+    expect(antwort.status).toBe(201);
+    const angelegt = await json(antwort);
+    expect(angelegt.abfrage.bedingtAufgenommen).toEqual([{ schluessel: "test_plan", grund: expect.objectContaining({ art: "metric", schluessel: "test_kasse", wert: "80", critical: "100", ausAbfrage: false, stichtag: "2026-06-30" }) }]);
+    const pfad = extern(angelegt.link.token);
+    const plan = async () => (await json(await oeffentlich(pfad))).kennzahlen.find((k: { schluessel: string }) => k.schluessel === "test_plan");
+    expect(await plan()).toMatchObject({ pflicht: true, erlaeuterungDe: expect.stringContaining("Pflichtangabe wegen der zuletzt bestätigten Angaben."), erlaeuterungEn: expect.stringContaining("Required because of the most recently confirmed figures.") });
+    // Nach außen weder der bestätigte Wert noch die kritische Schwelle noch die auslösende Kennzahl (das Unternehmen hat sie hier nicht gemeldet); intern schon (Prüfdialog unten).
+    const sichtbar = JSON.stringify(await json(await oeffentlich(pfad)));
+    expect(sichtbar).not.toMatch(/\b80\b|\b100\b|Test test_kasse|kritisch|critical/);
+    expect((await oeffentlich(pfad, "PUT", { werte: [{ schluessel: "umsatz", wert: "1" }] })).status).toBe(200);
+    const fehlt = await oeffentlich(`${pfad}/einreichen`, "POST", {});
+    expect(fehlt.status).toBe(400);
+    expect((await json(fehlt)).error.fehlend).toEqual(["test_plan"]);
+    // Eine eigene Schwelle der Beteiligung geht vor: kritisch erst unter 50, die Bedingung ist nicht mehr erfüllt.
+    expect((await put(`/investments/${ID.eigen}/metrics/thresholds/test_kasse`, { override: { configuration: { direction: "higher", warning: "70", critical: "50" } } }, verwalter)).status).toBe(200);
+    expect(await plan()).toMatchObject({ pflicht: false });
+    expect((await put(`/investments/${ID.eigen}/metrics/thresholds/test_kasse`, { override: null }, verwalter)).status).toBe(200);
+    expect((await oeffentlich(pfad, "PUT", { werte: [{ schluessel: "test_plan", wert: "Brückenfinanzierung zugesagt" }] })).status).toBe(200);
+    expect((await oeffentlich(`${pfad}/einreichen`, "POST", {})).status).toBe(200);
+    const detail = await json(await get(`/metrics/metric-requests/${angelegt.abfrage.id}`, betrachter));
+    expect(detail.metrics.find((k: { metricKey: string }) => k.metricKey === "test_plan").conditionalRequirement).toMatchObject({ type: "metric", metricKey: "test_kasse", value: "80", critical: "100", direction: "higher", fromRequest: false });
+  });
+
+  it("steht der Bezug in der Abfrage, kommt das Feld dazu und wird Pflicht, sobald die Angabe die kritische Schwelle erreicht", async () => {
+    await katalog();
+    const a = await neueAbfrage(ID.eigen, ["test_kasse"]);
+    const pfad = extern(a.token);
+    const plan = async () => (await json(await oeffentlich(pfad))).kennzahlen.find((k: { schluessel: string }) => k.schluessel === "test_plan");
+    expect(await plan()).toMatchObject({ pflicht: false });
+    expect((await oeffentlich(pfad, "PUT", { werte: [{ schluessel: "test_kasse", wert: "100" }] })).status).toBe(200);
+    // Die eigene Angabe des Unternehmens darf als Grund genannt werden, ohne Wert und Schwelle.
+    expect(await plan()).toMatchObject({ pflicht: true, erlaeuterungDe: expect.stringContaining("Pflichtangabe wegen Ihrer Angabe zu Test test_kasse.") });
+    expect(JSON.stringify((await plan()))).not.toMatch(/\b100\b|kritisch|critical/);
+    expect((await oeffentlich(pfad, "PUT", { werte: [{ schluessel: "test_kasse", wert: "100.01" }] })).status).toBe(200);
+    expect(await plan()).toMatchObject({ pflicht: false });
+    expect((await oeffentlich(`${pfad}/einreichen`, "POST", {})).status).toBe(200);
+  });
+
+  it("Runway aus bestätigten Werten: der Stand der Finanzierung kommt auch in eine Abfrage ohne Monatswerte", async () => {
+    const monat = (beginn: string, ende: string, schluessel: string, wert: string) =>
+      post(`/beteiligungen/${ID.eigen}/kennzahlen/werte`, { periodeBeginn: beginn, periodeEnde: ende, schluessel, szenario: "ist", wert, confirm: true }, bearbeiter);
+    expect((await monat("2026-04-01", "2026-06-30", "liquiditaet", "300")).status).toBe(201);
+    for (const [beginn, ende] of [["2026-04-01", "2026-04-30"], ["2026-05-01", "2026-05-31"], ["2026-06-01", "2026-06-30"]] as const) {
+      expect((await monat(beginn, ende, "mittelabfluss_monat", "100")).status).toBe(201);
+    }
+    const a = await neueAbfrage(ID.eigen, ["umsatz"]);
+    const stand = (await json(await oeffentlich(extern(a.token)))).kennzahlen.find((k: { schluessel: string }) => k.schluessel === "finanzierungsstand");
+    expect(stand).toMatchObject({ pflicht: true, erlaeuterungDe: expect.stringContaining("Pflichtangabe wegen der finanziellen Reichweite nach den zuletzt bestätigten Angaben.") });
+    expect(JSON.stringify(stand)).not.toMatch(/12 Monat|\b3[.,]0/);
   });
 });
 
@@ -568,6 +711,39 @@ it("begrenzt parallele Uploads und räumt Dateien nach einer Linkerneuerung auf"
   } finally {
     freigeben();
     await Promise.allSettled([upload1, upload2]);
+    await rm(verzeichnis, { recursive: true, force: true });
+  }
+});
+
+it("nimmt je Abfrage höchstens fünf Dokumente an, auch gleichzeitig, und nach dem Einreichen keine mehr (#562)", async () => {
+  const { abfrage, token } = await neueAbfrage();
+  const verzeichnis = await mkdtemp(join(tmpdir(), "carraway-upload-grenze-"));
+  const app = erstelleTestApp(db, { speicher: new DateiSpeicher(verzeichnis) });
+  const datei = async (n: number) => {
+    const mappe = new ExcelJS.Workbook();
+    mappe.addWorksheet("Blatt1").addRow(["Beispiel", n]);
+    return new Uint8Array(await mappe.xlsx.writeBuffer());
+  };
+  const lade = (bytes: Uint8Array) => {
+    const body = new FormData();
+    body.set("file", new File([new Uint8Array(bytes)], "synthetisch.xlsx"));
+    return app.requestEnglisch(`/external/requests/${token}/documents`, { method: "POST", body, als: null });
+  };
+  try {
+    for (let n = 1; n <= 4; n++) expect((await lade(await datei(n))).status).toBe(201);
+    // Zwei gleichzeitige Uploads um den letzten Platz: einer kommt an, der andere bekommt das Limit.
+    const [a, b] = await Promise.all([lade(await datei(5)), lade(await datei(6))]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    expect((await json(a.status === 409 ? a : b)).error.code).toBe("metric_request_upload_limit");
+    expect(await db.select().from(s.kennzahlAbfrageDatei).where(eq(s.kennzahlAbfrageDatei.abfrageId, abfrage.id))).toHaveLength(5);
+
+    await oeffentlich(extern(token), "PUT", { werte: [{ schluessel: "umsatz", wert: "1" }, { schluessel: "ebitda", wert: "1" }, { schluessel: "mitarbeitende_vzae", wert: "1" }] });
+    expect((await oeffentlich(`${extern(token)}/einreichen`, "POST", {})).status).toBe(200);
+    await db.delete(s.kennzahlAbfrageDatei).where(eq(s.kennzahlAbfrageDatei.abfrageId, abfrage.id));
+    const spaet = await lade(await datei(7));
+    expect(spaet.status).toBe(409);
+    expect((await json(spaet)).error.code).toBe("metric_request_submitted");
+  } finally {
     await rm(verzeichnis, { recursive: true, force: true });
   }
 });

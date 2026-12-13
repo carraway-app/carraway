@@ -115,7 +115,7 @@ export function BuchungsAuswahl({ fondsId, stand, onStand }: { fondsId: string; 
       {zeilen.length > 0 ? <Tabelle festeSpalten={2} beschriftung={a.tabelle} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => schluessel(z)} /> : null}
       {abfrage.hasNextPage ? (
         <div>
-          <Button variante="sekundaer" disabled={abfrage.isFetchingNextPage} onClick={() => void abfrage.fetchNextPage()}>
+          <Button variante="sekundaer" beschaeftigt={abfrage.isFetchingNextPage} onClick={() => void abfrage.fetchNextPage()}>
             {j.ladeMehr}
           </Button>
         </div>

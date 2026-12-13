@@ -1,3 +1,4 @@
+import { pruefeMcpStand } from "../anmeldung/erweiterungs-zugang";
 import { portfolioAnApi } from "../portfolio-vertrag";
 import { pruefePortfolio } from "../portfolio-pruefung";
 import { and, eq } from "drizzle-orm";
@@ -22,6 +23,7 @@ import { pruefeStichtag } from "../instrumente/stichtag";
 import { standardStichtag } from "../kennzahlen/fonds";
 import { ladeRunden } from "../kennzahlen/beteiligung";
 import { ladeVorgaenge, pruefePeriodensperre, sperreBeteiligung } from "../instrumente/zustand";
+import { darfFondsSehen } from "../rechte/sichtbarkeit";
 import { pruefe } from "../pruefung";
 import { betragEingabe, heute, idParam, optionalerText, schreibe, textEingabe } from "../schreiben";
 import { lese } from "../zeitlimit";
@@ -33,6 +35,7 @@ import { loeseInstrument } from "../instrumente/instrumente";
 import { erfuelleTranche, legeTrancheAn } from "../instrumente/tranchen-schreiben";
 import { pruefeNeueWerte } from "../felder/werte";
 import { ordneRundeZu, setzeVorgangRunde } from "../instrumente/vorgang-runde";
+import { bemerkungenFuer } from "../bemerkungen";
 
 /** Betrag mit Vorzeichen (Wertberichtigung: Zuführung positiv, Auflösung negativ), höchstens zwei Nachkommastellen, nicht null. */
 export const betragMitVorzeichen = z
@@ -147,6 +150,8 @@ export function beteiligungInstrumentRouten(db: Db) {
       const zeile = await schreibe(db, c, async (tx, protokoll) => {
         await sperreBeteiligung(tx, id);
         const [vorher] = await tx.select().from(jahresueberschuss).where(and(eq(jahresueberschuss.beteiligungId, id), eq(jahresueberschuss.jahr, jahr)));
+        // Stand unter der Sperre der Beteiligung; `null`, solange für das Jahr nichts erfasst ist.
+        pruefeMcpStand(vorher ? portfolioAnApi({ betrag: vorher.betrag }) : null);
         const wert = new Decimal(betrag).toFixed(2);
         if (vorher) {
           const [nachher] = await tx.update(jahresueberschuss).set({ betrag: wert, erfasstAm: new Date() }).where(eq(jahresueberschuss.id, vorher.id)).returning();
@@ -179,9 +184,16 @@ export function beteiligungInstrumentRouten(db: Db) {
     .get("/instrument-data", pruefePortfolio("param", idParam), pruefePortfolio("query", sichtAbfrage), async (c) => {
       const { id } = c.req.valid("param");
       const { stichtag, stand } = c.req.valid("query");
-      const daten = await lese(db, (tx) => ladeInstrumentdaten(tx, id, { stichtag, stand }));
-      if (!daten) return fehlerAntwort(c, 404, "investment_not_found", "Investment not found.");
-      return c.json(portfolioAnApi(daten), 200);
+      const ergebnis = await lese(db, async (tx) => {
+        const daten = await ladeInstrumentdaten(tx, id, { stichtag, stand });
+        if (!daten) return null;
+        // Organisation und Fonds der Ziel-Beteiligung (bei Altdaten eine andere Beteiligung als die des Darlehens), nur wenn die Person sie sehen darf; sonst `null`.
+        const [ziel] = daten.wandlung ? await tx.select({ organisationId: beteiligung.organisationId, fondsId: beteiligung.fondsId }).from(beteiligung).where(eq(beteiligung.id, daten.wandlung.zielBeteiligungId)) : [];
+        const zielBeteiligung = ziel && darfFondsSehen(c, ziel.fondsId, "portfolio") ? ziel : null;
+        return { ...daten, wandlung: daten.wandlung ? { ...daten.wandlung, zielBeteiligung } : null };
+      });
+      if (!ergebnis) return fehlerAntwort(c, 404, "investment_not_found", "Investment not found.");
+      return c.json(portfolioAnApi(ergebnis), 200);
     })
     /**
      * Zinsen der Beteiligung je darlehensartigem Instrument zu Stichtag und Wissensstand: Konditionen (Stand am Stichtag), aufgelaufen, gebucht,
@@ -255,7 +267,7 @@ export function vorgangRouten(db: Db) {
         art: original.art,
         valuta: stornoValuta,
         betrag: new Decimal(original.betrag).neg().toFixed(2),
-        bemerkung: `Storno: ${grund}`,
+        bemerkung: (await bemerkungenFuer(tx, protokoll)).storno(grund),
         kapitalisiert: original.kapitalisiert,
         storniertVorgangId: original.id,
         instrumentId: original.instrumentId,

@@ -60,6 +60,8 @@ export function PortfolioSeite() {
   const quartalsende = stichtag ? quartalsendeBis(stichtag) : letztesQuartalsende();
   const ablauf = useQuartalsschritte(fondsId, quartalsende, { aktiv: !stand });
   const ablaufZeilen = new Map(ablauf.data?.zeilen.map((z) => [z.beteiligungId, z]));
+  // Die Spalte nennt eine Handlung; ein bloßer Status „Freigegeben“ ohne Schritt gehört nicht hinein.
+  const mitSchrittInhalt = (a: NonNullable<ReturnType<typeof ablaufZeilen.get>>) => Boolean(ablauf.naechster(a)) || (a.aktiv && (!a.freigegeben || Boolean(a.entwurf)));
 
   const [sortierung, setSortierung] = useState<{ schluessel: string; richtung: Sortierrichtung } | undefined>();
 
@@ -168,8 +170,9 @@ export function PortfolioSeite() {
       kopf: t.runde.arbeitsraum.naechsterSchritt,
       zelle: (z) => {
         const a = ablaufZeilen.get(z.id);
-        if (!a) return null;
+        if (!a || !mitSchrittInhalt(a)) return null;
         const naechster = ablauf.naechster(a);
+        // Ohne eigenen Schritt steht nur ein Stand, der auf andere wartet (Entwurf, offene Abfrage); Freigegebenes bleibt leer.
         if (!naechster) return <Zeilenstand z={a} />;
         // Freigeben ohne Blick auf den Entwurf gibt es hier nicht: der Schritt führt in den Arbeitsraum, Ansicht „Zur Freigabe bei mir“.
         if (naechster.schritt === "freigeben") {
@@ -182,7 +185,7 @@ export function PortfolioSeite() {
 
   const tabellenSpalten = (schmaleTabelle
     ? [spalten.beteiligung, spalten.naechsterSchritt, spalten.bewertung, spalten.multiple, spalten.sektor, spalten.instrument, spalten.investiert, spalten.status]
-    : Object.values(spalten)).filter((sp) => sp.schluessel !== "naechsterSchritt" || ablaufZeilen.size > 0);
+    : Object.values(spalten)).filter((sp) => sp.schluessel !== "naechsterSchritt" || u.beteiligungen.some((b) => { const a = ablaufZeilen.get(b.id); return Boolean(a && mitSchrittInhalt(a)); }));
 
   return (
       <section className="app-portfolio__bestand" aria-labelledby="portfolio-bestand">
@@ -207,7 +210,7 @@ export function PortfolioSeite() {
         {sicht !== "fonds" && waehrung.isError ? (
           <div>
             <FehlerHinweis fehler={waehrung.error} />
-            <Button variante="sekundaer" disabled={waehrung.isFetching} onClick={() => void waehrung.refetch()}>{t.gemeinsam.erneutVersuchen}</Button>
+            <Button variante="sekundaer" beschaeftigt={waehrung.isFetching} onClick={() => void waehrung.refetch()}>{t.gemeinsam.erneutVersuchen}</Button>
           </div>
         ) : null}
         {gemischteWaehrungen ? <p className="app-leer-text">{t.waehrung.sortierungGemischt}</p> : null}

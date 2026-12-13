@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { FONDS_ID, ORG_A, aktivitaetDaten, fehler, organisationDaten, rendereApp, spieleApi, trichterDaten } from "../test/hilfen";
+import { FONDS_ID, ORG_A, aktivitaetDaten, fehler, organisationDaten, rendereApp, spieleApi, trichterDaten, weitereAktion } from "../test/hilfen";
 
 describe("Dealflow-Auswertung", () => {
   it("zeigt den Trichter mit erreicht, aktuell und Konversion sowie Quellen und Absagegründe", async () => {
@@ -110,7 +110,7 @@ describe("Organisation: schreiben", () => {
     });
     rendereApp(`/organizations/${ORG_A}`);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Organisation bearbeiten" }));
+    await weitereAktion("Organisation bearbeiten");
     let dialog = await screen.findByRole("dialog", { name: "Organisation bearbeiten" });
     const ort = within(dialog).getByLabelText("Ort");
     await nutzer.clear(ort);

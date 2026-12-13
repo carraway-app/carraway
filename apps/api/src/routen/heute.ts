@@ -12,6 +12,7 @@ import { bisherigeBearbeiter as laufBearbeiter } from "../melde/lauf";
 import { BELEG_STUFEN } from "./belege";
 import { ladeWiedervorlagen } from "./aktivitaeten";
 import { heute } from "../schreiben";
+import { ladeQuartal, letztesQuartalsende } from "./quartal";
 import { lese, type Tx } from "../zeitlimit";
 
 /**
@@ -23,6 +24,8 @@ import { lese, type Tx } from "../zeitlimit";
 
 export const HEUTE_GRENZE = 50;
 const TERMIN_TAGE = 7;
+/** Fristen im Quartal erscheinen ab so vielen Tagen vor der Fälligkeit (und überfällig, solange der Schritt offen ist). */
+export const FRIST_VORLAUF_TAGE = 14;
 
 export type HeuteQuelle =
   | "followUps"
@@ -34,6 +37,7 @@ export type HeuteQuelle =
   | "filings"
   | "vouchers"
   | "dealInbox"
+  | "deadlines"
   | "morningList";
 
 export interface HeuteZeile {
@@ -253,6 +257,21 @@ async function eingang(tx: Tx, c: Context): Promise<HeuteZeile[]> {
   return n ? [zeile({ id: "deal-inbox", title: "", count: n, path: "/dealflow?section=inbox" })] : [];
 }
 
+/**
+ * Fristen im Quartal (Issue #683): offene Schritte des letzten Quartalsendes, die in höchstens 14 Tagen fällig oder überfällig sind, je Fonds mit
+ * eingestellten Fristen. Rechte und Erledigt-Stand wie auf der Seite Quartal; ist der Stand unbekannt (Stufe nicht sichtbar), erscheint die Frist nicht.
+ * `detail` ist der öffentliche Name des Schritts, `count` die Tage bis zur Fälligkeit.
+ */
+async function fristen(tx: Tx, c: Context, heuteIso: string): Promise<HeuteZeile[]> {
+  const [mit] = await tx.select({ id: fonds.id }).from(fonds).where(sql`${fonds.quartalsfristen} is not null`).limit(1);
+  if (!mit) return [];
+  const stichtag = letztesQuartalsende(heuteIso);
+  const q = await ladeQuartal(tx, c, stichtag);
+  return q.funds.flatMap((f) => f.deadlines
+    .filter((d) => d.done === false && d.daysLeft <= FRIST_VORLAUF_TAGE)
+    .map((d) => zeile({ id: `frist-${f.fundId}-${d.step}`, title: f.fundName, detail: d.step, date: d.dueOn, overdue: d.daysLeft < 0, fundId: f.fundId, fundName: f.fundName, count: d.daysLeft, path: `/quarter?asOf=${stichtag}` })));
+}
+
 const abschnitt = (source: HeuteQuelle, rows: HeuteZeile[], counted = true, gekuerzt = false): HeuteAbschnitt => ({ source, rows: rows.slice(0, HEUTE_GRENZE), truncated: gekuerzt || rows.length > HEUTE_GRENZE, counted });
 
 export async function ladeHeute(tx: Tx, c: Context, beitraege: readonly HeuteBeitrag[]): Promise<HeuteAbschnitt[]> {
@@ -268,6 +287,7 @@ export async function ladeHeute(tx: Tx, c: Context, beitraege: readonly HeuteBei
     abschnitt("filings", await meldelaeufe(tx, akteur)),
     abschnitt("vouchers", await belege(tx, akteur)),
     abschnitt("dealInbox", await eingang(tx, c)),
+    abschnitt("deadlines", await fristen(tx, c, heuteIso)),
     abschnitt("appointments", await termine(tx, c), false),
   ];
   if (beitraege.length) {

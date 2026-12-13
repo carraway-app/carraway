@@ -1,9 +1,10 @@
+import { pruefeMcpStand } from "../anmeldung/erweiterungs-zugang";
 import { einmaligeAntwort } from "../idempotenz";
 import { portfolioAnApi } from "../portfolio-vertrag";
 import { pruefe } from "../pruefung";
 import { pruefePortfolio } from "../portfolio-pruefung";
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import {
@@ -26,10 +27,11 @@ import {
   providerSuggestion,
   type Db,
   type KennzahlDefinition,
+  type KennzahlPflichtBedingung,
 } from "@carraway/db";
-import { berechnePortfolioRunwayMitVorquartal, geltendeWerte, kpiAbweichung, kpiPeriodenart, kpiVerdichte, kpiZeitraumAus, kpiZeitraumPasst, type KpiPeriodenart, type KpiTyp, type KpiZeile } from "@carraway/rechenkern";
+import { berechnePortfolioRunwayMitVorquartal, geltendeWerte, istZahlentyp, kpiAbweichung, kpiPeriodenart, kpiVerdichte, kpiZeitraumAus, kpiZeitraumPasst, type KpiPeriodenart, type KpiTyp, type KpiZeile } from "@carraway/rechenkern";
 import { Fachfehler, fehlerAntwort } from "../fehler";
-import { KONTOSTAND, ladeAbfragePositionen, MITTELABFLUSS, monatImQuartal } from "../kpi/abfrage-position";
+import { KONTOSTAND, ladeAbfragePositionen, MITTELABFLUSS, monatImQuartal, pflichtRegel, pruefePflichtBedingung, type PflichtGrund } from "../kpi/abfrage-position";
 import { bestaetigeKennzahlWerte, geltendeDefinition, katalogVersionAm, ladeKatalogVersionen, kanonischerWert, legeKennzahlEntwurfAn, ohneToken, pruefeZeitraum } from "../kpi/wert";
 import { ladeKennzahlAuswahl } from "../kpi/auswahl";
 import { pruefeSchwellen, schwellenSchema, schwellenStatus } from "../kpi/schwellen";
@@ -52,6 +54,11 @@ const SCHLUESSEL = z.string().regex(/^[a-z][a-z0-9_]{1,59}$/, "Key of lowercase 
 const datum = z.iso.date();
 const wertText = z.string().max(2100);
 
+const pflichtBedingungSchema = z.discriminatedUnion("art", [
+  z.strictObject({ art: z.literal("metric"), schluessel: SCHLUESSEL }),
+  z.strictObject({ art: z.literal("runway") }),
+]);
+
 const definitionSchema = z.object({
   schluessel: SCHLUESSEL,
   bezeichnungDe: z.string().trim().min(1).max(200),
@@ -63,6 +70,8 @@ const definitionSchema = z.object({
   aggregation: z.enum(kennzahlAggregation.enumValues),
   thresholds: schwellenSchema.nullable().optional(),
   pflicht: z.boolean().default(false),
+  /** Pflicht nur bei erfüllter Bedingung (Issue #699): Kennzahl mit kritischer Schwelle oder Runway unter der Warnschwelle des Fonds; `null` entfernt die Bedingung. */
+  pflichtBedingung: pflichtBedingungSchema.nullable().optional(),
   reihenfolge: z.number().int().min(0).max(100_000).default(0),
   gueltigAb: datum.optional(),
   regelwerk: optionalerText(300),
@@ -178,6 +187,7 @@ const definitionAntwort = (d: KennzahlDefinition) => ({
   periodizitaet: d.periodizitaet,
   aggregation: d.aggregation,
   pflicht: d.pflicht,
+  pflichtBedingung: d.pflichtBedingung,
   thresholds: d.thresholds,
   reihenfolge: d.reihenfolge,
   regelwerk: d.regelwerk,
@@ -198,6 +208,23 @@ async function ladeWertGesperrt(tx: Tx, id: string) {
   const [w] = await tx.select().from(kennzahlWert).where(eq(kennzahlWert.id, id)).for("update");
   if (!w) throw new Fachfehler(404, "metric_value_not_found", "Metric value not found.");
   return w;
+}
+
+/**
+ * Prüft eine Pflichtbedingung der Definition (Issue #699): nicht zusammen mit fester Pflicht, eine Kennzahl als Bedingung muss im Katalog stehen, eine Zahl sein und eine andere
+ * Kennzahl sein. Die kritische Schwelle kann auch erst an der Beteiligung stehen; ohne sie bleibt die Bedingung unerfüllt.
+ */
+async function pruefePflichtBedingungEingabe(tx: Tx, schluessel: string, pflicht: boolean, bedingung: KennzahlPflichtBedingung | null) {
+  if (!bedingung) return null;
+  const feld = (meldung: string) => new Fachfehler(400, "invalid_input", "The input is invalid.", { felder: [{ feld: "pflichtBedingung", code: "custom", meldung }] });
+  if (pflicht) throw feld("A metric that is always required has no condition.");
+  if (bedingung.art === "metric") {
+    if (bedingung.schluessel === schluessel) throw feld("A metric cannot depend on itself.");
+    const bezug = (await ladeNeueste(tx, [bedingung.schluessel])).get(bedingung.schluessel);
+    if (!bezug) throw new Fachfehler(404, "metric_not_found", `The metric "${bedingung.schluessel}" does not exist in the catalog.`, { schluessel: bedingung.schluessel });
+    if (!istZahlentyp(bezug.typ)) throw feld("The condition requires a numeric metric with thresholds.");
+  }
+  return bedingung;
 }
 
 const istOffen = (w: { status: string; verworfenAm: Date | null }) => w.status !== "bestaetigt" && w.verworfenAm === null;
@@ -227,6 +254,7 @@ export function kennzahlRouten(db: Db) {
       const e = c.req.valid("json");
       const neu = await schreibe(db, c, async (tx, protokoll) => {
         pruefeSchwellen(e.typ, e.thresholds);
+        await pruefePflichtBedingungEingabe(tx, e.schluessel, e.pflicht, e.pflichtBedingung ?? null);
         const [vorhanden] = await tx.select({ id: kennzahlDefinition.id }).from(kennzahlDefinition).where(eq(kennzahlDefinition.schluessel, e.schluessel)).limit(1);
         if (vorhanden) throw new Fachfehler(409, "metric_exists", "This metric already exists; a change is a new version.", { schluessel: e.schluessel });
         const [zeile] = await tx
@@ -262,6 +290,7 @@ export function kennzahlRouten(db: Db) {
             periodizitaet: felder.periodizitaet ?? letzte.periodizitaet,
             aggregation: felder.aggregation ?? letzte.aggregation,
             pflicht: felder.pflicht ?? letzte.pflicht,
+            pflichtBedingung: await pruefePflichtBedingungEingabe(tx, schluessel, felder.pflicht ?? letzte.pflicht, felder.pflichtBedingung === undefined ? letzte.pflichtBedingung : felder.pflichtBedingung),
             thresholds: felder.thresholds === undefined ? letzte.thresholds : felder.thresholds,
             reihenfolge: felder.reihenfolge ?? letzte.reihenfolge,
             regelwerk: felder.regelwerk !== undefined ? felder.regelwerk : letzte.regelwerk,
@@ -308,6 +337,7 @@ export function kennzahlRouten(db: Db) {
         if (w.status === "bestaetigt") throw new Fachfehler(409, "metric_value_confirmed", "A confirmed value cannot be changed; a correction is a new value.");
         if (w.verworfenAm !== null) throw new Fachfehler(409, "metric_value_rejected", "The value has been rejected.");
         if (w.quelle !== "intern") throw new Fachfehler(409, "metric_value_foreign", "Values from the metric request cannot be changed; a correction is a new value.");
+        pruefeMcpStand(portfolioAnApi(w));
         const [d] = await tx.select().from(kennzahlDefinition).where(eq(kennzahlDefinition.id, w.definitionId));
         const set: Partial<typeof kennzahlWert.$inferInsert> = {};
         if (e.wert !== undefined) set.wert = kanonischerWert(d!.typ, e.wert);
@@ -360,7 +390,16 @@ export function kennzahlRouten(db: Db) {
         const [b] = await tx.select({ organisation: organisation.name, beteiligungId: beteiligung.id }).from(beteiligung).innerJoin(organisation, eq(organisation.id, beteiligung.organisationId)).where(eq(beteiligung.id, a.beteiligungId));
         const positionen = await ladeAbfragePositionen(tx, a);
         const werte = await tx.select().from(kennzahlWert).where(and(eq(kennzahlWert.abfrageId, id), isNull(kennzahlWert.verworfenAm)));
-        return { abfrage: ohneToken(a), organisation: b!.organisation, kennzahlen: positionen.map(({ d, schluessel, periodeBeginn, periodeEnde, monat }) => ({ ...definitionAntwort(d), schluessel, monat, periodeEnde, wert: werte.find((w) => w.definitionId === d.id && w.periodeBeginn === periodeBeginn) ?? null })) };
+        // Dieselbe Pflichtregel wie beim Einreichen: der Prüfdialog nennt, warum ein Feld verlangt war (Issue #583).
+        const regel = await pflichtRegel(tx, a, positionen, werte);
+        return {
+          abfrage: ohneToken(a), organisation: b!.organisation,
+          kennzahlen: positionen.map((p) => ({
+            ...definitionAntwort(p.d), schluessel: p.schluessel, monat: p.monat, periodeEnde: p.periodeEnde,
+            wert: werte.find((w) => w.definitionId === p.d.id && w.periodeBeginn === p.periodeBeginn) ?? null,
+            bedingtePflicht: regel.bedingt(p),
+          })),
+        };
       });
       if (!daten) return fehlerAntwort(c, 404, "metric_request_not_found", "Request not found.");
       return c.json(portfolioAnApi(daten), 200);
@@ -585,9 +624,11 @@ export function beteiligungKennzahlRouten(db: Db) {
           .sort((a, x) => a.periodeBeginn.localeCompare(x.periodeBeginn) || a.schluessel.localeCompare(x.schluessel));
         // Runway heute und im Vorquartal (Vergleichsmarke im Bullet Graph der Oberfläche).
         const runway = berechnePortfolioRunwayMitVorquartal(geltend.filter((w) => w.szenario === "ist"));
+        // Schwellen der Runway-Warnung des Fonds (Issue #682); die Oberfläche braucht dafür kein Recht an den Fondsstammdaten.
+        const [schwelle] = await tx.select({ warnungMonate: fonds.runwayWarnungMonate, kritischMonate: fonds.runwayKritischMonate }).from(fonds).where(eq(fonds.id, b.fondsId));
         return {
           beteiligungId: id, fondsId: b.fondsId, von: vonTag, bis: bisTag, stand: stand ?? null, kennzahlen: reihen, offen,
-          runway: runway.aktuell, runwayVorquartal: runway.vorquartal,
+          runway: runway.aktuell, runwayVorquartal: runway.vorquartal, runwaySchwellen: schwelle ?? { warnungMonate: 12, kritischMonate: 6 },
         };
       });
       return c.json(portfolioAnApi(daten), 200);
@@ -669,11 +710,13 @@ export function beteiligungKennzahlRouten(db: Db) {
     })
     .get("/metrics/request-schedule", pruefePortfolio("param", idParam), async (c) => {
       const { id } = c.req.valid("param");
-      const schedule = await lese(db, async (tx) => {
+      const { schedule, defaultDueDays } = await lese(db, async (tx) => {
         const [plan] = await tx.select().from(kennzahlAbfragePlan).where(eq(kennzahlAbfragePlan.beteiligungId, id));
-        return plan ? planAnApi(tx, plan) : null;
+        // Vorgabe für einen neuen Plan: die Datenfrist des Fonds (Issue #683), sonst 14 Tage nach Periodenende.
+        const [f] = await tx.select({ fristen: fonds.quartalsfristen }).from(beteiligung).innerJoin(fonds, eq(fonds.id, beteiligung.fondsId)).where(eq(beteiligung.id, id));
+        return { schedule: plan ? await planAnApi(tx, plan) : null, defaultDueDays: f?.fristen?.datenTage ?? 14 };
       });
-      return c.json({ schedule }, 200);
+      return c.json({ schedule, defaultDueDays }, 200);
     })
     .put("/metrics/request-schedule", pruefePortfolio("param", idParam), pruefe("json", planSchema), async (c) => {
       const { id } = c.req.valid("param");
@@ -733,6 +776,19 @@ export async function legeKennzahlAbfrageAn(
   if (new Set(schluessel).size !== schluessel.length) throw new Fachfehler(400, "invalid_input", "The input is invalid.", { felder: [{ feld: "metricKeys", code: "custom", meldung: "Duplicate entries" }] });
   const runway = art === "quartal" && schluessel.includes(MITTELABFLUSS) && auswahl.standard.includes(MITTELABFLUSS);
   if (runway && !schluessel.includes(KONTOSTAND)) schluessel = [...schluessel, KONTOSTAND];
+  // Kennzahlen mit Pflichtbedingung kommen ohne Auswahl dazu (Issue #699): wenn die Bedingung mit den bestätigten Werten schon erfüllt ist, oder wenn ihr Bezug
+  // (die Kennzahl der Bedingung, beim Runway die Monatswerte) in dieser Abfrage steht und sie beim Ausfüllen eintreten kann. Pflicht ist das Feld nur bei erfüllter Bedingung.
+  const bedingtAufgenommen: { schluessel: string; grund: PflichtGrund | null }[] = [];
+  const mitBedingung = await tx.selectDistinct({ schluessel: kennzahlDefinition.schluessel }).from(kennzahlDefinition).where(isNotNull(kennzahlDefinition.pflichtBedingung));
+  for (const versionen of (await ladeKatalogVersionen(tx, mitBedingung.map((x) => x.schluessel))).values()) {
+    const d = katalogVersionAm(versionen, e.periodeEnde);
+    if (!d?.pflichtBedingung || d.pflicht || schluessel.includes(d.schluessel) || !kpiZeitraumPasst(art, d.periodizitaet)) continue;
+    const bezugInAbfrage = d.pflichtBedingung.art === "runway" ? runway : schluessel.includes(d.pflichtBedingung.schluessel);
+    const grund = await pruefePflichtBedingung(tx, { beteiligungId: id, periodeEnde: e.periodeEnde }, d.pflichtBedingung, null);
+    if (!grund && !bezugInAbfrage) continue;
+    bedingtAufgenommen.push({ schluessel: d.schluessel, grund });
+  }
+  schluessel = [...schluessel, ...bedingtAufgenommen.map((x) => x.schluessel)];
   const definitionen: { definitionId: string; monatImQuartal: number }[] = [];
   for (const s of schluessel) {
     if (runway && s === MITTELABFLUSS) {
@@ -766,8 +822,8 @@ export async function legeKennzahlAbfrageAn(
     await tx.update(kennzahlAbfrage).set({ mailPersonId: e.empfaengerPersonId }).where(eq(kennzahlAbfrage.id, zeile!.id));
     zeile!.mailPersonId = e.empfaengerPersonId;
   }
-  await protokoll("anlegen", "kennzahl_abfrage", zeile!.id, null, { ...ohneToken(zeile!), schluessel });
-  return zeile!;
+  await protokoll("anlegen", "kennzahl_abfrage", zeile!.id, null, { ...ohneToken(zeile!), schluessel, ...(bedingtAufgenommen.length ? { bedingtAufgenommen } : {}) });
+  return Object.assign(zeile!, { bedingtAufgenommen });
 }
 
 type AbfrageBedingung = SQL | undefined;
@@ -872,7 +928,8 @@ export function fondsKennzahlRouten(db: Db) {
     /**
      * Vollständigkeit je Unternehmen für einen Zeitraum (`periode` = `JJJJ`, `JJJJ-Qn` oder `JJJJ-MM`): angefordert sind die ausgewählten
      * Kennzahlen, deren Erhebung nicht gröber als der Zeitraum ist; eingereicht zählt, was eingereicht oder bestätigt ist, bestätigt, was ein
-     * bestätigter Ist-Wert vorliegt. Beim Mittelabfluss zählen im Quartal die drei Monatswerte.
+     * bestätigter Ist-Wert vorliegt. `fehlend` nennt Kennzahlen ohne eingereichten oder bestätigten Wert, `zuPruefen` die eingereichten, noch
+     * nicht bestätigten. Beim Mittelabfluss zählen im Quartal die drei Monatswerte.
      */
     .get("/metrics/overview", pruefePortfolio("param", idParam, { query: uebersichtAbfrage }), pruefePortfolio("query", uebersichtAbfrage), async (c) => {
       const { id } = c.req.valid("param");
@@ -932,7 +989,10 @@ async function uebersicht(tx: Tx, fondsId: string, zeitraum: { beginn: string; e
       angeforderteSchluessel: erwartet.map((d) => d.schluessel),
       eingereicht: eingereicht.length,
       bestaetigt: bestaetigt.length,
-      fehlend: erwartet.filter((d) => !bestaetigt.includes(d)).map((d) => d.schluessel),
+      /** Ohne eingereichten oder bestätigten Wert (Rückmeldung aus dem Bewertungstest: eingereichte Werte fehlen nicht). */
+      fehlend: erwartet.filter((d) => !eingereicht.includes(d)).map((d) => d.schluessel),
+      /** Eingereicht, aber noch nicht bestätigt. */
+      zuPruefen: eingereicht.filter((d) => !bestaetigt.includes(d)).map((d) => d.schluessel),
       abfrage: abfrage ? { id: abfrage.id, status: abfrage.status, faelligAm: abfrage.faelligAm, erinnerung: abfrage.erinnerung, abgelaufen: abfrage.abgelaufen } : null,
     };
   });

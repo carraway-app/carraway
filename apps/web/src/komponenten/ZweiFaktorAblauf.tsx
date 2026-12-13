@@ -99,7 +99,7 @@ export function ZweiFaktorAblauf({ modus, passwortNoetig, onFertig, onAbbrechen 
         {hinweis}
         {passwortNoetig ? <Feld zugang label={z.passwort} name="zf-passwort" type="password" value={passwort} onChange={(e) => setPasswort(e.target.value)} autoComplete="current-password" required autoFocus /> : null}
         <div className="app-aktionen__knoepfe">
-          <Button type="submit" disabled={laeuft || (passwortNoetig && passwort === "")}>
+          <Button type="submit" beschaeftigt={laeuft} disabled={passwortNoetig && passwort === ""}>
             {z.starten}
           </Button>
           <Button variante="ruhig" onClick={onAbbrechen}>
@@ -144,7 +144,7 @@ export function ZweiFaktorAblauf({ modus, passwortNoetig, onFertig, onAbbrechen 
             </label>
           ) : null}
           <div className="app-aktionen__knoepfe">
-            <Button type="submit" disabled={laeuft || !gesichert || code.length < 6} aria-describedby={gesichert ? undefined : "zf-gesichert-hinweis"}>
+            <Button type="submit" beschaeftigt={laeuft} disabled={!gesichert || code.length < 6} aria-describedby={gesichert ? undefined : "zf-gesichert-hinweis"}>
               {z.aktivieren}
             </Button>
             <Button variante="ruhig" onClick={onAbbrechen}>

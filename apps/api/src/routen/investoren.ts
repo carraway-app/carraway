@@ -7,7 +7,7 @@ import { bericht, fonds, fondsBewegung, fondsClosing, fondsClosingBasis, fondsCl
 import { Decimal, verteileAnteilig } from "@carraway/rechenkern";
 import { abgerufen, sperreFonds } from "../instrumente/fondsbewegung";
 import { ladeKapitalstand } from "../instrumente/kapitalstand";
-import { pruefeClosingOhneAusgleich } from "../kapital/ausgleich";
+import { ausgleichSperren, pruefeClosingOhneAusgleich } from "../kapital/ausgleich";
 import { berechneAnteile, bewerteZusagen, pruefeZusagenVollstaendig } from "../instrumente/zusagen";
 import { pruefePeriodensperre } from "../instrumente/zustand";
 import { bereitsZusammengefuehrtFehler, Fachfehler } from "../fehler";
@@ -205,6 +205,7 @@ async function ladeClosings(tx: Tx, fondsId: string) {
     .where(eq(fondsClosing.fondsId, fondsId));
   const stornoJe = new Map(stornos.map((st) => [st.closingId, st]));
   const letzteAktive = closings.filter((c) => !stornoJe.has(c.id)).at(-1)?.id;
+  const sperren = await ausgleichSperren(tx, fondsId);
   return closings.map((c) => ({
     id: c.id,
     art: c.art as "closing" | "verringerung" | "austritt",
@@ -215,6 +216,9 @@ async function ladeClosings(tx: Tx, fondsId: string) {
     storno: stornoJe.has(c.id) ? { grund: stornoJe.get(c.id)!.grund, ersetztDurch: stornoJe.get(c.id)!.ersetztDurch, storniertAm: stornoJe.get(c.id)!.storniertAm.toISOString() } : null,
     /** Nur das letzte nicht stornierte Closing lässt sich stornieren oder korrigieren. */
     stornierbar: c.id === letzteAktive,
+    /** Issue #661: Ein gültiger Ausgleich sperrt Storno und Korrektur, bis er mit eigener Freigabe storniert ist; ein offener Entwurf, bis er verworfen ist. */
+    ausgleichGebucht: sperren.gebucht.has(c.id),
+    ausgleichEntwurf: sperren.entwurf.has(c.id),
     zusagen: zusagen.filter((z) => z.closingId === c.id).map(({ closingId, ...z }) => ({ ...z, beitritt: !vorher.has(`${closingId}:${z.organisationId}`) })),
   }));
 }
@@ -359,12 +363,15 @@ async function letztesAktivesClosing(tx: Tx, fondsId: string) {
  */
 /**
  * Späteste Valuta der Kapitalbewegungen, Kostenbuchungen (Issue #157) und Ausgleiche (Issue #615): alle behalten ihre festgeschriebene
- * Aufteilung, ein neues Closing liegt danach, ein Storno nur davor.
+ * Aufteilung, ein neues Closing liegt danach, ein Storno nur davor. Ausgleiche stornierter Closings und des Closings, das gerade storniert
+ * wird (`ausser`), zählen nicht (Issue #661): Ein solches Closing hat nur stornierte Ausgleiche (`pruefeClosingOhneAusgleich`), das Paar
+ * aus Ausgleich und Storno hebt sich auf und fällt mit dem Closing aus allen Kapitalständen heraus (`ladeAusgleichsanteile`).
  */
-const letzteKapitalvaluta = (fondsId: string) => sql`SELECT greatest(
+const letzteKapitalvaluta = (fondsId: string, ausser?: string) => sql`SELECT greatest(
   (SELECT max(valuta) FROM ${fondsBewegung} WHERE ${fondsBewegung.fondsId} = ${fondsId}),
   (SELECT max(valuta) FROM fonds_kosten WHERE fonds_id = ${fondsId}),
-  (SELECT max(valuta) FROM fonds_ausgleich WHERE fonds_id = ${fondsId}))::text AS valuta`;
+  (SELECT max(g.valuta) FROM fonds_ausgleich g WHERE g.fonds_id = ${fondsId}${ausser ? sql` AND g.closing_id <> ${ausser}` : sql``}
+    AND NOT EXISTS (SELECT 1 FROM fonds_closing_storno cs WHERE cs.closing_id = g.closing_id)))::text AS valuta`;
 
 async function storniereClosing(tx: Tx, protokoll: Protokollant, fondsId: string, closingId: string, grund: string) {
   const f = await sperreFonds(tx, fondsId);
@@ -376,8 +383,9 @@ async function storniereClosing(tx: Tx, protokoll: Protokollant, fondsId: string
     throw new Fachfehler(409, "lp_closing_not_latest", "Only the last closing that has not been reversed can be reversed or corrected. Reverse the later closings first.");
   }
   // Issue #615: Ein gebuchter Ausgleich oder ein offener Entwurf dazu sperrt das Storno (und damit die Korrektur) mit eigenem Hinweis.
+  // Issue #661: keine Kaskade; zuerst wird der Ausgleich mit eigener Freigabe storniert, danach das Closing.
   await pruefeClosingOhneAusgleich(tx, fondsId, closingId);
-  const { rows: spaeteste } = await tx.execute<{ valuta: string | null }>(letzteKapitalvaluta(fondsId));
+  const { rows: spaeteste } = await tx.execute<{ valuta: string | null }>(letzteKapitalvaluta(fondsId, closingId));
   const letzteValuta = spaeteste[0]?.valuta ?? null;
   if (letzteValuta !== null && letzteValuta >= closing.wirksamAm) {
     throw new Fachfehler(409, "lp_closing_movement_posted", `A capital movement has been posted since the effective date (${closing.wirksamAm}) (value date ${letzteValuta}). The closing can no longer be reversed.`, { letzteBewegung: letzteValuta, wirksamAm: closing.wirksamAm });

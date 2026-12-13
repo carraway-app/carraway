@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Hinweis, Kontrollfeld, Segment, Status, Tabelle, Textbereich, type TabelleSpalte } from "@carraway/ui";
+import { Auswahl, Button, DotsThreeIcon, Feld, Hinweis, InfoKnopf, Kontrollfeld, Menue, Segment, Status, Tabelle, Textbereich, useUiTexte, type TabelleSpalte } from "@carraway/ui";
 import { parseWert } from "../extern/wert-eingabe";
 import { wertFuerFeld } from "../extern/abfrage";
 import { kennzahlKatalog, kennzahlReihe, useWertAendern, useWertAnlegen, useWertBestaetigen, useWertVerwerfen, SZENARIEN, type OffenerWert, type Punkt, type Reihe, type Szenario } from "../api/kennzahlen";
@@ -24,6 +24,13 @@ export type FehlendeAngabe = { schluessel: string; art: Periodenart; jahr: numbe
 type Ansicht = "tabelle" | "diagramme";
 const ANSICHTEN: readonly Ansicht[] = ["diagramme", "tabelle"];
 const ZAHLENTYPEN = new Set(["betrag", "zahl", "prozent"]);
+const KATEGORIEN = ["finanzen", "betrieb", "esg_umwelt", "esg_sozial", "esg_governance"];
+
+/** Stabile Sortierung nach Kategorie in der Reihenfolge des Katalogs; unbekannte Kategorien am Ende. */
+function nachKategorie<R extends { kategorie: string }>(reihen: R[]): R[] {
+  const rang = (k: string) => (KATEGORIEN.includes(k) ? KATEGORIEN.indexOf(k) : KATEGORIEN.length);
+  return reihen.map((r, i) => ({ r, i })).sort((a, b) => rang(a.r.kategorie) - rang(b.r.kategorie) || a.i - b.i).map((x) => x.r);
+}
 
 /**
  * Kennzahlen an der Beteiligung: Runway als Bullet Graph, je Kennzahl ein Diagramm mit Schwellenband (Tabelle als Alternative), Werte je Zeitraum
@@ -31,6 +38,7 @@ const ZAHLENTYPEN = new Set(["betrag", "zahl", "prozent"]);
  */
 export function KennzahlenTab({ beteiligungId, fondsId, lesend }: { beteiligungId: string; fondsId: string; lesend: boolean }) {
   const t = useT();
+  const ui = useUiTexte();
   const sprache = useSprache();
   const k = t.kennzahlen;
   const { darf } = useRechte();
@@ -86,7 +94,7 @@ export function KennzahlenTab({ beteiligungId, fondsId, lesend }: { beteiligungI
         <div className="app-kz-zeilentitel">
           <span>
             {kennzahlName(r, sprache)}
-            {r.einheit && ZAHLENTYPEN.has(r.typ) ? <span className="app-kz-einheit"> ({r.einheit})</span> : null}
+            {r.einheit && ZAHLENTYPEN.has(r.typ) ? <> <span className="app-kz-einheit">({r.einheit})</span></> : null}
             {r.angefordert ? <> <span className="app-kz-einheit">{k.angefordert}</span></> : null}
           </span>
           <div className="app-zusammenhang">
@@ -169,7 +177,7 @@ export function KennzahlenTab({ beteiligungId, fondsId, lesend }: { beteiligungI
               const z = periodeKurz(o.periodeBeginn, o.periodeEnde);
               return (
                 <span className="app-zusammenhang">
-                  <Button variante="sekundaer" aria-label={k.bestaetigenFuer(name, z)} disabled={bestaetigen.isPending || (o.quelle === "unternehmen" && o.status !== "eingereicht")} onClick={() => bestaetigen.mutate(o.id)}>
+                  <Button variante="sekundaer" aria-label={k.bestaetigenFuer(name, z)} beschaeftigt={bestaetigen.isPending} disabled={(o.quelle === "unternehmen" && o.status !== "eingereicht")} onClick={() => bestaetigen.mutate(o.id)}>
                     {k.bestaetigen}
                   </Button>
                   {o.quelle === "intern" ? (
@@ -177,7 +185,7 @@ export function KennzahlenTab({ beteiligungId, fondsId, lesend }: { beteiligungI
                       {k.aendern}
                     </Button>
                   ) : null}
-                  <Button variante="ruhig" aria-label={k.verwerfenFuer(name, z)} disabled={verwerfen.isPending} onClick={() => verwerfen.mutate(o.id)}>
+                  <Button variante="ruhig" aria-label={k.verwerfenFuer(name, z)} beschaeftigt={verwerfen.isPending} onClick={() => verwerfen.mutate(o.id)}>
                     {k.verwerfen}
                   </Button>
                 </span>
@@ -190,17 +198,16 @@ export function KennzahlenTab({ beteiligungId, fondsId, lesend }: { beteiligungI
 
   return (
     <>
-      <RunwayKarte runway={data.runway} vorquartal={data.runwayVorquartal ?? null} />
+      <RunwayKarte runway={data.runway} vorquartal={data.runwayVorquartal ?? null} schwellen={data.runwaySchwellen} />
       <section className="app-karte" aria-labelledby="kennzahlen-titel">
         <div className="app-karte__kopf">
-          <h2 id="kennzahlen-titel" className="cw-t-untertitel app-karte__titel">
-            {k.titel}
-          </h2>
+          <div className="app-bereichskopf__titel">
+            <h2 id="kennzahlen-titel" className="cw-t-untertitel app-karte__titel">
+              {k.titel}
+            </h2>
+            <InfoKnopf>{zt.hilfe}</InfoKnopf>
+          </div>
           <div className="app-verlauf__steuerung">
-            <Button variante="sekundaer" onClick={() => setBudgetOffen(true)}>{k.budget.titel}</Button>
-            <Button variante="sekundaer" onClick={() => setAuswahlOffen(true)}>{k.unternehmensAuswahl.titel}</Button>
-            {schreiben && darf("betrachter", fondsId, "dokumente") && darf("betrachter", fondsId, "portfolio") ?
-              <Button variante="sekundaer" onClick={() => setAuslesen(true)}>{k.ausDokument}</Button> : null}
             <Segment<Szenario> aria-label={k.szenarioWahl} value={szenario} onChange={setSzenario} options={SZENARIEN.map((s) => ({ wert: s, label: aufzaehlung(k.szenario, s) }))} />
             <Segment<Ansicht>
               aria-label={k.darstellung}
@@ -211,10 +218,21 @@ export function KennzahlenTab({ beteiligungId, fondsId, lesend }: { beteiligungI
                 { wert: "tabelle", label: k.tabelle },
               ]}
             />
+            {/* Budget, Kennzahlensatz und Auslesen aus Dokumenten stehen im Menü „⋯“, die Hauptaktion allein ganz außen. */}
+            <Menue
+              aria-label={ui.weitereAktionen}
+              title={ui.weitereAktionen}
+              ausloeser={<DotsThreeIcon size={18} />}
+              ausloeserKlasse="cw-button cw-button--sekundaer cw-seitenkopf__mehr"
+              eintraege={[
+                { id: "budget", label: k.budget.titel, onClick: () => setBudgetOffen(true) },
+                { id: "satz", label: k.unternehmensAuswahl.titel, onClick: () => setAuswahlOffen(true) },
+                ...(schreiben && darf("betrachter", fondsId, "dokumente") && darf("betrachter", fondsId, "portfolio") ? [{ id: "dokument", label: k.ausDokument, onClick: () => setAuslesen(true) }] : []),
+              ]}
+            />
             {schreiben ? <Button onClick={() => setDialog({})}>{k.erfassen}</Button> : null}
           </div>
         </div>
-        <p className="app-leer-text">{zt.hilfe}</p>
         <form className="app-kz-filter" onSubmit={(e) => { e.preventDefault(); setBereich(entwurf); }}>
           <Auswahl label={zt.stufe} value={zeitraumArt} onChange={(e) => setZeitraumArt(e.target.value as Periodenart)}>
             {PERIODENARTEN.map((art) => <option key={art} value={art}>{aufzaehlung(k.zeitraumArt, art)}</option>)}
@@ -233,7 +251,10 @@ export function KennzahlenTab({ beteiligungId, fondsId, lesend }: { beteiligungI
           <p className="app-leer-text">{k.keine}</p>
         ) : ansicht === "tabelle" ? (
           <>
-            <Tabelle beschriftung={`${k.titel}, ${aufzaehlung(k.szenario, szenario)}`} dicht spalten={spalten} zeilen={sichtbar} zeilenSchluessel={(r) => r.schluessel} leer={zt.keineTreffer} laedt={isPlaceholderData} />
+            {/* Ohne Filter auf eine Kategorie nach Kategorie gruppiert (Gruppenzeilen, Entscheidung 552), Reihenfolge des Katalogs innerhalb der Gruppe. */}
+            <Tabelle className="app-kz-tabelle" beschriftung={`${k.titel}, ${aufzaehlung(k.szenario, szenario)}`} dicht spalten={spalten}
+              zeilen={kategorie ? sichtbar : nachKategorie(sichtbar)} zeilenSchluessel={(r) => r.schluessel} leer={zt.keineTreffer} laedt={isPlaceholderData}
+              {...(kategorie ? {} : { gruppen: { schluessel: (r: Reihe) => r.kategorie, titel: (g: string) => aufzaehlung(k.kategorie, g) } })} />
             {szenario === "ist" ? <p className="app-leer-text app-kz-hinweis">{k.abweichungHinweis(ABWEICHUNG_SCHWELLE)}</p> : null}
           </>
         ) : (
@@ -370,8 +391,8 @@ export function WertDialog({ beteiligungId, bearbeiten, nachtragen, onSchliessen
   return (
     <Seitenpanel titel={bearbeiten ? k.aendernTitel : k.erfassenTitel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-kennzahlentab-1" disabled={anlegen.isPending || aendern.isPending}>{k.speichern}</Button>
-          <Button type="submit" value="confirm" variante="sekundaer" disabled={anlegen.isPending || aendern.isPending}>{k.speichernUndBestaetigen}</Button>
+      <Button type="submit" form="panel-komponenten-kennzahlentab-1" beschaeftigt={anlegen.isPending || aendern.isPending}>{k.speichern}</Button>
+          <Button type="submit" value="confirm" variante="sekundaer" beschaeftigt={anlegen.isPending || aendern.isPending}>{k.speichernUndBestaetigen}</Button>
     </>}>
       <h2 className="cw-t-untertitel">{bearbeiten ? k.aendernTitel : k.erfassenTitel}</h2>
       {bearbeiten ? null : <Hinweis>{k.korrekturHinweis}</Hinweis>}

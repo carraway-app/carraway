@@ -9,6 +9,7 @@ export const mailEn: typeof mailDe = {
     mails: {
       titel: "E-mails from Carraway",
       sprache: "Language of e-mails to me",
+      spracheHilfe: "Also applies to remarks that Carraway writes itself when booking (for example “Reversal: …” or the commitment for a tranche).",
       berichtOptIn: "Receive approval notifications by email",
       berichtHilfe: "Covers reports, filing runs and vouchers from funds where you have a role. Approvers also receive notices about pending valuations. Off by default.",
       registerOptIn: "Notify me by e-mail when the register reports an insolvency, capital increase or deletion",
@@ -174,8 +175,11 @@ export const mailEn: typeof mailDe = {
     },
   },
   abfrage: {
-    perMail: "Send the link by e-mail to",
-    niemand: "Do not send by e-mail (just copy the link)",
+    versand: "Delivery",
+    nurKopieren: "Copy the link only",
+    perMailWahl: "Send the link by e-mail",
+    folgeKopieren: "No e-mail is sent when the request is created. The link is then shown for copying.",
+    folgeMail: "An e-mail with the link goes to the recipient when the request is created. The link stays visible for copying afterwards.",
     keinKontakt: "The company has no contact with an e-mail address.",
     hilfe: "The link stays visible for copying afterwards. Sending later creates a new link and the old one becomes invalid.",
     nichtEingerichtet: "Outgoing mail is not set up.",

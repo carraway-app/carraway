@@ -187,8 +187,21 @@ export const fonds = pgTable("fonds", {
   waehrung: text("waehrung").notNull().default("EUR"),
   /** Werte eigener Felder (Etappe 21): Schlüssel ist die ID der Felddefinition, der Wert wird von der API gegen die Definition geprüft. */
   felder: jsonb("felder").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  /**
+   * Schwellen der Runway-Warnung in Monaten (Issue #682): unter `runwayKritischMonate` kritisch, darunter bis `runwayWarnungMonate` Warnung.
+   * Die Warnschwelle gilt auch für Pflichtbedingungen auf den Runway in der Kennzahlen-Abfrage (`kennzahl_definition.pflicht_bedingung`, Issues #583, #699).
+   */
+  runwayWarnungMonate: integer("runway_warnung_monate").notNull().default(12),
+  runwayKritischMonate: integer("runway_kritisch_monate").notNull().default(6),
+  /**
+   * Fristen im Quartalsablauf in Tagen nach Quartalsende (Issue #683); `null` oder ein fehlender Schritt heißt: keine Frist. Die Datenfrist ist
+   * zugleich die Vorgabe für neue Abfragepläne (1 bis 28 Tage).
+   */
+  quartalsfristen: jsonb("quartalsfristen").$type<{ datenTage?: number; bewertungTage?: number; freigabeTage?: number; meldungTage?: number }>(),
   erstelltAm: erstelltAm(),
-});
+}, (t) => [
+  check("fonds_runway_schwellen", sql`${t.runwayKritischMonate} >= 1 AND ${t.runwayKritischMonate} < ${t.runwayWarnungMonate} AND ${t.runwayWarnungMonate} <= 60`),
+]);
 
 /**
  * Kapitalbewegungen zwischen Fonds und seinen Investoren: Abrufe und Ausschüttungen. Wie Vorgänge werden sie nie geändert oder
@@ -759,6 +772,14 @@ export const bewertungsreferenz = pgTable("bewertungsreferenz", {
     lowerPrice: boolean | null;
     lowerThanReference?: boolean | null;
     eligible?: boolean;
+    /**
+     * Bewusste Übernahme einer nicht qualifizierten Runde als Ausgangswert (Issue #686): `qualified` und `eligible` bleiben falsch, die Begründung der
+     * Ausnahme steht in `begruendung` der Zeile, die Person in `erstellt_von`. Sie darf eine Bewertung auf diesem Ausgangswert nicht freigeben.
+     */
+    exception?: boolean;
+    /** Anteilspreis, mit dem verglichen wurde, und seine Herkunft (geltende Rundenreferenz oder jüngste frühere Runde). */
+    comparisonSharePrice?: string | null;
+    comparisonSource?: "reference" | "previousRound" | null;
     calculation?: { shares: string | null; sharePrice: string | null; proposedValue: string | null; currency: string; localCurrency: string; rate: string | null };
     checks: { question: string; passed: boolean }[];
   }>(),
@@ -782,6 +803,12 @@ export interface Bewertungsbogen {
   answers: { key: string; answer: string; level: number | null; evidence: string; notes: string }[];
   metrics: (BogenKennzahlwert & { key: string; previous?: BogenKennzahlwert })[];
   missing: string[];
+  /** Begründung eines vom Vorschlag abweichenden Werts; fehlt bei älteren Bögen und ohne Abweichung. */
+  overrideJustification?: string;
+  /** Der Ausgangswert ist eine markierte Ausnahme (nicht qualifizierte Runde, Issue #686): Begründung und Person der Ausnahme zum Zeitpunkt des Bogens. */
+  referenceException?: boolean;
+  referenceExceptionJustification?: string;
+  referenceExceptionBy?: string;
 }
 
 export const bewertung = pgTable(
@@ -1820,6 +1847,12 @@ export const mcpOauthClient = pgTable("mcp_oauth_client", {
   id: id(),
   name: text("name").notNull(),
   redirectUris: jsonb("redirect_uris").$type<string[]>().notNull(),
+  /**
+   * Client mit Metadaten-Dokument (Client ID Metadata Document): seine HTTPS-Adresse ist die `client_id`, Name und `redirect_uris` stammen aus dem abgerufenen
+   * Dokument. Ohne Wert hat sich der Client registriert (RFC 7591). `metadatenBis` ist das Ende des Zwischenspeichers; danach ruft die Autorisierung neu ab.
+   */
+  metadatenUrl: text("metadaten_url").unique(),
+  metadatenBis: timestamp("metadaten_bis", { withTimezone: true }),
   erstelltAm: erstelltAm(),
   zuletztGenutzt: timestamp("zuletzt_genutzt", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -2471,6 +2504,11 @@ export const kennzahlAbfrageStatus = pgEnum("kennzahl_abfrage_status", ["offen",
 export const kennzahlAbfrageArt = pgEnum("kennzahl_abfrage_art", ["kennzahlen", "esg"]);
 
 type KennzahlSchwellen = { referencePeriod?: "month" | "quarter" | "year" | undefined; direction: "higher" | "lower"; warning: string | null; critical: string | null };
+/**
+ * Bedingte Pflicht einer Kennzahl in der Abfrage (Issue #699): `metric` = eine Kennzahl des Katalogs erreicht ihre kritische Schwelle (Schwelle der Beteiligung vor der des Katalogs),
+ * `runway` = der Runway aus Kontostand und Mittelabfluss liegt unter der Warnschwelle des Fonds (Schwellen je Fonds, Entscheidung 542).
+ */
+export type KennzahlPflichtBedingung = { art: "metric"; schluessel: string } | { art: "runway" };
 
 /**
  * Kennzahlenkatalog als versionierte Konfiguration (kein Code): eine Zeile je Kennzahl und Version (`katalog_version`, ab 1). Eine Änderung
@@ -2495,6 +2533,8 @@ export const kennzahlDefinition = pgTable(
     aggregation: kennzahlAggregation("aggregation").notNull(),
     thresholds: jsonb("schwellen").$type<KennzahlSchwellen>(),
     pflicht: boolean("pflicht").notNull().default(false),
+    /** Pflicht nur, wenn die Bedingung erfüllt ist; dann kommt die Kennzahl auch ohne Auswahl in die Abfrage (Issue #699). */
+    pflichtBedingung: jsonb("pflicht_bedingung").$type<KennzahlPflichtBedingung>(),
     reihenfolge: integer("reihenfolge").notNull().default(0),
     /** Fundstelle in einer Rechtsvorschrift (nur Nummer und Anhang, kein Wortlaut), z. B. bei den ESG-Datenpunkten. */
     regelwerk: text("regelwerk"),
@@ -2512,6 +2552,7 @@ export const kennzahlDefinition = pgTable(
     uniqueIndex("kennzahl_definition_version_uq").on(t.schluessel, t.katalogVersion),
     check("kennzahl_definition_schluessel", sql`${t.schluessel} ~ '^[a-z][a-z0-9_]{1,59}$'`),
     check("kennzahl_definition_gueltig", sql`${t.gueltigBis} IS NULL OR ${t.gueltigBis} >= ${t.gueltigAb}`),
+    check("kennzahl_definition_pflicht_bedingung", sql`${t.pflichtBedingung} IS NULL OR (NOT ${t.pflicht} AND (${t.pflichtBedingung}->>'art' = 'runway' OR (${t.pflichtBedingung}->>'art' = 'metric' AND coalesce(${t.pflichtBedingung}->>'schluessel', '') ~ '^[a-z][a-z0-9_]{1,59}$' AND ${t.pflichtBedingung}->>'schluessel' <> ${t.schluessel})))`),
   ],
 );
 

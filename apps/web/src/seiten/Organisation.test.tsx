@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { alsRolle, ORG_A, organisationDaten, rendereApp, spieleApi } from "../test/hilfen";
+import { alsRolle, ORG_A, organisationDaten, rendereApp, spieleApi, weitereAktion } from "../test/hilfen";
 
 // Eine Firma (Art Unternehmen) öffnet unter ihrer früheren Adresse die Unternehmensakte (Entscheidung 529); die Seite der Organisation bleibt für
 // alle übrigen Arten. Die Tests der Seite selbst laufen deshalb mit einem Investor, dessen Kopf der Unternehmensakte es nicht gibt.
@@ -75,7 +75,7 @@ describe("Organisation", () => {
     });
     const nutzer = userEvent.setup();
     rendereApp(`/organizations/${ORG_A}`);
-    await nutzer.click(await screen.findByRole("button", { name: "Organisation bearbeiten" }));
+    await weitereAktion("Organisation bearbeiten");
     const dialog = await screen.findByRole("dialog");
     const land = within(dialog).getByLabelText(/Sitzland/) as HTMLInputElement;
     await waitFor(() => expect(land.value).toBe("DE"));
@@ -97,7 +97,7 @@ describe("Organisation", () => {
     await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
     expect(screen.queryByRole("tab")).toBeNull();
     const nav = screen.getByRole("navigation", { name: "Hauptnavigation" });
-    for (const gruppe of ["Unternehmen", "Engagement", "Zusammenarbeit", "Ablage"]) expect(within(nav).getByRole("button", { name: gruppe })).toBeTruthy();
+    for (const gruppe of ["Unternehmen", "Engagement", "Zusammenarbeit", "Ablage"]) expect(within(nav).getByRole("list", { name: gruppe })).toBeTruthy();
     for (const eintrag of ["Kontakte", "Beziehungen", "Deals", "Beteiligungen", "Vehikel", "Aktivitäten", "Termine", "Aufgaben", "Dokumente", "Verknüpft"]) {
       expect(within(nav).getByRole("link", { name: new RegExp(`^${eintrag}`) })).toBeTruthy();
     }

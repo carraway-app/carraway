@@ -16,7 +16,7 @@ import { organisationAnteilsklassenRouten } from "./kapital";
 import { organisationMitarbeiterRouten } from "./mitarbeiterbeteiligung";
 import { organisationRundenRouten } from "./runden";
 import { organisationUebertragungRouten } from "./uebertragungen";
-import { idParam, ladeOrganisation, MINDESTENS_EIN_FELD, mindestensEins, nurGesetzte, optionalerText, schreibe, websiteEingabe, textEingabe } from "../schreiben";
+import { idParam, MINDESTENS_EIN_FELD, mindestensEins, nurGesetzte, optionalerText, schreibe, websiteEingabe, textEingabe, ladeOrganisationZumSchreiben } from "../schreiben";
 import { herkunftVon } from "../postfach/kontakte";
 import { lese } from "../zeitlimit";
 
@@ -132,7 +132,7 @@ export function organisationRouten(db: Db) {
       const { id } = c.req.valid("param");
       const aenderungen = nurGesetzte(c.req.valid("json"));
       const neu = await schreibe(db, c, async (tx, protokoll) => {
-        const vorher = await ladeOrganisation(tx, id);
+        const vorher = await ladeOrganisationZumSchreiben(tx, id, "update");
         const [nachher] = await tx.update(organisation).set(aenderungen).where(eq(organisation.id, id)).returning();
         await protokoll("aendern", "organisation", id, vorher, nachher);
         return nachher;
@@ -232,7 +232,9 @@ export function organisationRouten(db: Db) {
         const [{ anzahl: vehikelAnzahl } = { anzahl: 0 }] = await tx.select({ anzahl: sql<number>`count(*)::int` }).from(vehikel).where(eq(vehikel.investorId, id));
         // Ob sich die Organisation archivieren lässt; genannt werden nur Verknüpfungen, die die Person sieht (sonst nur `archivierbar: false`).
         const pruefung = org.archiviertAm ? { archivierbar: false, sperren: [] } : await pruefeArchivierbar(tx, c, id);
-        return { ...org, archivierbar: pruefung.archivierbar, archivSperren: pruefung.sperren, providerSources: await sourcesFor(tx, "organization", id), personen, deals, beteiligungen, rollen, beziehungen, vehikelAnzahl, herkunft: await herkunftVon(tx, { organisationId: id }) };
+        // Art der Zielorganisation einer Zusammenführung: Der Hinweis „zusammengeführt in“ führt damit direkt in die Akte (Unternehmen) statt über die frühere Adresse.
+        const [ziel] = org.zusammengefuehrtIn ? await tx.select({ art: organisation.art }).from(organisation).where(eq(organisation.id, org.zusammengefuehrtIn)) : [];
+        return { ...org, zusammengefuehrtInArt: ziel?.art ?? null, archivierbar: pruefung.archivierbar, archivSperren: pruefung.sperren, providerSources: await sourcesFor(tx, "organization", id), personen, deals, beteiligungen, rollen, beziehungen, vehikelAnzahl, herkunft: await herkunftVon(tx, { organisationId: id }) };
       });
       if (!ergebnis) return fehlerAntwort(c, 404, "organization_not_found", "Organization not found.");
       return kontaktJson(c, ergebnis, 200);

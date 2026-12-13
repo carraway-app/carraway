@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from "react";
-import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
+import { defaultKeyExtractor, measureElement, observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
 import { Kontrollfeld, CaretDownIcon, CaretUpIcon } from "@carraway/ui";
 import type { Feld, Konfig, Objekt, Zeile } from "../../api/crm";
 import { useSprache, useT } from "../../i18n";
@@ -20,6 +20,24 @@ const AUSWAHL_BREITE = 40;
 /** Eine Spalte darf auf diesen Anteil ihrer Breite schrumpfen, bevor die Tabelle waagerecht scrollt (nie unter 88 px). */
 const MIN_ANTEIL = 0.62;
 const minBreite = (breite: number) => Math.min(breite, Math.max(88, Math.round(breite * MIN_ANTEIL)));
+/** Schmale Fenster zeigen die Zeilen als Karten (Entscheidungen 573 und 574), dieselbe Grenze wie `karten` an der Tabelle aus `@carraway/ui`. */
+const KARTEN = "(max-width: 599px)";
+/** Geschätzte Höhe einer Karte: Titelzeile und je Feld eine Zeile; gemessen wird die tatsächliche Höhe. */
+const kartenHoehe = (felder: number) => 20 + Math.max(1, felder) * 24;
+
+/** `true`, solange das Fenster schmal ist und die Zeilen als Karten erscheinen. */
+function useKarten(): boolean {
+  const [karten, setKarten] = useState(() => typeof window.matchMedia === "function" && window.matchMedia(KARTEN).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const m = window.matchMedia(KARTEN);
+    const aendern = () => setKarten(m.matches);
+    aendern();
+    m.addEventListener("change", aendern);
+    return () => m.removeEventListener("change", aendern);
+  }, []);
+  return karten;
+}
 
 interface Props {
   objekt: Objekt;
@@ -52,7 +70,7 @@ interface Props {
  * Eingabe oder F2 bearbeitet die Zelle, Escape bricht ab, Leertaste wählt die Zeile), Sortierung über die Spaltenköpfe, Spaltenbreite
  * per Ziehen oder Pfeiltasten am Griff, Spaltenreihenfolge per Ziehen des Kopfs (oder Alt+Pfeil links/rechts) und Schnellaktionen (Mail, Telefon, Adressen) je Zeile.
  */
-export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortierung, onSortieren, onBreite, onVerschieben, auswahl, onAuswahl, darfSchreiben, onAendern, ladeMehr, laedtMehr, beschriftung, onOeffnen, fensterHoehe = FENSTERHOEHE }: Props) {
+export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortierung, onSortieren, onBreite, onVerschieben, auswahl, onAuswahl, darfSchreiben, onAendern, ladeMehr, laedtMehr, beschriftung, onOeffnen, fensterHoehe: fensterVorgabe = FENSTERHOEHE }: Props) {
   const t = useT();
   const sprache = useSprache();
   const scrollHinweis = useId();
@@ -82,10 +100,22 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
   const breitenZug = useRef(false);
   const fokusKopf = useRef<string | null>(null);
 
+  // Als Karten: jede Zeile so hoch wie ihr Inhalt (gemessen; ohne Layout, etwa in Tests, gilt die Schätzung). Der Kopf bleibt eine Zeile mit der Höhe KOPFHOEHE.
+  const karten = useKarten();
+  const schaetzung = karten ? kartenHoehe(spalten.length) : ZEILENHOEHE;
+  // Die Zeilen entstehen beim Aufrufer je Zeichnen neu; über die Referenz bleibt der Schlüssel stabil, die Virtualisierung rechnet nicht bei jedem Zeichnen neu.
+  const zeilenRef = useRef(zeilen);
+  zeilenRef.current = zeilen;
+  const kartenSchluessel = useCallback((i: number) => zeilenRef.current[i]?.id ?? i, []);
+  // Ein Fenster zeigt mindestens zwei Karten (gruppierte Tabellen haben ein niedriges Fenster).
+  const fensterHoehe = karten ? Math.max(fensterVorgabe, 2 * schaetzung) : fensterVorgabe;
   const virtuell = useVirtualizer({
     count: zeilen.length,
     getScrollElement: () => fenster,
-    estimateSize: () => ZEILENHOEHE,
+    estimateSize: () => schaetzung,
+    // Gemessene Höhen gehören zum Datensatz, nicht zur Position: Nach dem Sortieren behält eine Karte ihren Knoten (Schlüssel ist die ID) und wird nicht neu gemessen.
+    getItemKey: karten ? kartenSchluessel : defaultKeyExtractor,
+    measureElement: (el, eintrag, instanz) => measureElement(el, eintrag, instanz) || schaetzung,
     overscan: 10,
     scrollMargin: KOPFHOEHE,
     scrollPaddingStart: KOPFHOEHE,
@@ -93,6 +123,7 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
     initialRect: { width: 1100, height: fensterHoehe },
     observeElementRect: (instanz, rueckruf) => observeElementRect(instanz, (rect) => rueckruf(rect.height === 0 ? { width: rect.width || 1100, height: fensterHoehe } : rect)),
   });
+  useEffect(() => virtuell.measure(), [karten, schaetzung, virtuell]);
   const eintraege = virtuell.getVirtualItems();
 
   const spaltenAnzahl = spalten.length;
@@ -160,7 +191,7 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
     // Tasten in Links, Knöpfen und Eingaben innerhalb der Zeile gehören ihnen, nur die Zelle selbst steuert das Gitter.
     if (!ziel.hasAttribute("data-z")) return;
     const { zeile, spalte } = aktiv;
-    const seite = Math.max(1, Math.floor(fensterHoehe / ZEILENHOEHE) - 1);
+    const seite = Math.max(1, Math.floor(fensterHoehe / schaetzung) - 1);
     switch (e.key) {
       case "ArrowDown":
         gehe(zeile + 1, spalte);
@@ -289,10 +320,11 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
       onScroll={messeKanten}
       data-kante-links={kanten.links || undefined}
       data-kante-rechts={kanten.rechts || undefined}
-      style={{ height: KOPFHOEHE + Math.min(fensterHoehe, (zeilen.length || 2) * ZEILENHOEHE) }}
+      data-karten={karten || undefined}
+      style={{ height: KOPFHOEHE + Math.min(fensterHoehe, karten ? virtuell.getTotalSize() || 2 * schaetzung : (zeilen.length || 2) * ZEILENHOEHE) }}
     >
-      <div className="app-gitter__scroll" style={{ minWidth: gesamtBreite }}>
-        <div role="row" aria-rowindex={1} className="app-gitter__zeile app-gitter__kopf" style={{ gridTemplateColumns: vorlage, height: KOPFHOEHE }}>
+      <div className="app-gitter__scroll" style={karten ? undefined : { minWidth: gesamtBreite }}>
+        <div role="row" aria-rowindex={1} className="app-gitter__zeile app-gitter__kopf" style={karten ? { height: KOPFHOEHE } : { gridTemplateColumns: vorlage, height: KOPFHOEHE }}>
           <div role="columnheader" className="app-gitter__auswahl app-gitter__links">
             <Kontrollfeld
               aria-label={t.crm.alleWaehlen}
@@ -310,7 +342,7 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
           </div>
           {spalten.map((s, c) => {
             const richtung = sortRichtung(s.feld.schluessel);
-            const ziehbar = Boolean(onVerschieben) && c > 0;
+            const ziehbar = Boolean(onVerschieben) && c > 0 && !karten;
             const vonIndex = kopfZiehend ? spalten.findIndex((x) => x.feld.schluessel === kopfZiehend) : -1;
             // Einfügemarke nur, wenn sich die Reihenfolge dadurch ändern würde.
             const aendert = kopfZiel !== null && vonIndex > 0 && kopfZiel !== vonIndex && kopfZiel !== vonIndex + 1;
@@ -380,13 +412,15 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
             return (
               <div
                 key={z.id}
+                ref={karten ? virtuell.measureElement : undefined}
+                data-index={v.index}
                 role="row"
                 aria-rowindex={v.index + 2}
                 aria-selected={gewaehlt}
                 className="app-gitter__zeile"
                 data-gewaehlt={gewaehlt || undefined}
                 data-letzte-zeile={v.index === zeilen.length - 1 || undefined}
-                style={{ gridTemplateColumns: vorlage, position: "absolute", top: 0, left: 0, width: "100%", height: ZEILENHOEHE, transform: `translateY(${v.start - KOPFHOEHE}px)` }}
+                style={{ ...(karten ? {} : { gridTemplateColumns: vorlage, height: ZEILENHOEHE }), position: "absolute", top: 0, left: 0, width: "100%", transform: `translateY(${v.start - KOPFHOEHE}px)` }}
               >
                 <div role="gridcell" className="app-gitter__auswahl app-gitter__links">
                   <Kontrollfeld
@@ -412,6 +446,7 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
                       tabIndex={istAktiv && !editiert ? 0 : -1}
                       aria-colindex={c + 2}
                       aria-readonly={!bearbeitbar || undefined}
+                      data-feldname={karten && c > 0 ? feldName(s.feld, t) : undefined}
                       className={c === 0 ? "app-gitter__zelle app-gitter__links app-gitter__erste" : "app-gitter__zelle"}
                       data-email={s.feld.typ === "email" || undefined}
                       data-zahl={s.feld.typ === "zahl" || s.feld.typ === "betrag" || undefined}
@@ -446,7 +481,7 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
                           }}
                         />
                       ) : (
-                        <Anzeige objekt={objekt} feld={s.feld} wert={z[s.feld.schluessel]} zeileId={z.id} bezuege={bezuege} />
+                        <Anzeige objekt={objekt} feld={s.feld} wert={z[s.feld.schluessel]} zeileId={z.id} zeilenArt={objekt === "organisation" ? z.art : undefined} bezuege={bezuege} />
                       )}
                     </div>
                   );

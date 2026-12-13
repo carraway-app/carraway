@@ -236,7 +236,7 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
         {abfrage.error ? (
           <>
             <FehlerHinweis fehler={abfrage.error} />
-            {!abfrage.data ? <Button variante="sekundaer" disabled={abfrage.isFetching} onClick={() => void abfrage.refetch()}>{t.gemeinsam.erneutVersuchen}</Button> : null}
+            {!abfrage.data ? <Button variante="sekundaer" beschaeftigt={abfrage.isFetching} onClick={() => void abfrage.refetch()}>{t.gemeinsam.erneutVersuchen}</Button> : null}
           </>
         ) : null}
         {abfrage.data && zeilen.length === 0 ? (
@@ -362,7 +362,7 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
             </div>
             <p className="app-leer-text">{j.geladen(zeilen.length)}</p>
             {abfrage.hasNextPage ? (
-              <Button variante="sekundaer" disabled={abfrage.isFetchingNextPage} onClick={() => void abfrage.fetchNextPage()}>
+              <Button variante="sekundaer" beschaeftigt={abfrage.isFetchingNextPage} onClick={() => void abfrage.fetchNextPage()}>
                 {j.ladeMehr}
               </Button>
             ) : null}
@@ -444,7 +444,7 @@ function BuchungDialog({ fondsId, waehrung, onSchliessen }: { fondsId: string; w
   }
 
   return (
-    <Seitenpanel titel={b.titel} onSchliessen={onSchliessen} hauptaktion={fertig ? undefined : <Button type="submit" form="panel-journal-buchen" disabled={anlegen.isPending || gesperrt || (werte.beteiligungId !== "" && instrumentId === "")} aria-describedby={gesperrt ? "tranche-gesperrt" : undefined}>{b.buchen}</Button>}>
+    <Seitenpanel titel={b.titel} onSchliessen={onSchliessen} hauptaktion={fertig ? undefined : <Button type="submit" form="panel-journal-buchen" beschaeftigt={anlegen.isPending} disabled={gesperrt || (werte.beteiligungId !== "" && instrumentId === "")} aria-describedby={gesperrt ? "tranche-gesperrt" : undefined}>{b.buchen}</Button>}>
       <h2 className="cw-t-untertitel">{b.titel}</h2>
       {fertig ? (
         <Hinweis>{fertig}</Hinweis>

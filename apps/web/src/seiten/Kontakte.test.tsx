@@ -20,7 +20,7 @@ describe("Kontakte: Detailbereich", () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ datensatz: ORG_A }));
     expect(router.state.location.pathname).toBe("/contacts");
     const detail = await screen.findByRole("complementary", { name: "Alpha Energie" });
-    expect(within(detail).getByRole("link", { name: "Öffnen" }).getAttribute("href")).toBe(`/organizations/${ORG_A}`);
+    expect(within(detail).getByRole("link", { name: "Öffnen" }).getAttribute("href")).toBe(`/companies/${ORG_A}`);
     expect(screen.getByRole("grid", { name: "Unternehmen" })).toBeTruthy();
     fireEvent.keyDown(within(detail).getByRole("button", { name: "Schließen" }), { key: "Escape" });
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty("datensatz"));
@@ -33,7 +33,7 @@ describe("Kontakte (CRM)", () => {
     const { router } = rendereApp("/contacts");
     const nutzer = userEvent.setup();
     const unternehmen = await gitter();
-    expect(within(unternehmen).getByRole("link", { name: "Alpha Energie" }).getAttribute("href")).toBe(`/organizations/${ORG_A}`);
+    expect(within(unternehmen).getByRole("link", { name: "Alpha Energie" }).getAttribute("href")).toBe(`/companies/${ORG_A}`);
     expect(within(unternehmen).getByText("Investor")).toBeTruthy();
 
     await nutzer.click(screen.getByRole("tab", { name: "Personen" }));
@@ -380,5 +380,27 @@ describe("Kontakte: archivierte Unternehmen", () => {
     expect((await dialog.findByRole("link", { name: "Alpha Energie" })).getAttribute("href")).toBe(`/companies/${ORG_A}`);
     expect(dialog.getByText("01.12.2026")).toBeTruthy();
     expect(api.anfragen("GET", "/api/v1/organisationen").some((a) => a.query.get("archiviert") === "1")).toBe(true);
+  });
+
+  it("lädt weitere Seiten über den Cursor der API, statt bei einer festen Zahl abzuschneiden", async () => {
+    const zeile = (id: string, name: string) => ({ id, name, art: "unternehmen", sektor: null, ort: null, website: null, archiviertAm: "2026-12-01T10:00:00.000Z" });
+    const api = spieleApi({
+      "/api/v1/organisationen": (a) =>
+        a.query.get("archiviert") !== "1"
+          ? { koerper: { daten: [], naechsterCursor: null } }
+          : a.query.get("cursor") === "seite2"
+            ? { koerper: { daten: [zeile("00000000-0000-4000-8000-0000000000b2", "Zeta Werke")], naechsterCursor: null } }
+            : { koerper: { daten: [zeile(ORG_A, "Alpha Energie")], naechsterCursor: "seite2" } },
+    });
+    rendereApp("/contacts");
+    await gitter();
+    await weitereAktion("Archivierte Unternehmen");
+    const dialog = within(await screen.findByRole("dialog", { name: "Archivierte Unternehmen" }));
+    await dialog.findByRole("link", { name: "Alpha Energie" });
+    fireEvent.click(dialog.getByRole("button", { name: "Mehr laden" }));
+    expect(await dialog.findByRole("link", { name: "Zeta Werke" })).toBeTruthy();
+    expect(dialog.getByRole("link", { name: "Alpha Energie" })).toBeTruthy();
+    expect(dialog.queryByRole("button", { name: "Mehr laden" })).toBeNull();
+    expect(api.anfragen("GET", "/api/v1/organisationen").some((a) => a.query.get("cursor") === "seite2")).toBe(true);
   });
 });

@@ -76,7 +76,7 @@ export function WaehrungsAbschnitt({ beteiligungId, fondsId, stichtag, stand, ve
             }}
           >
             <WaehrungAuswahl label={w.lokaleWaehrung} hilfe={w.lokaleWaehrungHilfe} value={wert} leer={w.lokaleWaehrungWieFonds(wr.fonds)} onChange={(e) => setEntwurf(e.target.value)} />
-            <Button type="submit" variante="sekundaer" disabled={setzen.isPending || wert === aktuell}>
+            <Button type="submit" variante="sekundaer" beschaeftigt={setzen.isPending} disabled={wert === aktuell}>
               {w.lokaleWaehrungSetzen}
             </Button>
           </form>

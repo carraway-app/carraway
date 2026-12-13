@@ -16,14 +16,14 @@ Use the standard backup to restore an existing installation into a separate depl
 
    ```bash
    export BACKUP_AGE_RECIPIENT="<public age recipient>"
-   BACKUP_DIR=/secure/backup ./sicherung.sh --env-datei /secure/source.env
+   BACKUP_DIR=/secure/backup ./sicherung.sh --env-file /secure/source.env
    ```
 
 2. In the destination release's `deploy/` directory, start only its PostgreSQL service. Restore into that dedicated stack. The restore script checks the archive, recreates the destination database and file volume contents, and starts the core and worker after migration. Confirm the displayed destination before proceeding. Keep the application private during validation.
 
    ```bash
    docker compose --env-file /secure/target.env up -d --wait postgres
-   BACKUP_AGE_IDENTITY=/secure/backup.agekey ./wiederherstellung.sh /secure/backup/BACKUP-DIRECTORY --env-datei /secure/target.env
+   BACKUP_AGE_IDENTITY=/secure/backup.agekey ./wiederherstellung.sh /secure/backup/BACKUP-DIRECTORY --env-file /secure/target.env
    docker compose --env-file /secure/target.env ps -a
    ```
 

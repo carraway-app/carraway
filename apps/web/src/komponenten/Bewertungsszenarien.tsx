@@ -227,7 +227,7 @@ function FallEditor({ fondsId, detail, beteiligungId, name, onSchliessen }: { fo
   }
 
   return (
-    <Seitenpanel titel={z.bearbeitenFuer(name)} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-bewertungsszenarien-1" disabled={!ok || aendern.isPending}>{e.speichern}</Button>}>
+    <Seitenpanel titel={z.bearbeitenFuer(name)} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-bewertungsszenarien-1" beschaeftigt={aendern.isPending} disabled={!ok}>{e.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{z.bearbeitenFuer(name)}</h2>
       <p className="app-leer-text">{e.beschreibung}</p>
       <form id="panel-bewertungsszenarien-1" className="app-formular" noValidate onSubmit={speichern}>
@@ -276,7 +276,7 @@ function FallEditor({ fondsId, detail, beteiligungId, name, onSchliessen }: { fo
         <div className="app-fed__fuss">
           
           {bisher ? (
-            <Button variante="ruhig" disabled={aendern.isPending} onClick={entfernen}>
+            <Button variante="ruhig" beschaeftigt={aendern.isPending} onClick={entfernen}>
               {e.entfernen}
             </Button>
           ) : null}

@@ -8,14 +8,19 @@ import { useT } from "../i18n";
  */
 export function Rechtsverweise({ className }: { className?: string }) {
   const t = useT().rechtsverweise;
-  const { data } = useQuery(umgebungAbfrage());
-  const r = data?.rechtsverweise;
-  const eintraege = [[r?.impressum, t.impressum], [r?.datenschutz, t.datenschutz], [r?.nutzungsbedingungen, t.nutzungsbedingungen]] as const;
-  const sichtbar = eintraege.filter((e): e is readonly [string, string] => Boolean(e[0]));
+  const sichtbar = useRechtsverweise();
   if (sichtbar.length === 0) return null;
   return (
     <nav className={`app-rechtsverweise${className ? ` ${className}` : ""}`} aria-label={t.beschriftung}>
       {sichtbar.map(([url, name]) => <a key={name} href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}
     </nav>
   );
+}
+
+/** Hinterlegte Verweise als Paare aus Adresse und Namen (auch für das Kontomenü der Bereichsleiste). */
+export function useRechtsverweise(): (readonly [string, string])[] {
+  const t = useT().rechtsverweise;
+  const r = useQuery(umgebungAbfrage()).data?.rechtsverweise;
+  const eintraege = [[r?.impressum, t.impressum], [r?.datenschutz, t.datenschutz], [r?.nutzungsbedingungen, t.nutzungsbedingungen]] as const;
+  return eintraege.filter((e): e is readonly [string, string] => Boolean(e[0]));
 }

@@ -107,7 +107,7 @@ export function FondsZeichnungDialog({ fondsId, zeichnungskapital, waehrung, zei
   }
 
   return (
-    <Seitenpanel titel={z.anlegen} onSchliessen={onSchliessen} hauptaktion={vollstaendig ? undefined : <Button type="submit" form="panel-zeichnung-neu" disabled={anlegen.isPending}>{z.hinzufuegen}</Button>}>
+    <Seitenpanel titel={z.anlegen} onSchliessen={onSchliessen} hauptaktion={vollstaendig ? undefined : <Button type="submit" form="panel-zeichnung-neu" beschaeftigt={anlegen.isPending}>{z.hinzufuegen}</Button>}>
       <h2 className="cw-t-untertitel">{z.anlegen}</h2>
       <p>{z.verteilung}</p>
       {/* Hinweise der Erweiterungen (z. B. Wirkung auf Konten im LP-Portal); ohne Erweiterung erscheint nichts. */}
@@ -136,7 +136,7 @@ export function FondsZeichnungDialog({ fondsId, zeichnungskapital, waehrung, zei
                   <Button
                     variante="ruhig"
                     aria-label={z.entfernenFuer(zeile.name)}
-                    disabled={entfernen.isPending}
+                    beschaeftigt={entfernen.isPending}
                     onClick={() => {
                       setMeldung(null);
                       entfernen.mutate(zeile.id, { onSuccess: () => setMeldung(z.entfernt) });
@@ -178,7 +178,7 @@ export function FondsZeichnungDialog({ fondsId, zeichnungskapital, waehrung, zei
           />
           <div className="app-knoepfe">
             <Button variante="sekundaer" onClick={() => setInBearbeitung(null)}>{z.abbrechen}</Button>
-            <Button type="submit" disabled={bearbeiten.isPending}>{z.speichern}</Button>
+            <Button type="submit" beschaeftigt={bearbeiten.isPending}>{z.speichern}</Button>
           </div>
         </form>
       ) : null}

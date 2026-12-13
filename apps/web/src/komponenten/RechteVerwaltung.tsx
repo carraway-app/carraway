@@ -195,7 +195,7 @@ function RolleFormular({ stand, rolle, onSchliessen }: { stand: RechteStand; rol
   const [grenzen, setGrenzen] = useState<Partial<Record<string, FondsRolle>>>((rolle?.bereichStufen as Partial<Record<string, FondsRolle>> | undefined) ?? {});
   const titel = rolle ? rolle.name : v.rolleNeu;
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-rechteverwaltung-1" disabled={speichern.isPending || !name.trim()}>{v.speichern}</Button>}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-rechteverwaltung-1" beschaeftigt={speichern.isPending} disabled={!name.trim()}>{v.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <form id="panel-rechteverwaltung-1"
         className="app-formular"
@@ -267,7 +267,7 @@ function GruppeFormular({ stand, gruppe, onSchliessen }: { stand: RechteStand; g
   // Je Fonds wählbar sind die Bereiche der gewählten Rollen, in der festen Reihenfolge der Bereiche.
   const rollenBereiche = stand.bereiche.filter((b) => stand.rollen.some((r) => rollenIds.includes(r.id) && r.bereiche.includes(b)));
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-rechteverwaltung-2" disabled={speichern.isPending || !name.trim()}>{v.speichern}</Button>}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-rechteverwaltung-2" beschaeftigt={speichern.isPending} disabled={!name.trim()}>{v.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <form id="panel-rechteverwaltung-2"
         className="app-formular"

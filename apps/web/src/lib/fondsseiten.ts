@@ -4,7 +4,7 @@
  * bringen ihren eigenen Seitenkopf mit. Der Router braucht nur die Erkennung (Anfangsumfang); welchen Bereich eine Fachseite zum Lesen braucht,
  * steht in `fachseitenBereiche.ts` (`fondsseiten.test.ts` prüft, dass beide dieselben Seiten nennen).
  */
-const MUSTER = /^\/funds\/[^/]+\/(vouchers|interest-runs|accounting|reports|settings|capital|investors|documents|journal|filings|capital-source)(?:\/|$)/;
+const MUSTER = /^\/funds\/[^/]+\/(vouchers|interest-runs|accounting|reports|settings|capital|investors|documents|journal|filings|capital-source|booking-matches)(?:\/|$)/;
 
 /** Pfadteil der Fachseite zu einer Adresse (`/funds/x/vouchers` → `vouchers`); `undefined` für alle übrigen Adressen. */
 export function fachseiteAusPfad(pfad: string): string | undefined {

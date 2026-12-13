@@ -5,7 +5,7 @@ import { z } from "zod";
 import { beziehungArt, organisationsbeziehung, type Db } from "@carraway/db";
 import { Fachfehler, fehlerAntwort } from "../fehler";
 import { ladeBeziehungen } from "../kontakte/beziehungen";
-import { idParam, ladeFonds, ladeOrganisation, optionalerText, schreibe } from "../schreiben";
+import { idParam, ladeFonds, optionalerText, schreibe, ladeOrganisationZumSchreiben } from "../schreiben";
 import { lese } from "../zeitlimit";
 
 
@@ -36,8 +36,8 @@ export function beziehungRouten(db: Db) {
         });
       }
       const neu = await schreibe(db, c, async (tx, protokoll) => {
-        await ladeOrganisation(tx, werte.vonOrganisationId);
-        if (werte.zuOrganisationId) await ladeOrganisation(tx, werte.zuOrganisationId);
+        await ladeOrganisationZumSchreiben(tx, werte.vonOrganisationId);
+        if (werte.zuOrganisationId) await ladeOrganisationZumSchreiben(tx, werte.zuOrganisationId);
         if (werte.fondsId) await ladeFonds(tx, werte.fondsId);
         const [vorhanden] = await tx
           .select({ id: organisationsbeziehung.id })

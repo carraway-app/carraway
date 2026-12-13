@@ -60,7 +60,7 @@ export function KennzahlenBereich() {
                     {c.neueVersion}
                   </Button>
                   {d.gueltigBis === null ? (
-                    <Button variante="ruhig" aria-label={c.ausserKraftFuer(kennzahlName(d, sprache))} disabled={ausserKraft.isPending} onClick={() => ausserKraft.mutate(d.schluessel)}>
+                    <Button variante="ruhig" aria-label={c.ausserKraftFuer(kennzahlName(d, sprache))} beschaeftigt={ausserKraft.isPending} onClick={() => ausserKraft.mutate(d.schluessel)}>
                       {c.ausserKraft}
                     </Button>
                   ) : null}
@@ -135,6 +135,10 @@ function DefinitionDialog({ version, onSchliessen }: { version?: KatalogEintrag;
     gueltigAb: heuteIso(),
   });
   const setze = <K extends keyof typeof werte>(k: K, v: (typeof werte)[K]) => setWerte((alt) => ({ ...alt, [k]: v }));
+  // Bedingte Pflicht (Issue #699): leer = keine, `runway` oder der Schlüssel einer Zahlenkennzahl mit Schwellen.
+  const [bedingung, setBedingung] = useState(() => (version?.pflichtBedingung ? (version.pflichtBedingung.art === "runway" ? "runway" : version.pflichtBedingung.schluessel) : ""));
+  const { data: katalog } = useQuery(kennzahlKatalog(false));
+  const bezuege = (katalog ?? []).filter((k) => k.typ !== "text" && k.typ !== "ja_nein" && k.schluessel !== (version?.schluessel ?? werte.schluessel));
   const fehler = version ? neueVersion.error : neu.error;
   const titel = version ? c.dialogVersion(version.bezeichnungDe) : c.dialogNeu;
 
@@ -143,18 +147,19 @@ function DefinitionDialog({ version, onSchliessen }: { version?: KatalogEintrag;
     const eingabe = normalisiereSchwellen(numerisch ? regel : null, sprache);
     if ("fehler" in eingabe) { setSchwellenFehler(true); return; }
     setSchwellenFehler(false);
+    const pflichtBedingung = werte.pflicht || !bedingung ? null : bedingung === "runway" ? { art: "runway" as const } : { art: "metric" as const, schluessel: bedingung };
     if (version) {
       neueVersion.mutate(
-        { schluessel: version.schluessel, json: { bezeichnungDe: werte.bezeichnungDe, bezeichnungEn: werte.bezeichnungEn, einheit: werte.einheit, periodizitaet: werte.periodizitaet, aggregation: werte.aggregation, pflicht: werte.pflicht, gueltigAb: werte.gueltigAb, ...(eingabe.regel || version?.thresholds ? { thresholds: eingabe.regel } : {}) } },
+        { schluessel: version.schluessel, json: { bezeichnungDe: werte.bezeichnungDe, bezeichnungEn: werte.bezeichnungEn, einheit: werte.einheit, periodizitaet: werte.periodizitaet, aggregation: werte.aggregation, pflicht: werte.pflicht, pflichtBedingung, gueltigAb: werte.gueltigAb, ...(eingabe.regel || version?.thresholds ? { thresholds: eingabe.regel } : {}) } },
         { onSuccess: onSchliessen },
       );
     } else {
-      neu.mutate({ ...werte, gueltigAb: werte.gueltigAb, ...(eingabe.regel ? { thresholds: eingabe.regel } : {}) }, { onSuccess: onSchliessen });
+      neu.mutate({ ...werte, gueltigAb: werte.gueltigAb, ...(pflichtBedingung ? { pflichtBedingung } : {}), ...(eingabe.regel ? { thresholds: eingabe.regel } : {}) }, { onSuccess: onSchliessen });
     }
   }
 
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-kennzahlkatalog-1" disabled={neu.isPending || neueVersion.isPending}>{t.kennzahlen.speichern}</Button>}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-kennzahlkatalog-1" beschaeftigt={neu.isPending || neueVersion.isPending}>{t.kennzahlen.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       {version ? <p className="app-leer-text">{c.versionHinweis}</p> : null}
       <form id="panel-kennzahlkatalog-1"
@@ -205,6 +210,13 @@ function DefinitionDialog({ version, onSchliessen }: { version?: KatalogEintrag;
         <label className="app-kz-schalter">
           <Kontrollfeld checked={werte.pflicht} onChange={(e) => setze("pflicht", e.target.checked)} /> {f.pflicht}
         </label>
+        {werte.pflicht ? null : (
+          <Auswahl label={f.pflichtBedingung} value={bedingung} onChange={(e) => setBedingung(e.target.value)} hilfe={c.pflichtBedingung.hilfe}>
+            <option value="">{c.pflichtBedingung.keine}</option>
+            <option value="runway">{c.pflichtBedingung.runway}</option>
+            {bezuege.map((k) => <option key={k.schluessel} value={k.schluessel}>{c.pflichtBedingung.kennzahl(kennzahlName(k, sprache))}</option>)}
+          </Auswahl>
+        )}
         <Feld label={f.gueltigAb} type="date" value={werte.gueltigAb} onChange={(e) => setze("gueltigAb", e.target.value)} required />
         {fehler ? <FehlerHinweis fehler={fehler} /> : null}
         

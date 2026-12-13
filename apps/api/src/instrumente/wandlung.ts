@@ -12,6 +12,8 @@ import { pruefeStichtag } from "./stichtag";
 import { ordneRundeZu } from "./vorgang-runde";
 import { gebuchtePerioden, ladeZinskontexte, tagVor, versionAm, zinsverzichteZum } from "./zinsen";
 import { alsFachfehler, berechneZustand, buchwertVon, ladeVorgaenge, verlangeAktiv, vorgaengeDesInstruments, type BeteiligungZeile } from "./zustand";
+import { BEMERKUNGEN, spracheDesAkteurs } from "../bemerkungen";
+import type { Sprache } from "../sprache";
 
 /**
  * Wandlung eines Wandeldarlehens oder SAFE (Entscheidung 63 bis 66). Quelle ist ein Wandeldarlehen- oder SAFE-Instrument der Beteiligung (Status danach `gewandelt`),
@@ -178,7 +180,8 @@ function pruefeAbweichung(eingabe: WandlungsEingabe, stand: Wandlungsergebnis): 
 }
 
 /** Berechnet die Wandlung samt geplanter Vorgänge, ohne zu schreiben (Grundlage von Vorschau und Buchung). */
-export async function planeWandlung(tx: Tx, b: BeteiligungZeile, eingabe: WandlungsEingabe): Promise<Wandlungsplan & { rundeNeu: WandlungsEingabeNeu | null; wandlungId: string; quelle: InstrumentZeile }> {
+/** `sprache`: Sprache der Bemerkungen der geplanten Vorgänge (siehe `bemerkungen.ts`). */
+export async function planeWandlung(tx: Tx, b: BeteiligungZeile, eingabe: WandlungsEingabe, sprache: Sprache = "de"): Promise<Wandlungsplan & { rundeNeu: WandlungsEingabeNeu | null; wandlungId: string; quelle: InstrumentZeile }> {
   const quelle = await ladeQuelle(tx, b, eingabe.instrumentId);
   verlangeAktiv(b);
   const [bereits] = await tx.select({ id: wandlung.id }).from(wandlung).where(eq(wandlung.quellInstrumentId, quelle.id));
@@ -248,9 +251,9 @@ export async function planeWandlung(tx: Tx, b: BeteiligungZeile, eingabe: Wandlu
 
   const wandlungId = randomUUID();
   // Ohne Kennung im Text: die Zugehörigkeit steht in `wandlung.vorgaenge`.
-  const kennung = "Wandlung";
-  const zahl = (x: Decimal, stellen: number) => new Intl.NumberFormat("de-DE", { minimumFractionDigits: stellen, maximumFractionDigits: stellen }).format(Number(x.toFixed(stellen)));
-  const einzelheiten = `(${zahl(ergebnis.anzahlAnteile, 0)} Anteile, Nominal ${zahl(nominal, 2)} €, Agio ${zahl(agio, 2)} €)`;
+  const texte = BEMERKUNGEN[sprache].wandlung;
+  const zahl = (x: Decimal, stellen: number) => new Intl.NumberFormat(texte.zahlenformat, { minimumFractionDigits: stellen, maximumFractionDigits: stellen }).format(Number(x.toFixed(stellen)));
+  const einzelheiten = texte.einzelheiten(zahl(ergebnis.anzahlAnteile, 0), zahl(nominal, 2), zahl(agio, 2));
   const vorgaenge: GeplanterVorgang[] = [];
   const plan = (beteiligungArt: "darlehen" | "ziel", art: GeplanterVorgang["art"], betrag: Decimal, bemerkung: string, zusatz: Pick<GeplanterVorgang, "schluessel" | "ref" | "begleicht"> = {}) => {
     if (betrag.greaterThan(0)) vorgaenge.push({ beteiligung: beteiligungArt, art, valuta: eingabe.cutoff, betrag: betrag.toFixed(2), bemerkung, ...zusatz });
@@ -261,26 +264,25 @@ export async function planeWandlung(tx: Tx, b: BeteiligungZeile, eingabe: Wandlu
       felder: [{ feld: "gewandeltesDarlehen", code: "below_residual_amount", meldung: `The converted loan must be at least the residual amount (${spitz.toFixed(2)})` }],
     });
   }
-  const zinsText = (zusatz: string) => `${kennung}: Zinsen bis zum Cut-off (${zusatz})`;
   if (!eingabe.zinsenWandeln) {
-    plan("darlehen", "zins", ergebnis.zinsenGebucht, zinsText("werden ausgezahlt"));
+    plan("darlehen", "zins", ergebnis.zinsenGebucht, texte.zinsen("ausgezahlt"));
   } else if (zinsenRestArt === null) {
-    plan("darlehen", "zins", ergebnis.zinsenGebucht, zinsText("werden gewandelt"));
+    plan("darlehen", "zins", ergebnis.zinsenGebucht, texte.zinsen("gewandelt"));
   } else {
     // Teilweise gewandelt: Der gewandelte Teil ist die Zinsbuchung `darlehen_zins_*`; der Rest wird zurückgezahlt (eigene Zinsbuchung samt Zahlung) oder
     // erlassen (keine Forderung, Verzicht im Ergebnis der Wandlung).
-    plan("darlehen", "zins", ergebnis.zinsenGewandelt, zinsText("teilweise gewandelt"));
+    plan("darlehen", "zins", ergebnis.zinsenGewandelt, texte.zinsen("teilweise"));
     if (zinsenRestArt === "zurueckgezahlt") {
-      plan("darlehen", "zins", ergebnis.zinsenRest, zinsText("nicht gewandelt, werden zurückgezahlt"), { schluessel: "zinsrest", ref: "zinsrest" });
-      plan("darlehen", "zinszahlung", ergebnis.zinsenRest, `${kennung}: Zinsen zurückgezahlt`, { schluessel: "zinszahlung", begleicht: "zinsrest" });
+      plan("darlehen", "zins", ergebnis.zinsenRest, texte.zinsen("zurueckgezahlt"), { schluessel: "zinsrest", ref: "zinsrest" });
+      plan("darlehen", "zinszahlung", ergebnis.zinsenRest, texte.zinszahlung, { schluessel: "zinszahlung", begleicht: "zinsrest" });
     }
   }
-  plan("darlehen", "tilgung", tilgungWandlung, `${kennung}: Tilgung durch Wandlung in Anteile`);
-  plan("darlehen", "tilgung", spitz, `${kennung}: Spitzenbetrag ausgezahlt`);
-  if (darlehenRestArt === "zurueckgezahlt") plan("darlehen", "tilgung", ergebnis.darlehenRest, `${kennung}: nicht gewandeltes Darlehen zurückgezahlt`, { schluessel: "rueckzahlung" });
-  if (darlehenRestArt === "erlassen") plan("darlehen", "tilgung", ergebnis.darlehenRest, `${kennung}: nicht gewandeltes Darlehen erlassen (Verzicht, ohne Geldfluss)`, { schluessel: "erlass" });
-  plan("ziel", "zusage", umgewandelt, `${kennung}: Zusage aus Wandlung ${einzelheiten}`);
-  plan("ziel", "auszahlung", umgewandelt, `${kennung}: Einlage aus Wandlung ${einzelheiten}`);
+  plan("darlehen", "tilgung", tilgungWandlung, texte.tilgung);
+  plan("darlehen", "tilgung", spitz, texte.spitzenbetrag);
+  if (darlehenRestArt === "zurueckgezahlt") plan("darlehen", "tilgung", ergebnis.darlehenRest, texte.restZurueckgezahlt, { schluessel: "rueckzahlung" });
+  if (darlehenRestArt === "erlassen") plan("darlehen", "tilgung", ergebnis.darlehenRest, texte.restErlassen, { schluessel: "erlass" });
+  plan("ziel", "zusage", umgewandelt, texte.zusage(einzelheiten));
+  plan("ziel", "auszahlung", umgewandelt, texte.einlage(einzelheiten));
 
   return {
     ergebnis,
@@ -302,7 +304,7 @@ export type WandlungsEingabeNeu = Extract<WandlungsEingabe["runde"], { neu: unkn
 
 /** Führt die Wandlung in der laufenden Transaktion aus. */
 export async function fuehreWandlungAus(tx: Tx, protokoll: Protokollant, b: BeteiligungZeile, eingabe: WandlungsEingabe) {
-  const p = await planeWandlung(tx, b, eingabe);
+  const p = await planeWandlung(tx, b, eingabe, await spracheDesAkteurs(tx, protokoll.akteur));
   const { ergebnis, gebucht } = p;
 
   // Runde (vorhandene oder neue) und Position des Fonds

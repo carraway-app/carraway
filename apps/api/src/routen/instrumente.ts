@@ -1,3 +1,4 @@
+import { pruefeMcpStand } from "../anmeldung/erweiterungs-zugang";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { darlehenVerzicht } from "@carraway/db";
 import { verzichte, storniereVerzicht } from "../instrumente/verzicht";
@@ -12,9 +13,9 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { instrumentArt, type Db } from "@carraway/db";
 import { fehlerAntwort } from "../fehler";
-import { aendereInstrument, ladeInstrument, ladeInstrumentUebersicht, legeInstrumentAn } from "../instrumente/instrumente";
+import { aendereInstrument, ladeInstrument, ladeInstrumentUebersicht, legeInstrumentAn, sperreInstrument } from "../instrumente/instrumente";
 import { storniereAusuebung, uebeOptionsscheineAus } from "../instrumente/optionsschein";
-import { aendereTranche, erfuelleTranche, legeTrancheAn } from "../instrumente/tranchen-schreiben";
+import { aendereTranche, erfuelleTranche, legeTrancheAn, sperreTrancheZumAendern } from "../instrumente/tranchen-schreiben";
 import { ladeTranchenMitStand } from "../instrumente/tranchen";
 import { ladeVorgaenge } from "../instrumente/zustand";
 import { pruefeNeueWerte } from "../felder/werte";
@@ -130,6 +131,8 @@ export function instrumentRouten(db: Db) {
       const { id } = c.req.valid("param");
       const e = c.req.valid("json");
       const nachher = await schreibe(db, c, async (tx, protokoll) => {
+        // MCP: Stand des gesperrten Instruments (Vorschau und Prüfung bei der Ausführung, #573).
+        pruefeMcpStand(portfolioAnApi((await sperreInstrument(tx, id)).i));
         const zeile = await aendereInstrument(tx, protokoll, c, id, e);
         return (await ladeInstrumentUebersicht(tx, zeile.beteiligungId))?.find((x) => x.id === id);
       });
@@ -214,7 +217,10 @@ export function trancheRouten(db: Db) {
     .patch("/:id", pruefeFonds("param", idParam), pruefeFonds("json", trancheAenderung), async (c) => {
       const { id } = c.req.valid("param");
       const { frist, geplantAm, ...rest } = c.req.valid("json");
-      const nachher = await schreibe(db, c, (tx, protokoll) => aendereTranche(tx, protokoll, id, { ...rest, geplantAm: geplantAm !== undefined ? geplantAm : frist }));
+      const nachher = await schreibe(db, c, async (tx, protokoll) => {
+        pruefeMcpStand(fondsAnApi(await sperreTrancheZumAendern(tx, id)));
+        return aendereTranche(tx, protokoll, id, { ...rest, geplantAm: geplantAm !== undefined ? geplantAm : frist });
+      });
       return c.json(fondsAnApi(nachher), 200);
     })
     .post("/:id/fulfill", pruefeFonds("param", idParam), pruefeFonds("json", erfuelltEingabe), async (c) => {

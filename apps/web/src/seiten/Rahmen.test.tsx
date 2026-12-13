@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { merkeFonds } from "../zustand";
 import { setzeStartseite } from "../lib/startseite";
-import { BERICHT_ID, BET_ID, DEAL_ID, FONDS_ID, ICH_ID, ORG_A, ZL_ID, alsRolle, beteiligungDaten, fondsDaten, ichDaten, rendereApp, spieleApi, uebersichtDaten, waehleFonds } from "../test/hilfen";
+import { BERICHT_ID, BET_ID, DEAL_ID, FONDS_ID, ICH_ID, ORG_A, ZL_ID, alsRolle, alsSchmalesFenster, beteiligungDaten, fondsDaten, ichDaten, rendereApp, spieleApi, uebersichtDaten, waehleFonds } from "../test/hilfen";
 
 const url = `/funds/${FONDS_ID}`;
 const NAV_SCHLUESSEL = `carraway.nav.${ICH_ID}`;
@@ -33,6 +33,7 @@ describe("Rahmen: Seitenleiste", () => {
   });
 
   it("im Fonds: Umschalter oben, dieselben Fachgebiete mit Zeichen, Ziele im Fonds (Entscheidung 530)", async () => {
+    alsSchmalesFenster();
     spieleApi();
     rendereApp(url);
     const leiste = within(await screen.findByRole("complementary", { name: "Seitenleiste" }));
@@ -40,7 +41,7 @@ describe("Rahmen: Seitenleiste", () => {
     // Kein Rückweg „Alle Bereiche“ mehr: „Alle Fonds“ steht im Umschalter, auch mit nur einem Fonds.
     expect(leiste.queryByRole("link", { name: "Alle Bereiche" })).toBeNull();
     expect(leiste.getByRole("button", { name: "Beispielfonds I, Fonds auswählen" })).toBeTruthy();
-    for (const gruppe of ["Portfolio", "Fonds und Investoren", "Finanzen", "Beziehungen", "Daten"]) expect(nav.getByRole("button", { name: gruppe })).toBeTruthy();
+    for (const gruppe of ["Portfolio", "Fonds und Investoren", "Finanzen", "Beziehungen", "Daten"]) expect(nav.getByRole("list", { name: gruppe })).toBeTruthy();
     for (const eintrag of ["Übersicht", "Unternehmen", "Bewertungen", "Kennzahlenabfragen", "Planung", "Zielfonds", "Kapitalkonten", "Berichte", "Meldungen", "Stammdaten", "Dokumente", "Journal", "Belege", "Zinsen", "Buchhaltung", "Dealflow", "Kontakte", "Wiedervorlagen"]) {
       expect(nav.getByRole("link", { name: eintrag }).querySelector("svg[data-glyph]")).not.toBeNull();
     }
@@ -52,6 +53,7 @@ describe("Rahmen: Seitenleiste", () => {
   });
 
   it("unter „Alle Fonds“: Listen über alle Fonds, Seiten je Fonds führen auf die Fondswahl", async () => {
+    alsSchmalesFenster();
     spieleApi();
     rendereApp("/dealflow");
     const leiste = within(await screen.findByRole("complementary", { name: "Seitenleiste" }));
@@ -65,6 +67,7 @@ describe("Rahmen: Seitenleiste", () => {
     expect(nav.getByRole("link", { name: "Handelsregister" })).toBeTruthy();
   });
   it("führt von der Fondsliste in den Fonds und hält beim Wechsel über den Umschalter den Bereich", async () => {
+    alsSchmalesFenster();
     const zweiter = { ...fondsDaten.daten[0]!, id: "22222222-2222-4222-8222-222222222222", name: "Beispielfonds II" };
     spieleApi({
       "/api/v1/fonds": { koerper: { daten: [...fondsDaten.daten, zweiter] } },
@@ -159,30 +162,18 @@ describe("Rahmen: Seitenleiste", () => {
     expect(leiste.querySelector(".app-seitenleiste__mitte")).not.toBeNull();
   });
 
-  it("klappt Gruppen ein und merkt das je Person; die Gruppe mit der aktiven Seite zeigt nur diese", async () => {
-    spieleApi();
-    const nutzer = userEvent.setup();
-    const { unmount } = rendereApp(`/interest-runs`);
-    const nav = await screen.findByRole("navigation", { name: "Hauptnavigation" });
-    const kopf = within(nav).getByRole("button", { name: "Finanzen" });
-    expect(kopf.getAttribute("aria-expanded")).toBe("true");
-    await nutzer.click(kopf);
-    expect(kopf.getAttribute("aria-expanded")).toBe("false");
-    expect(within(nav).queryByRole("link", { name: "Belege" })).toBeNull();
-    expect(within(nav).getByRole("link", { name: "Zinsen" }).getAttribute("aria-current")).toBe("page");
-    expect(JSON.parse(localStorage.getItem(NAV_SCHLUESSEL) ?? "{}")).toEqual({ schmal: false, eingeklappt: ["finanzen"] });
-    unmount();
-
-    // Neuer Aufruf: der Zustand kommt aus dem Speicher.
+  it("Gruppen sind schlichte Überschriften: alle Einträge stehen immer da, ein alter gemerkter Zustand blendet nichts aus, genau ein Eintrag ist aktiv", async () => {
+    localStorage.setItem(NAV_SCHLUESSEL, JSON.stringify({ schmal: false, eingeklappt: ["finanzen", "portfolio"] }));
     spieleApi();
     rendereApp(`/interest-runs`);
-    const nav2 = await screen.findByRole("navigation", { name: "Hauptnavigation" });
-    expect(within(nav2).getByRole("button", { name: "Finanzen" }).getAttribute("aria-expanded")).toBe("false");
-    expect(within(nav2).getByRole("button", { name: "Portfolio" }).getAttribute("aria-expanded")).toBe("true");
-    await nutzer.click(within(nav2).getByRole("button", { name: "Finanzen" }));
-    expect(within(nav2).getByRole("link", { name: "Belege" })).toBeTruthy();
+    const nav = await screen.findByRole("navigation", { name: "Hauptnavigation" });
+    expect(within(nav).queryAllByRole("button", { expanded: false })).toEqual([]);
+    expect(within(nav).getByRole("list", { name: "Finanzen" })).toBeTruthy();
+    expect(within(nav).getByRole("link", { name: "Belege" })).toBeTruthy();
+    expect(within(nav).getByRole("link", { name: "Zinsen" }).getAttribute("aria-current")).toBe("page");
+    expect(nav.querySelectorAll('[aria-current="page"]').length).toBe(1);
   });
-  it("schaltet auf die schmale Leiste um: nur Zeichen mit Tooltip, per Tastatur bedienbar, gemerkt", async () => {
+  it("schaltet auf die schmale Leiste um: nur Zeichen mit sofortigem Hinweis, per Tastatur bedienbar, gemerkt", async () => {
     spieleApi();
     const nutzer = userEvent.setup();
     const { unmount } = rendereApp(url);
@@ -194,8 +185,12 @@ describe("Rahmen: Seitenleiste", () => {
     expect(schmal.getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByRole("complementary", { name: "Seitenleiste" }).getAttribute("data-schmal")).toBe("ja");
     const nav = screen.getByRole("navigation", { name: "Hauptnavigation" });
-    expect(within(nav).getByRole("link", { name: "Journal" }).getAttribute("title")).toBe("Journal");
-    expect(within(nav).queryByRole("button", { name: "Finanzen" })).toBeNull();
+    const eintrag = within(nav).getByRole("link", { name: "Unternehmen" });
+    expect(eintrag.getAttribute("title")).toBeNull();
+    expect(eintrag.getAttribute("data-hinweis")).toBe("Unternehmen (G U)");
+    // Der Hinweis erscheint sofort bei Fokus, außerhalb des Scrollbereichs.
+    eintrag.focus();
+    expect((await screen.findByText("Unternehmen (G U)", { selector: ".app-hinweis" })).getAttribute("aria-hidden")).toBe("true");
     expect(JSON.parse(localStorage.getItem(NAV_SCHLUESSEL) ?? "{}").schmal).toBe(true);
     unmount();
 
@@ -264,6 +259,7 @@ describe("Rahmen: Seitenleiste", () => {
   });
 
   it("Tastenfolge „g“ und Buchstabe springt zu einem Eintrag der Leiste; abschaltbar in den Einstellungen", async () => {
+    alsSchmalesFenster();
     spieleApi();
     const { router } = rendereApp(url);
     const leiste = within(await screen.findByRole("navigation", { name: "Hauptnavigation" }));
@@ -298,9 +294,10 @@ describe("Rahmen: Konto unten links", () => {
     spieleApi();
     const nutzer = userEvent.setup();
     rendereApp(url);
+    // Mit Bereichsleiste steht das Konto unten in der Leiste: nur die Initialen, der volle Name im Menü und im Namen des Knopfs.
     const knopf = await screen.findByRole("button", { name: "Kontomenü: Vera Beispiel" });
-    expect(knopf.closest(".app-seitenleiste__fuss")).not.toBeNull();
-    expect(knopf.textContent).toContain("Vera Beispiel");
+    expect(knopf.closest(".app-gebiete__fuss")).not.toBeNull();
+    expect(knopf.textContent).not.toContain("Vera Beispiel");
     await nutzer.click(knopf);
     const menue = screen.getByRole("menu", { name: "Kontomenü" });
     expect(menue.parentElement?.className).toContain("cw-menue--oben");
@@ -326,7 +323,7 @@ describe("Rahmen: Konto unten links", () => {
     const { router } = rendereApp(url);
     await nutzer.click(await screen.findByRole("button", { name: /Kontomenü/ }));
     await nutzer.click(screen.getByRole("menuitem", { name: eintrag }));
-    await screen.findByRole("heading", { level: 1, name: eintrag === "Verwaltung" ? "Benutzer, Rechte und Sperren" : eintrag });
+    await screen.findByRole("heading", { level: 1, name: eintrag === "Verwaltung" ? "Benutzer und Rechte" : eintrag });
     const pfad = await screen.findByRole("navigation", { name: "Pfad" });
     await waitFor(() => expect(within(pfad).getAllByRole("listitem").map((k) => k.textContent)).toEqual(kette));
     // Alle Glieder außer dem letzten sind Links, außer „Konto“ (ein Menü, keine Seite).
@@ -426,6 +423,7 @@ describe("Rahmen: Bereiche des Fonds in der Seitenleiste", () => {
   });
 
   it("ohne Fonds im Mittelpunkt führt ein Bereich je Fonds auf die Fondswahl", async () => {
+    alsSchmalesFenster();
     spieleApi();
     rendereApp("/dealflow");
     const nav = within(await screen.findByRole("navigation", { name: "Hauptnavigation" }));
@@ -434,6 +432,7 @@ describe("Rahmen: Bereiche des Fonds in der Seitenleiste", () => {
 });
 
 describe("Rahmen: schmale Fenster", () => {
+  beforeEach(() => alsSchmalesFenster());
   it("nennt nach dem Wechsel zu Investoren oder Buchhaltung den vollständigen Ort in der Kopfzeile", async () => {
     spieleApi();
     const nutzer = userEvent.setup();
@@ -469,7 +468,7 @@ describe("Rahmen: schmale Fenster", () => {
     expect(screen.getByRole("dialog", { name: "Hauptnavigation" })).toBe(leiste);
     // Im Menü stehen oben der Fonds-Umschalter und darunter die Fachgebiete.
     expect(within(leiste).getByRole("button", { name: "Beispielfonds I, Fonds auswählen" })).toBeTruthy();
-    expect(within(leiste).getByRole("button", { name: "Beziehungen" })).toBeTruthy();
+    expect(within(leiste).getByRole("list", { name: "Beziehungen" })).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Menü schließen" }));
     await nutzer.tab({ shift: true });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: /Kontomenü:/ }));

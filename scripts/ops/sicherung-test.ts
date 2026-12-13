@@ -104,7 +104,7 @@ try {
   const sichern = (zusatz: Record<string, string>) =>
     ausfuehren("bash", [join(deploy, "sicherung.sh"), "--direkt"], { env: { ...sicherungsUmgebung, ...zusatz } });
 
-  await assert.rejects(sichern({}), { stderr: /BACKUP_AGE_RECIPIENT fehlt/ });
+  await assert.rejects(sichern({}), { stderr: /BACKUP_AGE_RECIPIENT is missing/ });
   await assert.rejects(readdir(backupDir), { code: "ENOENT" });
   await sichern({ BACKUP_AGE_RECIPIENT: empfaenger.trim() });
   await sichern({ BACKUP_AGE_RECIPIENT: empfaenger.trim() });
@@ -119,7 +119,7 @@ try {
   }
 
   const ohne = await sichern({ BACKUP_ENCRYPTION: "off" });
-  assert.match(ohne.stderr, /WARNUNG.*unverschlüsselt/);
+  assert.match(ohne.stderr, /WARNING.*unencrypted/);
   const alt = (await readdir(backupDir)).find((ordner) => !verschluesselt.includes(ordner));
   assert.ok(alt, "Unverschlüsselte Sicherung fehlt");
 
@@ -127,7 +127,7 @@ try {
     const start = performance.now();
     await datenbankNeu(admin, zielName);
     const zielUrl = urlFuer(testUrl, zielName);
-    const wiederherstellung = await ausfuehren("bash", [join(deploy, "wiederherstellung.sh"), join(backupDir, ordner), "--direkt", "--ja"], {
+    const wiederherstellung = await ausfuehren("bash", [join(deploy, "wiederherstellung.sh"), join(backupDir, ordner), "--direkt", "--yes"], {
       env: {
         ...process.env,
         DATABASE_URL_RESTORE: zielUrl,
@@ -136,7 +136,7 @@ try {
         BACKUP_AGE_IDENTITY: ordner === alt ? "" : schluessel,
       },
     });
-    if (ordner === alt) assert.match(wiederherstellung.stderr, /WARNUNG.*Unverschlüsselte/);
+    if (ordner === alt) assert.match(wiederherstellung.stderr, /WARNING.*unencrypted/);
     console.log(`Leere Zieldatenbank und Wiederherstellung (${ordner === alt ? "Altformat" : "age"}): ${((performance.now() - start) / 1000).toFixed(2)} s`);
 
     console.log("Vergleich ...");

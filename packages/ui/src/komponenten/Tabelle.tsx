@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type Key, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type Key, type ReactNode } from "react";
 import { DotsThreeIcon } from "../icons";
 import type { MenueEintrag } from "./Menue";
 
@@ -49,6 +49,8 @@ export interface TabelleProps<T> {
   aktionen?: (zeile: T) => MenueEintrag[];
   /** Name der Spalte mit dem Zeilenmenü (nur für Screenreader). */
   aktionenKopf?: string;
+  /** Name des Zeilenmenüs je Zeile für Screenreader (zum Beispiel „Aktionen für Berta Beispiel“); ohne Angabe „Weitere Aktionen“. */
+  aktionenName?: (zeile: T) => string;
   /** Der Kopf bleibt stehen, die Tabelle scrollt ab dieser Zeilenzahl in sich (Standard 14). */
   langAb?: number;
   /**
@@ -61,6 +63,21 @@ export interface TabelleProps<T> {
    * 2, wenn die erste Spalte eine Auswahlbox ist; mehr als 2 wird auf 2 begrenzt).
    */
   festeSpalten?: number;
+  /**
+   * Gruppenzeilen: Vor der ersten Zeile jeder Gruppe steht eine Zeile mit dem Titel der Gruppe über alle Spalten. Gruppiert
+   * werden aufeinanderfolgende Zeilen mit gleichem Schlüssel; die Reihenfolge bestimmt der Aufrufer. Mit `zwischensumme`
+   * folgt jeder Gruppe eine getönte Zwischensummenzeile (je Spaltenschlüssel der Inhalt der Zelle).
+   */
+  /**
+   * Liste statt Zahlentabelle: In schmalen Fenstern wird jede Zeile zur Karte, jeder Wert steht mit dem Namen seiner Spalte (Entscheidung 573).
+   * Die Zellen tragen dazu ausdrückliche Rollen, damit die Tabellensemantik trotz geänderter Darstellung erhalten bleibt.
+   */
+  karten?: boolean;
+  gruppen?: {
+    schluessel: (zeile: T) => string;
+    titel: (schluessel: string) => ReactNode;
+    zwischensumme?: (schluessel: string) => Record<string, ReactNode> | null;
+  };
 }
 
 function zellInhalt(inhalt: ReactNode, umbruch: TabelleSpalte<unknown>["umbruch"]) {
@@ -78,7 +95,7 @@ function zellInhalt(inhalt: ReactNode, umbruch: TabelleSpalte<unknown>["umbruch"
   );
 }
 
-export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, ausgewaehlt, sortierung, onSortieren, className, dicht, laedt, leer, aktionen, aktionenKopf, langAb = 14, fusszeile, festeSpalten = 1 }: TabelleProps<T>) {
+export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, ausgewaehlt, sortierung, onSortieren, className, dicht, laedt, leer, aktionen, aktionenKopf, aktionenName, langAb = 14, fusszeile, festeSpalten = 1, karten, gruppen }: TabelleProps<T>) {
   const t = useUiTexte();
   const spaltenzahl = spalten.length + (aktionen ? 1 : 0);
   const fest = Math.max(0, Math.min(2, Math.floor(festeSpalten), spalten.length));
@@ -105,10 +122,27 @@ export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, au
   }, []);
   const zellKlasse = (s: TabelleSpalte<T>, i: number) =>
     klassen(s.zahl && "cw-zahl", s.umbruch && "cw-tabelle__umbruch", i < fest && "cw-fest", i < fest && i === fest - 1 && "cw-fest--kante", i === 1 && fest === 2 && "cw-fest--zweite", s.className) || undefined;
+  // Summenzeile (Ergebnis unter der Tabelle) und Zwischensumme einer Gruppe teilen den Aufbau: erste Zelle als Zeilenkopf.
+  const summenZellen = (werte: Record<string, ReactNode>) => (
+    <>
+      {spalten.map((s, i) =>
+        i === 0 ? (
+          <th key={s.schluessel} scope="row" className={zellKlasse(s, i)}>
+            {zellInhalt(werte[s.schluessel], s.umbruch)}
+          </th>
+        ) : (
+          <td key={s.schluessel} className={zellKlasse(s, i)}>
+            {zellInhalt(werte[s.schluessel], s.umbruch)}
+          </td>
+        ),
+      )}
+      {aktionen ? <td className="cw-tabelle__aktion" /> : null}
+    </>
+  );
   return (
     <div className="cw-tabelle-rahmen" data-fest={fest > 0 || undefined} data-links={kanten.links || undefined} data-rechts={kanten.rechts || undefined}>
     <div ref={huelle} className={klassen("cw-tabelle-huelle", zeilen.length > langAb && "cw-tabelle-huelle--lang")} role="region" aria-label={beschriftung} tabIndex={0}>
-      <table className={klassen("cw-tabelle", fest === 2 && "cw-tabelle--fest-2", dicht && "cw-tabelle--dicht", className)} aria-label={beschriftung} aria-busy={laedt ? true : undefined}>
+      <table role={karten ? "table" : undefined} className={klassen("cw-tabelle", fest === 2 && "cw-tabelle--fest-2", dicht && "cw-tabelle--dicht", karten && "cw-tabelle--karten", className)} aria-label={beschriftung} aria-busy={laedt ? true : undefined}>
         <thead>
           <tr>
             {spalten.map((s, i) => {
@@ -143,7 +177,7 @@ export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, au
             ) : null}
           </tr>
         </thead>
-        <tbody>
+        <tbody role={karten ? "rowgroup" : undefined}>
           {laedt
             ? [0, 1, 2].map((i) => (
                 <tr key={i} className="cw-tabelle__laden">
@@ -160,45 +194,45 @@ export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, au
           ) : null}
           {laedt
             ? null
-            : zeilen.map((z) => {
+            : zeilen.map((z, nr) => {
                 const eintraege = aktionen?.(z) ?? [];
+                const gruppe = gruppen?.schluessel(z);
+                const neueGruppe = gruppen && (nr === 0 || gruppen.schluessel(zeilen[nr - 1] as T) !== gruppe);
+                const letzteDerGruppe = gruppen && (nr === zeilen.length - 1 || gruppen.schluessel(zeilen[nr + 1] as T) !== gruppe);
+                const zwischensumme = letzteDerGruppe && gruppe !== undefined ? gruppen.zwischensumme?.(gruppe) : null;
                 return (
-                  <tr key={zeilenSchluessel(z)} aria-current={ausgewaehlt?.(z) ? "true" : undefined}>
+                  <Fragment key={zeilenSchluessel(z)}>
+                  {neueGruppe && gruppe !== undefined ? (
+                    <tr className="cw-tabelle__gruppe">
+                      <th scope="colgroup" colSpan={spaltenzahl}>{gruppen.titel(gruppe)}</th>
+                    </tr>
+                  ) : null}
+                  <tr role={karten ? "row" : undefined} aria-current={ausgewaehlt?.(z) ? "true" : undefined}>
                     {spalten.map((s, i) => {
                       const Zelle = s.zeilenkopf ? "th" : "td";
-                      return <Zelle key={s.schluessel} className={zellKlasse(s, i)} scope={s.zeilenkopf ? "row" : undefined}>
+                      return <Zelle key={s.schluessel} className={zellKlasse(s, i)} scope={s.zeilenkopf ? "row" : undefined}
+                        role={karten ? (s.zeilenkopf ? "rowheader" : "cell") : undefined} data-kopf={karten && typeof s.kopf === "string" ? s.kopf : undefined}>
                         {zellInhalt(s.zelle(z), s.umbruch)}
                       </Zelle>;
                     })}
                     {aktionen ? (
-                      <td className="cw-tabelle__aktion">
+                      <td className="cw-tabelle__aktion" role={karten ? "cell" : undefined}>
                         {eintraege.length > 0 ? (
                           <Suspense fallback={null}>
-                            <Menue portal aria-label={t.weitereAktionen} ausloeser={<DotsThreeIcon />} eintraege={eintraege} />
+                            <Menue portal aria-label={aktionenName?.(z) ?? t.weitereAktionen} ausloeser={<DotsThreeIcon />} eintraege={eintraege} />
                           </Suspense>
                         ) : null}
                       </td>
                     ) : null}
                   </tr>
+                  {zwischensumme ? <tr className="cw-tabelle__zwischensumme">{summenZellen(zwischensumme)}</tr> : null}
+                  </Fragment>
                 );
               })}
         </tbody>
         {fusszeile && !laedt && zeilen.length > 0 ? (
           <tfoot>
-            <tr>
-              {spalten.map((s, i) =>
-                i === 0 ? (
-                  <th key={s.schluessel} scope="row" className={zellKlasse(s, i)}>
-                    {zellInhalt(fusszeile[s.schluessel], s.umbruch)}
-                  </th>
-                ) : (
-                  <td key={s.schluessel} className={zellKlasse(s, i)}>
-                    {zellInhalt(fusszeile[s.schluessel], s.umbruch)}
-                  </td>
-                ),
-              )}
-              {aktionen ? <td className="cw-tabelle__aktion" /> : null}
-            </tr>
+            <tr>{summenZellen(fusszeile)}</tr>
           </tfoot>
         ) : null}
       </table>

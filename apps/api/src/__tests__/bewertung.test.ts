@@ -327,6 +327,33 @@ it("fixiert Richtlinienversion, Referenz, Datenlücken und höchsten Abschlag im
   expect((await frei(entwurf.id, "pruefer")).status).toBe(200);
 });
 
+/** Rückmeldung aus dem Bewertungstest: Abweichung vom Vorschlag mit eigener Begründung; Stufe ohne Antwort bleibt offen. */
+it("verlangt für einen abweichenden Wert eine eigene Begründung und hält eine Stufe ohne Antwort als offen fest", async () => {
+  const { version } = await json(await post("/api/v1/valuation-policies", { name: "Beispiel", roundChecks: [], criteria: [
+    { key: "markt", question: "Markt?", help: "", observation: "Stabil", levels: [{ discountPercent: 20, label: "Rückgang" }], metrics: [] },
+  ] }));
+  const { id: referenceId } = await json(await post(`/api/v1/investments/${ID.eigen}/valuation-references`, { asOfDate: "2025-01-15", value: "1000.00", source: "entry", justification: "Erster Ansatz" }));
+  const pfad = `/api/v1/investments/${ID.eigen}/valuation-sheets`;
+  const bogen = { asOfDate: "2025-03-31", policyVersion: version, referenceId, justification: "Allgemeine Begründung", answers: [{ key: "markt", answer: "", level: 20, evidence: "", notes: "" }] };
+  // Nur die allgemeine Begründung genügt für eine Abweichung nicht mehr.
+  const ohne = await post(pfad, { ...bogen, value: "700.00" }, "ersteller");
+  expect(ohne.status).toBe(400);
+  expect((await json(ohne)).error.code).toBe("valuation_override_justification");
+  const mit = await post(pfad, { ...bogen, value: "700.00", overrideJustification: "Vergleichstransaktion liegt niedriger." }, "ersteller");
+  expect(mit.status, await mit.clone().text()).toBe(201);
+  expect((await json(mit)).valuationSheet).toMatchObject({
+    proposedValue: "800.00", overrideJustification: "Vergleichstransaktion liegt niedriger.", missing: ["criterion:markt"],
+  });
+  // Ohne allgemeine Begründung trägt die Bewertung die Begründung der Abweichung (Liste, Meldungen).
+  const nurAbweichung = await post(pfad, { ...bogen, asOfDate: "2025-09-30", justification: "", answers: [{ key: "markt", answer: "Rückgang", level: 20, evidence: "", notes: "" }], value: "700.00", overrideJustification: "Vergleichstransaktion liegt niedriger." }, "ersteller");
+  expect(nurAbweichung.status, await nurAbweichung.clone().text()).toBe(201);
+  expect((await json(nurAbweichung)).justification).toBe("Vergleichstransaktion liegt niedriger.");
+  // Ohne Abweichung wird keine Begründung der Abweichung gespeichert.
+  const gleich = await post(pfad, { ...bogen, asOfDate: "2025-06-30", value: "800.00", overrideJustification: "Nicht nötig" }, "ersteller");
+  expect(gleich.status, await gleich.clone().text()).toBe(201);
+  expect((await json(gleich)).valuationSheet.overrideJustification).toBeUndefined();
+});
+
 it("speichert Kriterien ohne Abschlagsstufen und akzeptiert offen oder 0 Prozent im Bogen", async () => {
   const kriterium = { key: "markt", question: "Was hat sich im Markt verändert?", help: "", observation: "Entwicklung dokumentiert", levels: [], metrics: [] };
   const richtlinie = await post("/api/v1/valuation-policies", { name: "Marktbeobachtung", roundChecks: [], criteria: [kriterium] });

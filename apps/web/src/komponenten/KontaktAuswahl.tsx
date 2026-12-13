@@ -8,6 +8,8 @@ import { Combobox } from "./Suchfeld";
 export interface Treffer {
   id: string;
   label: string;
+  /** Art der Organisation (nur Treffer von Organisationen), damit Links gleich in die Akte führen. */
+  art?: string;
 }
 
 /** Sucht Organisationen oder Personen über die globale Suche der API und lässt eine auswählen. */
@@ -34,7 +36,7 @@ export function KontaktAuswahl({
     q.length < 2
       ? []
       : art === "organisation"
-        ? (abfrage.data?.organisationen ?? []).map((o) => ({ id: o.id, label: o.name, info: [t.organisationArt[o.art], o.ort].filter(Boolean).join(" · ") }))
+        ? (abfrage.data?.organisationen ?? []).map((o) => ({ id: o.id, label: o.name, art: o.art, info: [t.organisationArt[o.art], o.ort].filter(Boolean).join(" · ") }))
         : (abfrage.data?.personen ?? []).map((p) => ({ id: p.id, label: `${p.vorname} ${p.nachname}`, info: p.organisation?.name ?? t.suche.ohneOrganisation }));
   const suchtext = eingabe.trim();
   const laedt = suchtext.length >= 2 && (suchtext !== q || abfrage.isPending);

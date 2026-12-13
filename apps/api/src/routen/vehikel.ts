@@ -8,7 +8,7 @@ import { aktuellerAkteur } from "../anmeldung/akteur";
 import { Fachfehler } from "../fehler";
 import { ladeVehikel, ladeVehikelDesInvestors, sucheVehikel, verlangeInvestor, verlangeNameFrei } from "../kapital/vehikel";
 import { hatBereich } from "../rechte/bereiche";
-import { idParam, ladeOrganisation, MINDESTENS_EIN_FELD, mindestensEins, schreibe, textEingabe } from "../schreiben";
+import { idParam, ladeOrganisation, ladeOrganisationZumSchreiben, MINDESTENS_EIN_FELD, mindestensEins, schreibe, textEingabe } from "../schreiben";
 import { lese } from "../zeitlimit";
 
 /**
@@ -55,6 +55,8 @@ export function vehikelRouten(db: Db) {
       const e = c.req.valid("json");
       const nachher = await schreibe(db, c, async (tx, protokoll) => {
         const vorher = await ladeVehikel(tx, id, true);
+        // Vehikel eines archivierten Investors ändern sich nicht mehr; Positionen und Verweise bleiben.
+        await ladeOrganisationZumSchreiben(tx, vorher.investorId);
         if (e.name !== undefined && e.name !== vorher.name) await verlangeNameFrei(tx, vorher.investorId, e.name, id);
         if (e.standard && !vorher.standard) {
           const bisherige = await tx
@@ -82,6 +84,7 @@ export function vehikelRouten(db: Db) {
       const { id } = c.req.valid("param");
       await schreibe(db, c, async (tx, protokoll) => {
         const vorher = await ladeVehikel(tx, id, true);
+        await ladeOrganisationZumSchreiben(tx, vorher.investorId);
         const [benutzt] = await tx.select({ id: rundenposition.id }).from(rundenposition).where(eq(rundenposition.vehikelId, id)).limit(1);
         if (benutzt) throw new Fachfehler(409, "vehicle_in_use", "The vehicle has positions in financing rounds and cannot be deleted.");
         await tx.delete(vehikel).where(eq(vehikel.id, id));

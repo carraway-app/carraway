@@ -377,7 +377,7 @@ describe("Beteiligung", () => {
       return kopf.map((l) => l.textContent?.replace(/\d+$/, "")).filter((n) => n && n !== "Alpha, Wachstum" && n !== "Alpha Energie");
     };
     // Mit den Abschnitten der Firma (Kontakte und Zusammenarbeit, Engagement) in der Unternehmensakte.
-    expect(orte()).toEqual(["Lage", "Wert", "Kennzahlen", "Runden und Anteile", "Zahlungen", "Kontakte und Zusammenarbeit", "Engagement", "Ablage", "Stammdaten"]);
+    expect(orte()).toEqual(["Lage", "Wert", "Kennzahlen", "Runden und Anteile", "Zahlungen", "Kontakte und Zusammenarbeit", "Engagement", "Ablage", "Chronik", "Stammdaten"]);
     // Rückweg oben in der Leiste zur Liste der Firmen; der Fonds der Position steht im Kopf.
     expect(within(screen.getByRole("complementary", { name: "Seitenleiste" })).getByRole("link", { name: /Unternehmen/ }).getAttribute("href")).toBe("/companies");
     expect(within(screen.getByRole("heading", { level: 1 }).closest("header")!).getByRole("link", { name: "Beispielfonds I" }).getAttribute("href")).toBe(`/funds/${FONDS_ID}`);
@@ -397,7 +397,7 @@ describe("Beteiligung", () => {
     // ESG, Zugang und Hinweise sind Reiter der Erweiterung (ee/web); im Kern hat der Abschnitt Kennzahlen keine Reiter.
     expect(await reiterVon("Ablage")).toEqual(["Dokumente der Position", "Gremien", "Dokumente der Firma", "Verknüpft"]);
     // Am Ende jedes Abschnitts führt ein Link zum nächsten
-    expect(screen.getByRole("link", { name: "Weiter in der Akte: Stammdaten ↓" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Weiter in der Akte: Chronik ↓" })).toBeTruthy();
     // Keine Reiter in Reitern
     expect(document.querySelectorAll(".cw-tabs--fest")).toHaveLength(1);
     await nutzer.click(eintrag("Stammdaten"));

@@ -330,6 +330,50 @@ describe("Einladung per Mail", () => {
     expect(await db.select().from(s.verifizierung)).toHaveLength(0);
   });
 
+  it("zeigt die Gültigkeit der offenen Einladung und erzeugt ohne Mandantenserver einen neuen Link zum Kopieren (Rückmeldung aus dem Bewertungstest)", async () => {
+    const neu = await json(await einladen({ name: "Neue Person", email: "neu@extern.example", delivery: "link" }));
+    const erster = tokenAus(neu.link);
+    const eintrag = async () => (await json(await t.request("/users", { als: verwalter }))).data.find((b: { email: string }) => b.email === "neu@extern.example");
+    const bis = new Date((await eintrag()).invitationExpiresAt).getTime() - Date.now();
+    expect(bis).toBeGreaterThan(71 * 3_600_000);
+    expect(bis).toBeLessThanOrEqual(72 * 3_600_000);
+    // Ohne Mandantenserver war „Erneut senden“ ein 409; mit `delivery: "link"` entsteht ein neuer Link, der frühere verfällt.
+    const erneut = (body: object, als: Testperson = verwalter) => t.request(`/users/${neu.id}/invitation`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), als });
+    expect((await erneut({})).status).toBe(409);
+    const antwort = await erneut({ delivery: "link" });
+    expect(antwort.status).toBe(200);
+    expect(antwort.headers.get("cache-control")).toBe("no-store");
+    const { link } = await json(antwort);
+    expect(await db.select().from(s.mailAuftrag)).toHaveLength(0);
+    const protokoll = await db.select().from(s.aenderung).where(eq(s.aenderung.tabelle, "benutzer"));
+    expect(protokoll.map((z) => z.aktion)).toContain("einladungslink_angezeigt");
+    // Der Link steht nie im Protokoll.
+    expect(JSON.stringify(protokoll)).not.toContain(tokenAus(link));
+    // Abgelaufen: die Liste nennt das Ablaufdatum weiter, die Oberfläche zeigt „abgelaufen“.
+    await db.update(s.verifizierung).set({ expiresAt: new Date(Date.now() - 60_000) });
+    expect(new Date((await eintrag()).invitationExpiresAt).getTime()).toBeLessThan(Date.now());
+    expect((await einloesen(erster)).status).toBe(400);
+    // Auch wenn die Anmeldung abgelaufene Token aufräumt, bleibt der Ablauf aus dem Protokoll (letzte Einladung plus 72 Stunden) sichtbar.
+    const letzte = Math.max(...protokoll.filter((z) => z.aktion === "einladungslink_angezeigt").map((z) => z.am.getTime()));
+    await db.delete(s.verifizierung);
+    expect(new Date((await eintrag()).invitationExpiresAt).getTime()).toBe(letzte + 72 * 3_600_000);
+    // Nur Verwalter mit Sitzung: Personen ohne Verwaltung erhalten 403.
+    expect((await erneut({ delivery: "link" }, anna)).status).toBe(403);
+    // Mit eigenem Mandantenserver geht die Einladung per Mail, kein Link.
+    await db.insert(s.mandantMail).values(MAIL);
+    expect((await erneut({ delivery: "link" })).status).toBe(409);
+  });
+
+  it("API-Schlüssel erzeugen keinen Einladungslink", async () => {
+    const neu = await json(await einladen({ name: "Neue Person", email: "neu@extern.example", delivery: "link" }));
+    const [fonds] = await db.insert(s.fonds).values({ name: "Einladungsfonds", kurzname: "EF", vintage: 2026, zeichnungskapital: "1000000.00" }).returning();
+    const angelegt = await t.request("/api-keys", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Einladung", scopes: [{ fundId: fonds!.id, permission: "write" }] }), als: verwalter });
+    expect(angelegt.status).toBe(201);
+    const schluessel = await json(angelegt);
+    const antwort = await t.app.request(`/api/v1/users/${neu.id}/invitation`, { method: "POST", headers: { authorization: `Bearer ${schluessel.key}`, "content-type": "application/json" }, body: JSON.stringify({ delivery: "link" }) });
+    expect(antwort.status).toBe(403);
+  });
+
   it("nur globale Verwalter laden ein", async () => {
     expect((await einladen({ name: "Neue Person", email: "neu@extern.example" }, anna)).status).toBe(403);
     expect((await einladen({ name: "Neue Person", email: "neu@extern.example" }, null)).status).toBe(401);

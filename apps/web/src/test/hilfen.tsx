@@ -12,6 +12,7 @@ import type { BereichName } from "../api/abbildung";
 import { bereichAnApi, stufeAnApi } from "../api/abbildung-verwaltung";
 import { Anwendung } from "../anwendung";
 import { erstelleQueryClient, erstelleRouter } from "../router";
+import { merkeRouter } from "./router-ruhe";
 
 /** Erfundene Testdaten in der Form der API-Antworten. */
 const schritt = (zeichen: string, bezeichnung: string, wert: string) => ({ zeichen, bezeichnung, wert });
@@ -1310,6 +1311,7 @@ export const quartalDaten = {
         requests: { open: 3, submitted: 2, confirmed: 5, revoked: 0 },
         valuations: { draft: 4, approved: 6 },
       } as Record<string, Record<string, number>>,
+      deadlines: [] as { step: "data" | "valuation" | "approval" | "filing"; dueOn: string; daysLeft: number; done: boolean | null }[],
     },
   ],
   total: {
@@ -1366,6 +1368,8 @@ export function spieleApi(abweichend: Antworten = {}) {
     [`/api/v1/fonds/${FONDS_ID}/kennzahlen/auswahl`]: { koerper: { daten: [] } },
     [`/api/v1/funds/${FONDS_ID}/posting-rules`]: { koerper: { data: [] } },
     "/api/v1/documents": { koerper: { daten: [] } },
+    "/api/v1/changes": { koerper: { data: [], hasMore: false, nextCursor: null } },
+    [`/api/v1/investments/${BET_ID}/metrics/metric-requests`]: { koerper: { daten: [] } },
     [`/api/v1/investments/${BET_ID}/accounting-keys`]: { koerper: { investmentId: BET_ID, projectNumber: null, contractNumber: null, partnerNumber: null, companyCode: null, fundingProgram: null, fundingProgramLabel: null, updatedBy: null, updatedAt: null, organizationId: ORG_A, countryOfDomicile: null, region: null } },
     "/api/v1/funding-programs": { koerper: { daten: [{ id: "00000000-0000-4000-8000-0000000000e1", schluessel: "demo_wachstum", bezeichnung: "Beispielprogramm Wachstum", erstelltVon: "demo", erstelltAm: "2026-01-01T00:00:00.000Z" }] } },
     "/api/v1/ai/status": { koerper: { aktiv: false, anbieter: "aus", region: null, modell: null } },
@@ -1458,6 +1462,7 @@ const benutzerApi = (b: Roh) =>
         twoFactorEnabled: b.zweiFaktorAktiv,
         passwordChangeRequired: b.passwortAendern,
         invitationPending: b.einladungOffen,
+        invitationExpiresAt: b.einladungBis ?? null,
         roles: ((b.rollen ?? []) as Roh[]).map((r) => ({ fundId: r.fondsId, role: stufeApi(r.rolle) })),
         groupIds: b.gruppen ?? [],
       };
@@ -1564,6 +1569,7 @@ export const authFehler = (status: number, code: string): Antwort => ({ status, 
 export function rendereApp(url: string) {
   const queryClient = erstelleQueryClient({ wiederholen: false });
   const router = erstelleRouter(queryClient, createMemoryHistory({ initialEntries: [url] }));
+  merkeRouter(router);
   return { router, queryClient, ...render(<Anwendung queryClient={queryClient} router={router} />) };
 }
 
@@ -1579,3 +1585,11 @@ export async function waehleAktion(nutzer: { click: (e: Element) => Promise<void
 
 /** Die innerste Region dieses Namens: Der Bereich einer Detailseite trägt den Namen seines Eintrags, und der Abschnitt darin trägt oft denselben Namen. */
 export const letzteRegion = async (name: string | RegExp) => (await screen.findAllByRole("region", { name })).at(-1)!;
+
+/**
+ * Schmales Fenster (bis 807 px): Die Seitenleiste ist dann die Schublade mit der ganzen Navigation untereinander, ohne Bereichsleiste. Für Tests, die
+ * Einträge verschiedener Fachgebiete nacheinander bedienen; `vi.unstubAllGlobals` nach jedem Test stellt das breite Fenster wieder her.
+ */
+export function alsSchmalesFenster() {
+  vi.stubGlobal("matchMedia", (abfrage: string) => ({ matches: abfrage === "(max-width: 807px)", media: abfrage, addEventListener: () => undefined, removeEventListener: () => undefined }));
+}

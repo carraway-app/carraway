@@ -450,7 +450,7 @@ const abfrageAntworten = (abfrage: Record<string, unknown> | null) => ({
       fondsId: FONDS_ID,
       periode: { beginn: "2026-07-01", ende: "2026-09-30", art: "quartal" },
       kennzahlen: [UMSATZ],
-      unternehmen: [{ beteiligungId: BET_ID, organisation: "Alpha Energie", organisationId: ORG_A, angefordert: 1, angeforderteSchluessel: ["umsatz"], eingereicht: 0, bestaetigt: 0, fehlend: ["umsatz"], abfrage }],
+      unternehmen: [{ beteiligungId: BET_ID, organisation: "Alpha Energie", organisationId: ORG_A, angefordert: 1, angeforderteSchluessel: ["umsatz"], eingereicht: 0, bestaetigt: 0, fehlend: ["umsatz"], zuPruefen: [], abfrage }],
       summe: { angefordert: 1, eingereicht: 0, bestaetigt: 0 },
     },
   },
@@ -466,9 +466,12 @@ describe("Kennzahlen-Abfrage: Link per Mail", () => {
     rendereApp(`/funds/${FONDS_ID}/metrics`);
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Abfrage anlegen: Alpha Energie" }));
-    const auswahl = (await dialog().findByLabelText(de.mail.abfrage.perMail)) as HTMLSelectElement;
-    expect(within(auswahl).getByRole("option", { name: de.mail.abfrage.niemand })).toBeTruthy();
-    await nutzer.selectOptions(auswahl, "p1");
+    // Rückmeldung aus dem Bewertungstest: Der Versand ist eine sichtbare Wahl; „Link nur kopieren“ ist vorgewählt.
+    expect(((await dialog().findByLabelText(de.mail.abfrage.nurKopieren)) as HTMLInputElement).checked).toBe(true);
+    await nutzer.click(dialog().getByLabelText(de.mail.abfrage.perMailWahl));
+    const auswahl = (await dialog().findByLabelText(de.mail.abfrage.empfaenger)) as HTMLSelectElement;
+    expect(auswahl.value).toBe("p1");
+    expect(dialog().getByText(de.mail.abfrage.folgeMail)).toBeTruthy();
     await nutzer.click(dialog().getByRole("button", { name: "Anfrage anlegen" }));
     expect(await screen.findByLabelText("Link zum Kopieren")).toBeTruthy();
     expect(api.anfragen("POST", `/api/v1/beteiligungen/${BET_ID}/kennzahlen/abfragen`)[0]!.koerper).toMatchObject({ empfaengerPersonId: "p1" });
@@ -482,7 +485,9 @@ describe("Kennzahlen-Abfrage: Link per Mail", () => {
     rendereApp(`/funds/${FONDS_ID}/metrics`);
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Abfrage anlegen: Alpha Energie" }));
-    await dialog().findByLabelText(de.mail.abfrage.perMail);
+    await dialog().findByLabelText(de.mail.abfrage.nurKopieren);
+    expect(dialog().getByText(de.mail.abfrage.folgeKopieren)).toBeTruthy();
+    expect(dialog().queryByLabelText(de.mail.abfrage.empfaenger)).toBeNull();
     await nutzer.click(dialog().getByRole("button", { name: "Anfrage anlegen" }));
     await screen.findByLabelText("Link zum Kopieren");
     expect(api.anfragen("POST", `/api/v1/beteiligungen/${BET_ID}/kennzahlen/abfragen`)[0]!.koerper).not.toHaveProperty("empfaengerPersonId");
@@ -521,6 +526,23 @@ describe("Kennzahlen-Abfrage: Link per Mail", () => {
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Abfrage anlegen: Alpha Energie" }));
     expect(await dialog().findByText(de.mail.abfrage.keinKontakt)).toBeTruthy();
+    expect((dialog().getByLabelText(de.mail.abfrage.perMailWahl) as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it("ohne eingerichteten Mailversand ist die Mailoption gesperrt und erklärt; die Abfrage entsteht mit Link zum Kopieren", async () => {
+    const api = spieleApi({
+      ...abfrageAntworten(null),
+      "/api/v1/settings": { koerper: { language: "de", mailAvailable: false } },
+      [`POST /api/v1/beteiligungen/${BET_ID}/kennzahlen/abfragen`]: { status: 201, koerper: { abfrage: { id: "a9" }, link: { token: "X".repeat(43), pfad: `/external/requests/${"X".repeat(43)}`, ablauf: "2099-11-30T10:00:00.000Z" } } },
+    });
+    rendereApp(`/funds/${FONDS_ID}/metrics`);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Abfrage anlegen: Alpha Energie" }));
+    expect(await dialog().findByText(de.mail.versand.fehlt, { exact: false })).toBeTruthy();
+    expect((dialog().getByLabelText(de.mail.abfrage.perMailWahl) as HTMLInputElement).disabled).toBe(true);
+    await nutzer.click(dialog().getByRole("button", { name: "Anfrage anlegen" }));
+    await screen.findByLabelText("Link zum Kopieren");
+    expect(api.anfragen("POST", `/api/v1/beteiligungen/${BET_ID}/kennzahlen/abfragen`)[0]!.koerper).not.toHaveProperty("empfaengerPersonId");
   });
 
   it("auf Englisch", async () => {
@@ -579,7 +601,7 @@ describe("Verwaltung: Mailversand", () => {
     });
     rendereApp(MAIL);
     const nutzer = userEvent.setup();
-    expect(await screen.findByRole("heading", { level: 1, name: "Benutzer, Rechte und Sperren" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: de.verwaltung.orte.anmeldung })).toBeTruthy();
     expect(await screen.findByText("smtp.example.org:587")).toBeTruthy();
     expect(screen.getByText("carraway@example.org")).toBeTruthy();
     expect(screen.getByText("STARTTLS", { selector: "dd" })).toBeTruthy();
@@ -684,7 +706,7 @@ describe("Verwaltung: Mailversand", () => {
     zuEnglisch();
     spieleApi({ "/api/v1/me": { koerper: { ...ichDaten, id: ICH_ID } }, "/api/v1/mail/status": { koerper: status() }, "/api/v1/mail/auftraege": { koerper: { daten: [auftrag("x1")] } } });
     rendereApp(MAIL);
-    expect(await screen.findByRole("heading", { level: 1, name: en.verwaltung.titel })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: en.verwaltung.orte.anmeldung })).toBeTruthy();
     expect(await screen.findByText(en.mail.versand.korb.hinweis)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send test mail to me" })).toBeTruthy();
     const nutzer = userEvent.setup();

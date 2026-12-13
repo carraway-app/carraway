@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Back up the tenant database and file storage with checksums and a retention policy.
-# Usage: sicherung.sh [--env-datei path] [--direkt]
+# Usage: sicherung.sh [--env-file path] [--direkt]
+# --env-datei is accepted as an alias for --env-file.
 # BACKUP_DIR defaults to ./sicherungen. Use separate storage for backups.
 # BACKUP_RETENTION_DAYS defaults to 30. Set it to 0 to retain all backups.
 # Set BACKUP_AGE_RECIPIENT to the public age key. BACKUP_ENCRYPTION=off is for tests only.
@@ -18,37 +19,37 @@ env_datei="${verzeichnis}/.env"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --direkt) modus="direkt"; shift ;;
-    --env-datei) env_datei="${2:?--env-datei braucht einen Pfad}"; shift 2 ;;
+    --env-file|--env-datei) env_datei="${2:?$1 needs a path}"; shift 2 ;;
     -h|--help) sed -n '/^# /p' "${BASH_SOURCE[0]}"; exit 0 ;;
-    *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
 
 ziel="${BACKUP_DIR:-${SICHERUNG_ZIEL:-./sicherungen}}"
 tage="${BACKUP_RETENTION_DAYS:-${SICHERUNG_AUFBEWAHREN_TAGE:-30}}"
-[[ "$tage" =~ ^[0-9]+$ ]] || { echo "SICHERUNG_AUFBEWAHREN_TAGE muss eine Zahl sein." >&2; exit 2; }
+[[ "$tage" =~ ^[0-9]+$ ]] || { echo "BACKUP_RETENTION_DAYS must be a number." >&2; exit 2; }
 
 endungen=""
 case "${BACKUP_ENCRYPTION:-on}" in
   on)
-    : "${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT fehlt (öffentlicher age-Schlüssel)}"
-    command -v age >/dev/null || { echo "age fehlt auf dem Host." >&2; exit 2; }
+    : "${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT is missing (public age key)}"
+    command -v age >/dev/null || { echo "age is not installed on this host." >&2; exit 2; }
     age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" </dev/null >/dev/null
     endungen=".age"
     sichern() { age --encrypt --recipient "$BACKUP_AGE_RECIPIENT"; }
     ;;
   off)
-    echo "WARNUNG: Die Sicherung wird unverschlüsselt geschrieben (BACKUP_ENCRYPTION=off)." >&2
+    echo "WARNING: The backup is written unencrypted (BACKUP_ENCRYPTION=off)." >&2
     sichern() { cat; }
     ;;
-  *) echo "BACKUP_ENCRYPTION muss on oder off sein." >&2; exit 2 ;;
+  *) echo "BACKUP_ENCRYPTION must be on or off." >&2; exit 2 ;;
 esac
 
 umask 077
 zeitstempel="$(date -u +%Y%m%d-%H%M%S)"
 
 if [[ "$modus" == "compose" ]]; then
-  [[ -f "$env_datei" ]] || { echo "Datei $env_datei fehlt (--env-datei oder deploy/.env anlegen)." >&2; exit 2; }
+  [[ -f "$env_datei" ]] || { echo "File $env_datei not found (pass --env-file or create deploy/.env)." >&2; exit 2; }
   # Compose resolves COMPOSE_FILE relative to its working directory.
   [[ "$env_datei" = /* ]] || env_datei="$PWD/$env_datei"
   dc() (cd "$verzeichnis" && docker compose --env-file "$env_datei" "$@")
@@ -69,7 +70,7 @@ else
   pg_dump_bin="${PG_DUMP:-pg_dump}"
   client_haupt="$("$pg_dump_bin" --version | sed -E 's/[^0-9]*([0-9]+).*/\1/')"
   if (( client_haupt < server_haupt )); then
-    echo "pg_dump ${client_haupt} ist älter als der Server ${server_haupt}: Sicherung abgebrochen (Client aktualisieren oder den Compose-Modus nutzen)." >&2
+    echo "pg_dump ${client_haupt} is older than server ${server_haupt}: backup aborted (update the client or use Compose mode)." >&2
     exit 1
   fi
   dump_befehl() { "$verzeichnis/pg-client.py" DATABASE_URL_BACKUP "$pg_dump_bin" -Fc --exclude-schema=pgboss; }
@@ -77,7 +78,7 @@ else
   server_info() { "$verzeichnis/pg-client.py" DATABASE_URL_BACKUP psql -Atc 'show server_version'; }
 fi
 
-[[ "$db" != */* && "$db" != *$'\n'* ]] || { echo "Datenbankname ist für das Sicherungsverzeichnis ungeeignet." >&2; exit 2; }
+[[ "$db" != */* && "$db" != *$'\n'* ]] || { echo "The database name is not usable as a backup directory name." >&2; exit 2; }
 name="carraway-${db}-${zeitstempel}"
 mkdir -p "$ziel"
 ablage="$(mktemp -d "${ziel}/.${name}.XXXXXXXX")"
@@ -86,11 +87,11 @@ name="${name}-${ablage##*.}"
 dump="datenbank.dump${endungen}"
 archiv="speicher.tar.gz${endungen}"
 
-echo "Sicherung ${name}: Datenbank ..."
+echo "Backup ${name}: database ..."
 start_datenbank="$(date -u +%Y%m%d-%H%M%S)"
 dump_befehl | sichern > "${ablage}/${dump}"
 zeit_datenbank="$(date -u +%Y%m%d-%H%M%S)"
-echo "Sicherung ${name}: Dateiablage ..."
+echo "Backup ${name}: file storage ..."
 speicher_befehl | sichern > "${ablage}/${archiv}"
 zeit_speicher="$(date -u +%Y%m%d-%H%M%S)"
 
@@ -105,21 +106,21 @@ if [[ -z "$endungen" ]]; then
 fi
 
 cat > "${ablage}/INFO.txt" <<EOF
-Mandant (Datenbank): ${db}
-Erstellt (UTC): ${zeitstempel}
-Datenbanksicherung begonnen (UTC): ${start_datenbank}
-Datenbank gezogen (UTC, Ende von pg_dump): ${zeit_datenbank}
-Dateiablage gezogen (UTC, Ende von tar): ${zeit_speicher}
-Reihenfolge: erst Datenbank, dann Dateiablage (siehe docs/operations/README.md)
-Postgres-Server: $(server_info)
-Modus: ${modus}
-Inhalt: ${dump} (pg_dump -Fc, Schemas public und drizzle), ${archiv} (Dateiablage: Dokumente, Berichte, Berichtsfassungen, Mitteilungen, Belege, Buchungsexporte, Meldedateien)
+Tenant (database): ${db}
+Created (UTC): ${zeitstempel}
+Database backup started (UTC): ${start_datenbank}
+Database dumped (UTC, end of pg_dump): ${zeit_datenbank}
+File storage archived (UTC, end of tar): ${zeit_speicher}
+Order: database first, then file storage (see docs/operations/README.md)
+Postgres server: $(server_info)
+Mode: ${modus}
+Contents: ${dump} (pg_dump -Fc, schemas public and drizzle), ${archiv} (file storage: documents, reports, report versions, notices, receipts, ledger exports, filing files)
 EOF
 (cd "$ablage" && if command -v sha256sum > /dev/null; then sha256sum "$dump" "$archiv" INFO.txt; else shasum -a 256 "$dump" "$archiv" INFO.txt; fi > SHA256SUMS)
 
 mv "$ablage" "${ziel}/${name}"
 trap - EXIT
-echo "Sicherung fertig: ${ziel}/${name}"
+echo "Backup complete: ${ziel}/${name}"
 
 if (( 10#$tage > 0 )); then
   # Treat wildcard characters in database names literally in the find pattern.
@@ -127,5 +128,5 @@ if (( 10#$tage > 0 )); then
   db_name_muster="${db_name_muster//\*/\\*}"
   db_name_muster="${db_name_muster//\?/\\?}"
   db_name_muster="${db_name_muster//\[/\\[}"
-  find "$ziel" -maxdepth 1 -type d -name "carraway-${db_name_muster}-*" -mtime "+${tage}" -print -exec rm -rf {} + | sed 's/^/gelöscht (Aufbewahrungsfrist): /'
+  find "$ziel" -maxdepth 1 -type d -name "carraway-${db_name_muster}-*" -mtime "+${tage}" -print -exec rm -rf {} + | sed 's/^/deleted (retention period): /'
 fi

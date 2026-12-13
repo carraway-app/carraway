@@ -1,3 +1,5 @@
+import { aufEnglisch } from "../kontakte/api-namen";
+import { pruefeMcpStand } from "../anmeldung/erweiterungs-zugang";
 import { kontaktJson, pruefeEnglisch } from "../kontakte/http";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
@@ -307,7 +309,7 @@ export function crmRouten(db: Db) {
       async (c) => {
         const { objekt, id } = c.req.valid("param");
         const eingabe = c.req.valid("json");
-        const nachher = await schreibe(db, c, (tx, protokoll) => aendereDatensatz(tx, protokoll, c, objekt, id, eingabe));
+        const nachher = await schreibe(db, c, (tx, protokoll) => aendereDatensatz(tx, protokoll, c, objekt, id, eingabe, (stand) => pruefeMcpStand(aufEnglisch(stand, true))));
         return kontaktJson(c, nachher, 200);
       },
     )
@@ -321,7 +323,10 @@ export function crmRouten(db: Db) {
       return kontaktJson(c, ergebnis, 200);
     })
 
-    /** Kurzkarte für die Vorschau beim Überfahren eines Verweises: nur Name, Unternehmen und Kontaktwege; Deals folgen der Sichtbarkeit des Fonds. */
+    /**
+     * Kurzkarte für die Vorschau beim Überfahren eines Verweises: nur Name, Unternehmen und Kontaktwege; Deals folgen der Sichtbarkeit des Fonds.
+     * Verweise bleiben beim Archivieren bestehen, deshalb zeigt die Karte archivierte Unternehmen und Personen mit `archived: true` (die Akte ist ohnehin lesbar).
+     */
     .get("/records/:object/:id/card", pruefeEnglisch("param", objektIdParam), async (c) => {
       const { objekt, id } = c.req.valid("param");
       const ergebnis = await lese(db, async (tx) => {
@@ -331,18 +336,18 @@ export function crmRouten(db: Db) {
           return o ?? null;
         };
         if (objekt === "organisation") {
-          const z = await ladeZeile(tx, "organisation", id, false);
-          return { objekt, id, name: z.name as string, firma: null, art: z.art as string, phase: null, funktion: null, email: (z.email as string | null) ?? null, telefon: (z.telefon as string | null) ?? null, linkedin: (z.linkedin as string | null) ?? null, website: (z.website as string | null) ?? null };
+          const z = await ladeZeile(tx, "organisation", id, false, true);
+          return { objekt, id, name: z.name as string, firma: null, art: z.art as string, phase: null, funktion: null, email: (z.email as string | null) ?? null, telefon: (z.telefon as string | null) ?? null, linkedin: (z.linkedin as string | null) ?? null, website: (z.website as string | null) ?? null, archiviert: Boolean(z.archiviertAm) };
         }
         if (objekt === "person") {
-          const z = await ladeZeile(tx, "person", id, false);
-          return { objekt, id, name: `${z.vorname as string} ${z.nachname as string}`, firma: await firma((z.organisationId as string | null) ?? null), art: null, phase: null, funktion: (z.funktion as string | null) ?? null, email: (z.email as string | null) ?? null, telefon: (z.telefon as string | null) ?? null, linkedin: (z.linkedin as string | null) ?? null, website: null };
+          const z = await ladeZeile(tx, "person", id, false, true);
+          return { objekt, id, name: `${z.vorname as string} ${z.nachname as string}`, firma: await firma((z.organisationId as string | null) ?? null), art: null, phase: null, funktion: (z.funktion as string | null) ?? null, email: (z.email as string | null) ?? null, telefon: (z.telefon as string | null) ?? null, linkedin: (z.linkedin as string | null) ?? null, website: null, archiviert: Boolean(z.archiviertAm) };
         }
         await verlangeDealSichtbar(tx, c, id);
         const z = await ladeZeile(tx, "deal", id, false);
         const f = await firma((z.organisationId as string | null) ?? null);
         const [kontakt] = f ? await tx.select({ email: organisation.email, telefon: organisation.telefon, linkedin: organisation.linkedin, website: organisation.website }).from(organisation).where(eq(organisation.id, f.id)) : [];
-        return { objekt, id, name: z.titel as string, firma: f, art: null, phase: z.phase as string, funktion: null, email: kontakt?.email ?? null, telefon: kontakt?.telefon ?? null, linkedin: kontakt?.linkedin ?? null, website: kontakt?.website ?? null };
+        return { objekt, id, name: z.titel as string, firma: f, art: null, phase: z.phase as string, funktion: null, email: kontakt?.email ?? null, telefon: kontakt?.telefon ?? null, linkedin: kontakt?.linkedin ?? null, website: kontakt?.website ?? null, archiviert: false };
       });
       return kontaktJson(c, ergebnis, 200);
     })
@@ -590,6 +595,8 @@ export function crmRouten(db: Db) {
         }
         const defs = await ladeFelder(tx, l.objekt, id);
         const geprueft = await pruefeFelder(tx, c, defs, felder);
+        // Gesperrt und gegen die Felder der Liste geprüft: Stand aller Werte des Eintrags für die MCP-Vorschau (#701).
+        pruefeMcpStand({ fields: vorher.felder });
         const neu = { ...vorher.felder };
         for (const [k, w] of Object.entries(geprueft)) {
           if (w === null) delete neu[k];
@@ -626,7 +633,7 @@ export function crmRouten(db: Db) {
               erledigtAm: aufgabe.erledigtAm,
               zustaendigId: aufgabe.zustaendig,
               zustaendigName: benutzer.name,
-              organisation: { id: organisation.id, name: organisation.name },
+              organisation: { id: organisation.id, name: organisation.name, art: organisation.art },
               person: { id: person.id, vorname: person.vorname, nachname: person.nachname },
               deal: { id: deal.id, titel: deal.titel },
             })
@@ -726,7 +733,7 @@ export function crmRouten(db: Db) {
             bis: beschaeftigung.bis,
             haupt: beschaeftigung.haupt,
             person: { id: person.id, vorname: person.vorname, nachname: person.nachname, email: person.email, telefon: person.telefon, linkedin: person.linkedin },
-            organisation: { id: organisation.id, name: organisation.name, email: organisation.email, telefon: organisation.telefon, website: organisation.website, linkedin: organisation.linkedin },
+            organisation: { id: organisation.id, name: organisation.name, art: organisation.art, email: organisation.email, telefon: organisation.telefon, website: organisation.website, linkedin: organisation.linkedin },
           })
           .from(beschaeftigung)
           .innerJoin(person, eq(person.id, beschaeftigung.personId))

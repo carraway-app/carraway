@@ -52,7 +52,7 @@ export function Verbindungen({ seite, id, rollen, altePersonen, schreiben }: Pro
     {
       schluessel: "name",
       kopf: person ? t.crm.spalteKontakt : t.crm.spalteUnternehmen,
-      zelle: (z) => <Datensatzlink objekt={person ? "person" : "organisation"} id={z.gegenId}>{z.name}</Datensatzlink>,
+      zelle: (z) => <Datensatzlink objekt={person ? "person" : "organisation"} id={z.gegenId} art={z.gegenArt}>{z.name}</Datensatzlink>,
     },
     schnellaktionenSpalte<Verbindung>(t.crm.schnellaktionen, (z) => z.name),
     { schluessel: "funktion", kopf: t.crm.funktion, zelle: (z) => z.funktion ?? keinWert },
@@ -127,6 +127,7 @@ export function Verbindungen({ seite, id, rollen, altePersonen, schreiben }: Pro
       <FehlerHinweis fehler={abfrage.error ?? entfernen.error} />
       <Tabelle
         dicht
+        karten
         beschriftung={person ? t.crm.kontakteDesUnternehmens : t.crm.unternehmenDerPerson}
         festeSpalten={0}
         spalten={spalten}
@@ -197,7 +198,7 @@ function VerknuepfenDialog({ seite, id, bearbeiten, vorhanden = [], onOeffnen, o
   }
 
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-verbindungen-1" disabled={laeuft}>{bearbeiten ? t.crm.speichern : t.crm.verknuepfen}</Button>}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-verbindungen-1" beschaeftigt={laeuft}>{bearbeiten ? t.crm.speichern : t.crm.verknuepfen}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <form id="panel-verbindungen-1" className="app-formular" noValidate onSubmit={(e) => void senden(e)}>
         <FehlerHinweis fehler={anlegen.error ?? aendern.error ?? rolleAnlegen.error} />
@@ -256,7 +257,7 @@ function RolleFestDialog({ seite, id, z, onSchliessen }: { seite: Props["seite"]
   const [bis, setBis] = useState("");
   const titel = t.crm.rolleHinzufuegenTitel(z.name);
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-verbindungen-2" disabled={anlegen.isPending}>{t.rollen.form.speichern}</Button>}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-verbindungen-2" beschaeftigt={anlegen.isPending}>{t.rollen.form.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <form id="panel-verbindungen-2"
         className="app-formular"
@@ -296,7 +297,7 @@ function LoesenDialog({ z, onSchliessen }: { z: Verbindung; onSchliessen: () => 
           <Button variante="sekundaer" onClick={onSchliessen}>
             {t.crm.abbrechen}
           </Button>
-          <Button variante="gefahr" disabled={loeschen.isPending} onClick={() => loeschen.mutate(z.beschaeftigungId!, { onSuccess: onSchliessen })}>
+          <Button variante="gefahr" beschaeftigt={loeschen.isPending} onClick={() => loeschen.mutate(z.beschaeftigungId!, { onSuccess: onSchliessen })}>
             {t.crm.verknuepfungLoesen}
           </Button>
         </>

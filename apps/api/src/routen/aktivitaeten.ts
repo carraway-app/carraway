@@ -12,7 +12,7 @@ import { protokollSicht } from "../postfach/sync";
 import { hatBereich } from "../rechte/bereiche";
 import { fristAktivitaetSichtbar } from "../rechte/fristen-sicht";
 import { dealSichtbar } from "../rechte/sichtbarkeit";
-import { heute, idParam, ladeDeal, ladeOrganisation, ladePerson, optionalerText, schreibe, textEingabe } from "../schreiben";
+import { heute, idParam, ladeDeal, ladePerson, optionalerText, schreibe, textEingabe, ladeOrganisationZumSchreiben } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
 
 const neueAktivitaet = z
@@ -67,7 +67,7 @@ export function aktivitaetRouten(db: Db) {
       const { zustaendigId, ...werte } = c.req.valid("json");
       const akteur = aktuellerAkteur(c);
       const neu = await schreibe(db, c, async (tx, protokoll) => {
-        if (werte.organisationId) await ladeOrganisation(tx, werte.organisationId);
+        if (werte.organisationId) await ladeOrganisationZumSchreiben(tx, werte.organisationId);
         if (werte.personId) await ladePerson(tx, werte.personId);
         if (werte.dealId) await ladeDeal(tx, werte.dealId);
         let zustaendig: string | null = null;
@@ -161,7 +161,7 @@ export async function ladeWiedervorlagen(tx: Tx, c: Context, bis: string, zustae
       wiedervorlage: aktivitaet.wiedervorlage,
       zustaendigId: aktivitaet.zustaendig,
       deal: { id: deal.id, titel: deal.titel },
-      organisation: { id: organisation.id, name: organisation.name },
+      organisation: { id: organisation.id, name: organisation.name, art: organisation.art },
       person: { id: person.id, vorname: person.vorname, nachname: person.nachname },
     })
     .from(aktivitaet)

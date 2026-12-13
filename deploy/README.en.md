@@ -61,6 +61,14 @@ For automated installations, set the optional secret `SETUP_TOKEN` before starti
 
 The form also accepts `/setup?token=…` and clears the query from the browser address. If using a URL, configure any reverse proxy to omit query strings from access logs.
 
+## First steps after setup
+
+- **Language.** The interface follows the browser language and can be switched between German and English on the sign-in page. Some operator output is still German: the migration log, startup errors for invalid configuration (for example `BETTER_AUTH_SECRET … Pflicht`) and the messages of the backup scripts.
+- **Setup checklist.** The start page "Today" shows a setup checklist that detects what is already done (mail delivery, first fund, company and investment, users, roles per fund, optional import and first report). Reopen it from the account menu.
+- **Further accounts.** An account created under **Administration → Users** with an initial password must change that password at first sign-in and then enrol an authenticator app, as long as `REQUIRE_TWO_FACTOR=1`. Until then every other route answers 403.
+- **Reports need several people.** Reports run through approval stages (default: three, configurable per fund with at least two). The person who creates a report cannot approve it, and each stage needs a different person than the stages before. For a complete trial with the defaults, create four accounts. A draft PDF can be downloaded before any approval. If a report shows check deviations, for example a missing valuation, an approver must enter a reason to override them.
+- **Full export.** The ZIP contains the table files under `tabellen/` with German table and column names (the names of the database schema), plus `schema.json` and the manifest.
+
 ## Environments: demo, test, echt (production)
 
 `CARRAWAY_ENVIRONMENT` labels the environment. The app shows a banner in `demo` and `test`, none in `echt`.
@@ -134,6 +142,9 @@ Put the API behind a reverse proxy (Caddy, nginx, Traefik or your hosting provid
 - **Operating status:** Administration → Operations (`GET /api/v1/operations/status`, global administrators only): database, migration state, age of
   the worker heartbeat, backlogs (snapshots, mail, AI extraction, register monitoring), whether file storage is writable, SMTP configured yes or no,
   AI provider. `/metriken` carries heartbeat age and backlogs (`carraway_rueckstand_*`) for alerts.
+- **Stopping:** On `SIGTERM` the API accepts no new requests (503 `server_stopping`), lets running requests finish for up to
+  `API_STOP_GRACE_MS` (20 seconds by default) and only then closes its database connections. Compose waits 30 seconds for `carraway` and
+  `carraway-worker` (`stop_grace_period`) before it kills the container. If you raise the grace period, raise `stop_grace_period` as well.
 - **Container health:** `carraway` through the health request, `carraway-worker` through its heartbeat file. Docker does not restart unhealthy
   containers by itself; use monitoring (for example HetrixTools, Prometheus with alerts, `docker-autoheal`).
 
@@ -146,7 +157,7 @@ All routes run through the application and appear in the change log; none needs 
   transaction and repeatable per fund; the run's acceptance record is available as PDF and Excel. Contacts (organisations, persons,
   roles) are imported through "Kontakte → Importieren" (Contacts → Import). Uploaded files are stored as an import run in the database and
   are therefore part of the backup.
-- **Full export** (Verwaltung → "Export und API", global administrators only): a ZIP with one CSV file per table, the approved report
+- **Full export** (Administration → Export and API, in the German interface Verwaltung → Export und API; global administrators only): a ZIP with one CSV file per table, the approved report
   files, `schema.json`, `rechenregeln.md` and a manifest with checksums. It contains no passwords, sessions or API key hashes and is
   streamed while downloading (it takes a while for large data sets). It is the open way of returning data at the end of the contract. See
   [moving to the self-hosted core](../docs/operations/self-hosting-handover.md) for restoring the backup, transferring authentication data and
@@ -245,7 +256,7 @@ storage: documents, reports, per-investor report versions, notices, receipts, bo
 `INFO.txt` (with the times of database and file storage; database first, then files). The queue (`pgboss`) is not included; it only holds transient jobs, KPI snapshots can be
 recomputed.
 
-- Install age 1.1 or later on the host. On a trusted machine, run `umask 077` and `age-keygen -o backup.agekey`. Use the public recipient printed by `age-keygen -y backup.agekey` as `BACKUP_AGE_RECIPIENT`. A missing recipient aborts the backup. For development or tests, `BACKUP_ENCRYPTION=off` writes plaintext and logs a warning.
+- Install age 1.1 or later on the host (for example `brew install age` or `apt install age`). Recent age versions generate post-quantum keys by default; the long recipient they print works the same way. On a trusted machine, run `umask 077` and `age-keygen -o backup.agekey`. Use the public recipient printed by `age-keygen -y backup.agekey` as `BACKUP_AGE_RECIPIENT`. A missing recipient aborts the backup. For development or tests, `BACKUP_ENCRYPTION=off` writes plaintext and logs a warning.
 - Keep the private identity in two secure locations separate from the backup and source server. **Without it, decryption is impossible.** When rotating a key, keep each previous identity as long as backups that depend on it. Restoring legacy unencrypted backups emits a warning.
 - Store backups on another medium and in another place than the data (another server, object storage, tape). Schedule with `cron`
   or a systemd timer, for example daily at 02:00: `0 2 * * * cd /opt/carraway/deploy && BACKUP_AGE_RECIPIENT=age1… BACKUP_DIR=/mnt/backup ./sicherung.sh`.
@@ -253,7 +264,8 @@ recomputed.
 - Compose mode runs `pg_dump` inside the database container so client and server have the same version. Direct mode requires Python 3 and a PostgreSQL client (`--direkt`,
   own instance) aborts if the client is older than the server.
 - Restore stops `carraway` and `carraway-worker`, recreates the database with the same roles and privileges, loads dump and files, and starts
-  both again. It overwrites the current state and therefore asks first (`--ja` skips the question).
+  both again. It overwrites the current state and therefore asks first: type `yes` (`ja` is also accepted; any other answer cancels), or add `--yes` (`--ja`) to skip the question. `--env-file <path>` (`--env-datei`) selects another `.env` file. The scripts print English messages.
+- After a restore, check `GET /api/v1/health`, sign in with the second factor and open a released report. The file check `pnpm ops:dateien-pruefen` named in the script output needs a source checkout of the repository with Node.js and pnpm. An image-only installation does not have it.
 - **Practise restoring:** once a quarter and after every larger change, restore a backup into an empty trial stack (different
   `COMPOSE_PROJECT_NAME`) and sign in. For the technique there is the automated test `pnpm ops:sicherung-test` in the repository
   (dump, restore into a fresh database, comparison of row counts and checksums of all tables and SHA-256 comparison of the files of every
@@ -268,6 +280,7 @@ passwords themselves are hashed and stay valid.
 
 | Observation | Cause and remedy |
 |---|---|
+| Port 8787 is already in use | set `API_PORT` in `.env` (for example `API_PORT=18787`) and use the same port in `APP_ORIGIN` |
 | `docker compose` reports a missing variable | a required variable is missing in `.env` (name in the message and in `.env.example`) |
 | `postgres` or `carraway-migrate` exits with `Set … in .env` | `docker compose logs postgres carraway-migrate` shows the missing setting and its German alias. |
 | `carraway` does not start: `BETTER_AUTH_SECRET … Pflicht` | secret too short (at least 32 characters) or not set for an `https` address |

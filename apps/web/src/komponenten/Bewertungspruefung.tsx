@@ -115,7 +115,7 @@ export function Memo({ rundeId, x, jahresende, pruefpflicht, onSchliessen }: { r
     },
   });
   return (
-    <Seitenpanel titel={w.memo} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-bewertungspruefung-1" disabled={speichern.isPending}>{w.memoSpeichern}</Button>}>
+    <Seitenpanel titel={w.memo} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-bewertungspruefung-1" beschaeftigt={speichern.isPending}>{w.memoSpeichern}</Button>}>
       <form id="panel-bewertungspruefung-1" className="app-formular" onSubmit={(e) => { e.preventDefault(); if (pruefeAlle()) speichern.mutate(); }}>
         <FehlerHinweis fehler={speichern.error} />
         <Textbereich label={w.memo} maxLength={500} {...feld("notiz")} />

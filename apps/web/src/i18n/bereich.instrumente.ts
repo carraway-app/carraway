@@ -17,6 +17,7 @@ export const instrumenteBereichDe = {
     stand: "Aktueller Stand aller Vorgänge, unabhängig vom gewählten Stichtag.",
     wissensstandGesperrt: "Mit einem Wissensstand in der URL ist die Seite eine Ansicht der Vergangenheit. Änderungen sind erst im aktuellen Stand möglich.",
     laedt: "Instrumentdaten werden geladen.",
+    kapitalTitel: "Buchwert und Kapital",
     nichtDarlehen: "Keines der Instrumente hat Konditionen oder Jahresüberschüsse.",
     nochNicht: "Noch nicht erfasst:",
     erfassen: "erfassen",

@@ -170,7 +170,7 @@ function StufenFormular({ speichern, start }: { speichern: ReturnType<typeof use
         <Button variante="sekundaer" disabled={stufen.length >= 6} onClick={() => setStufen((alt) => [...alt, { id: naechste.current++, name: "" }])}>
           {s.hinzufuegen}
         </Button>
-        <Button type="submit" disabled={speichern.isPending}>
+        <Button type="submit" beschaeftigt={speichern.isPending}>
           {s.speichern}
         </Button>
       </div>
@@ -264,7 +264,7 @@ function KonfigurationsFormular({ fondsId, speichern, art, erlaubt, start }: { f
         <Button variante="sekundaer" onClick={() => setK(standardKonfiguration(erlaubt))}>
           {v.standardEinsetzen}
         </Button>
-        <Button type="submit" disabled={speichern.isPending}>
+        <Button type="submit" beschaeftigt={speichern.isPending}>
           {v.speichern}
         </Button>
       </div>

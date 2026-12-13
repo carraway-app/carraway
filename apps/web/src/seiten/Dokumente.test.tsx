@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
-import { alsRolle, BET_ID, beteiligungDaten, fehler, FONDS_ID, ORG_A, rendereApp, spieleApi } from "../test/hilfen";
+import { alsRolle, BET_ID, beteiligungDaten, fehler, FONDS_ID, ORG_A, rendereApp, spieleApi, alsSchmalesFenster } from "../test/hilfen";
 
 // PDF.js braucht Canvas und Worker, die jsdom nicht hat; hier zählt, mit welcher Adresse und Seite der Betrachter geöffnet wird.
 vi.mock("../komponenten/PdfBetrachter", () => ({
@@ -261,6 +261,7 @@ describe("Dokument im Kontext seines Ziels", () => {
   });
 
   it("Dokument eines Fonds: Seitenleiste des Fonds, Krümel „Fonds und Investoren / Dokumente / Dokument“", async () => {
+    alsSchmalesFenster();
     zeige([{ typ: "fonds", id: FONDS_ID, name: "Beispielfonds I" }]);
     rendereApp(`/documents/${DOK_ID}`);
     await screen.findByRole("heading", { level: 1, name: "vertrag.pdf" });
@@ -274,6 +275,7 @@ describe("Dokument im Kontext seines Ziels", () => {
     expect(screen.getByRole("link", { name: "Zurück" }).getAttribute("href")).toBe(`/funds/${FONDS_ID}/documents`);
   });
   it("Dokument an Beteiligung und Fonds: Leiste und Krümel folgen beide dem Fonds", async () => {
+    alsSchmalesFenster();
     zeige([{ typ: "beteiligung", id: BET_ID, name: "Alpha Energie (BF I)" }, { typ: "fonds", id: FONDS_ID, name: "Beispielfonds I" }]);
     rendereApp(`/documents/${DOK_ID}`);
     await screen.findByRole("heading", { level: 1, name: "vertrag.pdf" });

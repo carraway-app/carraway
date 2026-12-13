@@ -158,6 +158,7 @@ describe("Ausgleich bei weiteren Closings", () => {
   it("sperrt Storno und Korrektur des Closings und das Storno ausgeglichener Buchungen", async () => {
     const closingId = await letztesClosing();
     const entwurf = (await json(await post(`/funds/${F}/equalizations`, eingabe(closingId), erfasser))).draft;
+    expect((await json(await sofort.get(zugangsPfad))).closings[0]).toMatchObject({ ausgleichGebucht: false, ausgleichEntwurf: true });
     // Offener Entwurf sperrt bereits das Storno des Closings.
     expect(await fehler(await sofort.post(`${zugangsPfad}/closings/${closingId}/storno`, { grund: "Test" }))).toBe("lp_closing_equalization_draft");
     await freigeben(entwurf.id);
@@ -187,6 +188,56 @@ describe("Ausgleich bei weiteren Closings", () => {
     // Nach dem Storno sind die Buchungen wieder frei; ein neuer Ausgleich (ohne Zins) ist möglich.
     const neu = (await json(await post(`/funds/${F}/equalizations`, { closingId, valueDate: "2026-06-25" }, erfasser))).draft;
     expect(neu.amount).toBe("333333.33");
+  });
+
+  it("storniert ein Closing erst nach dem Storno seines Ausgleichs, ohne Kaskade (Issue #661)", async () => {
+    const closingId = await letztesClosing();
+    await freigeben((await json(await post(`/funds/${F}/equalizations`, eingabe(closingId), erfasser))).draft.id);
+    // Die Übersicht der Zugänge nennt den Grund, warum Storno und Korrektur gesperrt sind.
+    const zugaenge = async () => (await json(await sofort.get(zugangsPfad))).closings[0] as { stornierbar: boolean; ausgleichGebucht: boolean; ausgleichEntwurf: boolean };
+    expect(await zugaenge()).toMatchObject({ stornierbar: true, ausgleichGebucht: true, ausgleichEntwurf: false });
+    const gesperrt = await sofort.post(`${zugangsPfad}/closings/${closingId}/storno`, { grund: "Test" });
+    expect((await json(gesperrt)).error).toMatchObject({ code: "lp_closing_equalization_posted", message: expect.stringContaining("Reverse the equalization first") });
+    // Das Storno des Closings nimmt den Ausgleich nicht mit; der Ausgleich hat seine eigene Freigabe.
+    const ausgleichId = (await uebersicht()).closings[0].equalizations[0].id as string;
+    const storno = (await json(await post(`/funds/${F}/equalizations/${ausgleichId}/reverse`, { reason: "Closing falsch", valueDate: "2026-06-20" }, erfasser))).draft;
+    // Solange der Storno des Ausgleichs auf Freigabe wartet, gilt der Ausgleich.
+    expect(await fehler(await sofort.post(`${zugangsPfad}/closings/${closingId}/storno`, { grund: "Test" }))).toBe("lp_closing_equalization_posted");
+    await freigeben(storno.id);
+    expect(await zugaenge()).toMatchObject({ stornierbar: true, ausgleichGebucht: false, ausgleichEntwurf: false });
+    // Danach lässt sich das Closing stornieren, obwohl Ausgleich und Storno nach dem Wirksamkeitsdatum valutieren.
+    await new Promise((r) => setTimeout(r, 20));
+    const vorStorno = new Date().toISOString();
+    await new Promise((r) => setTimeout(r, 20));
+    const antwort = await sofort.post(`${zugangsPfad}/closings/${closingId}/storno`, { grund: "Zusage falsch" });
+    expect(antwort.status, JSON.stringify(await json(antwort.clone()))).toBe(200);
+    const k = await konten();
+    expect(k[INV1]).toMatchObject({ abgerufen: "600000.00", eingezahlt: "600000.00", fondskosten: "6000.00", ausgleichKapital: "0.00" });
+    expect(k[INV3]).toBeUndefined();
+    // Auch zwischen Ausgleich und seinem Storno: Mit dem Closing fällt der Ausgleich heraus, die Konten gehen auf; der Investor des Closings hat kein Konto.
+    const zwischen = await konten("2026-06-17");
+    expect(Object.keys(zwischen).sort()).toEqual([INV1, INV2]);
+    expect(zwischen[INV1]).toMatchObject({ abgerufen: "600000.00", eingezahlt: "600000.00", fondskosten: "6000.00", ausgleichKapital: "0.00", ausgleichszins: "0.00" });
+    expect(summe(Object.values(zwischen).map((x) => x.abgerufen))).toBe("1000000.00");
+    // Der Wissensstand vor dem Storno des Closings zeigt den Ausgleich zwischen Buchung und Storno weiter.
+    const frueher = Object.fromEntries(kontenAusVerteilung(await ladeVerteilung(db, F, "2026-06-17", vorStorno), null).map((x) => [x.organisationId, x]));
+    expect(frueher[INV3]).toMatchObject({ abgerufen: "333333.33", ausgleichKapital: "333333.33" });
+    expect(frueher[INV1]).toMatchObject({ abgerufen: "400000.00", ausgleichKapital: "-200000.00" });
+    // Ein neues Closing zum alten Datum ist wieder möglich; das aufgehobene Paar sperrt es nicht.
+    expect((await sofort.post(`${zugangsPfad}/closings`, { wirksamAm: "2026-06-01", zusagen: [{ organisationId: INV3, zusage: "4000000" }] })).status).toBe(201);
+  });
+
+  it("korrigiert ein Closing nach dem Storno seines Ausgleichs", async () => {
+    const closingId = await letztesClosing();
+    await freigeben((await json(await post(`/funds/${F}/equalizations`, eingabe(closingId), erfasser))).draft.id);
+    const ausgleichId = (await uebersicht()).closings[0].equalizations[0].id as string;
+    await freigeben((await json(await post(`/funds/${F}/equalizations/${ausgleichId}/reverse`, { reason: "Closing falsch", valueDate: "2026-06-20" }, erfasser))).draft.id);
+    const korrektur = await sofort.post(`${zugangsPfad}/closings/${closingId}/korrektur`, { wirksamAm: "2026-06-01", zusagen: [{ organisationId: INV3, zusage: "4000000" }], grund: "Zusage falsch" });
+    expect(korrektur.status, JSON.stringify(await json(korrektur.clone()))).toBe(201);
+    // Für das neue Closing ist ein neuer Ausgleich möglich.
+    const neu = await letztesClosing();
+    expect(neu).not.toBe(closingId);
+    expect((await post(`/funds/${F}/equalizations/preview`, { closingId: neu, valueDate: "2026-06-25" }, erfasser)).status).toBe(200);
   });
 
   it("gleicht ein zweites weiteres Closing auf Grundlage des ersten Ausgleichs aus", async () => {

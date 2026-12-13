@@ -39,7 +39,7 @@ export function bucheExits(d: Demodaten, tx: DemoTexte) {
         .plus(summe(eigene.filter((v) => v.art === "zins" && v.kapitalisiert === true)))
         .minus(summe(eigene.filter((v) => v.art === "tilgung")));
       if (!offen.greaterThan(0)) continue;
-      tilgungen.push({ id: abgeleiteteId(erloes.id, `tilgung-${i.id}`), beteiligungId: b.id, instrumentId: i.id, art: "tilgung", valuta: datum, betrag: offen.toFixed(2), bemerkung: "Rückzahlung beim Exit" });
+      tilgungen.push({ id: abgeleiteteId(erloes.id, `tilgung-${i.id}`), beteiligungId: b.id, instrumentId: i.id, art: "tilgung", valuta: datum, betrag: offen.toFixed(2), bemerkung: tx.vorgang.rueckzahlungExit });
     }
     const getilgt = summe(tilgungen);
     const kaufpreis = new Decimal(erloes.betrag).minus(getilgt);
@@ -50,7 +50,7 @@ export function bucheExits(d: Demodaten, tx: DemoTexte) {
     // der Rest des Erlöses (Zinsen und Aufschlag) bleibt Rückfluss.
     if (instrumente.every((i) => DARLEHENSARTIG.has(i.art))) {
       erloes.betrag = kaufpreis.toFixed(2);
-      erloes.bemerkung = "Zinsen und Aufschlag bei Rückzahlung";
+      erloes.bemerkung = tx.vorgang.zinsenUndAufschlag;
       continue;
     }
 
@@ -65,7 +65,7 @@ export function bucheExits(d: Demodaten, tx: DemoTexte) {
     const rechnung = verkaufsergebnis({ buchwert: buch.wert, anteilVerkauft: 1, kaufpreis, kosten: 0 });
 
     erloes.betrag = kaufpreis.toFixed(2);
-    erloes.bemerkung = `Verkauf zum ${datum} (Anteil 1): Barzufluss`;
+    erloes.bemerkung = tx.vorgang.verkauf(datum);
 
     const bewertungId = abgeleiteteId(erloes.id, "verkauf-bewertung");
     d.bewertungen.push({ id: bewertungId, beteiligungId: b.id, stichtag: datum, wert: "0.00", methode: "sonstige", begruendung: tx.bewertung.verkauft, status: "freigegeben", erstelltVon: "demo", freigegebenVon: "demo" });

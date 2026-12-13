@@ -54,8 +54,8 @@ export default function CompanyProviders({ id, name, edit, targets }: { id: stri
     </tr></thead><tbody>{data.data.data.map(s => <tr key={s.id}><th>{fields[s.field]?.[de ? 0 : 1] ?? s.field.replace(/^financial\./, "").replaceAll(".", " · ")}</th>
       <td>{s.previousValue ?? "—"}</td><td style={{ whiteSpace: "pre-line" }}>{s.value}</td>
       <td><a href={s.sourceUrl} target="_blank" rel="noreferrer">{data.data.providers.find(p => p.id === s.provider)?.label ?? s.provider}</a><br/>{new Date(s.retrievedAt).toLocaleString(lang)}</td>
-      <td>{s.status === "pending" && edit && s.current ? <><Button variante="sekundaer" disabled={review.isPending} onClick={() => review.mutate({ suggestionId: s.id, decision: "accepted" })}>{de ? "Übernehmen" : "Accept"}</Button>
-        <Button variante="sekundaer" disabled={review.isPending} onClick={() => review.mutate({ suggestionId: s.id, decision: "rejected" })}>{de ? "Verwerfen" : "Reject"}</Button>
+      <td>{s.status === "pending" && edit && s.current ? <><Button variante="sekundaer" beschaeftigt={review.isPending} onClick={() => review.mutate({ suggestionId: s.id, decision: "accepted" })}>{de ? "Übernehmen" : "Accept"}</Button>
+        <Button variante="sekundaer" beschaeftigt={review.isPending} onClick={() => review.mutate({ suggestionId: s.id, decision: "rejected" })}>{de ? "Verwerfen" : "Reject"}</Button>
         {!!targets.length && s.field.startsWith("financial.") && <ProviderMetric targets={targets} field={s.field} value={s.value} organizationId={id} suggestionId={s.id} />}</> :
         s.status === "accepted" ? (de ? "Übernommen" : "Accepted") : s.status === "rejected" ? (de ? "Verworfen" : "Rejected") : (de ? "Offen" : "Pending")}</td>
     </tr>)}</tbody></table>}

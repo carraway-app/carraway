@@ -70,7 +70,7 @@ export function DublettenBestaetigung({
     <Hinweis variante="fehler" titel={t.fehler.possible_duplicate}>
       {t.dubletten.bestaetigung}
       <Kandidaten kandidaten={kandidaten} onVerwenden={onVerwenden} />
-      <Button variante="gefahr" onClick={onBestaetigen} disabled={laeuft}>
+      <Button variante="gefahr" onClick={onBestaetigen} beschaeftigt={laeuft}>
         {t.dubletten.trotzdemAnlegen}
       </Button>
     </Hinweis>

@@ -46,7 +46,7 @@ import {
   idParam,
   ladeDeal,
   ladeFonds,
-  ladeOrganisation,
+  ladeOrganisationZumSchreiben,
   MINDESTENS_EIN_FELD,
   mindestensEins,
   nurGesetzte,
@@ -59,6 +59,7 @@ import {
 import { geaendertSeitBedingung, geaendertSeitEingabe } from "../geaendert";
 import { lese, type Tx } from "../zeitlimit";
 import { ordneRundeZu } from "../instrumente/vorgang-runde";
+import { bemerkungenFuer } from "../bemerkungen";
 
 const zuordnungsId = z.uuid().transform((id) => id.toLowerCase()).nullable();
 
@@ -222,9 +223,9 @@ export async function legeDealAn(tx: Tx, protokoll: Protokollant, akteur: Akteur
   if (selbstUebernehmen) werte.investmentmanagerId = akteur.id;
   if (werte.fondsId) await ladeFonds(tx, werte.fondsId);
   await pruefeDealZuordnung(tx, akteur, werte, werte.fondsId);
-  const org = organisationId ? await ladeOrganisation(tx, organisationId) : await legeOrganisationAn(tx, protokoll, neueOrg!, dubletteBestaetigt);
-  // Archivierte Organisationen nehmen keine neuen Deals auf (sie dürften sonst nicht archiviert sein, Entscheidung 376).
-  if (org.archiviertAm) throw new Fachfehler(409, "organization_archived", "The organization is archived. An administrator can restore it first.");
+  // Archivierte Organisationen nehmen keine neuen Deals auf (sie dürften sonst nicht archiviert sein, Entscheidung 376). Die Sperre ordnet
+  // das Anlegen gegen ein gleichzeitiges Archivieren.
+  const org = organisationId ? await ladeOrganisationZumSchreiben(tx, organisationId) : await legeOrganisationAn(tx, protokoll, neueOrg!, dubletteBestaetigt);
   const [neu] = await tx.insert(deal).values({ ...werte, organisationId: org.id }).returning();
   if (!neu) throw new Error("Deal nicht angelegt");
   await protokoll("anlegen", "deal", neu.id, null, neu);
@@ -550,7 +551,7 @@ export function dealRouten(db: Db) {
         if (zusage) {
           [neueZusage] = await tx
             .insert(vorgang)
-            .values({ beteiligungId: neueBeteiligung.id, instrumentId: hauptinstrument, art: "zusage", valuta: erstinvestment, betrag: zusage, bemerkung: "Zusage aus dem Deal" })
+            .values({ beteiligungId: neueBeteiligung.id, instrumentId: hauptinstrument, art: "zusage", valuta: erstinvestment, betrag: zusage, bemerkung: (await bemerkungenFuer(tx, protokoll)).dealZusage })
             .returning();
           await protokoll("anlegen", "vorgang", neueZusage!.id, null, neueZusage);
           await ordneRundeZu(tx, protokoll, neueZusage!);
@@ -558,7 +559,7 @@ export function dealRouten(db: Db) {
 
         const [wechsel] = await tx
           .insert(dealPhasenwechsel)
-          .values({ dealId: id, vonPhase: vorher.phase, nachPhase: "closing", am: erstinvestment, bemerkung: "Übergang ins Portfolio" })
+          .values({ dealId: id, vonPhase: vorher.phase, nachPhase: "closing", am: erstinvestment, bemerkung: (await bemerkungenFuer(tx, protokoll)).dealUebergang })
           .returning();
         await protokoll("anlegen", "deal_phasenwechsel", wechsel!.id, null, wechsel);
         const [nachher] = await tx

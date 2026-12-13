@@ -15,7 +15,7 @@ import { kanonischerWert } from "../kpi/wert";
 import type { Konfiguration } from "../konfiguration";
 import { schreibe } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
-import { KONTOSTAND, ladeAbfragePositionen } from "../kpi/abfrage-position";
+import { KONTOSTAND, ladeAbfragePositionen, pflichtGrundText, pflichtRegel } from "../kpi/abfrage-position";
 import { tokenHash } from "./kennzahlen";
 
 /**
@@ -173,7 +173,8 @@ export function abfrageRouten<Pfad extends "/requests/:token" | "/requests/:id">
     const [b] = await tx.select({ name: organisation.name }).from(beteiligung).innerJoin(organisation, eq(organisation.id, beteiligung.organisationId)).where(eq(beteiligung.id, a.beteiligungId));
     const positionen = await ladeAbfragePositionen(tx, a);
     const werte = await tx.select().from(kennzahlWert).where(and(eq(kennzahlWert.abfrageId, a.id), isNull(kennzahlWert.verworfenAm), art === "portal" ? eq(kennzahlWert.quelle, "unternehmen") : undefined));
-    const runway = positionen.some((p) => p.monat > 0);
+    const regel = await pflichtRegel(tx, a, positionen, werte);
+    const runway = regel.runwayAbfrage;
     return {
       unternehmen: b?.name ?? "",
       periodeBeginn: a.periodeBeginn,
@@ -187,9 +188,12 @@ export function abfrageRouten<Pfad extends "/requests/:token" | "/requests/:id">
       status: a.status === "offen" ? ("offen" as const) : ("eingereicht" as const),
       schreibgeschuetzt: a.status !== "offen",
       uploadedDocumentCount: a.art === "kennzahlen" ? await dateiAnzahl(tx, a.id) : 0,
-      kennzahlen: positionen.map(({ d, schluessel, monat, periodeBeginn, periodeEnde }) => {
+      kennzahlen: positionen.map((p) => {
+        const { d, schluessel, monat, periodeBeginn, periodeEnde } = p;
         const w = werte.find((x) => x.definitionId === d.id && x.periodeBeginn === periodeBeginn);
         const kontostand = runway && d.schluessel === KONTOSTAND;
+        // Bedingte Pflicht (Issues #583, #699): der Grund steht vor der Erläuterung der Kennzahl.
+        const grund = regel.bedingt(p);
         return {
           schluessel,
           ...(monat ? { periodeEnde } : {}),
@@ -197,16 +201,20 @@ export function abfrageRouten<Pfad extends "/requests/:token" | "/requests/:id">
           bezeichnungEn: monat ? `${d.bezeichnungEn} · ${periodeEnde.slice(5, 7)}/${periodeEnde.slice(0, 4)}` : d.bezeichnungEn,
           einheit: d.einheit,
           typ: d.typ,
-          pflicht: a.art !== "esg" && (d.pflicht || monat > 0 || (d.schluessel === KONTOSTAND && runway)),
+          pflicht: regel.pflicht(p),
           /** ESG-Datenpunkte (Kategorie esg_*) und die Hilfsgröße Unternehmenswert: Erläuterung, Schätzkennzeichen und Quelle werden angezeigt. */
           esg: d.kategorie.startsWith("esg_") || d.regelwerk !== null,
           regelwerk: d.regelwerk,
           erlaeuterungDe: kontostand
             ? "Für die finanzielle Reichweite zählen der Kontostand am Quartalsende und der Netto-Mittelabfluss der drei Monate. Tragen Sie Mittelabflüsse als positive Beträge ein."
-            : d.erlaeuterungDe,
+            : grund
+              ? [pflichtGrundText(grund, "de"), d.erlaeuterungDe].filter(Boolean).join(" ")
+              : d.erlaeuterungDe,
           erlaeuterungEn: kontostand
             ? "Cash runway uses the quarter-end cash balance and the net cash burn for each of the three months. Enter cash outflows as positive amounts."
-            : d.erlaeuterungEn,
+            : grund
+              ? [pflichtGrundText(grund, "en"), d.erlaeuterungEn].filter(Boolean).join(" ")
+              : d.erlaeuterungEn,
           wert: d.typ === "ja_nein" && w?.wert ? (w.wert === "ja" ? "yes" : "no") : (w?.wert ?? null),
           kommentar: w?.kommentar ?? null,
           geschaetzt: w?.geschaetzt ?? false,
@@ -349,8 +357,8 @@ export function abfrageRouten<Pfad extends "/requests/:token" | "/requests/:id">
         const positionen = await ladeAbfragePositionen(tx, a);
         const entwuerfe = await tx.select().from(kennzahlWert).where(and(eq(kennzahlWert.abfrageId, a.id), isNull(kennzahlWert.verworfenAm), eq(kennzahlWert.status, "entwurf"))).for("update");
         // Im ESG-Fragebogen ist keine Angabe verpflichtend (Daten dürfen lückenhaft sein, die Abdeckung zeigt es); ein Wert muss aber da sein.
-        const runway = positionen.some((p) => p.monat > 0);
-        const fehlend = a.art === "esg" ? [] : positionen.filter(({ d, monat, periodeBeginn }) => (d.pflicht || monat > 0 || (d.schluessel === KONTOSTAND && runway)) && !entwuerfe.some((w) => w.definitionId === d.id && w.periodeBeginn === periodeBeginn)).map(({ schluessel }) => schluessel);
+        const regel = await pflichtRegel(tx, a, positionen, entwuerfe);
+        const fehlend = positionen.filter((p) => regel.pflicht(p) && !entwuerfe.some((w) => w.definitionId === p.d.id && w.periodeBeginn === p.periodeBeginn)).map(({ schluessel }) => schluessel);
         if (fehlend.length > 0 || (entwuerfe.length === 0 && await dateiAnzahl(tx, a.id) === 0)) {
           throw new Fachfehler(400, "metric_required_missing", fehlend.length > 0 ? "Values for required metrics are missing." : "No value has been entered yet.", { fehlend });
         }

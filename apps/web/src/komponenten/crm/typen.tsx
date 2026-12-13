@@ -68,9 +68,10 @@ export function zellText(feld: Feld, wert: unknown, bezuege: Record<string, stri
   }
 }
 
-export function recordLink(objekt: Objekt, id: string): FirmenZiel | { to: "/people/$id" | "/deals/$id"; params: { id: string } } {
+/** Ziel eines Datensatzlinks; kennt der Aufrufer die Art der Organisation (Zeile, Karte), führt der Link ohne Umweg in die Akte eines Unternehmens. */
+export function recordLink(objekt: Objekt, id: string, art?: string | null): FirmenZiel | { to: "/people/$id" | "/deals/$id"; params: { id: string } } {
   // Organisationen führen über den einzigen Weg zu einer Firma (`lib/firma.ts`).
-  if (objekt === "organisation") return firmaZiel({ organisationId: id });
+  if (objekt === "organisation") return firmaZiel({ organisationId: id, art });
   return { to: objekt === "person" ? "/people/$id" : "/deals/$id", params: { id } };
 }
 

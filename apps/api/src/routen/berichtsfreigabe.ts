@@ -1,3 +1,4 @@
+import { pruefeMcpStand } from "../anmeldung/erweiterungs-zugang";
 import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -350,6 +351,8 @@ export function berichtFreigabeRouten(db: Db, speicher: Speicher = erstelleStand
         const abschnittName = freitexte ? freitexte.abschnitt(schluessel) : schluessel;
         if (!vorlage.abschnitte.includes(abschnittName)) throw new Fachfehler(409, "section_unknown", "The section is not part of the fund's template.", { schluessel });
         const [vorher] = await tx.select().from(berichtAbschnitt).where(and(eq(berichtAbschnitt.berichtId, id), eq(berichtAbschnitt.schluessel, schluessel)));
+        // Stand unter der Sperre des Berichts; ein Abschnitt ohne Text ist `null`.
+        pruefeMcpStand(vorher ? anApi({ textDe: vorher.textDe, textEn: vorher.textEn }) : null);
         const werte = { ...(e.textDe !== undefined ? { textDe: e.textDe } : {}), ...(e.textEn !== undefined ? { textEn: e.textEn } : {}), geaendertVon: protokoll.akteur, geaendertAm: new Date() };
         const [neu] = vorher
           ? await tx.update(berichtAbschnitt).set(werte).where(eq(berichtAbschnitt.id, vorher.id)).returning()

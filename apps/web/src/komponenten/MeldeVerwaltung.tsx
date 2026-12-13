@@ -208,7 +208,7 @@ function Editor({ version, onSchliessen }: { version?: MeldeDefinition; onSchlie
 
   const titel = version ? e.titelVersion(sprache === "de" ? version.bezeichnungDe : version.bezeichnungEn) : e.titelNeu;
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-meldeverwaltung-1" disabled={neu.isPending || neueVersion.isPending}>{e.speichern}</Button>}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-meldeverwaltung-1" beschaeftigt={neu.isPending || neueVersion.isPending}>{e.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <form id="panel-meldeverwaltung-1"
         className="app-formular"
@@ -279,7 +279,7 @@ function ProgrammeBereich({ kannAendern }: { kannAendern: boolean }) {
       {error ? <FehlerHinweis fehler={error} /> : null}
       {data && data.length > 0 ? <Tabelle beschriftung={p.beschriftung} spalten={spalten} zeilen={data} zeilenSchluessel={(x) => x.id} /> : <p className="app-leer-text">{p.keine}</p>}
       {offen ? (
-        <Seitenpanel titel={p.neu} onSchliessen={() => setOffen(false)} hauptaktion={<Button type="submit" form="panel-meldeverwaltung-2" disabled={anlegen.isPending}>{p.speichern}</Button>}>
+        <Seitenpanel titel={p.neu} onSchliessen={() => setOffen(false)} hauptaktion={<Button type="submit" form="panel-meldeverwaltung-2" beschaeftigt={anlegen.isPending}>{p.speichern}</Button>}>
           <h2 className="cw-t-untertitel">{p.neu}</h2>
           <form id="panel-meldeverwaltung-2"
             className="app-formular"

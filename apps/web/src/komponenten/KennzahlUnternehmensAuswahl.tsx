@@ -49,7 +49,7 @@ export function KennzahlUnternehmensAuswahl({ beteiligungId, fondsId, kannAender
   return (
     <Seitenpanel titel={k.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      {kannAendern ? <Button type="submit" form={formularId} disabled={!entwurf || speichern.isPending}>{k.speichern}</Button> : null}
+      {kannAendern ? <Button type="submit" form={formularId} beschaeftigt={speichern.isPending} disabled={!entwurf}>{k.speichern}</Button> : null}
     </>}>
       <h2 className="cw-t-untertitel">{k.titel}</h2>
       <p className="app-leer-text">{k.hilfe} <Link to="/funds/$fundId/metrics" params={{ fundId: fondsId }} search={{ tab: "auswahl" }}>{k.zumStandard}</Link></p>
@@ -64,9 +64,9 @@ export function KennzahlUnternehmensAuswahl({ beteiligungId, fondsId, kannAender
           <label className="app-kz-schalter"><Kontrollfeld checked={nurAbweichungen} onChange={(e) => setNurAbweichungen(e.target.checked)} /> {k.nurAbweichungen}</label>
           <p role="status">{k.anzahl(wirksam, abweichungen.size)}</p>
           {kannAendern ? <div className="app-zusammenhang">
-            <Button variante="sekundaer" disabled={speichern.isPending} onClick={() => setzeAuswahl([...gueltige.keys()], true)}>{k.alleAn}</Button>
-            <Button variante="sekundaer" disabled={speichern.isPending} onClick={() => setzeAuswahl([...gueltige.keys()], false)}>{k.alleAus}</Button>
-            <Button variante="ruhig" disabled={!abweichungen.size || speichern.isPending} onClick={() => setEntwurf(new Map())}>{k.zuruecksetzen}</Button>
+            <Button variante="sekundaer" beschaeftigt={speichern.isPending} onClick={() => setzeAuswahl([...gueltige.keys()], true)}>{k.alleAn}</Button>
+            <Button variante="sekundaer" beschaeftigt={speichern.isPending} onClick={() => setzeAuswahl([...gueltige.keys()], false)}>{k.alleAus}</Button>
+            <Button variante="ruhig" beschaeftigt={speichern.isPending} disabled={!abweichungen.size} onClick={() => setEntwurf(new Map())}>{k.zuruecksetzen}</Button>
           </div> : null}
           {zeilen.length === 0 ? <p>{keys.length === 0 ? k.keine : k.keineTreffer}</p> : null}
           <KennzahlAuswahlliste zeilen={zeilen} bearbeitbar={kannAendern && !speichern.isPending} onAuswahl={setzeAuswahl} />

@@ -30,7 +30,7 @@ export function MandantMailFormular({ status }: { status: VersandStatus }) {
         <Feld label={v.status.absender} name="sender" type="email" required defaultValue={m?.absender} />
         <Feld label={v.form.name} name="senderName" maxLength={100} defaultValue={m?.absenderName ?? ""} />
       </Formulargruppe>
-      <div className="cw-formularaktionen"><Button type="submit" disabled={!status.schluesselVorhanden || speichern.isPending}>{v.form.speichern}</Button></div>
+      <div className="cw-formularaktionen"><Button type="submit" beschaeftigt={speichern.isPending} disabled={!status.schluesselVorhanden}>{v.form.speichern}</Button></div>
       <FehlerHinweis fehler={speichern.error} />
       <p role="status">{gespeichert ? v.form.gespeichert : ""}</p>
     </form>

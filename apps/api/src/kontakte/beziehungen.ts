@@ -11,7 +11,7 @@ export type BeziehungsZeile = {
   /** `aus`: diese Organisation ist Subjekt (z. B. Co-Investor von X), `ein`: eine andere bezieht sich auf diese. */
   richtung: "aus" | "ein";
   bemerkung: string | null;
-  organisation: { id: string; name: string } | null;
+  organisation: { id: string; name: string; art: (typeof organisation.$inferSelect)["art"] } | null;
   fonds: { id: string; name: string; kurzname: string } | null;
 };
 
@@ -26,7 +26,7 @@ export async function ladeBeziehungen(tx: Tx, c: Context, organisationId: string
       id: organisationsbeziehung.id,
       art: organisationsbeziehung.art,
       bemerkung: organisationsbeziehung.bemerkung,
-      organisation: { id: ziel.id, name: ziel.name },
+      organisation: { id: ziel.id, name: ziel.name, art: ziel.art },
       fonds: { id: fonds.id, name: fonds.name, kurzname: fonds.kurzname },
     })
     .from(organisationsbeziehung)
@@ -39,7 +39,7 @@ export async function ladeBeziehungen(tx: Tx, c: Context, organisationId: string
       id: organisationsbeziehung.id,
       art: organisationsbeziehung.art,
       bemerkung: organisationsbeziehung.bemerkung,
-      organisation: { id: quelle.id, name: quelle.name },
+      organisation: { id: quelle.id, name: quelle.name, art: quelle.art },
     })
     .from(organisationsbeziehung)
     .innerJoin(quelle, eq(quelle.id, organisationsbeziehung.vonOrganisationId))

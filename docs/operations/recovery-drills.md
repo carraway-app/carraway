@@ -12,7 +12,7 @@ Record all times in UTC and use seconds or minutes consistently. Use the same cl
 | Data-loss window | TB, the start of the database snapshot recorded in `INFO.txt` | TA, the simulated outage |
 | Hosting-exit duration | E0, the start of the final export after pausing writes | E1, acceptance of the destination |
 
-Use `Datenbanksicherung begonnen (UTC)` as the conservative snapshot timestamp. Record the backup and transfer times separately. Any later data changes that are missing from the recovered copy belong in the record. A representative operating measurement includes provisioning, retrieval from separate storage, and checks at the destination.
+Use `Database backup started (UTC)` as the conservative snapshot timestamp. Record the backup and transfer times separately. Any later data changes that are missing from the recovered copy belong in the record. A representative operating measurement includes provisioning, retrieval from separate storage, and checks at the destination.
 
 ## Recovery protocol template
 

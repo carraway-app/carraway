@@ -158,6 +158,14 @@ describe("Meilensteine und Tranchen", () => {
 });
 
 describe("POST /transactions/:id/reverse", () => {
+  it("schreibt die Bemerkung des Stornos in der Sprache der Person, die bucht (Issue #712)", async () => {
+    await vorgang(ID.darlehen, { type: "commitment", valueDate: "2025-01-01", amount: "100000" });
+    const original = (await json(await vorgang(ID.darlehen, { type: "disbursement", valueDate: "2025-02-01", amount: "30000" }))).transaction;
+    expect((await put("/settings", { language: "en" }, "bearbeiter")).status).toBe(200);
+    const d = await json(await post(`/transactions/${original.id}/reverse`, { reason: "Amount entered incorrectly", valueDate: "2025-02-10" }, "bearbeiter"));
+    expect(d.reversal.remark).toBe("Reversal: Amount entered incorrectly");
+  });
+
   it("legt die Gegenbuchung an, protokolliert und stößt die Neuberechnung an", async () => {
     await vorgang(ID.darlehen, { type: "commitment", valueDate: "2025-01-01", amount: "100000" });
     const original = (await json(await vorgang(ID.darlehen, { type: "disbursement", valueDate: "2025-02-01", amount: "30000" }))).transaction;
@@ -332,5 +340,25 @@ describe("GET /beteiligungen/:id/instrumentdaten", () => {
   it("ein Vorgang kann ohne Kapitalisierung nicht über die Datenbank verändert werden (Unveränderlichkeit bleibt)", async () => {
     await vorgang(ID.darlehen, { type: "commitment", valueDate: "2025-01-01", amount: "100" });
     await expect(db.update(s.vorgang).set({ betrag: "1" }).where(and(eq(s.vorgang.beteiligungId, ID.darlehen)))).rejects.toThrow();
+  });
+});
+
+describe("GET /changes?investmentId (Chronik der Position, Issue #713)", () => {
+  it("liefert nur Zeilen der Beteiligung: Vorgänge, Storno und Instrument, keine anderer Beteiligungen", async () => {
+    await vorgang(ID.darlehen, { type: "commitment", valueDate: "2025-01-01", amount: "100000" });
+    const auszahlung = (await json(await vorgang(ID.darlehen, { type: "disbursement", valueDate: "2025-02-01", amount: "30000" }))).transaction;
+    await post(`/transactions/${auszahlung.id}/reverse`, { reason: "Falsch", valueDate: "2025-02-10" });
+    await vorgang(ID.eigen, { type: "commitment", valueDate: "2025-01-01", amount: "50000" });
+    const d = await json(await get(`/changes?investmentId=${ID.darlehen}&limit=1000`));
+    const vorgangIds = new Set((await db.select({ id: s.vorgang.id }).from(s.vorgang).where(eq(s.vorgang.beteiligungId, ID.darlehen))).map((v) => v.id));
+    expect(d.data.length).toBeGreaterThanOrEqual(3);
+    for (const z of d.data) {
+      expect(z.fundId).toBe(ID.fonds);
+      if (z.table === "vorgang") expect(vorgangIds.has(z.recordId)).toBe(true);
+    }
+    expect(d.data.some((z: { action: string }) => z.action === "storno")).toBe(true);
+    const fremd = (await db.select({ id: s.vorgang.id }).from(s.vorgang).where(eq(s.vorgang.beteiligungId, ID.eigen))).map((v) => v.id);
+    expect(d.data.some((z: { recordId: string }) => fremd.includes(z.recordId))).toBe(false);
+    expect((await get("/changes?investmentId=keine-id")).status).toBe(400);
   });
 });

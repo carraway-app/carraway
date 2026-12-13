@@ -31,6 +31,16 @@ export function bewertungsbegruendung(text: string | null, richtlinie: string | 
   return `Carried forward from ${datum}${fortgeschrieben[2] ? " (no round with shares held by the fund)" : ""}`;
 }
 
+/**
+ * Begründung mit Kennzeichnung eines Ausgangswerts, der als Ausnahme aus einer nicht qualifizierten Runde übernommen wurde (Issue #686), damit die
+ * Bewertungstabelle und andere Meldungen mit `bewertungsbegruendung` die Ausnahme nicht verschweigen.
+ */
+export function mitAusnahme(text: string | null, ausnahme: string | null, sprache: "de" | "en") {
+  if (ausnahme === null) return text;
+  const kennung = sprache === "de" ? "Ausgangswert als Ausnahme aus einer nicht qualifizierten Runde" : "Starting value taken as an exception from a non-qualifying round";
+  return [text, ausnahme ? `${kennung}: ${ausnahme}` : kennung].filter(Boolean).join(" · ");
+}
+
 const istBewertung = ({ quelle }: Feld) => quelle.art === "bewertungsdetail" || (quelle.art === "bestand" && quelle.groesse === "bewertung");
 
 export function nurFreigegebeneQuellen(inhalt: DefinitionInhalt) {

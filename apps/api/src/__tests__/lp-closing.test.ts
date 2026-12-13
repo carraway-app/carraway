@@ -226,6 +226,14 @@ describe("Closing stornieren und korrigieren (Issue #126)", () => {
     expect(await db.select().from(s.fondsClosingZusage)).toHaveLength(2);
     expect(await db.select().from(s.fondsClosingStorno)).toEqual([expect.objectContaining({ closingId: id, grund: "Zusage falsch erfasst", ersetztDurch: null })]);
     expect(await protokollZeilen(db, "fonds_closing_storno", "stornieren")).toHaveLength(1);
+    // Issue #653: Closing und Storno stehen im Änderungsprotokoll des Fonds.
+    const fondsDerClosings = await db.execute<{ tabelle: string; fonds_id: string | null }>(sql`SELECT tabelle, fonds_id FROM aenderung WHERE tabelle IN ('fonds_closing', 'fonds_closing_storno') ORDER BY tabelle`);
+    expect(fondsDerClosings.rows).toEqual([{ tabelle: "fonds_closing", fonds_id: ID.fonds }, { tabelle: "fonds_closing_storno", fonds_id: ID.fonds }]);
+    const verwalterAnderer = person("verwalter-anderer-closing", { rollen: { [ID.anderer]: "verwalter" } });
+    await legePersonAn(db, verwalterAnderer);
+    const protokollFuer = async (als: Testperson) => (await json(await anfrage("GET", "/changes?table=fonds_closing_storno&limit=1000", als))).data as { recordId: string; fundId: string | null }[];
+    expect(await protokollFuer(verwalterF1)).toEqual([expect.objectContaining({ recordId: id, fundId: ID.fonds })]);
+    expect(await protokollFuer(verwalterAnderer)).toEqual([]);
     expect(await protokollZeilen(db, "fonds_zeichnung", "loeschen")).toHaveLength(1);
     expect(await protokollZeilen(db, "fonds_zeichnung", "aendern")).toHaveLength(4); // zwei beim Closing, zwei beim Storno
     const sicht = await json(await get(zugangsPfad));
@@ -280,6 +288,9 @@ describe("Closing stornieren und korrigieren (Issue #126)", () => {
     expect(z[INV1]).toMatchObject({ zusage: "6000000.00", anteil: "0.500000" });
     expect(z[INV3]).toMatchObject({ zusage: "2000000.00", anteil: "0.166667" });
     expect(await db.select().from(s.fondsClosingStorno)).toEqual([expect.objectContaining({ closingId: id, ersetztDurch: neu.id })]);
+    // Issue #653: auch die Verknüpfung des Stornos mit dem neuen Closing steht beim Fonds.
+    const stornoZeilen = await db.execute<{ aktion: string; fonds_id: string | null }>(sql`SELECT aktion, fonds_id FROM aenderung WHERE tabelle = 'fonds_closing_storno' ORDER BY aktion`);
+    expect(stornoZeilen.rows).toEqual([{ aktion: "aendern", fonds_id: ID.fonds }, { aktion: "stornieren", fonds_id: ID.fonds }]);
     const sicht = await json(await get(zugangsPfad));
     expect(sicht.closings.map((cl: { id: string; stornierbar: boolean }) => [cl.id === id, cl.stornierbar])).toEqual([[false, true], [true, false]]); // nach Wirksamkeitsdatum sortiert
     // Der frühere Abruf (Valuta vor dem neuen Wirksamkeitsdatum) behält seine Aufteilung.

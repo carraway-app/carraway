@@ -30,7 +30,7 @@ export function MandantMailRechtliches({ legal }: { legal: VersandStatus["legal"
         <Feld label={r.datenschutz} name="privacyUrl" type="url" inputMode="url" maxLength={500} placeholder="https://" hilfe={r.httpsHinweis} defaultValue={legal.privacyUrl} />
         <Feld label={r.zeile} name="line" maxLength={200} defaultValue={legal.line} />
       </Formulargruppe>
-      <div className="cw-formularaktionen"><Button type="submit" disabled={speichern.isPending}>{r.speichern}</Button></div>
+      <div className="cw-formularaktionen"><Button type="submit" beschaeftigt={speichern.isPending}>{r.speichern}</Button></div>
       {feldfehler.length > 0 && <Hinweis variante="fehler" titel={r.fehlerTitel}>
         <ul>{[...gemeldet].map(feld => <li key={feld}>{r.fehlerFeld(bezeichnung[feld]!.label, bezeichnung[feld]!.korrektur)}</li>)}</ul>
       </Hinweis>}

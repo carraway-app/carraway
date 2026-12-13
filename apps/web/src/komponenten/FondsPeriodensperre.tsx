@@ -90,7 +90,7 @@ export default function FondsPeriodensperre({ fondsId }: { fondsId: string }) {
           aria-required={zurueck || undefined}
         />
         <div>
-          <Button type="submit" disabled={setzen.isPending}>
+          <Button type="submit" beschaeftigt={setzen.isPending}>
             {zurueck ? v.zuruecknehmen : v.setzen}
           </Button>
         </div>

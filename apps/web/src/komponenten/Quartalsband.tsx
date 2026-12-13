@@ -1,9 +1,27 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Button, type MenueEintrag } from "@carraway/ui";
-import { useT } from "../i18n";
+import { Button, Status, formatDatum, type MenueEintrag } from "@carraway/ui";
+import { fondsStammdaten } from "../api/fonds-stammdaten";
+import { heuteIso } from "../api/datum";
+import { useSprache, useT } from "../i18n";
 import { periodeKurz, zeitraum } from "../lib/kennzahlen";
+import { fristFuer, type FristSchritt } from "../lib/quartalsfrist";
 import { erreichteStufen, QUARTALSSTUFEN, type QuartalsSchritt } from "../lib/quartalsschritt";
 import { Zeilenstand, type Quartalsablauf } from "./Quartalsschritte";
+
+/** Frist je Stufe des Bandes: Werte vorhanden und bestätigt zählen zur Datenfrist. */
+const FRIST_JE_STUFE: readonly FristSchritt[] = ["daten", "daten", "bewertung", "freigabe", "meldung"];
+
+/** Frist der aktuellen Stufe aus den Stammdaten des Fonds (Issue #683); ohne Frist oder ohne Zugriff auf die Stammdaten nichts. */
+function StufenFrist({ fondsId, datum, stufe }: { fondsId: string; datum: string; stufe: number }) {
+  const b = useT().runde.arbeitsraum.band;
+  const sprache = useSprache();
+  const fonds = useQuery({ ...fondsStammdaten(fondsId), enabled: stufe < FRIST_JE_STUFE.length });
+  const frist = fristFuer(datum, fonds.data?.quartalsfristen, FRIST_JE_STUFE[stufe]!, heuteIso());
+  if (!frist) return null;
+  const text = b.frist(formatDatum(frist.faelligAm, sprache), frist.tage);
+  return frist.tage < 0 ? <Status variante="fehlt">{text}</Status> : <span className="app-leer-text">{text}</span>;
+}
 
 /** Genau eine Aktion: der nächste Schritt als Knopf. */
 export function NaechsterSchritt({ eintrag }: { eintrag: MenueEintrag | undefined }) {
@@ -33,7 +51,7 @@ export function Quartalsband({ ablauf, fondsId, beteiligungId, datum, umleiten =
   const quartal = zeitraum("quartal", jahr, Math.ceil(Number(datum.slice(5, 7)) / 3));
   return (
     <section className="app-quartalsband" aria-labelledby={titelId}>
-      <h2 id={titelId} className="cw-t-beschriftung app-quartalsband__titel">{b.titel(periodeKurz(quartal.beginn, quartal.ende))}</h2>
+      <h2 id={titelId} className="app-quartalsband__titel">{b.titel(periodeKurz(quartal.beginn, quartal.ende))}</h2>
       {z.aktiv ? (
         // Die Stufen stehen in einer Zeile und scrollen bei schmaler Fläche waagerecht; der Fokus macht das auch mit der Tastatur möglich.
         <ol className="app-quartalsband__stufen" aria-label={b.beschriftung} tabIndex={0}>
@@ -49,6 +67,7 @@ export function Quartalsband({ ablauf, fondsId, beteiligungId, datum, umleiten =
       <div className="app-quartalsband__schritt">
         <span className="app-quartalsband__stand">
           {z.aktiv ? <span className="app-leer-text">{erreicht >= QUARTALSSTUFEN.length ? b.fertig : b.schritt(erreicht + 1, QUARTALSSTUFEN.length)}</span> : null}
+          {z.aktiv && erreicht < QUARTALSSTUFEN.length ? <StufenFrist fondsId={fondsId} datum={datum} stufe={erreicht} /> : null}
           <Zeilenstand z={z} />
         </span>
         {eintrag ? <NaechsterSchritt eintrag={eintrag} /> : <span className="app-leer-text">{b.keinSchritt}</span>}

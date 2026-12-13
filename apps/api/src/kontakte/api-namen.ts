@@ -310,6 +310,7 @@ const FELDER = {
   zusammenfassung: "summary",
   zusammengefuehrtAm: "mergedAt",
   zusammengefuehrtIn: "mergedInto",
+  zusammengefuehrtInArt: "mergedIntoKind",
   zustaendig: "assignee",
   zustaendigId: "assigneeId",
   zustaendigName: "assigneeName",
@@ -385,6 +386,7 @@ const WERTE = {
   ziel: { organisation: "organization" },
   zuTyp: { organisation: "organization" },
   zuordnung: { datei: "file", vorhanden: "existing" },
+  zusammengefuehrtInArt: { berater: "advisor", sonstige: "other", unternehmen: "company" },
   zustaendig: { alle: "all", ich: "me" },
 } as const;
 

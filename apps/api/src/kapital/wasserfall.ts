@@ -38,6 +38,8 @@ export interface Halter {
   art: "fonds" | "organisation" | "stamm" | "ausgeuebt" | "pool_zugeteilt" | "pool_frei" | "mitarbeiter" | "wandlung" | "optionsschein";
   id: string | null;
   name: string;
+  /** Art der Organisation (`organisation.art`) bei `art: "organisation"`, sonst nicht gesetzt; damit führt der Link in die Akte des Investors ohne Umweg. */
+  organisationArt?: (typeof organisation.$inferSelect)["art"];
   /** Vehikel einer Position Dritter, sonst `null`. */
   vehikel: { id: string; name: string } | null;
 }
@@ -128,6 +130,7 @@ export async function ladeKapital(tx: Tx, b: { fondsId: string; organisationId: 
       fondsName: fonds.name,
       organisationId: organisation.id,
       organisationName: organisation.name,
+      organisationArt: organisation.art,
       vehikelName: vehikel.name,
     })
     .from(rundenposition)
@@ -138,11 +141,11 @@ export async function ladeKapital(tx: Tx, b: { fondsId: string; organisationId: 
     .where(and(eq(finanzierungsrunde.organisationId, b.organisationId), lte(finanzierungsrunde.datum, stichtag), eq(finanzierungsrunde.status, "abgeschlossen"), eq(finanzierungsrunde.art, "eigenkapital")))
     .orderBy(asc(finanzierungsrunde.datum), asc(finanzierungsrunde.erstelltAm), asc(finanzierungsrunde.id), asc(rundenposition.id));
 
-  const zeilen: KapitalZeile[] = positionen.map(({ p, runde, fondsName, organisationId, organisationName, vehikelName }) => ({
+  const zeilen: KapitalZeile[] = positionen.map(({ p, runde, fondsName, organisationId, organisationName, organisationArt, vehikelName }) => ({
     id: p.id,
     halter: p.fondsId
       ? { art: "fonds", id: p.fondsId, name: fondsName ?? "", vehikel: null }
-      : { art: "organisation", id: organisationId, name: organisationName ?? "", vehikel: p.vehikelId ? { id: p.vehikelId, name: vehikelName ?? "" } : null },
+      : { art: "organisation", id: organisationId, name: organisationName ?? "", ...(organisationArt ? { organisationArt } : {}), vehikel: p.vehikelId ? { id: p.vehikelId, name: vehikelName ?? "" } : null },
     klasseId: p.anteilsklasseId,
     runde: { id: runde.id, bezeichnung: runde.bezeichnung, datum: runde.datum },
     anteile: p.anteile,
@@ -235,7 +238,7 @@ export const quelleZeileId = (u: { quellePositionId: string | null; quelleUebert
 /** Übertragungen bis zum Stichtag auf die ausgegebenen Zeilen anwenden; der Käufer bekommt eine eigene Zeile mit Klasse und Runde der Quelle. */
 async function wendeUebertragungenAnKapital(tx: Tx, b: { fondsId: string; organisationId: string }, stichtag: string, zeilen: KapitalZeile[]): Promise<{ zeilen: KapitalZeile[]; fehler: Kapital["uebertragungFehler"] }> {
   const liste = await tx
-    .select({ u: anteilsuebertragung, fondsName: fonds.name, vehikelName: vehikel.name, investorId: organisation.id, investorName: organisation.name })
+    .select({ u: anteilsuebertragung, fondsName: fonds.name, vehikelName: vehikel.name, investorId: organisation.id, investorName: organisation.name, investorArt: organisation.art })
     .from(anteilsuebertragung)
     .leftJoin(fonds, eq(fonds.id, anteilsuebertragung.kaeuferFondsId))
     .leftJoin(vehikel, eq(vehikel.id, anteilsuebertragung.kaeuferVehikelId))
@@ -251,7 +254,7 @@ async function wendeUebertragungenAnKapital(tx: Tx, b: { fondsId: string; organi
   const nachId = new Map(zeilen.map((z) => [z.id, z] as const));
   const stand = new Map(ergebnis.bestaende.map((x) => [x.id, x] as const));
   const neu: KapitalZeile[] = [];
-  for (const { u, fondsName, vehikelName, investorId, investorName } of liste) {
+  for (const { u, fondsName, vehikelName, investorId, investorName, investorArt } of liste) {
     const zugang = ergebnis.zugaenge.find((x) => x.uebertragungId === u.id);
     const quelle = zugang ? nachId.get(zugang.quelleId) : undefined;
     if (!zugang || !quelle) continue;
@@ -259,7 +262,7 @@ async function wendeUebertragungenAnKapital(tx: Tx, b: { fondsId: string; organi
       id: zugang.id,
       halter: u.kaeuferFondsId
         ? { art: "fonds", id: u.kaeuferFondsId, name: fondsName ?? "", vehikel: null }
-        : { art: "organisation", id: investorId, name: investorName ?? "", vehikel: u.kaeuferVehikelId ? { id: u.kaeuferVehikelId, name: vehikelName ?? "" } : null },
+        : { art: "organisation", id: investorId, name: investorName ?? "", ...(investorArt ? { organisationArt: investorArt } : {}), vehikel: u.kaeuferVehikelId ? { id: u.kaeuferVehikelId, name: vehikelName ?? "" } : null },
       klasseId: quelle.klasseId,
       runde: quelle.runde,
       datum: quelle.runde ? null : (quelle.datum ?? null),

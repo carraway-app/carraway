@@ -19,8 +19,8 @@ export const BEREICH_JE_ABSCHNITT: Record<string, Record<string, string>> = {
   fonds: { kennzahlen: "kennzahlen", zinsen: "finanzen" },
   // Persönliche Einstellungen (Seite für alle): das Postfach ordnet Mails Kontakten zu.
   einstellungen: { postfach: "kontakte" },
-  // Fondsverwaltung: die Seite ist für alle da, einzelne Abschnitte nicht.
-  fondsverwaltung: { gremien: "portfolio", kapital: "finanzen", abgrenzung: "finanzen", dokumente: "dokumente", felder: "kontakte" },
+  // Fondsverwaltung: die Seite ist für alle da, einzelne Abschnitte nicht. Die eigenen Felder des Fonds liest die API im Bereich Portfolio (`/funds/:id/fields`).
+  fondsverwaltung: { gremien: "portfolio", kapital: "finanzen", abgrenzung: "finanzen", dokumente: "dokumente", felder: "portfolio" },
 };
 
 /** Bereich eines Abschnitts nach `BEREICH_JE_ABSCHNITT` oder nach dem Eintrag einer Erweiterung (Reiter von Fonds und Beteiligung); `undefined` ohne Beschränkung. */

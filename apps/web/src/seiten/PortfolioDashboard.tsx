@@ -5,6 +5,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { Hinweis, Kennzahl, KennzahlenReihe, Leer, Segment, Seitenkopf, Tabelle, formatBetrag, formatDatum, formatMultiple, formatProzent, type TabelleSpalte } from "@carraway/ui";
 import { alsRechenschritte, portfolioDashboard, type ApiKennzahl, type Dashboard } from "../api/portfolio";
 import { BeteiligungAnlegen } from "../komponenten/BeteiligungAnlegen";
+import { istKeinZugriff, KeinZugriff } from "../komponenten/KeinZugriff";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { HerkunftDialog } from "../komponenten/HerkunftDialog";
 import { Skelettzeilen } from "../komponenten/Skelett";
@@ -42,7 +43,7 @@ export function PortfolioDashboardSeite() {
       onStand={(neu) => void navigate({ search: (alt) => ({ ...alt, stand: neu }), replace: true })}
     />
   );
-  if (error) return <div className="app-seite"><FehlerHinweis fehler={error} /></div>;
+  if (error) return istKeinZugriff(error) ? <KeinZugriff /> : <div className="app-seite"><FehlerHinweis fehler={error} /></div>;
   if (!data) return <div className="app-seite"><Seitenkopf meta={d.etikett} titel={d.titel} zeitbezug={zeitbezug} aktionen={<BeteiligungAnlegen />} /><Skelettzeilen anzahl={6} /></div>;
 
   const haus = data.homeCurrency;
@@ -59,8 +60,7 @@ export function PortfolioDashboardSeite() {
 
   return (
     <div className="app-seite app-dashboard">
-      <Seitenkopf meta={data.managerName ? `${d.etikett} · ${data.managerName}` : d.etikett} titel={d.titel} zeitbezug={zeitbezug} aktionen={<BeteiligungAnlegen />} />
-      <p className="app-leer-text app-lesetext">{d.beschreibung(haus)}</p>
+      <Seitenkopf meta={data.managerName ? `${d.etikett} · ${data.managerName}` : d.etikett} titel={d.titel} untertitel={d.untertitel(haus)} info={d.beschreibung(haus)} zeitbezug={zeitbezug} aktionen={<BeteiligungAnlegen />} />
       {/* Freigaben stehen auf Heute (Entscheidung 531); hier nur ein Hinweis mit Link statt einer zweiten Liste. */}
       {data.pendingValuations?.length ? (
         <p className="app-leer-text">
@@ -71,7 +71,7 @@ export function PortfolioDashboardSeite() {
         <Leer titel={d.leer} beschreibung="" />
       ) : (
         <>
-          <KennzahlenReihe aria-label={d.kennzahlen}>
+          <KennzahlenReihe aria-label={d.kennzahlen} fussnote={bereinigt > 0 ? d.bereinigt(bereinigt) : undefined}>
             {kennzahlen.map((k) => (
               <Kennzahl
                 key={k.schluessel}
@@ -83,7 +83,6 @@ export function PortfolioDashboardSeite() {
               />
             ))}
           </KennzahlenReihe>
-          {bereinigt > 0 ? <p className="app-leer-text">{d.bereinigt(bereinigt)}</p> : null}
           {data.gaps.length > 0 ? <Hinweis titel={d.luecken(data.gaps.length)}>{data.gaps.slice(0, 4).map((l) => `${l.from}/${l.to} ${formatDatum(l.date, sprache)}`).join("; ")}</Hinweis> : null}
           <Allokation daten={data} />
           <Verlauf daten={data} />

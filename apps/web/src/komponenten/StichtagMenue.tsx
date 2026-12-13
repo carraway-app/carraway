@@ -45,10 +45,14 @@ export function StichtagMenue({ stichtag, onStichtag, stand, onStand, fondsId, z
   const mitStand = Boolean(onStand) && (erlaubt || Boolean(stand));
   const [eingabe, setEingabe] = useState(stichtag);
   useEffect(() => setEingabe(stichtag), [stichtag]);
-  const titel = label ?? t.kopf.stichtag;
+  // Ohne Stichtag (Ansicht nur mit Wissensstand) heißt der Auslöser „Wissensstand“ und zeigt nie ein leeres „–“.
+  const nurStand = !onStichtag && !stichtag;
+  const titel = label ?? (nurStand ? t.wissensstand.label : t.kopf.stichtag);
   // Ältere Links mit genauer Uhrzeit zeigen sie weiter an; ein Datum aus dem Menü ist immer das Ende des Tages.
   const standText = stand ? formatWissensstand(stand, sprache) : null;
-  const kurz = [stichtag ? formatDatum(stichtag, sprache) : null, standText ? `${t.wissensstand.label} ${standText}` : null, zusatzKurz].filter(Boolean).join(" · ");
+  const kurz = nurStand
+    ? [standText ?? t.wissensstand.aktuell, zusatzKurz].filter(Boolean).join(" · ")
+    : [stichtag ? formatDatum(stichtag, sprache) : null, standText ? `${t.wissensstand.label} ${standText}` : null, zusatzKurz].filter(Boolean).join(" · ");
   return (
     <Popover
       className="app-stichtagmenue"

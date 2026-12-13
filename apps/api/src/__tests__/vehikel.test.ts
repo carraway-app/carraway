@@ -118,12 +118,12 @@ describe("Positionen über Vehikel", () => {
       .map((z: { halter: { vehikel: { name: string } } }) => z.halter)
       .sort((a: { vehikel: { name: string } }, b: { vehikel: { name: string } }) => a.vehikel.name.localeCompare(b.vehikel.name));
     expect(halter).toEqual([
-      { art: "organisation", id: INV, name: "Musterkapital GmbH", vehikel: { id: v1.id, name: "Musterkapital Seedfonds I" } },
-      { art: "organisation", id: INV, name: "Musterkapital GmbH", vehikel: { id: v2.id, name: "Musterkapital Wachstumsfonds III" } },
+      { art: "organisation", id: INV, name: "Musterkapital GmbH", organisationArt: "investor", vehikel: { id: v1.id, name: "Musterkapital Seedfonds I" } },
+      { art: "organisation", id: INV, name: "Musterkapital GmbH", organisationArt: "investor", vehikel: { id: v2.id, name: "Musterkapital Wachstumsfonds III" } },
     ]);
     // Gruppiert nach Investor: eine Zeile über beide Vehikel
     const investor = kt.inhaber.find((x: { halter: { id: string | null } }) => x.halter.id === INV);
-    expect(investor).toMatchObject({ halter: { art: "organisation", name: "Musterkapital GmbH" }, positionen: 2, anteile: "100000", investiert: "1000000.00", diesesFonds: false });
+    expect(investor).toMatchObject({ halter: { art: "organisation", name: "Musterkapital GmbH", organisationArt: "investor" }, positionen: 2, anteile: "100000", investiert: "1000000.00", diesesFonds: false });
     expect(investor.vehikel.map((x: { name: string }) => x.name)).toEqual(["Musterkapital Seedfonds I", "Musterkapital Wachstumsfonds III"]);
     expect(kt.inhaber.find((x: { halter: { art: string } }) => x.halter.art === "fonds")).toMatchObject({ positionen: 1, diesesFonds: true, vehikel: [] });
     // Der Wasserfall rechnet je Position und nennt dieselben Halter
@@ -134,7 +134,7 @@ describe("Positionen über Vehikel", () => {
     const summe = (zeilen: WfZeile[], feld: "anteile" | "investiert" | "gesamt" | "praeferenz" | "beteiligung") => zeilen.reduce((s, z) => s + Number(z[feld]), 0);
     const positionenInv: WfZeile[] = wf.zeilen.filter((z: WfZeile) => z.halter.id === INV);
     const wfInv = wf.inhaber.find((x: { halter: { id: string | null } }) => x.halter.id === INV);
-    expect(wfInv).toMatchObject({ halter: { art: "organisation", name: "Musterkapital GmbH" }, positionen: 2, anteile: "100000", investiert: "1000000.00", diesesFonds: false });
+    expect(wfInv).toMatchObject({ halter: { art: "organisation", name: "Musterkapital GmbH", organisationArt: "investor" }, positionen: 2, anteile: "100000", investiert: "1000000.00", diesesFonds: false });
     expect(wfInv.vehikel.map((x: { name: string }) => x.name)).toEqual(["Musterkapital Seedfonds I", "Musterkapital Wachstumsfonds III"]);
     expect(Number(wfInv.gesamt)).toBeCloseTo(summe(positionenInv, "gesamt"), 2);
     expect(Number(wfInv.praeferenz)).toBeCloseTo(summe(positionenInv, "praeferenz"), 2);

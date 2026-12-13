@@ -13,6 +13,7 @@
 .app-quartal__zahl { margin: 0; font-size: 20px; font-weight: 600; }
 .app-quartal__einheit, .app-quartal__fertig { color: var(--cw-text-muted); font-size: 13px; font-weight: 400; }
 .app-quartal__aktion { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); margin-top: auto; }
+.app-quartal__eingabe { display: flex; flex-direction: column; gap: var(--s-1); width: 100%; }
 .app-quartal__fonds { display: flex; flex-direction: column; gap: var(--s-1h); }
 .app-heute__abschnitt { display: flex; flex-direction: column; gap: var(--s-1h); }
 .app-heute__liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, type MouseEvent, type RefObject } from "react";
-import { ArrowLeftIcon, BankIcon, CaretDownIcon, Logo, Menue, NavLeiste, SidebarSimpleIcon, XIcon, type NavGruppe } from "@carraway/ui";
+import { ArrowLeftIcon, CaretDownIcon, CaretUpDownIcon, Logo, Menue, NavLeiste, SidebarSimpleIcon, XIcon, type NavGruppe } from "@carraway/ui";
 import { Kontomenue } from "./Kontomenue";
 import { Rechtsverweise } from "./Rechtsverweise";
 import { useRechte } from "../lib/rechte";
@@ -33,8 +33,8 @@ export interface SeitenleisteProps {
   gruppen: NavGruppe[];
   schmal: boolean;
   onSchmal: (schmal: boolean) => void;
-  eingeklappt: string[];
-  onGruppe: (id: string, eingeklappt: boolean) => void;
+  /** Mit Bereichsleiste stehen Einrichtung, Konto und Rechtsverweise unten in der Bereichsleiste (`LeistenFuss`), nicht hier. */
+  fussInLeiste?: boolean;
   /** Kontext der Leiste; im Fonds und im Objekt stehen Rückweg und Kopf über den Einträgen. */
   kontextArt: "global" | "fonds" | "objekt";
   kopf?: LeistenKopf | undefined;
@@ -50,11 +50,11 @@ export interface SeitenleisteProps {
 /**
  * Seitenleiste: klebt am linken Rand über die volle Höhe und scrollt für sich. Global und im Fonds steht oben der Fonds-Umschalter, darunter die
  * Fachgebiete (Portfolio, Fonds und Investoren, Finanzen, Beziehungen, Daten); im Objekt (Beteiligung, Deal, Organisation, Person) ein Rückweg und der
- * Kopf des Objekts mit Umschalter. Unten das Konto. Auf schmalen Fenstern ist sie eine Schublade über dem Inhalt, mit dem Umschalter oben.
+ * Kopf des Objekts mit Umschalter. Unten das Konto, solange keine Bereichsleiste daneben steht. Auf schmalen Fenstern ist sie eine Schublade über dem
+ * Inhalt mit der ganzen Navigation und dem Konto. Eingeklappt zeigt sie nur Zeichen; ihre Namen erscheinen sofort als Hinweis (`Hinweisgeber`).
  */
-export function Seitenleiste({ gruppen, schmal, onSchmal, eingeklappt, onGruppe, kontextArt, kopf, fondsUmschalter, zurueck, mobilOffen, mobilAusloeser, onMobilSchliessen }: SeitenleisteProps) {
+export function Seitenleiste({ gruppen, schmal, onSchmal, fussInLeiste, kontextArt, kopf, fondsUmschalter, zurueck, mobilOffen, mobilAusloeser, onMobilSchliessen }: SeitenleisteProps) {
   const t = useT();
-  const verwalter = useRechte().ich?.globalVerwalter === true;
   const huelle = useRef<HTMLElement>(null);
   const schliessenKnopf = useRef<HTMLButtonElement>(null);
 
@@ -95,7 +95,7 @@ export function Seitenleiste({ gruppen, schmal, onSchmal, eingeklappt, onGruppe,
         }}
       >
         <div className="app-seitenleiste__kopf">
-          <Logo nurZeichen={schmal} />
+          <Logo nurZeichen={schmal} className="cw-logo--licht" />
           {mobilOffen ? (
             <button type="button" ref={schliessenKnopf} className="app-menueknopf" onClick={onMobilSchliessen} aria-label={t.nav.menueSchliessen}>
               <XIcon />
@@ -107,7 +107,6 @@ export function Seitenleiste({ gruppen, schmal, onSchmal, eingeklappt, onGruppe,
               aria-label={schmal ? t.nav.ausklappen : t.nav.einklappen}
               aria-expanded={!schmal}
               aria-controls="app-seitenleiste"
-              title={schmal ? t.nav.ausklappen : t.nav.einklappen}
               onClick={() => onSchmal(!schmal)}
             >
               <SidebarSimpleIcon />
@@ -119,7 +118,7 @@ export function Seitenleiste({ gruppen, schmal, onSchmal, eingeklappt, onGruppe,
           {zurueck || kopf ? (
             <div className="app-kontext">
               {zurueck ? (
-                <a className="app-kontext__zurueck" href={zurueck.href} onClick={zurueck.onClick} onPointerEnter={zurueck.onVorladen} onFocus={zurueck.onVorladen} title={schmal ? zurueck.label : undefined} aria-label={schmal ? zurueck.label : undefined}>
+                <a className="app-kontext__zurueck" href={zurueck.href} onClick={zurueck.onClick} onPointerEnter={zurueck.onVorladen} onFocus={zurueck.onVorladen} aria-label={schmal ? zurueck.label : undefined}>
                   <ArrowLeftIcon />
                   {schmal ? null : <span>{zurueck.label}</span>}
                 </a>
@@ -144,18 +143,33 @@ export function Seitenleiste({ gruppen, schmal, onSchmal, eingeklappt, onGruppe,
               ) : null}
             </div>
           ) : null}
-          <NavLeiste aria-label={t.nav.beschriftung} gruppen={gruppen} schmal={schmal} zeilenumbruch={kontextArt === "objekt"} eingeklappt={eingeklappt} onGruppe={onGruppe} />
+          <NavLeiste aria-label={t.nav.beschriftung} gruppen={gruppen} schmal={schmal} zeilenumbruch={kontextArt === "objekt"} />
         </div>
-        <div className="app-seitenleiste__fuss">
-          {verwalter ? (
-            <Suspense fallback={<div className="app-einrichtung app-einrichtung--platz" aria-hidden="true" />}>
-              <Einrichtungsliste schmal={schmal} />
-            </Suspense>
-          ) : null}
-          <Kontomenue schmal={schmal} />
-          {schmal ? null : <Rechtsverweise className="app-rechtsverweise--leiste" />}
-        </div>
+        {fussInLeiste ? null : (
+          <div className="app-seitenleiste__fuss">
+            <LeistenFuss schmal={schmal} />
+          </div>
+        )}
       </aside>
+    </>
+  );
+}
+
+/**
+ * Fuß der Navigation: Stand der Einrichtung (nur globale Verwalter), Konto und Rechtsverweise. In der Bereichsleiste (`inLeiste`) nur als Zeichen:
+ * Fortschrittsring mit Zähler und der runde Knopf mit den Initialen; die Rechtsverweise stehen dann im Kontomenü.
+ */
+export function LeistenFuss({ schmal, inLeiste }: { schmal: boolean; inLeiste?: boolean }) {
+  const verwalter = useRechte().ich?.globalVerwalter === true;
+  return (
+    <>
+      {verwalter ? (
+        <Suspense fallback={<div className="app-einrichtung app-einrichtung--platz" aria-hidden="true" />}>
+          <Einrichtungsliste schmal={schmal || inLeiste} mitZaehler={inLeiste} />
+        </Suspense>
+      ) : null}
+      <Kontomenue schmal={schmal || inLeiste} mitRechtsverweisen={inLeiste} />
+      {schmal || inLeiste ? null : <Rechtsverweise className="app-rechtsverweise--leiste" />}
     </>
   );
 }
@@ -171,7 +185,7 @@ function Umschalter({ umschalter, schmal }: { umschalter: FondsUmschalter; schma
         ausloeserKlasse={schmal ? "app-leiste-umschalter" : "app-kontext__kopf"}
         kante="links"
         portal
-        ausloeser={schmal ? <BankIcon /> : <KopfText kopf={{ titel: umschalter.aktuell }} mitPfeil />}
+        ausloeser={schmal ? <CaretUpDownIcon /> : <KopfText kopf={{ titel: umschalter.aktuell }} mitPfeil />}
         eintraege={eintraege}
       />
     </div>

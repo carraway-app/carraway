@@ -74,7 +74,7 @@ function Inhalt({ karte, karteId }: { karte: Kurzkarte; karteId: string }) {
   const art = karte.art ? aufzaehlung(t.organisationArt, karte.art) : null;
   const phase = karte.phase ? aufzaehlung(t.dealPhase, karte.phase) : null;
   const zeilen = [
-    art,
+    karte.archiviert ? [art, t.crm.archiviert].filter(Boolean).join(" · ") : art,
     karte.funktion,
     phase,
     karte.firma?.name ?? null,

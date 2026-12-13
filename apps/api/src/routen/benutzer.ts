@@ -1,16 +1,16 @@
 import { createHash } from "node:crypto";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, like, sql } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import { Hono } from "hono";
 import { z } from "zod";
-import { apiSchluessel, benutzer, fondsrolle, investorBenutzer, konto, nutzergruppeMitglied, sitzung, wirksameFondsrolle, type Db } from "@carraway/db";
+import { aenderung, apiSchluessel, benutzer, fondsrolle, investorBenutzer, konto, nutzergruppeMitglied, sitzung, verifizierung, wirksameFondsrolle, type Db } from "@carraway/db";
 import { entferneEinrichtungsToken, gueltigesEinrichtungsToken, sperreEinrichtung } from "../anmeldung/einrichtung";
 import { fehlversuche, merkeFehlversuch } from "../anmeldung/begrenzung";
 import { clientIp } from "../anmeldung/schutz";
 import type { Konfiguration } from "../konfiguration";
 import { aktuellerAkteur, sichtbareFonds, type SchluesselScope } from "../anmeldung/akteur";
-import { MINDESTLAENGE_PASSWORT } from "../anmeldung/auth";
-import { einladungOffen, neuerEinladungslink, stelleEinladungAus } from "../anmeldung/zuruecksetzen";
+import { MINDESTLAENGE_PASSWORT, RESET_KENNUNG_PRAEFIX } from "../anmeldung/auth";
+import { EINLADUNG_SEKUNDEN, einladungOffen, neuerEinladungslink, stelleEinladungAus } from "../anmeldung/zuruecksetzen";
 import { einmaligeAntwort } from "../idempotenz";
 import { eigenerKanal } from "../mail/kanaele";
 import { verlangeMail } from "../mail/auftraege";
@@ -33,7 +33,8 @@ const neuerBenutzer = z.object({
   language: z.enum(["de", "en"]).default("de"),
 });
 const einrichtung = neuerBenutzer.omit({ globalAdmin: true, language: true, delivery: true }).extend({ token: z.string().min(1).max(1024), password: z.string().min(MINDESTLAENGE_PASSWORT).max(128) });
-const einladungEingabe = z.object({ language: z.enum(["de", "en"]).default("de") });
+/** `delivery: "link"`: neuer Link zum Kopieren statt Mail (nur ohne eigenen Mailserver des Mandanten, nur Verwalter mit Sitzung). */
+const einladungEingabe = z.object({ language: z.enum(["de", "en"]).default("de"), delivery: z.enum(["link", "mail"]).optional() });
 
 const aenderungBenutzer = z
   .object({ name: textEingabe(200).optional(), active: z.boolean().optional(), globalAdmin: z.boolean().optional() })
@@ -132,6 +133,17 @@ export function benutzerRouten(db: Db) {
         const rollen = await tx.select().from(fondsrolle);
         const mitgliedschaften = await tx.select().from(nutzergruppeMitglied);
         const mitKonto = new Set((await tx.select({ id: konto.userId }).from(konto)).map((k) => k.id));
+        // Ablauf des letzten Links zum Festlegen des Passworts je offener Einladung (72 Stunden, einmalig). Abgelaufene Token löscht die Anmeldung beim
+        // Aufräumen; dann gilt die letzte Einladung im Änderungsprotokoll plus 72 Stunden, damit „abgelaufen am …“ sichtbar bleibt.
+        const offen = personen.filter((p) => !p.technisch && !mitKonto.has(p.id)).map((p) => p.id);
+        const ablauf = new Map<string, Date>();
+        if (offen.length) {
+          for (const z of await tx.select({ id: aenderung.datensatzId, am: sql<Date>`max(${aenderung.am})` }).from(aenderung)
+            .where(and(eq(aenderung.tabelle, "benutzer"), inArray(aenderung.datensatzId, offen), inArray(aenderung.aktion, ["einladen", "einladungslink_angezeigt"])))
+            .groupBy(aenderung.datensatzId)) ablauf.set(z.id, new Date(new Date(z.am).getTime() + EINLADUNG_SEKUNDEN * 1000));
+          for (const z of await tx.select({ id: verifizierung.value, bis: sql<Date>`max(${verifizierung.expiresAt})` }).from(verifizierung)
+            .where(and(like(verifizierung.identifier, `${RESET_KENNUNG_PRAEFIX}%`), inArray(verifizierung.value, offen))).groupBy(verifizierung.value)) ablauf.set(z.id, new Date(z.bis));
+        }
         return personen.map((p) => ({
           id: p.id,
           name: p.name,
@@ -143,6 +155,8 @@ export function benutzerRouten(db: Db) {
           passwordChangeRequired: p.passwortAendern,
           /** `true`: eingeladen, hat das Passwort noch nicht festgelegt. */
           invitationPending: !p.technisch && !mitKonto.has(p.id),
+          /** Ablauf des aktuellen Einladungslinks (nur bei offener Einladung); liegt er in der Vergangenheit, ist die Einladung abgelaufen. */
+          invitationExpiresAt: ablauf.get(p.id)?.toISOString() ?? null,
           /** Eigene Fondsrollen (Ausnahmen je Fonds, gelten vor den Gruppen). */
           roles: rollen.filter((r) => r.benutzerId === p.id).map((r) => ({ fundId: r.fondsId, role: stufeAnApi(r.rolle) })),
           /** Nutzergruppen der Person (Kennungen). */
@@ -205,21 +219,38 @@ export function benutzerRouten(db: Db) {
       if (!daten) throw new Fachfehler(404, "user_not_found", "User not found.");
       return c.json(daten, 200);
     })
-    /** Sendet die Einladung erneut (neuer Link, der frühere verfällt); nur solange die Person noch kein Passwort festgelegt hat. */
+    /**
+     * Sendet die Einladung erneut (neuer Link, der frühere verfällt); nur solange die Person noch kein Passwort festgelegt hat. Mit `delivery: "link"`
+     * entsteht der neue Link ohne Mail und steht einmal in der Antwort (wie bei der Anlage): nur für Verwalter mit Sitzung und nur ohne eigenen Mailserver
+     * des Mandanten. Der Link steht nie im Protokoll.
+     */
     .post("/:id/invitation", pruefe("param", idParam), pruefe("json", einladungEingabe), async (c) => {
       const { id } = c.req.valid("param");
-      const { language: sprache } = c.req.valid("json");
+      const { language: sprache, delivery } = c.req.valid("json");
       const mail = c.get("mail");
-      verlangeMail(mail);
-      await schreibe(db, c, async (tx, protokoll) => {
+      const linkGewuenscht = delivery === "link";
+      if (linkGewuenscht && c.get("akteur")?.quelle !== "sitzung") throw new Fachfehler(403, "forbidden", "A local invitation is required.");
+      if (!linkGewuenscht) verlangeMail(mail);
+      const link = await schreibe(db, c, async (tx, protokoll) => {
         const [person] = await tx.select().from(benutzer).where(eq(benutzer.id, id)).for("update");
         if (!person) throw new Fachfehler(404, "user_not_found", "User not found.");
         await verlangeKeinenInvestor(tx, id);
         if (person.technisch || !person.aktiv || !(await einladungOffen(tx, id))) {
           throw new Fachfehler(409, "invitation_not_possible", "An invitation is only possible for active persons who have not set a password yet.");
         }
-        await stelleEinladungAus(tx, protokoll, mail, { benutzerId: id, name: person.name, email: person.email, sprache });
+        if (linkGewuenscht) {
+          if (await eigenerKanal(tx)) throw new Fachfehler(409, "invitation_not_possible", "Use the configured tenant mail channel.");
+          const neu = await neuerEinladungslink(tx, mail!.appBasis, id);
+          await protokoll("einladungslink_angezeigt", "benutzer", id, null, null);
+          return neu;
+        }
+        await stelleEinladungAus(tx, protokoll, mail!, { benutzerId: id, name: person.name, email: person.email, sprache });
+        return null;
       });
+      if (link) {
+        einmaligeAntwort(c);
+        return c.json({ link }, 200);
+      }
       return c.body(null, 204);
     })
     .patch("/:id", pruefe("param", idParam), pruefe("json", aenderungBenutzer), async (c) => {

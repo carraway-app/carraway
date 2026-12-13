@@ -16,7 +16,7 @@ import {
 import { Decimal, anteiligerBerichtigungsabgang, berichtigungBeiVerkauf, kapitalAnErwerber, verteileBuchwertabgang, verkaufsergebnis } from "@carraway/rechenkern";
 import type { Rechenschritt } from "@carraway/rechenkern";
 import { Fachfehler } from "../fehler";
-import { heute, ladeOrganisation, type Protokollant } from "../schreiben";
+import { heute, ladeOrganisation, ladeOrganisationZumSchreiben, organisationArchiviertFehler, type Protokollant } from "../schreiben";
 import type { Tx } from "../zeitlimit";
 import { letzteEreignisgrundlage, nimmBewertungZurueck, setzeBewertung } from "./bewertung";
 import { hauptinstrumentId, legeHauptinstrumentAn } from "./hauptinstrument";
@@ -29,6 +29,8 @@ import { pruefeDatumsfenster, pruefeStichtag } from "./stichtag";
 import { fehlendeBerichtigungsabgaenge, ladeBuchwertabgang, ladeBuchwertabgangJeInstrument } from "./verkaeufe";
 import { berechneZustand, buchwertVon, istDarlehensartig, offenesKapital, ladeVorgaenge, pruefePeriodensperre, sperreBeteiligung, verlangeAktiv, vorgaengeDesInstruments, alsFachfehler, type BeteiligungZeile, type VorgangDaten } from "./zustand";
 import { ordneRundeZu } from "./vorgang-runde";
+import { BEMERKUNGEN, bemerkungenFuer, spracheDesAkteurs } from "../bemerkungen";
+import type { Sprache } from "../sprache";
 
 /**
  * Verkauf einer Beteiligung: Planung (gemeinsam für Vorschau und Buchung) und Storno des ganzen Verkaufs.
@@ -85,7 +87,8 @@ export interface Verkaufsplan {
  * Prüft den Verkauf und rechnet ihn durch, ohne zu schreiben. `b` muss in der Buchung gesperrt sein (in der Vorschau nicht nötig).
  * Fehler sind dieselben wie bei der Buchung.
  */
-export async function planeVerkauf(tx: Tx, b: BeteiligungZeile, e: VerkaufsEingabe): Promise<Verkaufsplan> {
+/** `sprache`: Sprache der Bemerkungen, die der Verkauf schreibt (siehe `bemerkungen.ts`). */
+export async function planeVerkauf(tx: Tx, b: BeteiligungZeile, e: VerkaufsEingabe, sprache: Sprache = "de"): Promise<Verkaufsplan> {
   verlangeAktiv(b);
   await pruefePeriodensperre(tx, b.fondsId, e.datum);
   await pruefeStichtag(tx, b.fondsId, e.datum, "datum");
@@ -150,7 +153,8 @@ export async function planeVerkauf(tx: Tx, b: BeteiligungZeile, e: VerkaufsEinga
   let schuldnerBeteiligungId: string | null = null;
   if (e.verkaeuferdarlehen) {
     schuldner = e.verkaeuferdarlehen.schuldnerOrganisationId ?? b.organisationId;
-    await ladeOrganisation(tx, schuldner);
+    // Auch die Vorschau (Lesetransaktion, ohne Sperre) weist archivierte Schuldner ab; die Buchung sperrt die Organisation zusätzlich.
+    if ((await ladeOrganisation(tx, schuldner)).archiviertAm) throw organisationArchiviertFehler();
     const [vorhanden] = await tx.select({ id: beteiligung.id }).from(beteiligung).where(and(eq(beteiligung.fondsId, b.fondsId), eq(beteiligung.organisationId, schuldner)));
     if (vorhanden) {
       schuldnerBeteiligungId = vorhanden.id;
@@ -182,7 +186,7 @@ export async function planeVerkauf(tx: Tx, b: BeteiligungZeile, e: VerkaufsEinga
     verkaeuferdarlehen: vkd,
     bar,
     voll: new Decimal(e.anteilVerkauft).equals(1),
-    kennung: `Verkauf zum ${e.datum} (Anteil ${e.anteilVerkauft})`,
+    kennung: BEMERKUNGEN[sprache].verkauf(e.datum, e.anteilVerkauft),
     schuldner,
     instrument: verkauftes,
     schuldnerBeteiligungId,
@@ -201,7 +205,7 @@ export async function storniereVorgang(tx: Tx, protokoll: Protokollant, b: Betei
     art: original.art,
     valuta,
     betrag: new Decimal(original.betrag).neg().toFixed(2),
-    bemerkung: `Storno: ${grund}`,
+    bemerkung: (await bemerkungenFuer(tx, protokoll)).storno(grund),
     kapitalisiert: original.kapitalisiert,
     storniertVorgangId: original.id,
     instrumentId: original.instrumentId ?? (await hauptinstrumentId(tx, b.id)),
@@ -378,7 +382,9 @@ export async function storniereVerkauf(tx: Tx, protokoll: Protokollant, verkaufI
  */
 export async function bucheVerkauf(tx: Tx, protokoll: Protokollant, id: string, e: VerkaufsEingabe) {
   const b = await sperreBeteiligung(tx, id);
-  const plan = await planeVerkauf(tx, b, e);
+  const sprache = await spracheDesAkteurs(tx, protokoll.akteur);
+  const texte = BEMERKUNGEN[sprache];
+  const plan = await planeVerkauf(tx, b, e, sprache);
   const { treuhand, verkaeuferdarlehen: vkd, bar, voll, kennung } = plan;
   // Vor allem anderen festhalten, was verkauft wird: die gewählten oder alle aktiven Instrumente (ein neues Verkäuferdarlehen in derselben Beteiligung nicht).
   const verkaufte = plan.instrument ? [plan.instrument] : (await instrumenteVon(tx, id)).filter((i) => i.status === "aktiv");
@@ -389,6 +395,7 @@ export async function bucheVerkauf(tx: Tx, protokoll: Protokollant, id: string, 
   let darlehenInstrumentId: string | null = null;
   let darlehenBewertung: { b: { id: string; fondsId: string }; zusatz: Decimal } | null = null;
   if (e.verkaeuferdarlehen && plan.schuldner) {
+    await ladeOrganisationZumSchreiben(tx, plan.schuldner);
     if (plan.schuldnerBeteiligungId) {
       darlehenId = plan.schuldnerBeteiligungId;
       await sperreBeteiligung(tx, darlehenId);
@@ -404,7 +411,7 @@ export async function bucheVerkauf(tx: Tx, protokoll: Protokollant, id: string, 
     }
     const betrag = vkd.toFixed(2);
     for (const art of ["zusage", "auszahlung"] as const) {
-      const [v] = await tx.insert(vorgang).values({ beteiligungId: darlehenId, instrumentId: darlehenInstrumentId, art, valuta: e.datum, betrag, bemerkung: `Verkäuferdarlehen aus ${kennung}` }).returning();
+      const [v] = await tx.insert(vorgang).values({ beteiligungId: darlehenId, instrumentId: darlehenInstrumentId, art, valuta: e.datum, betrag, bemerkung: texte.verkaeuferdarlehen(kennung) }).returning();
       await protokoll("anlegen", "vorgang", v!.id, null, v);
       await ordneRundeZu(tx, protokoll, v!);
     }
@@ -428,7 +435,7 @@ export async function bucheVerkauf(tx: Tx, protokoll: Protokollant, id: string, 
   // Rückfluss (Barzufluss)
   let rueckflussId: string | null = null;
   if (bar.greaterThan(0)) {
-    const [v] = await tx.insert(vorgang).values({ beteiligungId: id, instrumentId: erloesInstrumentId, art: "rueckfluss", valuta: e.datum, betrag: bar.toFixed(2), bemerkung: `${kennung}: Barzufluss` }).returning();
+    const [v] = await tx.insert(vorgang).values({ beteiligungId: id, instrumentId: erloesInstrumentId, art: "rueckfluss", valuta: e.datum, betrag: bar.toFixed(2), bemerkung: texte.barzufluss(kennung) }).returning();
     rueckflussId = v!.id;
     await protokoll("anlegen", "vorgang", v!.id, null, v);
     await ordneRundeZu(tx, protokoll, v!);
@@ -459,9 +466,9 @@ export async function bucheVerkauf(tx: Tx, protokoll: Protokollant, id: string, 
   await protokoll("anlegen", "verkauf", zeile!.id, null, zeile);
 
   const darlehensbuchungen = [
-    ...plan.kapitalabgaenge.map((a) => ({ ...a, art: "principal_disposal" as const, bemerkung: "Abgang des Darlehenskapitals an den Erwerber" })),
-    ...plan.berichtigungen.map((a) => ({ ...a, art: "impairment_disposal" as const, bemerkung: "Abgang der Wertberichtigung beim Verkauf" })),
-    ...plan.schlusszinsen.map((a) => ({ ...a, art: "zins" as const, bemerkung: "Offene Zinsen bis zum Verkaufstag" })),
+    ...plan.kapitalabgaenge.map((a) => ({ ...a, art: "principal_disposal" as const, bemerkung: texte.kapitalabgang })),
+    ...plan.berichtigungen.map((a) => ({ ...a, art: "impairment_disposal" as const, bemerkung: texte.berichtigungsabgang })),
+    ...plan.schlusszinsen.map((a) => ({ ...a, art: "zins" as const, bemerkung: texte.schlusszinsen })),
   ];
   for (const a of darlehensbuchungen) {
     const [abgang] = await tx.insert(vorgang).values({ beteiligungId: id, ...a, valuta: e.datum, darlehensverkaufId: zeile!.id }).returning();

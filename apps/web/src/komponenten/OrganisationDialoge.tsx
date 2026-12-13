@@ -146,7 +146,7 @@ export function OrganisationBearbeitenDialog({ organisation, onSchliessen }: { o
   });
 
   return (
-    <Seitenpanel titel={t.organisationForm.titelBearbeiten} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-organisationdialoge-1" disabled={aendern.isPending}>{t.organisationForm.speichern}</Button>}>
+    <Seitenpanel titel={t.organisationForm.titelBearbeiten} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-organisationdialoge-1" beschaeftigt={aendern.isPending}>{t.organisationForm.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{t.organisationForm.titelBearbeiten}</h2>
       <form id="panel-organisationdialoge-1"
         className="app-formular"

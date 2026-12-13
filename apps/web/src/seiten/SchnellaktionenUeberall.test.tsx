@@ -27,7 +27,9 @@ describe("Schnellaktionen überall", () => {
     const kopf = screen.getByRole("heading", { level: 1 }).closest("header") ?? document.body;
     expect(within(kopf).getByRole("link", { name: "Anrufen: Alpha Energie" }).getAttribute("href")).toBe("tel:+49401234 56".replace(" ", ""));
     expect(within(kopf).getByRole("link", { name: "LinkedIn: Alpha Energie" })).toBeTruthy();
-    expect(within(kopf).getByRole("link", { name: "E-Mail schreiben" }).getAttribute("href")).toBe("mailto:info@alpha.example");
+    fireEvent.click(within(kopf).getByRole("button", { name: "Weitere Aktionen" }));
+    expect((await screen.findByRole("menuitem", { name: "E-Mail schreiben" })).getAttribute("href")).toBe("mailto:info@alpha.example");
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     // und in den Attributen das ganze Set
     const attribute = (await screen.findAllByRole("region", { name: "Attribute" })).at(-1)!;
     expect(within(attribute).getByRole("link", { name: "E-Mail an Alpha Energie" })).toBeTruthy();

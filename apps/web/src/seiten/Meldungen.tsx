@@ -7,6 +7,7 @@ import { fondsListe } from "../api/abfragen";
 import { fondsDefinitionen, foerderprogramme, meldeLaeufe, useAktivierung, useLaufAnlegen, type FondsDefinition, type MeldeLaufZeile } from "../api/meldewesen";
 import { Seitenpanel } from "@carraway/ui";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
+import { StichtagFilter } from "../komponenten/StichtagFilter";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { useRechte } from "../lib/rechte";
 import { datumDesStands, standAusDatum } from "../lib/wissensstand";
@@ -34,9 +35,12 @@ export function MeldungenSeite() {
   const fonds = fondsliste.find((x) => x.id === fondsId);
   const { darf } = useRechte();
   const { data: definitionen } = useQuery(fondsDefinitionen(fondsId));
-  const { data: laeufe, error } = useQuery(meldeLaeufe(fondsId));
+  const suche = route.useSearch();
+  const { data: alleLaeufe, error } = useQuery(meldeLaeufe(fondsId));
+  // Stichtag aus der Adresse (Link von Quartal, Issue #647): nur Läufe mit diesem Periodenende, wie die Zelle auf Quartal zählt.
+  const laeufe = alleLaeufe && suche.stichtag ? alleLaeufe.filter((l) => l.periodeEnde === suche.stichtag) : alleLaeufe;
   const [neu, setNeu] = useState(false);
-  const { tab, setzeTab } = useTabs(route.useSearch(), route.useNavigate(), ["laeufe", "definitionen"] as const);
+  const { tab, setzeTab } = useTabs(suche, route.useNavigate(), ["laeufe", "definitionen"] as const);
   const kannAnlegen = darf("bearbeiter", fondsId, "meldewesen");
   const aktive = (definitionen ?? []).filter((d) => d.aktiviert);
   useEffect(() => merkeFonds(fondsId), [fondsId]);
@@ -93,6 +97,7 @@ export function MeldungenSeite() {
             ...(laeufe ? { zaehler: laeufe.length } : {}),
             inhalt: () => (
               <section className="app-karte app-karte--tabelle" aria-label={f.laeufe.titel}>
+                <StichtagFilter />
                 {error ? <FehlerHinweis fehler={error} /> : null}
                 {laeufe && laeufe.length > 0 ? <Tabelle dicht beschriftung={f.laeufe.beschriftung} spalten={spalten} zeilen={laeufe} zeilenSchluessel={(l) => l.id} /> : <Leer titel={f.laeufe.keine} beschreibung={f.laeufe.keineHilfe} />}
               </section>
@@ -153,7 +158,7 @@ function DefinitionenTabelle({ fondsId, definitionen, darfAendern }: { fondsId: 
                 )}
                 <Button
                   variante="sekundaer"
-                  disabled={aktion.isPending}
+                  beschaeftigt={aktion.isPending}
                   aria-label={x.aktiviert ? d.deaktivierenFuer(name(x)) : d.aktivierenFuer(name(x))}
                   onClick={() => aktion.mutate({ schluessel: x.schluessel, aktiv: !x.aktiviert, ...(x.aktiviert ? {} : { foerderprogramm: wahl[x.schluessel] || null }) })}
                 >
@@ -208,7 +213,7 @@ function NeuerLauf({ fondsId, definitionen, onSchliessen }: { fondsId: string; d
   }
 
   return (
-    <Seitenpanel titel={n.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-meldungen-1" disabled={anlegen.isPending || !gewaehlt}>{n.anlegen}</Button>}>
+    <Seitenpanel titel={n.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-meldungen-1" beschaeftigt={anlegen.isPending} disabled={!gewaehlt}>{n.anlegen}</Button>}>
       <h2 className="cw-t-untertitel">{n.titel}</h2>
       {definitionen.length === 0 ? <Hinweis>{n.keineAktiviert}</Hinweis> : null}
       <form id="panel-meldungen-1"

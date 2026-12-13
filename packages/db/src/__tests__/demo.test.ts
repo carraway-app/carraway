@@ -450,7 +450,12 @@ describe("Demo-Generator: Sprache der Freitexte", () => {
   it("ohne Angabe bleiben die deutschen Texte, und die Zahlen und Stammdaten sind in beiden Sprachen gleich", () => {
     expect(erzeugeDemodaten({ seed: 1, sprache: "de" })).toEqual(daten);
     expect(englisch.bewertungen.map((b) => [b.id, b.wert, b.methode])).toEqual(daten.bewertungen.map((b) => [b.id, b.wert, b.methode]));
-    expect(englisch.vorgaenge).toEqual(daten.vorgaenge);
+    const ohneText = <T extends object>(zeilen: T[], ...felder: (keyof T)[]) => zeilen.map((z) => Object.fromEntries(Object.entries(z).filter(([k]) => !felder.includes(k as keyof T))));
+    expect(ohneText(englisch.vorgaenge, "bemerkung")).toEqual(ohneText(daten.vorgaenge, "bemerkung"));
+    expect(ohneText(englisch.instrumente, "bezeichnung")).toEqual(ohneText(daten.instrumente, "bezeichnung"));
+    expect(ohneText(englisch.tranchen, "bezeichnung", "bedingung")).toEqual(ohneText(daten.tranchen, "bezeichnung", "bedingung"));
+    expect(ohneText(englisch.finanzierungsrunden, "bezeichnung")).toEqual(ohneText(daten.finanzierungsrunden, "bezeichnung"));
+    expect(ohneText(englisch.anteilsklassen, "name")).toEqual(ohneText(daten.anteilsklassen, "name"));
     expect(englisch.organisationen).toEqual(daten.organisationen);
     expect(englisch.personen).toEqual(daten.personen);
     expect(englisch.deals.map((d) => [d.id, d.phase, d.status])).toEqual(daten.deals.map((d) => [d.id, d.phase, d.status]));
@@ -473,6 +478,30 @@ describe("Demo-Generator: Sprache der Freitexte", () => {
     expect(texte.filter((t) => deutsch.has(t))).toEqual([]);
     // deutsche Fassung enthält sie
     expect(daten.bewertungen.some((b) => b.begruendung === "Ansatz zu Anschaffungskosten")).toBe(true);
+  });
+
+  it("englische Bezeichnungen und Bemerkungen der Instrumente, Tranchen, Runden, Vorgänge und Deals (Issue #646)", () => {
+    const texte = [
+      ...englisch.vorgaenge.map((v) => v.bemerkung ?? ""),
+      ...englisch.instrumente.map((i) => i.bezeichnung ?? ""),
+      ...englisch.tranchen.flatMap((t) => [t.bezeichnung ?? "", t.bedingung ?? ""]),
+      ...englisch.finanzierungsrunden.map((r) => r.bezeichnung),
+      ...englisch.anteilsklassen.map((k) => k.name),
+      // Im Titel steht vor dem Komma der Name der Firma (bleibt gleich).
+      ...englisch.deals.flatMap((d) => [d.titel.split(", ").at(-1) ?? "", d.beschlussvorschlag ?? ""]),
+      ...englisch.beschluesse.flatMap((b) => [b.gremium ?? "", b.auflagen ?? ""]),
+      ...englisch.kennzahlWerte.map((k) => k.quellenangabe ?? ""),
+      ...englisch.poolAenderungen.map((p) => p.beschluss ?? ""),
+      ...englisch.mitarbeiterzuteilungen.map((z) => z.leaverRegel ?? ""),
+    ].filter((t) => t !== "");
+    expect(texte.length).toBeGreaterThan(500);
+    expect(texte.filter((t) => umlaute.test(t))).toEqual([]);
+    // Dieselbe Wortprüfung wie die Abnahme der Oberfläche (`scripts/abnahme/durchlauf.mjs`), ergänzt um Wörter der Demo-Texte.
+    const deutsch = /\b(?:der|die|das|und|nicht|keine|zum|zur|bis|Runde|Serie|Zusage|Auszahlung|Zinsen|Zinszahlung|Tilgung|Storno|Erstauszahlung|Beteiligung|Anteile|Wandlung|Darlehen|Vertrag)\b/;
+    expect([...new Set(texte.filter((t) => deutsch.test(t)))]).toEqual([]);
+    // deutsche Fassung unverändert
+    expect(daten.vorgaenge.some((v) => v.bemerkung === "Erstauszahlung")).toBe(true);
+    expect(daten.finanzierungsrunden.some((r) => r.bezeichnung === "Seed-Runde")).toBe(true);
   });
 
   it("DEMO_SPRACHE wird streng gelesen", () => {

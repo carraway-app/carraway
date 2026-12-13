@@ -147,7 +147,7 @@ export function schwellenband(
   return { richtung: "lower", warnung: w === null ? null : [w, k], kritisch: k === null ? null : [k, null], linien };
 }
 
-/** Zone des Runways: unter 6 Monaten kritisch, 6 bis unter 12 Monate Warnung. */
-export function runwayZone(monate: number): "kritisch" | "warnung" | "ruhig" {
-  return monate < 6 ? "kritisch" : monate < 12 ? "warnung" : "ruhig";
+/** Zone des Runways: unter der kritischen Schwelle kritisch, bis unter die Warnschwelle Warnung (Vorgabe 6 und 12 Monate, je Fonds einstellbar). */
+export function runwayZone(monate: number, warnung = 12, kritisch = 6): "kritisch" | "warnung" | "ruhig" {
+  return monate < kritisch ? "kritisch" : monate < warnung ? "warnung" : "ruhig";
 }

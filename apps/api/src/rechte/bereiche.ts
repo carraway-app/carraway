@@ -55,6 +55,8 @@ const ZUORDNUNG: Zuordnung[] = [
   [["GET"], /^\/quarter$/, "allgemein"],
   [["POST"], /^\/quarter\/approve-valuations$/, "portfolio"],
   [["POST"], /^\/quarter\/confirm-values$/, "kennzahlen"],
+  [["POST"], /^\/quarter\/plan-requests$/, "kennzahlen"],
+  [["POST"], /^\/quarter\/start-filings$/, "meldewesen"],
   // Kontakte aus Postfach und Kalender: Vorschläge werden zu Personen und Unternehmen.
   [null, /^\/contact-suggestions(\/|$)/, "kontakte"],
   // Suche filtert je Gruppe von Treffern nach Bereich; der Stapel führt jede Operation durch dieselbe Rechtsprüfung.

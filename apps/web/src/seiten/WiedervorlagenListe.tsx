@@ -23,7 +23,7 @@ function Bezug({ z }: { z: WiedervorlageZeile }) {
     );
   if (z.organisation?.id)
     return (
-      <Datensatzlink objekt="organisation" id={z.organisation.id}>
+      <Datensatzlink objekt="organisation" id={z.organisation.id} art={z.organisation.art}>
         {z.organisation.name}
       </Datensatzlink>
     );
@@ -70,7 +70,7 @@ export function WiedervorlagenSeite() {
       zelle: (z) =>
         schreiben ? (
           <span className="app-knoepfe">
-            <Button variante="sekundaer" disabled={erledigt.isPending} aria-label={t.wiedervorlagen.erledigtMelden(z.titel)} onClick={() => erledigt.mutate(z.id)}>
+            <Button variante="sekundaer" beschaeftigt={erledigt.isPending} aria-label={t.wiedervorlagen.erledigtMelden(z.titel)} onClick={() => erledigt.mutate(z.id)}>
               {w.erledigt}
             </Button>
             <Button variante="ruhig" aria-label={w.zurueckstellenName(z.titel)} onClick={() => setStellen({ id: z.id, titel: z.titel, datum: heuteIso() })}>
@@ -129,7 +129,7 @@ export function WiedervorlagenSeite() {
           >
             <Feld type="date" label={w.neuesDatum} min={heuteIso()} value={stellen.datum} onChange={(e) => setStellen({ ...stellen, datum: e.target.value })} />
             <div className="app-aktionen__knoepfe">
-              <Button type="submit" disabled={zurueck.isPending || stellen.datum === ""}>
+              <Button type="submit" beschaeftigt={zurueck.isPending} disabled={stellen.datum === ""}>
                 {w.speichern}
               </Button>
               <Button variante="sekundaer" onClick={() => setStellen(null)}>

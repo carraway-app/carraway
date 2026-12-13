@@ -8,6 +8,7 @@ import { bucheVorgang } from "./buchen";
 import { sperreInstrument } from "./instrumente";
 import { alsMeilenstein, alsTranche, ausgezahltJeTranche, summeTranchen, trancheStand, type TrancheZeile } from "./tranchen";
 import { berechneZustand, ladeVorgaenge, vorgaengeDesInstruments } from "./zustand";
+import { bemerkungenFuer } from "../bemerkungen";
 
 /** Schreibwege der Tranchen: anlegen (optional mit der fehlenden Zusage), ändern, Bedingung als erfüllt melden. Alles bei gesperrter Beteiligung. */
 
@@ -40,7 +41,7 @@ export async function legeTrancheAn(tx: Tx, protokoll: Protokollant, instrumentI
       });
     }
     const fehlt = summe.minus(zusage);
-    const gebucht = await bucheVorgang(tx, protokoll, b.id, { art: "zusage", valuta: e.zusageValuta ?? heute(), betrag: fehlt.toFixed(2), bemerkung: `Zusage für Tranche „${e.bezeichnung}“`, instrumentId: i.id });
+    const gebucht = await bucheVorgang(tx, protokoll, b.id, { art: "zusage", valuta: e.zusageValuta ?? heute(), betrag: fehlt.toFixed(2), bemerkung: (await bemerkungenFuer(tx, protokoll)).trancheZusage(e.bezeichnung), instrumentId: i.id });
     zusageVorgang = gebucht.vorgang;
   }
   const [maximum] = await tx.select({ n: sql<number>`coalesce(max(${tranche.nummer}), 0)::int` }).from(tranche).where(eq(tranche.instrumentId, i.id));
@@ -57,6 +58,15 @@ async function sperreTranche(tx: Tx, id: string): Promise<{ t: TrancheZeile }> {
   const [vorab] = await tx.select().from(tranche).where(eq(tranche.id, id));
   if (!vorab) throw new Fachfehler(404, "milestone_not_found", "Milestone not found.");
   return { t: vorab };
+}
+
+/** Sperrt Instrument und Tranche in derselben Reihenfolge wie `aendereTranche` und gibt die Tranche zurück (Stand für MCP-Änderungen). */
+export async function sperreTrancheZumAendern(tx: Tx, id: string): Promise<TrancheZeile> {
+  const { t: vorab } = await sperreTranche(tx, id);
+  await sperreInstrument(tx, vorab.instrumentId);
+  const [t] = await tx.select().from(tranche).where(eq(tranche.id, id)).for("update");
+  if (!t) throw new Fachfehler(404, "milestone_not_found", "Milestone not found.");
+  return t;
 }
 
 export interface TrancheAenderung {

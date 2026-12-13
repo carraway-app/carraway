@@ -127,7 +127,7 @@ function PasswortKarte({ daten }: { daten: Sicherheit }) {
             </span>
           </label>
           <div className="app-aktionen__knoepfe">
-            <Button type="submit" disabled={laeuft || werte.aktuell === "" || werte.neu === ""}>
+            <Button type="submit" beschaeftigt={laeuft} disabled={werte.aktuell === "" || werte.neu === ""}>
               {p.speichern}
             </Button>
           </div>
@@ -232,7 +232,7 @@ function CodesErneuern({ passwortNoetig, onSchliessen }: { passwortNoetig: boole
       )}
       {passwortNoetig ? <Feld zugang label={z.passwort} name="codes-passwort" type="password" value={passwort} onChange={(e) => setPasswort(e.target.value)} autoComplete="current-password" required autoFocus /> : null}
       <div className="app-aktionen__knoepfe">
-        <Button type="submit" disabled={laeuft || (passwortNoetig && passwort === "")}>
+        <Button type="submit" beschaeftigt={laeuft} disabled={passwortNoetig && passwort === ""}>
           {z.codesErzeugen}
         </Button>
         <Button variante="ruhig" onClick={onSchliessen}>
@@ -277,7 +277,7 @@ function SitzungenKarte() {
       zelle: (x) =>
         x.aktuell ? null : sicher === x.id ? (
           <span className="app-knoepfe">
-            <Button variante="gefahr" disabled={beenden.isPending} aria-label={s.beendenFuer(name(x))} onClick={() => beenden.mutate(x.id, { onSettled: () => setSicher(null) })}>
+            <Button variante="gefahr" beschaeftigt={beenden.isPending} aria-label={s.beendenFuer(name(x))} onClick={() => beenden.mutate(x.id, { onSettled: () => setSicher(null) })}>
               {s.endgueltig}
             </Button>
             <Button variante="ruhig" onClick={() => setSicher(null)}>
@@ -300,7 +300,7 @@ function SitzungenKarte() {
         andere > 0 ? (
           alleSicher ? (
             <span className="app-knoepfe">
-              <Button variante="gefahr" disabled={andereBeenden.isPending} onClick={() => andereBeenden.mutate(undefined, { onSettled: () => setAlleSicher(false) })}>
+              <Button variante="gefahr" beschaeftigt={andereBeenden.isPending} onClick={() => andereBeenden.mutate(undefined, { onSettled: () => setAlleSicher(false) })}>
                 {s.andereBestaetigen}
               </Button>
               <Button variante="ruhig" onClick={() => setAlleSicher(false)}>

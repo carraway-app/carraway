@@ -26,6 +26,18 @@ describe("Heute", () => {
     expect(router.state.location.search).toMatchObject({ stichtag: "2026-06-30", freigabe: true });
   });
 
+  it("Fristen im Quartal: Schritt, Fälligkeit in Tagen und Link auf das Quartal (Rückmeldung aus dem Bewertungstest)", async () => {
+    const frist = (step: string, count: number, overdue: boolean) => ({ id: `frist-${step}`, title: "Fonds I", detail: step, date: "2026-10-15", overdue, fundId: FONDS_ID, fundName: "Fonds I", count, path: "/quarter?asOf=2026-09-30" });
+    spieleApi({ "/api/v1/today": { koerper: { count: 2, sections: [{ source: "deadlines", counted: true, truncated: false, rows: [frist("data", -2, true), frist("valuation", 3, false)] }] } } });
+    const { router } = rendereApp("/today");
+    const fristen = await screen.findByRole("region", { name: /Fristen im Quartal/ });
+    expect(within(fristen).getByText("Frist Daten · seit 2 Tagen überfällig")).toBeTruthy();
+    expect(within(fristen).getByText("Frist Bewertung · fällig in 3 Tagen")).toBeTruthy();
+    expect(within(fristen).getAllByText("überfällig")).toHaveLength(1);
+    await userEvent.setup().click(within(fristen).getAllByRole("link", { name: "Zum Quartal: Fonds I" })[0]!);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/quarter"));
+  });
+
   it("ohne offene Arbeit: leerer Zustand mit Einstiegen nach Rechten", async () => {
     spieleApi({ "/api/v1/today": { koerper: { count: 0, sections: [{ source: "followUps", counted: true, truncated: false, rows: [] }] } }, "/api/v1/me": alsRolle("betrachter") });
     rendereApp("/today");

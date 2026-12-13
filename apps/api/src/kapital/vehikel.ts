@@ -3,7 +3,7 @@ import { organisation, vehikel } from "@carraway/db";
 import { sichtbareFonds, type Akteur } from "../anmeldung/akteur";
 import { feldArray } from "../crm/felder";
 import { Fachfehler } from "../fehler";
-import { ladeOrganisation, type Protokollant } from "../schreiben";
+import { type Protokollant, ladeOrganisationZumSchreiben } from "../schreiben";
 import type { Tx } from "../zeitlimit";
 
 /**
@@ -39,12 +39,13 @@ export async function verlangeNameFrei(tx: Tx, investorId: string, name: string,
  * Organisation, auch ohne Kennzeichen `investor` (Positionen, die nur die Organisation nennen: ältere Aufrufe, Datenübernahme, KI-Auslesung).
  */
 export async function standardVehikel(tx: Tx, protokoll: Protokollant, organisationId: string): Promise<VehikelZeile> {
+  // Neue Positionen an einem archivierten Investor nicht zulassen, auch wenn er schon ein Standard-Vehikel hat (Entscheidung 376).
+  const org = await ladeOrganisationZumSchreiben(tx, organisationId);
   const [vorhanden] = await tx
     .select()
     .from(vehikel)
     .where(and(eq(vehikel.investorId, organisationId), eq(vehikel.standard, true)));
   if (vorhanden) return vorhanden;
-  const org = await ladeOrganisation(tx, organisationId);
   // Gibt es schon Vehikel, aber keines als Standard, wird das älteste zum Standard; sonst entsteht ein neues mit dem Namen des Investors.
   const [aeltestes] = await tx.select().from(vehikel).where(eq(vehikel.investorId, org.id)).orderBy(asc(vehikel.erstelltAm), asc(vehikel.id)).limit(1);
   if (aeltestes) {
@@ -60,14 +61,18 @@ export async function standardVehikel(tx: Tx, protokoll: Protokollant, organisat
 
 /** Vehikel einer neuen Position: ausdrücklich (`vehikelId`) oder das Standard-Vehikel der Organisation (`organisationId`). */
 export async function vehikelDerPosition(tx: Tx, protokoll: Protokollant, p: { vehikelId?: string | undefined; organisationId?: string | undefined }): Promise<VehikelZeile> {
-  if (p.vehikelId) return ladeVehikel(tx, p.vehikelId);
+  if (p.vehikelId) {
+    const v = await ladeVehikel(tx, p.vehikelId);
+    await ladeOrganisationZumSchreiben(tx, v.investorId);
+    return v;
+  }
   if (p.organisationId) return standardVehikel(tx, protokoll, p.organisationId);
   throw new Error("Position ohne Vehikel und ohne Organisation");
 }
 
 /** Neue Vehikel verlangen einen Investor mit dem Kennzeichen `investor`. */
 export async function verlangeInvestor(tx: Tx, organisationId: string) {
-  const org = await ladeOrganisation(tx, organisationId);
+  const org = await ladeOrganisationZumSchreiben(tx, organisationId);
   if (org.art !== "investor") throw new Fachfehler(409, "vehicle_not_investor", "Vehicles exist only for organizations marked as investors.");
   return org;
 }

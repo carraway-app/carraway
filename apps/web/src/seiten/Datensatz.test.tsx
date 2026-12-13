@@ -29,7 +29,10 @@ describe("Datensatzseiten (CRM)", () => {
     expect(within(attribute).queryByText("Name")).toBeNull();
     // Schnellaktionen in der Kopfzeile des Panels und im Seitenkopf
     expect(within(attribute).getByRole("link", { name: "E-Mail an Alpha Energie" }).getAttribute("href")).toBe("mailto:info@alpha.example");
-    expect(screen.getByRole("link", { name: "E-Mail schreiben" })).toBeTruthy();
+    // Mail, Bearbeiten und Zusammenführen stehen im Menü „⋯“ des Seitenkopfs.
+    fireEvent.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
+    expect(await screen.findByRole("menuitem", { name: "E-Mail schreiben" })).toBeTruthy();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 
     await nutzer.click(within(attribute).getByRole("button", { name: "Bearbeiten: Ort" }));
     const eingabe = within(attribute).getByLabelText("Ort");
@@ -120,6 +123,16 @@ describe("Datensatzseiten (CRM)", () => {
     expect(within(ausgehend).getByRole("link", { name: "Anna Berger" }).getAttribute("href")).toBe("/people/p1");
   });
 
+  it("Kontakt: das Unternehmen einer Beschäftigung führt mit der Art Unternehmen direkt in die Akte", async () => {
+    spieleApi({
+      "/api/v1/personen/p1": { koerper: person },
+      "/api/v1/crm/beschaeftigungen": { koerper: { daten: [{ id: "b1", funktion: "CFO", von: "2024-01-01", bis: null, haupt: true, person: { id: "p1", vorname: "Anna", nachname: "Berger", email: null, telefon: null, linkedin: null }, organisation: { id: ORG_A, name: "Alpha Energie", art: "unternehmen", email: null, telefon: null, website: null, linkedin: null } }] } },
+    });
+    rendereApp("/people/p1");
+    const bereich = await screen.findByRole("region", { name: "Unternehmen des Kontakts" });
+    expect((await within(bereich).findByRole("link", { name: "Alpha Energie" })).getAttribute("href")).toBe(`/companies/${ORG_A}`);
+  });
+
   it("Kontakt: eine Tabelle der Unternehmen, Verknüpfen in der Schublade mit Funktion, Hauptunternehmen und Rolle", async () => {
     const api = spieleApi({
       "/api/v1/personen/p1": { koerper: person },
@@ -134,7 +147,8 @@ describe("Datensatzseiten (CRM)", () => {
     expect(await screen.findByRole("region", { name: "Attribute" })).toBeTruthy();
     const bereich = await screen.findByRole("region", { name: "Unternehmen des Kontakts" });
     expect(await within(bereich).findByText("Hauptunternehmen")).toBeTruthy();
-    expect(within(bereich).getByRole("link", { name: "Alpha Energie" })).toBeTruthy();
+    // Ohne Art in der Antwort bleibt die frühere Adresse (die Weiterleitung löst sie auf).
+    expect(within(bereich).getByRole("link", { name: "Alpha Energie" }).getAttribute("href")).toBe(`/organizations/${ORG_A}`);
     // Schnellaktionen des Unternehmens in der Zeile
     expect(within(bereich).getByRole("link", { name: "E-Mail an Alpha Energie" }).getAttribute("href")).toBe("mailto:info@alpha.example");
     expect(within(bereich).getByRole("link", { name: "Website: Alpha Energie" })).toBeTruthy();

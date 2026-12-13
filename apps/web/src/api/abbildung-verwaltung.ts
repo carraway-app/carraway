@@ -17,6 +17,7 @@ interface BenutzerApi {
   twoFactorEnabled: boolean;
   passwordChangeRequired: boolean;
   invitationPending: boolean;
+  invitationExpiresAt?: string | null;
   roles: { fundId: string; role: string }[];
   groupIds: string[];
 }
@@ -31,6 +32,8 @@ export const benutzerZeile = (b: BenutzerApi) => ({
   zweiFaktorAktiv: b.twoFactorEnabled,
   passwortAendern: b.passwordChangeRequired,
   einladungOffen: b.invitationPending,
+  /** Ablauf des aktuellen Einladungslinks (ISO-Zeitpunkt) oder `null`. */
+  einladungBis: b.invitationExpiresAt ?? null,
   rollen: b.roles.map((r) => ({ fondsId: r.fundId, rolle: stufeVonApi(r.role) })),
   gruppen: b.groupIds,
 });

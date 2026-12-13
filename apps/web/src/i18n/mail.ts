@@ -7,6 +7,7 @@ export const mailDe = {
     mails: {
       titel: "Mails von Carraway",
       sprache: "Sprache der Mails an mich",
+      spracheHilfe: "Gilt auch für Bemerkungen, die Carraway beim Buchen selbst schreibt (zum Beispiel „Storno: …“ oder die Zusage einer Tranche).",
       berichtOptIn: "Freigabehinweise per Mail erhalten",
       berichtHilfe: "Gilt für Berichte, Meldeläufe und Belege der Fonds, an denen Sie eine Rolle haben. Freigeber erhalten auch Hinweise auf wartende Bewertungen. Standard ist aus.",
       registerOptIn: "Mich per Mail benachrichtigen, wenn das Register eine Insolvenz, Kapitalerhöhung oder Löschung meldet",
@@ -172,8 +173,11 @@ export const mailDe = {
     },
   },
   abfrage: {
-    perMail: "Link per Mail senden an",
-    niemand: "Nicht per Mail senden (Link nur kopieren)",
+    versand: "Versand",
+    nurKopieren: "Link nur kopieren",
+    perMailWahl: "Link per Mail senden",
+    folgeKopieren: "Beim Anlegen geht keine Mail hinaus. Der Link erscheint danach zum Kopieren.",
+    folgeMail: "Beim Anlegen geht eine Mail mit dem Link an den Empfänger. Der Link bleibt danach zum Kopieren sichtbar.",
     keinKontakt: "Das Unternehmen hat keinen Kontakt mit Mailadresse.",
     hilfe: "Der Link bleibt danach zum Kopieren sichtbar. Beim späteren Senden entsteht ein neuer Link, der alte wird ungültig.",
     nichtEingerichtet: "Der Mailversand ist nicht eingerichtet.",

@@ -16,7 +16,7 @@ export function FormularDialog({ titel, onSchliessen, onSubmit, speichern, laeuf
     <Dialog titel={titel} onSchliessen={onSchliessen} scrollbarerInhalt aktionen={
       <>
         <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
-        <Button type="submit" form={formularId} disabled={laeuft}>{speichern}</Button>
+        <Button type="submit" form={formularId} beschaeftigt={laeuft}>{speichern}</Button>
       </>
     }>
       <form id={formularId} className="app-formular" noValidate onSubmit={onSubmit}>

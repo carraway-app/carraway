@@ -274,6 +274,22 @@ describe("Öffentliche Abfrageseite", () => {
     expect(screen.getByLabelText(/Umsatz/).getAttribute("aria-invalid")).toBe("true");
   });
 
+  it("Pflicht je nach Angaben: verlangt der Server den Stand der Finanzierung, zeigt das Feld Pflichtmarke und Begründung (Issue #583)", async () => {
+    const stand = { schluessel: "finanzierungsstand", bezeichnungDe: "Stand der Finanzierung", bezeichnungEn: "Fundraising status", einheit: "", typ: "text" as const, pflicht: false, wert: null, kommentar: null, erlaeuterungDe: "Laufende oder geplante Finanzierungsrunde." };
+    const vorher = { ...basis, kennzahlen: [basis.kennzahlen[0]!, stand] };
+    const nachher = { ...vorher, kennzahlen: [{ ...basis.kennzahlen[0]!, wert: "600" }, { ...stand, pflicht: true, erlaeuterungDe: "Pflichtangabe wegen der finanziellen Reichweite nach Ihren Angaben. Laufende oder geplante Finanzierungsrunde." }] };
+    const nutzer = userEvent.setup();
+    await oeffne(vorher, { PUT: ok(nachher), POST: fehler(400, "metric_required_missing", { fehlend: ["finanzierungsstand"] }) });
+    await nutzer.type(screen.getByLabelText(/Umsatz/), "600");
+    await nutzer.click(screen.getByRole("button", { name: "Einreichen" }));
+    expect(await screen.findByText("Bitte füllen Sie die Pflichtangaben aus: Stand der Finanzierung.")).toBeTruthy();
+    const feld = screen.getByLabelText(/Stand der Finanzierung/);
+    expect(feld.getAttribute("aria-invalid")).toBe("true");
+    expect(feld.getAttribute("aria-required")).toBe("true");
+    expect(screen.getByText(/Pflichtangabe wegen der finanziellen Reichweite/)).toBeTruthy();
+    expect((screen.getByLabelText(/Umsatz/) as HTMLInputElement).value).toBe("600");
+  });
+
   it("Zugänglichkeit: jedes Feld hat eine Beschriftung, die Statusmeldungen laufen in einer Live-Zone, Gruppen haben eine Legende", async () => {
     await oeffne(basis);
     for (const feld of screen.getAllByRole("textbox")) expect(feld.id).not.toBe("");

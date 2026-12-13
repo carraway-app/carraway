@@ -49,12 +49,12 @@ recipient="$(age-keygen -y "$temp/identity.agekey")"
 "${compose[@]}" stop carraway carraway-worker
 printf '%s\n' 'Synthetic backup check' | "${compose[@]}" run --rm --no-deps -T --entrypoint sh carraway -c 'cat > /daten/speicher/backup-check.txt'
 BACKUP_ENCRYPTION=on BACKUP_RETENTION_DAYS=0 BACKUP_AGE_RECIPIENT="$recipient" BACKUP_DIR="$temp/backup" \
-  bash deploy/sicherung.sh --env-datei "$temp/empty.env"
+  bash deploy/sicherung.sh --env-file "$temp/empty.env"
 backups=("$temp"/backup/carraway-*)
 [[ ${#backups[@]} == 1 && -f "${backups[0]}/datenbank.dump.age" ]]
 "${compose[@]}" down -v
 "${compose[@]}" up -d --wait --wait-timeout 120 postgres
-BACKUP_AGE_IDENTITY="$temp/identity.agekey" bash deploy/wiederherstellung.sh "${backups[0]}" --env-datei "$temp/empty.env" --ja
+BACKUP_AGE_IDENTITY="$temp/identity.agekey" bash deploy/wiederherstellung.sh "${backups[0]}" --env-file "$temp/empty.env" --yes
 "${compose[@]}" up -d --wait --wait-timeout 120
 [[ "$("${compose[@]}" exec -T carraway cat /daten/speicher/backup-check.txt)" == 'Synthetic backup check' ]]
 node --input-type=module - "$APP_ORIGIN" "$ausgabe" <<'JS'

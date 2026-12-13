@@ -59,8 +59,8 @@ export function KennzahlAuswahl({ fondsId, kannAendern }: { fondsId: string; kan
       >
         <Feld label={k.suche} type="search" value={suche} onChange={(e) => setSuche(e.target.value)} />
         {kannAendern ? <div className="app-zusammenhang">
-          <Button variante="sekundaer" disabled={setzen.isPending} onClick={() => setzeAuswahl(katalog.map((d) => d.schluessel), true)}>{k.alleAn}</Button>
-          <Button variante="sekundaer" disabled={setzen.isPending} onClick={() => setzeAuswahl(katalog.map((d) => d.schluessel), false)}>{k.alleAus}</Button>
+          <Button variante="sekundaer" beschaeftigt={setzen.isPending} onClick={() => setzeAuswahl(katalog.map((d) => d.schluessel), true)}>{k.alleAn}</Button>
+          <Button variante="sekundaer" beschaeftigt={setzen.isPending} onClick={() => setzeAuswahl(katalog.map((d) => d.schluessel), false)}>{k.alleAus}</Button>
         </div> : null}
         <KennzahlAuswahlliste zeilen={katalog.filter((d) =>
           kennzahlName(d, sprache).toLocaleLowerCase(sprache).includes(suche.trim().toLocaleLowerCase(sprache))).map((d) => ({
@@ -69,7 +69,7 @@ export function KennzahlAuswahl({ fondsId, kannAendern }: { fondsId: string; kan
         }))} bearbeitbar={kannAendern && !setzen.isPending} onAuswahl={setzeAuswahl} />
         {veraltet.map((z) => <p key={z.schluessel} className="app-leer-text">{kennzahlName(z.definition, sprache)} · {a.ausserKraft}</p>)}
         {kannAendern ? (
-          <Button type="submit" disabled={setzen.isPending}>
+          <Button type="submit" beschaeftigt={setzen.isPending}>
             {a.speichern}
           </Button>
         ) : null}

@@ -7,9 +7,10 @@ import { beteiligung, rundenRolle, type Db } from "@carraway/db";
 import { Fachfehler } from "../fehler";
 import { alsJson, fuehreWandlungAus, planeWandlung, pruefeCutoff, type WandlungsEingabe } from "../instrumente/wandlung";
 import { pruefePeriodensperre, sperreBeteiligung } from "../instrumente/zustand";
-import { betragEingabe, heute, idParam, schreibe, textEingabe } from "../schreiben";
+import { akteurAus, betragEingabe, heute, idParam, schreibe, textEingabe } from "../schreiben";
 import { lese } from "../zeitlimit";
 import { satzEingabe } from "./vorgaenge";
+import { spracheDesAkteurs } from "../bemerkungen";
 
 const positiv = (stellen: number) => new RegExp(`^(?!0+(\\.0+)?$)\\d{1,14}(\\.\\d{1,${stellen}})?$`);
 const ganzzahl = z.string().regex(/^[1-9]\d{0,17}$/, "Whole number greater than zero expected");
@@ -60,7 +61,7 @@ export function beteiligungWandlungRouten(db: Db) {
         const [b] = await tx.select().from(beteiligung).where(eq(beteiligung.id, id));
         if (!b) throw new Fachfehler(404, "investment_not_found", "Investment not found.");
         await pruefeCutoff(tx, b.fondsId, eingabe.cutoff, { nichtNachHeute: false });
-        return planeWandlung(tx, b, eingabe);
+        return planeWandlung(tx, b, eingabe, await spracheDesAkteurs(tx, akteurAus(c)));
       });
       return c.json(
         portfolioAnApi({ vorschau: true as const, buchbar: eingabe.cutoff <= heute(), ergebnis: alsJson({ ...plan.ergebnis, restbehandlung: plan.restbehandlung }), gebucht: alsJson(plan.gebucht), vorgaenge: plan.vorgaenge, restbehandlung: plan.restbehandlung, zielBeteiligungId: plan.zielBeteiligungId, quellInstrumentId: plan.quellInstrumentId, zielInstrumentId: plan.zielInstrumentId, runde: plan.runde, anteilsklasseId: plan.anteilsklasseId }),

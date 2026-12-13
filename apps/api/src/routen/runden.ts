@@ -1,3 +1,4 @@
+import { pruefeMcpStand } from "../anmeldung/erweiterungs-zugang";
 import { portfolioAnApi } from "../portfolio-vertrag";
 import { pruefePortfolio } from "../portfolio-pruefung";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -36,7 +37,7 @@ import { anteileVorRunde } from "../kapital/anteile-vor-runde";
 import { ladeRundentransaktionen } from "../kapital/rundentransaktionen";
 import { ladeVehikel, vehikelDerPosition } from "../kapital/vehikel";
 import { anzahlEingabe, art as poolArt, basis as poolBasis, bestandDesPools, ladePool, legePoolAn, pruefeBestand } from "./mitarbeiterbeteiligung";
-import { betragEingabe, idParam, ladeOrganisation, MINDESTENS_EIN_FELD, mindestensEins, nurGesetzte, optionalerText, schreibe, textEingabe, type Protokollant } from "../schreiben";
+import { betragEingabe, idParam, ladeOrganisation, MINDESTENS_EIN_FELD, mindestensEins, nurGesetzte, optionalerText, schreibe, textEingabe, type Protokollant, ladeOrganisationZumSchreiben } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
 
 /**
@@ -361,7 +362,7 @@ export function organisationRundenRouten(db: Db) {
       const antwort = await schreibe(db, c, async (tx, protokoll) => {
         if (e.poolAufstockung) {
           // Die Aufstockung ändert den Pool des Unternehmens: Recht wie beim Anlegen einer Änderung (ohne Fonds, die erst mit der Runde einsteigen).
-          await ladeOrganisation(tx, id);
+          await ladeOrganisationZumSchreiben(tx, id);
           await verlangeRundenrecht(tx, akteur, id, "bearbeiter");
         }
         const { runde, dubletten } = await legeRundenentwurfAn(tx, protokoll, akteur, id, e);
@@ -379,6 +380,8 @@ export function rundenRouten(db: Db) {
   const laden = async (tx: Tx, akteur: ReturnType<typeof aktuellerAkteur>, id: string, mindest: Parameters<typeof verlangeRundenrecht>[3], alleFonds = true) => {
     const runde = await sperreRunde(tx, id);
     await verlangeRundenrecht(tx, akteur, runde.organisationId, mindest, [], id);
+    // Runden eines archivierten Unternehmens bleiben lesbar, ändern sich aber nicht mehr (409 `organization_archived`).
+    await ladeOrganisationZumSchreiben(tx, runde.organisationId);
     // Betroffene Fonds anderer Positionen: ändern, löschen, schließen verlangen bearbeiter, Wiedereröffnen verwalter an jedem.
     if (alleFonds) await verlangeRolleAnAllenPositionen(tx, akteur, id, mindest === "verwalter" ? "verwalter" : "bearbeiter");
     return runde;
@@ -408,6 +411,7 @@ export function rundenRouten(db: Db) {
       if (e.datum) pruefeDatumsfenster("datum", e.datum);
       const antwort = await schreibe(db, c, async (tx, protokoll) => {
         const vorher = await laden(tx, akteur, id, "bearbeiter");
+        pruefeMcpStand(portfolioAnApi(vorher));
         const zielArt = e.art ?? vorher.art;
         const bewertungGenannt = e.preMoney !== undefined || e.postMoney !== undefined || e.preisJeAnteil !== undefined || e.anteileGesamtNach !== undefined;
         const positionen = await positionenVon(tx, id);
@@ -524,6 +528,7 @@ export function rundenRouten(db: Db) {
         const [vorher] = await tx.select().from(rundenposition).where(and(eq(rundenposition.id, positionId), eq(rundenposition.rundeId, id))).for("update");
         if (!vorher) throw new Fachfehler(404, "round_position_not_found", "Round position not found.");
         if (vorher.fondsId) verlangeBearbeiterAm(akteur, vorher.fondsId);
+        pruefeMcpStand(portfolioAnApi(vorher));
         if (e.vehikelId !== undefined) {
           if (!vorher.vehikelId) throw new Fachfehler(409, "round_position_without_vehicle", "The position belongs to an own fund and has no vehicle.");
           const [bisher, neu] = [await ladeVehikel(tx, vorher.vehikelId), await ladeVehikel(tx, e.vehikelId)];
@@ -653,6 +658,7 @@ export function positionZahlungRouten(db: Db) {
       pruefeDatumsfenster("datum", e.datum);
       const antwort = await schreibe(db, c, async (tx, protokoll) => {
         const z = await ladePosition(tx, akteur, id, "bearbeiter", true);
+        await ladeOrganisationZumSchreiben(tx, z.runde.organisationId);
         const bisher = await stand(tx, id, z.p.betrag);
         if (e.art === "rueckzahlung" && new Decimal(e.betrag).greaterThan(bisher.gezahlt)) {
           ungueltig([{ feld: "betrag", code: "repayment_exceeds_paid", meldung: "The repayment exceeds the amount paid" }]);
@@ -668,6 +674,7 @@ export function positionZahlungRouten(db: Db) {
       const akteur = aktuellerAkteur(c);
       const antwort = await schreibe(db, c, async (tx, protokoll) => {
         const z = await ladePosition(tx, akteur, id, "bearbeiter", false);
+        await ladeOrganisationZumSchreiben(tx, z.runde.organisationId);
         const [vorher] = await tx.select().from(rundenpositionZahlung).where(and(eq(rundenpositionZahlung.id, zahlungId), eq(rundenpositionZahlung.positionId, id)));
         if (!vorher) throw new Fachfehler(404, "payment_not_found", "Payment not found.");
         const ohne = await stand(tx, id, z.p.betrag);

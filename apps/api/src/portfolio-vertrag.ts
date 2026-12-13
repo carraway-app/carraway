@@ -7,6 +7,7 @@ const FELDER = {
   abfrageId: "metricRequestId",
   abfragen: "metricRequests",
   abgelaufen: "expired",
+  ausAbfrage: "fromRequest",
   abgeschlossenAm: "closedAt",
   abgeschlossenVon: "closedBy",
   ablauf: "expiresAt",
@@ -77,6 +78,8 @@ const FELDER = {
   barzufluss: "cashProceeds",
   basispreis: "strikePrice",
   basispreisMittel: "averageStrikePrice",
+  bedingtAufgenommen: "conditionallyAdded",
+  bedingtePflicht: "conditionalRequirement",
   bedingung: "condition",
   beginn: "startDate",
   begleicht: "settles",
@@ -183,6 +186,7 @@ const FELDER = {
   faellig: "due",
   faelligAm: "dueDate",
   fehlend: "missing",
+  zuPruefen: "toReview",
   fehler: "error",
   fehlerCode: "errorCode",
   fehltImCrm: "missingInCrm",
@@ -366,6 +370,7 @@ const FELDER = {
   optionsscheinAnzahl: "warrantShares",
   organisation: "organization",
   organisationId: "organizationId",
+  organisationArt: "organizationKind",
   ort: "city",
   partizipierend: "participating",
   periode: "period",
@@ -375,6 +380,7 @@ const FELDER = {
   periodizitaet: "frequency",
   pfad: "path",
   pflicht: "required",
+  pflichtBedingung: "requiredWhen",
   poolAnteilNachher: "poolShareAfter",
   poolAnteile: "poolShares",
   poolAufstockung: "poolTopUp",
@@ -418,7 +424,11 @@ const FELDER = {
   rundeId: "roundId",
   runden: "rounds",
   rundenpreisJeAnteil: "roundPricePerShare",
+  runwayMonate: "runwayMonths",
   runwayVorquartal: "runwayPrevious",
+  runwaySchwellen: "runwayThresholds",
+  warnungMonate: "warningMonths",
+  kritischMonate: "criticalMonths",
   satz: "rate",
   satzFix: "fixedRate",
   schliessbar: "canClose",
@@ -525,6 +535,7 @@ const FELDER = {
   zeilen: "rows",
   zeitraeume: "dateRanges",
   zielAnteil: "targetShare",
+  zielBeteiligung: "targetInvestment",
   zielBeteiligungId: "targetInvestmentId",
   zielInstrumentId: "targetInstrumentId",
   zielStichtag: "targetDate",
@@ -586,6 +597,7 @@ const ENUMS = {
   automatisch: "automatic",
   bald: "upcoming",
   beirat: "advisory_board",
+  berater: "advisor",
   beobachter: "observer",
   bestaetigt: "confirmed",
   beteiligung_beginn: "investment_start",
@@ -724,7 +736,7 @@ const ENUMS = {
   doppelt: "double_trigger",
 } as const;
 
-const ENUM_FELDER = ["aggregation","aktion","anteileVorherQuelle","art","ausloeser","bedingung","beteiligung","code","darlehen","darlehenRest","erfassung","erinnerung","fehlend","feld","felder","gevestet","gremium","grund","hinweise","instrument","kategorie","massgeblich","methode","periodizitaet","preisBasis","quelle","regel","rolle","schwere","standardSicht","status","szenario","typ","uebernommen","vorschlag","zahlung","zinsen","zinsenRest","zinsperiode"] as const;
+const ENUM_FELDER = ["aggregation","aktion","anteileVorherQuelle","art","ausloeser","bedingung","beteiligung","code","darlehen","darlehenRest","erfassung","erinnerung","fehlend","feld","felder","gevestet","gremium","grund","hinweise","instrument","kategorie","massgeblich","methode","organisationArt","periodizitaet","preisBasis","quelle","regel","rolle","schwere","standardSicht","status","szenario","typ","uebernommen","vorschlag","zahlung","zinsen","zinsenRest","zinsperiode"] as const;
 type EnumFeld = typeof ENUM_FELDER[number];
 
 type Tausch<N, M> = N extends keyof M ? M[N] : N;

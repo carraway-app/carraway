@@ -308,7 +308,12 @@ describe("Snapshot und Wissensstand", () => {
     const post = api.anfragen("POST", `/api/v1/fonds/${FONDS_ID}/neuberechnen`);
     expect(post).toHaveLength(1);
     expect(post[0]!.query.get("stichtag")).toBe("2026-09-30");
-    expect((await screen.findByRole("button", { name: "Wird neu berechnet" })) as HTMLButtonElement).toHaveProperty("disabled", true);
+    const beschaeftigt = await screen.findByRole("button", { name: "Wird neu berechnet" });
+    expect(beschaeftigt.getAttribute("aria-disabled")).toBe("true");
+    expect(beschaeftigt.getAttribute("aria-busy")).toBe("true");
+    // ein zweiter Klick fordert nicht erneut an (Entscheidung 564)
+    await nutzer.click(beschaeftigt);
+    expect(api.anfragen("POST", `/api/v1/fonds/${FONDS_ID}/neuberechnen`)).toHaveLength(1);
     // Die Seite fragt nach, bis sich `berechnetAm` ändert
     await waitFor(() => expect(screen.queryByText("Die gespeicherten Zahlen sind veraltet.")).toBeNull(), { timeout: 4000 });
     expect(screen.getByText(/Berechnet am 20\.11\.2026, \d{2}:\d{2}\./)).toBeTruthy();

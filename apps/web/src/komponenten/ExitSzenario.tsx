@@ -196,7 +196,7 @@ export function ExitSzenario({ beteiligungId, postMoney }: { beteiligungId: stri
               <span className="cw-feld__label">{w.presets}</span>
               <div className="app-aktionen__knoepfe">
                 {FAKTOREN.map((f) => (
-                  <Button key={f} variante="sekundaer" disabled={rechnen.isPending} onClick={() => schnellwahl(f)}>
+                  <Button key={f} variante="sekundaer" beschaeftigt={rechnen.isPending} onClick={() => schnellwahl(f)}>
                     {w.preset(formatAnzahl(f, sprache))}
                   </Button>
                 ))}
@@ -205,7 +205,7 @@ export function ExitSzenario({ beteiligungId, postMoney }: { beteiligungId: stri
             </div>
           ) : null}
           <div>
-            <Button type="submit" disabled={rechnen.isPending}>
+            <Button type="submit" beschaeftigt={rechnen.isPending}>
               {w.berechnen}
             </Button>
           </div>

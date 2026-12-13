@@ -96,7 +96,7 @@ function NeuerLaufDialog({ fondsId, onSchliessen }: { fondsId: string; onSchlies
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      {!angelegt ? <Button type="submit" form="panel-seiten-zinslaeufe-1" disabled={anlegen.isPending}>
+      {!angelegt ? <Button type="submit" form="panel-seiten-zinslaeufe-1" beschaeftigt={anlegen.isPending}>
                 {f.berechnen}
               </Button> : null}
     </>}>

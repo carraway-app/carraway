@@ -10,7 +10,7 @@ import { pruefeDatumsfenster } from "../instrumente/stichtag";
 import { bucheVerkauf, storniereVerkauf, storniereVorgang } from "../instrumente/verkauf";
 import { ladeBuchwertabgang } from "../instrumente/verkaeufe";
 import { berechneZustand, buchwertVon, ladeVorgaenge, pruefePeriodensperre, sperreBeteiligung, vorgaengeDesInstruments } from "../instrumente/zustand";
-import { heute, ladeFonds, ladeOrganisation, type Protokollant } from "../schreiben";
+import { heute, ladeFonds, ladeOrganisation, type Protokollant, ladeOrganisationZumSchreiben } from "../schreiben";
 import { waehrungen } from "../waehrung/betrag";
 import type { Tx } from "../zeitlimit";
 import { ladeOderLegeBeteiligungAn, verlangeBearbeiterAm, verlangeRundenLeserecht, verlangeRundenrecht } from "./runden";
@@ -168,7 +168,7 @@ export async function pruefeFolgende(tx: Tx, organisationId: string, datum: stri
 }
 
 export async function legeUebertragungAn(tx: Tx, protokoll: Protokollant, akteur: Akteur, organisationId: string, e: UebertragungsEingabe) {
-  const org = await ladeOrganisation(tx, organisationId);
+  const org = await ladeOrganisationZumSchreiben(tx, organisationId);
   // Übertragungen eines Unternehmens nacheinander: Die Prüfung der Bestände sieht so jede frühere.
   await tx.select({ id: organisation.id }).from(organisation).where(eq(organisation.id, org.id)).for("update");
   // Recht am Unternehmen selbst (ohne den Käuferfonds als Grundlage); dazu bearbeiter am Käuferfonds und am Fonds der abgebenden Position (unten).
@@ -350,7 +350,7 @@ export async function ladeUebertragungen(tx: Tx, akteur: Akteur, organisationId:
  * stoppen den Storno.
  */
 export async function storniereUebertragung(tx: Tx, protokoll: Protokollant, akteur: Akteur, organisationId: string, uebertragungId: string, grund: string) {
-  const org = await ladeOrganisation(tx, organisationId);
+  const org = await ladeOrganisationZumSchreiben(tx, organisationId);
   await tx.select({ id: organisation.id }).from(organisation).where(eq(organisation.id, org.id)).for("update");
   await verlangeRundenrecht(tx, akteur, org.id, "bearbeiter");
   const [u] = await tx.select().from(anteilsuebertragung).where(and(eq(anteilsuebertragung.id, uebertragungId), eq(anteilsuebertragung.organisationId, org.id))).for("update");

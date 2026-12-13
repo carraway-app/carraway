@@ -420,7 +420,7 @@ function RundeDetail({
           {p.investor.art === "organisation" ? (
             <span>
               {p.vehikel && p.vehikel.name !== p.investor.name ? `${p.vehikel.name} · ` : null}
-              <Link {...firmaZiel({ organisationId: p.investor.id }, { tab: "engagement", unter: "vehikel" })}>
+              <Link {...firmaZiel({ organisationId: p.investor.id, art: p.investor.organisationArt }, { tab: "engagement", unter: "vehikel" })}>
                 {p.investor.name}
               </Link>
             </span>
@@ -495,7 +495,7 @@ function RundeDetail({
                 </Button>
               ) : null}
               {schreiben && leer ? (
-                <Button variante="gefahr" disabled={sperrt} onClick={onLoeschen}>
+                <Button variante="gefahr" beschaeftigt={sperrt} onClick={onLoeschen}>
                   {f.brueckeLoeschen}
                 </Button>
               ) : null}
@@ -536,7 +536,7 @@ function RundeDetail({
               </Button>
             ) : null}
             {schreiben && entwurf ? (
-              <Button variante="gefahr" disabled={sperrt} onClick={onLoeschen}>
+              <Button variante="gefahr" beschaeftigt={sperrt} onClick={onLoeschen}>
                 {f.loeschen}
               </Button>
             ) : null}
@@ -601,7 +601,7 @@ function RundeBearbeitenDialog({ runde, onSchliessen }: { runde: Finanzierungsru
   return (
     <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-runden-1" disabled={aendern.isPending || !geaendert}>
+      <Button type="submit" form="panel-komponenten-runden-1" beschaeftigt={aendern.isPending} disabled={!geaendert}>
             {bruecke ? t.finanzierungsrunden.brueckeBearbeitenForm.speichern : f.speichern}
           </Button>
     </>}>
@@ -689,7 +689,7 @@ function PositionDialog({ runde, fondsId, position, onSchliessen }: { runde: Fin
   return (
     <Seitenpanel titel={position ? f.titelAendern : f.titelNeu} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-runden-2" disabled={aktion.isPending || (nurVehikel && position ? vehikelOptionen.length < 2 : werte.betrag.trim() === "" || werte.anteile.trim() === "")}>
+      <Button type="submit" form="panel-komponenten-runden-2" beschaeftigt={aktion.isPending} disabled={(nurVehikel && position ? vehikelOptionen.length < 2 : werte.betrag.trim() === "" || werte.anteile.trim() === "")}>
             {position ? f.speichern : f.hinzufuegen}
           </Button>
     </>}>
@@ -897,7 +897,7 @@ function NeueRundeDialog({ organisationId, fondsId, onAngelegt, onSchliessen }: 
   return (
     <Seitenpanel titel={bruecke ? f.titelBruecke : f.titel} onSchliessen={onSchliessen} breit aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-runden-3" disabled={anlegen.isPending}>
+      <Button type="submit" form="panel-komponenten-runden-3" beschaeftigt={anlegen.isPending}>
             {bruecke ? f.anlegenBruecke : f.anlegen}
           </Button>
     </>}>
@@ -985,7 +985,7 @@ function NeueRundeDialog({ organisationId, fondsId, onAngelegt, onSchliessen }: 
                   <Feld label={f.organisationName} {...neuFormular.feld("neuName")} fehler={feldText(t, orgAnlegen.error, "name")} />
                   <Feld label={f.vehikelName} {...neuFormular.feld("vehikelName")} fehler={feldText(t, vehikelAnlegen.error, "name")} />
                   <div>
-                    <Button variante="sekundaer" disabled={orgAnlegen.isPending || vehikelAnlegen.isPending || n.neuName.trim() === ""} onClick={() => organisationNeu(false)}>
+                    <Button variante="sekundaer" beschaeftigt={orgAnlegen.isPending || vehikelAnlegen.isPending} disabled={n.neuName.trim() === ""} onClick={() => organisationNeu(false)}>
                       {f.organisationAnlegen}
                     </Button>
                   </div>
@@ -1105,7 +1105,7 @@ function AbschliessenDialog({ runde, onSchliessen }: { runde: Finanzierungsrunde
   return (
     <Seitenpanel titel={a.titel} onSchliessen={onSchliessen} breit aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      {fertig === null ? <Button type="submit" form="panel-komponenten-runden-4" disabled={schliessen.isPending}>
+      {fertig === null ? <Button type="submit" form="panel-komponenten-runden-4" beschaeftigt={schliessen.isPending}>
               {a.bestaetigen}
             </Button> : null}
     </>}>
@@ -1185,7 +1185,7 @@ function WiederDialog({ runde, onSchliessen }: { runde: Finanzierungsrunde; onSc
   return (
     <Seitenpanel titel={w.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-runden-5" variante="gefahr" disabled={oeffnen.isPending}>
+      <Button type="submit" form="panel-komponenten-runden-5" variante="gefahr" beschaeftigt={oeffnen.isPending}>
             {w.oeffnen}
           </Button>
     </>}>
@@ -1216,7 +1216,7 @@ function ZahlungDialog({ position, onSchliessen }: { position: RundenPosition; o
   return (
     <Seitenpanel titel={z.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      {!stand ? <Button type="submit" form="panel-komponenten-runden-6" disabled={anlegen.isPending}>
+      {!stand ? <Button type="submit" form="panel-komponenten-runden-6" beschaeftigt={anlegen.isPending}>
               {z.erfassen}
             </Button> : null}
     </>}>

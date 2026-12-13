@@ -9,6 +9,7 @@ import { ladeVerteilungsgrundlageZum, verteileBewegungsbetrag } from "../instrum
 import { pruefeZusagenVollstaendig } from "../instrumente/zusagen";
 import { pruefePeriodensperre } from "../instrumente/zustand";
 import { sperreFonds } from "../instrumente/fondsbewegung";
+import { bemerkungenFuer } from "../bemerkungen";
 
 /**
  * Verwaltungsvergütung und Fondskosten (Issue #157). Eine Kostenbuchung trägt einen Betrag oder berechnet ihn aus Jahressatz und
@@ -130,7 +131,7 @@ export async function storniereKosten(tx: Tx, protokoll: Protokollant, fondsId: 
   const anteile = await tx.select().from(fondsKostenAnteil).where(eq(fondsKostenAnteil.kostenId, kostenId));
   const [storno] = await tx.insert(fondsKosten).values({
     fondsId, art: original.art, valuta, betrag: new Decimal(original.betrag).neg().toFixed(2), verteilung: original.verteilung,
-    zeitraumVon: original.zeitraumVon, zeitraumBis: original.zeitraumBis, satz: original.satz, bemerkung: `Storno: ${grund}`, storniertKostenId: original.id,
+    zeitraumVon: original.zeitraumVon, zeitraumBis: original.zeitraumBis, satz: original.satz, bemerkung: (await bemerkungenFuer(tx, protokoll)).storno(grund), storniertKostenId: original.id,
   }).returning();
   if (!storno) throw new Error("Storno nicht angelegt");
   if (anteile.length) await tx.insert(fondsKostenAnteil).values(anteile.map((a) => ({ kostenId: storno.id, organisationId: a.organisationId, betrag: new Decimal(a.betrag).neg().toFixed(2) })));

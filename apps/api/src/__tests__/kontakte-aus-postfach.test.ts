@@ -259,6 +259,15 @@ describe("Vorschläge", () => {
     expect((await db.select().from(s.postfachVerbindung).where(eq(s.postfachVerbindung.id, id)))[0]!.nachholen).toBe(false);
   });
 
+  it("Vorschlag zu einer Adresse bei einem bekannten Unternehmen nennt dessen Art (für den Link in die Akte)", async () => {
+    await verbinde(vera, "mail", VERA);
+    const a = new FakeAnbieter();
+    a.mails = [mail({ von: VERA, an: ["neu@alpha.example.com"], datum: vor(3) })];
+    await gleicheAb(db, syncOpt(a));
+    const [alpha] = await db.select().from(s.organisation).where(eq(s.organisation.id, ID.orgA));
+    expect((await json(await t.request("/kontaktvorschlaege", { als: vera }))).daten).toMatchObject([{ adresse: "neu@alpha.example.com", unternehmen: { id: ID.orgA, art: alpha!.art, neu: false } }]);
+  });
+
   it("Verwerfen gilt dauerhaft je Person; stammt der Vorschlag auch aus einem anderen Postfach, sieht die andere Person ihn weiter", async () => {
     await verbinde(vera, "mail", VERA);
     await verbinde(bernd, "kalender", BERND);

@@ -60,7 +60,8 @@ function BeteiligungAnlegenDialog({ fonds, fondsId, onSchliessen }: {
     ? fehler.zusatz.beteiligungId
     : null;
   const vorhanden = konflikt ?? unternehmen?.beteiligungId;
-  const kannSpeichern = unternehmen && datum && !vorhanden && !anlegen.isPending;
+  const vollstaendig = unternehmen && datum && !vorhanden;
+  const kannSpeichern = vollstaendig && !anlegen.isPending;
 
   async function zumFonds(neu: { id: string; fondsId: string; erstinvestment: string }) {
     onSchliessen();
@@ -88,7 +89,7 @@ function BeteiligungAnlegenDialog({ fonds, fondsId, onSchliessen }: {
   }
 
   return (
-    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-beteiligunganlegen-1" disabled={!kannSpeichern}>{f.speichern}</Button>}>
+    <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-beteiligunganlegen-1" beschaeftigt={anlegen.isPending} disabled={!vollstaendig}>{f.speichern}</Button>}>
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <form id="panel-beteiligunganlegen-1" className="app-formular" onSubmit={(e) => {
         e.preventDefault();
@@ -127,14 +128,15 @@ function BeteiligungAnlegenDialog({ fonds, fondsId, onSchliessen }: {
               anlegen.reset();
             },
           })) : []}
+          // Bei „kein Treffer“ erklärt der Hinweis darunter den nächsten Schritt; die Liste würde ihn überdecken.
           laedt={suchtext.length >= 2 && (!sucht || treffer.isFetching)}
-          leerText={suchtext.length < 2 ? t.auswahl.hinweis : treffer.isError ? undefined : t.auswahl.keine}
+          leerText={suchtext.length < 2 ? t.auswahl.hinweis : treffer.isError || keinTreffer ? undefined : t.auswahl.keine}
         />
         {sucht && treffer.isError ? <FehlerHinweis fehler={treffer.error} /> : null}
         {keinTreffer ? (
           <Hinweis titel={f.keinTreffer}>
             {darfUnternehmenAnlegen ? (
-              <Button variante="sekundaer" onClick={() => setNeuAnlegen(suchtext)} disabled={anlegen.isPending}>{t.auswahl.anlegen(suchtext)}</Button>
+              <Button variante="sekundaer" onClick={() => setNeuAnlegen(suchtext)} beschaeftigt={anlegen.isPending}>{t.auswahl.anlegen(suchtext)}</Button>
             ) : (
               f.keinRecht
             )}

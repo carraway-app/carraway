@@ -22,7 +22,6 @@ import type {
   NeuerVorgang,
   NeueOrganisation,
 } from "../index";
-import { INSTRUMENT_BEZEICHNUNG } from "../instrument";
 import {
   BETREUUNG,
   FUNKTIONEN,
@@ -449,7 +448,7 @@ export function erzeugeDemodaten(optionen: DemoOptionen = {}): Demodaten {
       rest -= cent;
     });
 
-    vorgangAnlegen(bId, "zusage", s.erstinvestment, s.zusageCent, "Beteiligungsvertrag");
+    vorgangAnlegen(bId, "zusage", s.erstinvestment, s.zusageCent, tx.vorgang.beteiligungsvertrag);
     const tranchen: { valuta: string; cent: number }[] = [];
     let datum = s.erstinvestment;
     betraege.forEach((cent, i) => {
@@ -459,7 +458,7 @@ export function erzeugeDemodaten(optionen: DemoOptionen = {}): Demodaten {
       }
       if (cent <= 0) return;
       const trancheId = abgeleiteteId(bId, `tranche-${i + 1}`);
-      const bezeichnung = i === 0 ? "Erstauszahlung" : `Tranche ${i + 1}`;
+      const bezeichnung = i === 0 ? tx.portfolio.erstauszahlung : tx.portfolio.tranche(i + 1);
       const tranche = { id: trancheId, beteiligungId: bId, instrumentId: hauptInstrumentId(bId), nummer: i + 1, bezeichnung, betrag: euro(cent), geplantAm: datum };
       if (!vorEnde(datum) || datum > "2026-06-30") {
         // Noch nicht ausgezahlt: bei einer laufenden Beteiligung bleibt die Tranche offen, sonst entfällt sie.
@@ -471,10 +470,10 @@ export function erzeugeDemodaten(optionen: DemoOptionen = {}): Demodaten {
       if (s.stornoBeispiel && i === 1) {
         // Fehlbuchung: zehn Prozent zu viel gebucht, storniert und richtig neu gebucht (Entscheidung 8).
         const falsch = rundeCent(cent * 1.1, 10_000);
-        const original = vorgangAnlegen(bId, "auszahlung", datum, falsch, "Tranche (Betrag falsch erfasst)", undefined, trancheId);
+        const original = vorgangAnlegen(bId, "auszahlung", datum, falsch, tx.vorgang.trancheFalsch, undefined, trancheId);
         const stornoTag = plusTage(datum, 5);
-        vorgangAnlegen(bId, "auszahlung", stornoTag, -falsch, "Storno wegen Erfassungsfehler", original, trancheId);
-        vorgangAnlegen(bId, "auszahlung", stornoTag, cent, "Tranche (korrigiert)", undefined, trancheId);
+        vorgangAnlegen(bId, "auszahlung", stornoTag, -falsch, tx.vorgang.storno, original, trancheId);
+        vorgangAnlegen(bId, "auszahlung", stornoTag, cent, tx.vorgang.trancheKorrigiert, undefined, trancheId);
         auszahlungenFonds.push({ fondsIndex: s.fondsIndex, valuta: datum, cent: falsch });
         auszahlungenFonds.push({ fondsIndex: s.fondsIndex, valuta: stornoTag, cent: -falsch + cent });
       } else {
@@ -503,7 +502,7 @@ export function erzeugeDemodaten(optionen: DemoOptionen = {}): Demodaten {
         const basisCent = investiertBis(tag);
         if (tag > s.erstinvestment && basisCent > 0 && vorEnde(tag)) {
           const zinsCent = Math.round(basisCent * 0.06);
-          gebucht.push({ id: vorgangAnlegen(bId, "zins", tag, zinsCent, "Jahreszins 6 %"), tag, cent: zinsCent });
+          gebucht.push({ id: vorgangAnlegen(bId, "zins", tag, zinsCent, tx.vorgang.jahreszins), tag, cent: zinsCent });
           n++;
         }
       }
@@ -511,7 +510,7 @@ export function erzeugeDemodaten(optionen: DemoOptionen = {}): Demodaten {
       // Die Id der Zahlung ist abgeleitet, damit die Zufallszahlen (und damit die übrigen Demo-Daten) unverändert bleiben.
       // Ein Wandeldarlehen verzinst sich meist nur auf Rechnung (Zinsen werden gewandelt oder bleiben offen).
       for (const z of s.instrument === "wandeldarlehen" ? [] : gebucht.slice(0, -1)) {
-        d.vorgaenge.push({ id: abgeleiteteId(z.id, "zinszahlung"), beteiligungId: bId, instrumentId: hauptInstrumentId(bId), art: "zinszahlung", valuta: z.tag, betrag: euro(z.cent), bemerkung: "Zinszahlung zum Jahreszins 6 %", beglichenVorgangId: z.id });
+        d.vorgaenge.push({ id: abgeleiteteId(z.id, "zinszahlung"), beteiligungId: bId, instrumentId: hauptInstrumentId(bId), art: "zinszahlung", valuta: z.tag, betrag: euro(z.cent), bemerkung: tx.vorgang.zinszahlungJahreszins, beglichenVorgangId: z.id });
       }
     }
 
@@ -563,7 +562,7 @@ export function erzeugeDemodaten(optionen: DemoOptionen = {}): Demodaten {
       id: hauptInstrumentId(bId),
       beteiligungId: bId,
       art: s.instrument,
-      bezeichnung: INSTRUMENT_BEZEICHNUNG[s.instrument],
+      bezeichnung: tx.portfolio.instrument[s.instrument],
       status: s.status === "aktiv" ? "aktiv" : s.status === "exit" ? "verkauft" : "abgeschrieben",
     });
   });
@@ -685,7 +684,7 @@ export function erzeugeDemodaten(optionen: DemoOptionen = {}): Demodaten {
       id: dealId,
       organisationId: s.orgId,
       fondsId: fondsIds[s.fondsIndex] as string,
-      titel: `${s.orgName}, ${rng.wahl(["Seed-Runde", "Wachstumsfinanzierung", "Brückenfinanzierung", "Serie-A-Runde"])}`,
+      titel: `${s.orgName}, ${rng.wahl(tx.deal.finanzierungen)}`,
       phase: "closing",
       status: "investiert",
       quelle: rng.wahl(QUELLEN),
@@ -699,11 +698,11 @@ export function erzeugeDemodaten(optionen: DemoOptionen = {}): Demodaten {
       id: rng.uuid(),
       dealId,
       fondsId: fondsIds[s.fondsIndex] as string,
-      gremium: "Investitionsausschuss",
+      gremium: tx.deal.gremium,
       datum: ausschuss,
       ergebnis: "zugestimmt",
       betrag: euro(s.zusageCent),
-      auflagen: rng.next() < 0.3 ? "Berichtspflicht quartalsweise" : null,
+      auflagen: rng.next() < 0.3 ? tx.deal.auflageBericht : null,
     });
     aktivitaetenFuer(dealId, s.orgId, daten[0] as string, s.erstinvestment, rng.next() < 0.5);
   });
@@ -726,7 +725,7 @@ export function erzeugeDemodaten(optionen: DemoOptionen = {}): Demodaten {
       id: dealId,
       organisationId: firma.id,
       fondsId: fondsIds[rng.gewichtet([[1, 3], [2, 2]] as const)] as string,
-      titel: `${firma.name}, ${rng.wahl(["Seed-Runde", "Wachstumsfinanzierung", "Brückenfinanzierung", "Serie-A-Runde"])}`,
+      titel: `${firma.name}, ${rng.wahl(tx.deal.finanzierungen)}`,
       phase,
       status: abgesagt ? "abgesagt" : "offen",
       quelle: rng.wahl(QUELLEN),
@@ -741,16 +740,16 @@ export function erzeugeDemodaten(optionen: DemoOptionen = {}): Demodaten {
       d.beschluesse.push({
         id: rng.uuid(),
         dealId,
-        gremium: "Investitionsausschuss",
+        gremium: tx.deal.gremium,
         datum: letzte,
         ergebnis: abgesagt ? "abgelehnt" : "vertagt",
-        auflagen: abgesagt ? null : "Nachreichen der Finanzplanung",
+        auflagen: abgesagt ? null : tx.deal.auflagePlanung,
       });
     }
     aktivitaetenFuer(dealId, firma.id, start, ende, rng.next() < 0.3);
   }
 
-  erzeugeRunden(d, rng, spez, tranchenJeSpez, fondsIds, investoren);
+  erzeugeRunden(d, rng, spez, tranchenJeSpez, fondsIds, investoren, tx);
 
   // Konditionen der Darlehen. Bewusst ohne Zufallsziehungen vor den Ids am Ende, damit alle bisherigen Werte gleich bleiben.
   erzeugeKonditionen(d, rng);
@@ -759,12 +758,12 @@ export function erzeugeDemodaten(optionen: DemoOptionen = {}): Demodaten {
   erzeugeZeichnungen(d, rng, investoren);
   for (const deal of d.deals) {
     if (deal.phase === "investitionsausschuss" && deal.status === "offen") {
-      deal.beschlussvorschlag = `Zustimmung zu einer Beteiligung von bis zu ${Number(deal.ticket ?? 0).toLocaleString("de-DE", { maximumFractionDigits: 0 })} Euro, vorbehaltlich der offenen Auflagen.`;
+      deal.beschlussvorschlag = tx.deal.beschlussvorschlag(Number(deal.ticket ?? 0).toLocaleString(tx.vorgang.zahlformat, { maximumFractionDigits: 0 }));
     }
   }
 
   // Anteilsklassen: eigener Zufallsstrom (vom Seed abgeleitet), damit alle übrigen Demo-Daten unverändert bleiben.
-  erzeugeAnteilsklassen(d, erzeugeRng(((optionen.seed ?? 1) * 2654435761 + 10) >>> 0));
+  erzeugeAnteilsklassen(d, erzeugeRng(((optionen.seed ?? 1) * 2654435761 + 10) >>> 0), tx);
 
   // Portfolio-Modell: Instrumente je Runde, Brückenrunden, Wandlungen, Tranchen und Zinsen (eigener Zufallsstrom, Versatz 300).
   richteModellAus(d, { seed: optionen.seed ?? 1, mengenStart, tx });
@@ -889,7 +888,7 @@ function erzeugeEsg(d: Demodaten, rng: Rng, tx: DemoTexte) {
           erfasstAm: bestaetigt,
           status: "bestaetigt",
           geschaetzt: p.geschaetzt,
-          quellenangabe: p.geschaetzt ? "Schätzung nach Branchenwerten" : p.schluessel === "esg_evic" || p.schluessel === "umsatz" ? "Jahresabschluss des Unternehmens" : "Nachhaltigkeitsangaben des Unternehmens",
+          quellenangabe: p.geschaetzt ? tx.quelle.schaetzung : p.schluessel === "esg_evic" || p.schluessel === "umsatz" ? tx.quelle.jahresabschluss : tx.quelle.nachhaltigkeit,
           bestaetigtVon: "demo",
           bestaetigtAm: bestaetigt,
         });
@@ -962,10 +961,10 @@ function erzeugeKennzahlen(d: Demodaten, rng: Rng) {
  * meist vorrangig, gelegentlich gleichrangig. Konditionen sind erfunden: Faktor 1 oder 1,5, selten partizipierend mit Cap, selten
  * mit Verzinsung. Alle Positionen der Runde gehören zur Klasse der Runde; Unternehmen ohne Klassen haben nur Stammanteile.
  */
-function erzeugeAnteilsklassen(d: Demodaten, rng: Rng) {
+function erzeugeAnteilsklassen(d: Demodaten, rng: Rng, tx: DemoTexte) {
   const rundenJeOrg = new Map<string, typeof d.finanzierungsrunden>();
   for (const r of d.finanzierungsrunden) rundenJeOrg.set(r.organisationId, [...(rundenJeOrg.get(r.organisationId) ?? []), r]);
-  const kurz = ["Seed", "Serie A", "Serie B"];
+  const kurz = tx.portfolio.klassenKurz.slice(0, 3);
   for (const [orgId, runden] of rundenJeOrg) {
     if (rng.next() >= 0.67) continue;
     const sortiert = [...runden].sort((a, b) => a.datum.localeCompare(b.datum) || a.id.localeCompare(b.id)).slice(0, 3);
@@ -976,7 +975,7 @@ function erzeugeAnteilsklassen(d: Demodaten, rng: Rng) {
       const klasse: MitId<NeueAnteilsklasse> = {
         id: rng.uuid(),
         organisationId: orgId,
-        name: `${kurz[i] ?? `Runde ${i + 1}`}-Vorzugsanteile`,
+        name: tx.portfolio.vorzugsanteile(kurz[i] ?? tx.portfolio.runde(i + 1)),
         rang: gleichrangig ? 1 : sortiert.length - i,
         praeferenzFaktor: faktor,
         partizipierend,
@@ -1069,6 +1068,7 @@ function erzeugeRunden(
   tranchenJeSpez: { valuta: string; cent: number }[][],
   fondsIds: string[],
   investoren: { id: string }[],
+  tx: DemoTexte,
 ) {
   const jeOrg = new Map<string, Tranche[]>();
   spez.forEach((s, i) => {
@@ -1076,7 +1076,7 @@ function erzeugeRunden(
     for (const t of tranchenJeSpez[i] ?? []) liste.push({ fondsIndex: s.fondsIndex, ...t });
     jeOrg.set(s.orgId, liste);
   });
-  const namen = ["Seed-Runde", "Serie-A-Runde", "Serie-B-Runde"];
+  const namen = tx.portfolio.runden.slice(0, 3);
 
   for (const [orgId, alle] of jeOrg) {
     const sortiert = [...alle].sort((a, b) => a.valuta.localeCompare(b.valuta) || a.fondsIndex - b.fondsIndex);
@@ -1121,7 +1121,7 @@ function erzeugeRunden(
       d.finanzierungsrunden.push({
         id: rundeId,
         organisationId: orgId,
-        bezeichnung: namen[k] ?? `Runde ${k + 1}`,
+        bezeichnung: namen[k] ?? tx.portfolio.runde(k + 1),
         datum: (gruppe[0] as Tranche).valuta,
         preMoney: euro(pre),
         postMoney: euro(post),

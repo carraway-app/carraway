@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { kontaktRolle, kontaktrolle, organisation, person, type Db } from "@carraway/db";
 import { Fachfehler, fehlerAntwort } from "../fehler";
-import { idParam, ladeOrganisation, ladePerson, MINDESTENS_EIN_FELD, mindestensEins, nurGesetzte, schreibe } from "../schreiben";
+import { idParam, ladePerson, MINDESTENS_EIN_FELD, mindestensEins, nurGesetzte, schreibe, ladeOrganisationZumSchreiben } from "../schreiben";
 import { lese } from "../zeitlimit";
 
 const zeitraumPasst = (w: { von?: string | null | undefined; bis?: string | null | undefined }) => !w.von || !w.bis || w.bis >= w.von;
@@ -52,7 +52,7 @@ export function kontaktrolleRouten(db: Db) {
       const werte = c.req.valid("json");
       const neu = await schreibe(db, c, async (tx, protokoll) => {
         await ladePerson(tx, werte.personId);
-        await ladeOrganisation(tx, werte.organisationId);
+        await ladeOrganisationZumSchreiben(tx, werte.organisationId);
         const [vorhanden] = await tx
           .select({ id: kontaktrolle.id, von: kontaktrolle.von })
           .from(kontaktrolle)

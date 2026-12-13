@@ -95,7 +95,7 @@ export function ReservenSeite() {
       </section>
 
       {planen && darf("bearbeiter", fondsId, "portfolio") ? (
-        <Seitenpanel titel={z.planen} onSchliessen={() => setPlanen(false)} hauptaktion={<Button type="submit" form="panel-reserven-1" disabled={setzen.isPending || !beteiligungId}>{z.speichern}</Button>}>
+        <Seitenpanel titel={z.planen} onSchliessen={() => setPlanen(false)} hauptaktion={<Button type="submit" form="panel-reserven-1" beschaeftigt={setzen.isPending} disabled={!beteiligungId}>{z.speichern}</Button>}>
         <h2 className="cw-t-untertitel">{z.planen}</h2>
         <form id="panel-reserven-1"
           className="app-formular"

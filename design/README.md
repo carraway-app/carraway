@@ -1,14 +1,14 @@
-# Carraway design system: Bogen
+# Carraway design system: Kontor
 
-Bogen ("sheet") treats a page as one sheet of paper. Structure comes from typography, rules and white space. Boxes are not used. The system has two themes, a white light theme and a near-black dark theme, and one petrol accent that fits the Carraway brand.
+Kontor ("office") sets every content area on a tinted ground as a framed area with a clear head. Structure comes from areas, typography and hairlines. The system has two themes, a white light theme and a near-black dark theme, and one petrol accent that fits the Carraway brand. Kontor is the only variant (decision 572); the earlier one-surface variant and its switches are gone.
 
 `tokens.json` is the source of truth. `pnpm --filter @carraway/ui tokens` generates `packages/ui/src/styles/tokens.css`. Components live in `packages/ui` and use only semantic tokens.
 
 ## Principles
 
-- **One surface.** Application, sidebar, header and content share `--cw-bg`. Lines separate areas, and tone is not used for that.
-- **Rules instead of boxes.** A section opens with a 1 px rule in text colour (`--cw-rule`). Rows and sub-sections are separated by a hairline (`--cw-line`). Cards are sections without a frame.
-- **Serif for reading, sans for working.** Newsreader sets page titles, section titles and large figures. Inter Tight sets body text, controls, labels and table figures.
+- **Ground and areas.** Shell, header and context header sit on the ground (`--cw-ground`). Every content area is framed on `--cw-bg`. Nothing lies loose on the ground by accident.
+- **One frame per level.** An area inside an area becomes a sub-section with a hairline. There are no double frames.
+- **Serif for reading, sans for working.** Newsreader sets page titles, area titles and large figures. Inter Tight sets body text, controls, labels and table figures.
 - **One accent.** Petrol marks the active place, focus, checked controls and at most one highlighted value per view. Status colours stay distinct from it.
 - **Margin column for structure.** Long pages put the section name, a short note and margin notes in a left margin column. The content keeps a reading width of about 70 characters.
 - **Visible provenance.** Every calculated number keeps its provenance control (`Herkunft`). Numbers are right-aligned with tabular figures.
@@ -28,18 +28,30 @@ The level rule decides which surface and which edge an element gets. It also pre
 
 | Level | Surface | Edge | Use |
 |---|---|---|---|
-| Page | `--cw-bg` | none | Everything that is not floating: shell, context header, sections, tables, fields. |
-| Section | `--cw-bg` | 1 px `--cw-rule` on top | `Karte`, `app-karte`, `Abschnitt`, metric row, `Herkunft`, table head and totals row. |
-| Sub-section | `--cw-bg` | 1 px `--cw-line` on top | A card inside a card, groups in `Kennwerte`, an empty state, the following sections in a `Seitenraster`. |
+| Ground | `--cw-ground` | none | Behind everything: shell, header, context header, tab bar, jump marks. |
+| Area | `--cw-bg` | 1 px `--cw-area-line`, radius `--r-l` (10 px) | `Karte`, `app-karte`, `Abschnitt`, metric row, quarter band. A head bar (`--cw-area-head`, hairline below) when the area starts with its head. |
+| Sub-section | `--cw-bg` | 1 px `--cw-line` on top | An area inside an area, groups in `Kennwerte`, an empty state. A metric row inside an area loses its frame and sits between two hairlines. |
 | Floating | `--cw-raised` | `--cw-line-strong` border, or a 3 px `--cw-rule` top edge for dialogs, plus `--cw-schatten` | Dialog, side panel, menu, popover, result list, a lifted row while dragging. |
 
 Rules:
 
-1. Only floating surfaces get their own surface and the shadow. Nothing on the page casts a shadow.
-2. A container never has a fill or a frame. If something needs grouping, give it a section or sub-section rule.
+1. Only floating surfaces get their own surface and the shadow. Areas have a frame, never a shadow.
+2. Put every content block in an area. Notes, empty lines and key values that belong to a block go inside its area, not between areas.
 3. `--cw-surface-2` is for small elements: tracks of segments and switches, loading placeholders, inline code and counters. It is never used for a container.
-4. A section inside a section becomes a sub-section automatically. `komponenten.css` turns any `cw-karte`, `app-karte` or `cw-ebene-karte` inside another one into a hairline sub-section.
+4. An area inside an area becomes a sub-section automatically. `komponenten.css` turns any `cw-karte`, `app-karte`, `cw-ebene-karte` or `cw-abschnitt` inside another one into a hairline sub-section.
 5. Notices are a stroke, not a box. `Hinweis` and `Randnotiz` use a 2 px accent stroke at the start, or a danger stroke for errors.
+
+`pnpm design:kontrast` checks the step between area and ground (at least 1.25 : 1 in dark, 1.1 : 1 in light) together with all other pairs.
+
+### Sidebar and area bar
+
+- **Area bar.** In windows wider than 807 px a narrow bar near ink (`--cw-areabar`, both themes) sits left of the sidebar. It holds one Phosphor Light icon per area: Work, Portfolio, Funds and investors (with Finance), Relationships, Data. Areas without a visible entry are left out. An icon leads to the first visible page of its area. The active area has a fill and a 2 px accent stroke. Arrow keys, Home and End move within the bar.
+- **Footer in the bar.** At the bottom of the bar sit the setup progress (ring with a counter such as `3/5`, hidden once setup is complete) and a round button with the initials. The account menu opens up and to the right. It holds the full name, language, settings, administration, help, sign-out and the legal links (imprint, privacy, terms) as external entries. The bar scrolls when the window is low, so icons never collide with the footer.
+- **Context column.** The petrol sidebar (`--cw-sidebar`, both themes) next to the bar shows only the active area's groups. Group heads are plain headings and cannot be collapsed: all entries are always visible and the column scrolls. Exactly one entry carries `aria-current="page"`. Every entry has its own Phosphor Light icon.
+- **Collapsed column.** Collapsed, the column shows icons only. Each entry, the fund switcher (icon `CaretUpDown`), the expand button and the back link show an instant hint on pointer and keyboard focus, in the same form as the area bar. The hint is drawn outside the scroll area (`app-hinweis`, fixed position), so it is never clipped.
+- **Exactly one mark.** A page marks one area icon and at most one entry. Pages reached from the account menu (settings, help) mark no area icon; the column keeps the last area. Long entry names wrap instead of being cut.
+- **Narrow windows.** Below 808 px there is no area bar. The sidebar becomes a drawer with the full navigation under plain group heads, the fund switcher and its own footer (setup, account with full name, legal links).
+- **Logo.** On dark ground (sidebar, drawer, collapsed) the logo uses its light variant (class `cw-logo--licht` on `<Logo />`), in both themes. On light ground it follows the theme. The mark comes from fixed-colour files (`carraway-mark-licht.svg`, `carraway-mark-tinte.svg` and the large versions), chosen in CSS, so the system colour scheme cannot flip it. The wordmark keeps `top: 0.08em`. The contrast check covers the light mark on sidebar and bar and the dark mark on light ground.
 
 ## Colours
 
@@ -99,7 +111,9 @@ Primitives (`--p-…`) are fixed palette values that only semantic tokens read. 
 | `--cw-thumb` | `#3A3A3A` (nacht-700) | `#FFFFFF` (weiss) | Selected segment on the `surface-2` track. |
 | `--cw-line` | `#2E2E2E` (nacht-800) | `#E3E3E2` (papier-300) | Hairline: table rows, dividers, sub-sections, the edge between sidebar and content. |
 | `--cw-line-strong` | `#4A4A4A` (nacht-650) | `#A6A6A5` (papier-500) | Borders of floating surfaces and quiet outlines. |
-| `--cw-rule` | `#EDEDED` (nacht-100) | `#151515` (tinte-900) | Section rule in text colour: opens a section (`Karte`, `Abschnitt`, metric row, table head, totals row, dialog top edge). |
+| `--cw-rule` | `#EDEDED` (nacht-100) | `#151515` (tinte-900) | Section rule in text colour: opens a section (`Karte`, `Abschnitt`, metric row, table head, dialog top edge); 2 px above the totals row. |
+| `--cw-table-head` | `#1B1B1B` (nacht-900) | `#F2F2F1` (papier-100) | Band behind the column heads of a table. |
+| `--cw-subtotal` | `#262626` (nacht-850) | `#EAEAE9` (papier-200) | Tinted subtotal row of a group in a table. |
 | `--cw-line-control` | `#8C8C8C` (nacht-450) | `#737372` (stein-500) | Underline of open fields and borders of controls, 3:1 on every surface. |
 | `--cw-text` | `#EDEDED` (nacht-100) | `#151515` (tinte-900) | Text and titles. |
 | `--cw-text-muted` | `#ABABAB` (nacht-300) | `#545453` (stein-700) | Secondary text, labels, table heads, inactive navigation. |
@@ -195,7 +209,7 @@ The dark theme is near-black (`#121212`), not pure black. Floating surfaces step
 ## Dimensions and shapes
 
 - Spacing grid: `s-0` 4 · `s-1` 8 · `s-1h` 12 · `s-2` 16 · `s-3` 24 · `s-4` 32 · `s-5` 40 · `s-6` 48 · `s-7` 64 · `s-8` 80. Inside components 8, between fields 12, between blocks 16 to 24, between sections 24 to 32.
-- Radii: all component radii are 2 px (`r-s`). `r-voll` is only for dots, avatars, switch tracks and step markers.
+- Radii: controls use `r-s` (5 px), areas use `r-l` (10 px). `r-voll` is only for dots, avatars, switch tracks and step markers.
 - Heights: `h-xs` 28 · `h-s` 32 · `h-m` 40 · `h-l` 48 (header). Table row `zeile` 40, dense row `zeile-dicht` 32. On touch screens `h-xs` grows to 36 and `h-s` to 40. Hit areas are at least 24 × 24 px.
 - Page: margin `seitenrand` 32 px (16 px on phones), margin column `randspalte` 200 px with a gap of 40 px (`randspalte-luecke`), reading width `lesebreite` 70ch. Sidebar 240 px, collapsed 56 px.
 - **Shadow rule.** There is exactly one shadow colour (`--cw-schatten`), used only by floating surfaces: `0 8px 24px` for menus and popovers, `0 20px 40px` for dialogs, `0 2px 8px` for a dragged row.
@@ -218,7 +232,7 @@ Buttons: primary (inverted fill, petrol on hover), secondary (1 px text-colour b
 
 ## Page grid with a margin column
 
-`Seitenraster` holds `Abschnitt` blocks one below the other. Each `Abschnitt` has a margin column (`rand`) and the content. The first section opens with the rule in text colour and every later one with a hairline. If the content would get narrower than about 60 % of the width, the margin column folds above the section. No media query is needed (flex-wrap "sidebar" pattern). Prose inside the content (`p`, lists, `.cw-lesetext`) is limited to `--lesebreite`, while tables and grids use the full width.
+`Seitenraster` holds `Abschnitt` blocks one below the other, 16 px apart. Each `Abschnitt` is a framed area with a margin column (`rand`) and the content. If the content would get narrower than about 60 % of the width, the margin column folds above the section. No media query is needed (flex-wrap "sidebar" pattern). Prose inside the content (`p`, lists, `.cw-lesetext`) is limited to `--lesebreite`, while tables and grids use the full width.
 
 ```tsx
 import { Abschnitt, Button, Randnotiz, Seitenraster } from "@carraway/ui";
@@ -249,18 +263,17 @@ import { Abschnitt, Button, Randnotiz, Seitenraster } from "@carraway/ui";
 | `unterzeile` | Short detail below the title (date, state). |
 | `aktionen` | Quiet actions in the margin column. |
 | `rand` | Further margin content, usually `Randnotiz`. |
-| `erster` | Use the section rule even outside `Seitenraster` or when not first. |
 
 `Randnotiz` is a note with a 2 px accent stroke (`ton="fehler"` uses danger) and an optional quiet action below.
 
 ## Shell
 
-- **Sidebar** on `--cw-bg` with a hairline to the content. Mark and toggle on top, then the fund selector (an open field), then grouped navigation. Group heads are small sans in sentence case. Entries are muted text that underlines on hover. The active entry is text colour with a 2 px accent stroke. The account sits at the bottom.
+- **Area bar and sidebar** as described under Levels. Mark and toggle on top of the sidebar, then the fund selector, then grouped navigation under plain group heads. The active entry has a fill and a 2 px accent stroke.
 - **Header** 48 px with breadcrumbs, search as an underline field (Ctrl+K or ⌘K opens the search dialog), and follow-ups.
-- **Context header** (`Seitenkopf`): a Newsreader title at weight 400 with status and details, as-of menu, main action and "⋯". It is sticky with a hairline below and measures its own height (`--kontextkopf-h`), so sticky tabs and jump marks below line up.
-- **Metric row** (`KennzahlenReihe`) below the header: a section rule on top, a hairline below and thin dividers between cells. Values are large Newsreader figures and labels are small muted sans.
+- **Context header** (`Seitenkopf`): a Newsreader title at weight 400 with status and details, as-of menu, "⋯" and main action, always in this order with the single main action outermost (decision 551). Further actions go into "⋯". An optional `untertitel` states the purpose of the page in one line below the title; longer explanations go into the info button, not into a paragraph above the content. It is sticky with a hairline below and measures its own height (`--kontextkopf-h`), so sticky tabs and jump marks below line up.
+- **Metric row** (`KennzahlenReihe`) below the header: a framed area with thin dividers between cells; inside another area it sits between two hairlines. Values are large Newsreader figures and labels are small muted sans.
 - **Tabs**: text tabs with 24 px gaps. The active tab has a 2 px underline in text colour. Counts are plain muted figures.
-- **Tables**: head in small muted sans above a rule in text colour. Rows are separated by hairlines without zebra stripes. Numbers are right-aligned in `--font-zahl`. The totals row sits under a rule in text colour, in semibold.
+- **Tables**: head in small muted sans on a tinted band (`--cw-table-head`) above a rule in text colour. Rows are separated by hairlines without zebra stripes. Numbers are right-aligned in `--font-zahl`. Line levels (decision 552): 1 px hairline between rows; a group row (`gruppen`) with a small muted title under a `--cw-line-strong` hairline; a subtotal tinted with `--cw-subtotal` under a `--cw-line-strong` hairline, in semibold; the result (`fusszeile`) under a 2 px rule in text colour, in semibold.
 - **Dialogs and side panels**: `--cw-raised` with a 3 px rule in text colour on top, the dialog shadow and a Newsreader title.
 
 The places, tabs and jump-mark patterns of the previous system stay unchanged. The sidebar holds places, tabs hold views of one area, and jump marks hold sections that are read together. Every tab and record is part of the address. Tables fit the width from 1280 px. Filters are chips (`FilterChips`, square, inverted when pressed).
@@ -269,21 +282,21 @@ The places, tabs and jump-mark patterns of the previous system stay unchanged. T
 
 All classes live in `packages/ui/src/styles/komponenten.css` with the prefix `cw-` and use tokens only. React components live in `packages/ui/src/komponenten`.
 
-| Component | Class | Bogen treatment |
+| Component | Class | Treatment |
 |---|---|---|
-| Seitenraster, Abschnitt, Randnotiz | `cw-seitenraster`, `cw-abschnitt`, `cw-randnotiz` | New. Page grid with margin column (see above). |
+| Seitenraster, Abschnitt, Randnotiz | `cw-seitenraster`, `cw-abschnitt`, `cw-randnotiz` | Page grid; each section is a framed area with a margin column. |
 | Seitenkopf | `cw-seitenkopf` | Newsreader title at 400, measured height for sticky layers. |
-| Karte, KartenRaster | `cw-karte`, `cw-kartenraster` | Section without frame: rule on top, Newsreader title. Nested cards become sub-sections. |
-| Kennzahl, KennzahlenReihe | `cw-kennzahl`, `cw-kennzahlen` | Large Newsreader values, dividers between cells, no box. |
+| Karte, KartenRaster | `cw-karte`, `cw-kartenraster` | Framed area with a head bar and a Newsreader title. Nested cards become sub-sections. |
+| Kennzahl, KennzahlenReihe | `cw-kennzahl`, `cw-kennzahlen` | Large Newsreader values, dividers between cells; framed on the ground, between hairlines inside an area. |
 | Kennwerte | `cw-kennwerte` | Groups under a hairline, primary values in Newsreader. |
 | Herkunft | `cw-herkunft` | Rule on top, steps with hairlines, result under a rule. |
 | Hinweis | `cw-hinweis` | Accent stroke at the start, danger stroke for errors. No fill. |
 | Feld, Auswahl, Textbereich, Schalter | `cw-feld`, `cw-schalter` | Open underline fields; boxed variant; round accent switch. |
-| Button | `cw-button` | Primary inverted, secondary outlined, quiet underlined; 2 px radius. |
-| Status | `cw-status` | Dot plus label. No pill. |
+| Button | `cw-button` | Primary inverted, secondary outlined, quiet underlined; 5 px radius. |
+| Status | `cw-status` | Chip: dot plus label on the status tint (`--cw-*-tint`), radius `--r-s`. The word carries the meaning (decision 552). |
 | Tabelle | `cw-tabelle` | Rule under the head, hairline rows, accent-tint hover, totals under a rule. |
 | Tabs, UnterTabs | `cw-tabs`, `cw-untertabs` | Text-colour underline for the active tab. |
-| NavLeiste | `cw-nav` | Accent stroke for the active entry, underline on hover. |
+| NavLeiste | `cw-nav` | Plain group heads, fill and accent stroke for the active entry; collapsed entries carry `data-hinweis` for the instant hint. |
 | Dialog, Seitenpanel | `cw-dialog` | Raised, 3 px rule on top, shadow. |
 | Menue, Popover, Trefferliste | `cw-menue`, `cw-popover`, `cw-trefferliste` | Raised, strong border, shadow. |
 | FilterChips | `cw-filterchips` | Square, inverted when pressed. |
@@ -296,9 +309,9 @@ All classes live in `packages/ui/src/styles/komponenten.css` with the prefix `cw
 
 | Do | Avoid |
 |---|---|
-| Group with a section rule or a hairline | Fills or frames around groups, a box inside a box |
-| Keep everything non-floating on `--cw-bg` | Tinted cards, side panels in another tone |
-| Use the shadow only for dialogs, menus and popovers | Shadows on cards, buttons or rows |
+| Put each block in an area; group inside it with hairlines | Loose text on the ground, a box inside a box |
+| Keep areas on `--cw-bg` and the shell on `--cw-ground` | Tinted cards, side panels in another tone |
+| Use the shadow only for dialogs, menus and popovers | Shadows on areas, buttons or rows |
 | Use Newsreader for titles and large figures | Newsreader for body text, controls or table figures |
 | Use `--font-zahl` with tabular figures for numbers | Monospace for figures |
 | Use sentence-case labels in sans | Uppercase or letter-spaced labels |
@@ -314,17 +327,15 @@ All classes live in `packages/ui/src/styles/komponenten.css` with the prefix `cw
 
 ## Migration notes
 
-The migration to Bogen is done: all pages use the tokens and components above and no page reads the removed aliases. Use these rules when you change a page or add a new one:
+All pages use Kontor. Use these rules when you change a page or add a new one:
 
-1. **Boxes become sections.** Replace page-specific panels that have a card fill, padding and a radius with a section rule (`border-top: 1px solid var(--cw-rule)`) and no fill. Inside a section, use `--cw-line`.
-2. **Long pages get `Seitenraster`.** Records and forms with several sections (company file, valuation sheet, fund master data, settings) should move section titles into `Abschnitt titel` and notices into `Randnotiz`.
+1. **Blocks become areas.** Put each block in `Karte`, `app-karte` or `Abschnitt`. Move notes that explain a block into its area (as the first line or into the head), not above it on the ground.
+2. **Long pages get `Seitenraster`.** Records and forms with several sections (company file, valuation sheet, fund master data, settings) should use `Abschnitt titel` and `Randnotiz`.
 3. **Fields.** Remove local field borders and backgrounds and let `cw-feld__eingabe` decide. Use `cw-feld--kasten` only for the cases listed under Fields.
-4. **Figures.** Replace `font-family: var(--font-mono)` on figures with `var(--font-zahl)` and `tabular-nums`. Keep mono only for codes.
-5. **Labels.** Remove `text-transform: uppercase` and letter spacing from labels and use `beschriftung` or `klein`.
-6. **Radii.** `--r-s` is the only radius (2 px). `r-voll` is only for dots, avatars and tracks.
-7. **Removed tokens.** `--cw-surface`, `--cw-field` and `--cw-primary-hover` no longer exist. Use `--cw-bg` and `--cw-accent`.
-8. **Old font names.** Instrument Sans is gone from the application. E-mail templates and PDF reports keep their own fonts.
+4. **Figures.** Use `var(--font-zahl)` with `tabular-nums`. Keep mono only for codes.
+5. **Labels.** No `text-transform: uppercase` or letter spacing; use `beschriftung` or `klein`.
+6. **Removed.** The switches `data-flaeche` and `data-navigation`, the `color.varianten` block, `r-m`, collapsible navigation groups and their stored state are gone.
 
 ---
 
-Source: Carraway design system, version 0.5 ("Bogen"). `tokens.json` is the token source and components are in `packages/ui`.
+Source: Carraway design system, version 0.6 ("Kontor"). `tokens.json` is the token source and components are in `packages/ui`.

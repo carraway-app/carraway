@@ -20,7 +20,7 @@ export function BuchungsStornoDialog({ zeile, waehrung, onSchliessen, onErfolg }
   const mutation = zeile.quelle === "fondsbewegung" ? bewegung : vorgang;
   const { werte, feld } = useFormular({ grund: "", valuta: "" });
   return (
-    <Seitenpanel titel={t.journal.stornoTitel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-buchungsstornodialog-1" variante="gefahr" disabled={mutation.isPending}>{f.stornieren}</Button>}>
+    <Seitenpanel titel={t.journal.stornoTitel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-buchungsstornodialog-1" variante="gefahr" beschaeftigt={mutation.isPending}>{f.stornieren}</Button>}>
       <h2 className="cw-t-untertitel">{t.journal.stornoTitel}</h2>
       <p className="app-leer-text">{f.beschreibung(aufzaehlung(t.journal.typen, zeile.typ), formatDatum(zeile.valuta, sprache), formatBetragCent(zeile.betrag ?? "0", sprache, waehrung))}</p>
       <form id="panel-buchungsstornodialog-1"

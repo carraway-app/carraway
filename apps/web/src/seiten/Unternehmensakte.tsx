@@ -1,16 +1,19 @@
-import { lazy, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useRef, type ReactNode } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Auswahl, ChartPieSliceIcon, FileTextIcon, Hinweis, ListIcon, Seitenkopf, UsersIcon, BriefcaseIcon } from "@carraway/ui";
+import { Auswahl, ChartPieSliceIcon, ClockIcon, FileTextIcon, Hinweis, ListIcon, Seitenkopf, TabLaedt, UsersIcon, BriefcaseIcon, HandshakeIcon } from "@carraway/ui";
 import { unternehmensKopf, type UnternehmensKopf } from "../api/abfragen";
 import { BereichsLeiste } from "../komponenten/BereichsLeiste";
 import { OrtInhalt, ortAusAdresse, type AktenOrt, type AktenSicht } from "../komponenten/akte/orte";
 import type { Positionsakte, PositionsSuche, SucheAendern } from "../komponenten/akte/positionsakte";
 import type { Firmenakte } from "../komponenten/akte/firmenakte";
+import type { ChronikArt, ChronikZusatz } from "../komponenten/akte/Chronik";
+import { alle as alleErweiterungen } from "../erweiterung";
 import { ExternerLink } from "../komponenten/ExternerLink";
 import type { TxFilter } from "../lib/transaktionen";
 import { aufzaehlung, useT } from "../i18n";
 import { DATENSPRACHE } from "../lib/datensprache";
+import { useBereich } from "../lib/rechte";
 import { firmaZiel } from "../lib/firma";
 
 const route = getRouteApi("/companies/$organisationId");
@@ -50,6 +53,10 @@ export function UnternehmensakteSeite() {
 // Die Abschnitte von Position und Organisation laden als eigene Pakete, erst wenn die Akte sie braucht (Anfangsumfang des Routers).
 const PositionLaden = lazy(() => import("../komponenten/akte/positionsakte").then((m) => ({ default: m.PositionLaden })));
 const FirmaLaden = lazy(() => import("../komponenten/akte/firmenakte").then((m) => ({ default: m.FirmaLaden })));
+const Chronik = lazy(() => import("../komponenten/akte/Chronik").then((m) => ({ default: m.Chronik })));
+
+/** Quellen der Chronik und die Sicht der Akte, die sie voraussetzt (Rechte wie die Akte). Das Änderungsprotokoll prüft die Chronik selbst (alle Bereiche am Fonds). */
+const CHRONIK_SICHT: Record<Exclude<ChronikArt, "protokoll">, string> = { zahlung: "transaktionen", bewertung: "bewertungen", runde: "runden", dokument: "dokumente", kennzahlen: "werte", abfrage: "werte", aktivitaet: "aktivitaeten", aufgabe: "aufgaben" };
 
 /** Lädt die Abschnitte der Position nur, wenn es eine gibt (Hooks lassen sich nicht bedingt aufrufen). */
 function MitPosition({ id, children, ...rest }: { id: string | null; suche: PositionsSuche; aendern: SucheAendern; springe: (ort: string, sicht: string, filter?: TxFilter) => void; children: (p: Positionsakte | null) => ReactNode }) {
@@ -73,6 +80,7 @@ function Akte({ kopf, pos, firma, orteRef, kopfRef, setzeOrt }: {
   setzeOrt: (ort: string, sicht?: string) => void;
 }) {
   const t = useT();
+  const mitDealflow = useBereich("dealflow");
   const suche = route.useSearch();
   const navigate = route.useNavigate();
   const { organisationId } = route.useParams();
@@ -86,6 +94,7 @@ function Akte({ kopf, pos, firma, orteRef, kopfRef, setzeOrt }: {
   const kapital = pos ? [...posOrt("kapitaltabelle"), ...nach(firmaSichten, "register")] : nach(firmaSichten, "runden", "register");
   // Ohne sichtbare Runden und Anteile (nur Kontakte) trägt der Abschnitt den Namen seines einzigen Inhalts, z. B. „Handelsregister“.
   const kapitalName = !pos && kapital.length === 1 && kapital[0] ? kapital[0].label : t.tabs.rundenUndAnteile;
+  const basis = { to: "/companies/$organisationId" as const, params: { organisationId } };
   const kandidaten: AktenOrt[] = [
     ...(pos ? pos.orte.filter((o) => ["uebersicht", "bewertung", "kennzahlen"].includes(o.id)) : []),
     { id: "kapitaltabelle", label: kapitalName, icon: <ChartPieSliceIcon />, zaehler: pos?.orte.find((o) => o.id === "kapitaltabelle")?.zaehler, sichten: kapital },
@@ -95,11 +104,25 @@ function Akte({ kopf, pos, firma, orteRef, kopfRef, setzeOrt }: {
     { id: "ablage", label: t.tabs.gruppeAblage, icon: <FileTextIcon />, sichten: [...positionsAblage, ...nach(firmaSichten, "firmendokumente", "verknuepft")] },
     { id: "stammdaten", label: t.tabs.gruppeStammdaten, icon: <ListIcon />, sichten: [...attribute, ...posOrt("stammdaten"), ...nach(firmaSichten, "vehikel")], sprungmarken: true },
   ];
+  // Chronik der Position (Issue #616): nur Quellen, deren Sicht die Akte zeigt; steht nach der Ablage.
+  if (pos) {
+    const sichtbar = new Set(kandidaten.flatMap((o) => o.sichten.map((x) => x.id)));
+    const quellen = new Set<ChronikArt>((Object.keys(CHRONIK_SICHT) as (keyof typeof CHRONIK_SICHT)[]).filter((art) => sichtbar.has(CHRONIK_SICHT[art])));
+    // Reiter der Erweiterungen mit eigener Quelle (Issue #713): nur, wenn die Akte den Reiter zeigt; der Link führt an seinen Ort.
+    const k = { beteiligungId: pos.d.beteiligung.id, organisationId: pos.d.organisation.id, fondsId: pos.d.fonds.id };
+    const zusatz: ChronikZusatz[] = alleErweiterungen("beteiligungReiter").flatMap((r) => {
+      const sichtId = r.unter ?? r.id;
+      const ort = kandidaten.find((o) => o.sichten.some((x) => x.id === sichtId));
+      return r.chronik && ort ? [{ art: r.id, label: r.label(t), ort: ort.id, sicht: sichtId, laden: () => r.chronik!(k) }] : [];
+    });
+    const chronikZiel = (ortId: string, sichtId?: string, extra: Record<string, unknown> = {}) => ({ ...basis, search: (alt: Record<string, unknown>) => ({ ...alt, tab: ortId === orte[0]?.id ? undefined : ortId, unter: sichtId, ...extra }) });
+    const sicht: AktenSicht = { id: "chronik", label: t.tabs.chronik.titel, inhalt: () => <Suspense fallback={<TabLaedt />}><Chronik d={pos.d} quellen={quellen} ziel={chronikZiel} zusatz={zusatz} /></Suspense> };
+    if (quellen.size > 0 || zusatz.length > 0) kandidaten.splice(kandidaten.findIndex((o) => o.id === "ablage") + 1, 0, { id: "chronik", label: t.tabs.chronik.titel, icon: <ClockIcon />, sichten: [sicht] });
+  }
   // Ohne Position beginnt die Akte bei den Kontakten.
   const orte = kandidaten.filter((o) => o.sichten.length > 0).sort((a, b) => (pos ? 0 : Number(b.id === "kontakte") - Number(a.id === "kontakte")));
   orteRef.current = orte;
   const { ort, sicht } = ortAusAdresse(suche, orte);
-  const basis = { to: "/companies/$organisationId" as const, params: { organisationId } };
   const ortZiel = (ortId: string, sichtId?: string) => ({ ...basis, search: (alt: Record<string, unknown>) => ({ ...alt, tab: ortId === orte[0]?.id ? undefined : ortId, unter: sichtId }) });
   const naechsterOrt = orte[orte.findIndex((o) => o.id === ort.id) + 1];
   const zumKopf = () => kopfRef.current?.scrollIntoView?.({ block: "start" });
@@ -164,8 +187,8 @@ function Akte({ kopf, pos, firma, orteRef, kopfRef, setzeOrt }: {
         zeitbezug={pos?.zeitbezug}
         aktionen={
           <>
-            {pos?.aktionenMit(firma?.mehr ?? [])}
             {firma?.aktionen}
+            {pos?.aktionenMit(firma?.mehr ?? [])}
           </>
         }
         // Mit Position stehen die Einträge der Firma im Menü der Position: ein Menü „Weitere Aktionen“ im Kopf.
@@ -209,8 +232,9 @@ function Akte({ kopf, pos, firma, orteRef, kopfRef, setzeOrt }: {
               inhalt,
             })),
           },
-          ...(d?.deal
-            ? [{ id: "verknuepft", label: t.tabs.verknuepft, eintraege: [{ id: "deal", label: d.deal.titel, icon: <BriefcaseIcon />, ziel: { to: "/deals/$id", params: { id: d.deal.id } } as never, inhalt }] }]
+          // Der Deal der Position gehört zum Dealflow: ohne den Bereich gäbe der Link 403.
+          ...(d?.deal && mitDealflow
+            ? [{ id: "verknuepft", label: t.tabs.verknuepft, eintraege: [{ id: "deal", label: d.deal.titel, icon: <HandshakeIcon />, ziel: { to: "/deals/$id", params: { id: d.deal.id } } as never, inhalt }] }]
             : []),
         ]}
       />

@@ -69,8 +69,8 @@ export function KapitalAbschnitt({ beteiligungId, organisationId, fondsId, stich
   const gruppeOhneKlasse = (art: string) => (art === "wandlung" ? k.wandlungGruppe : art === "optionsschein" ? k.optionsscheinGruppe : k.poolGruppe);
   // Nur echte Rundenpositionen haben eine zuweisbare Klasse; Ausübungen, Übertragungen und Sammelzeilen (Id mit Doppelpunkt) erben sie.
   const positionMitKlasse = (z: KapitalZeile) => (z.halter.art === "fonds" || z.halter.art === "organisation") && !z.id.includes(":");
-  const investorLink = (id: string, name: string) => (
-    <Link {...firmaZiel({ organisationId: id }, { tab: "engagement", unter: "vehikel" })}>
+  const investorLink = (id: string, name: string, art?: string) => (
+    <Link {...firmaZiel({ organisationId: id, art }, { tab: "engagement", unter: "vehikel" })}>
       {name}
     </Link>
   );
@@ -85,7 +85,7 @@ export function KapitalAbschnitt({ beteiligungId, organisationId, fondsId, stich
           {z.halter.art === "organisation" && z.halter.id ? (
             <span>
               {z.halter.vehikel && z.halter.vehikel.name !== z.halter.name ? `${z.halter.vehikel.name} · ` : null}
-              {investorLink(z.halter.id, z.halter.name)}
+              {investorLink(z.halter.id, z.halter.name, z.halter.organisationArt)}
             </span>
           ) : (
             inhaberName(z)
@@ -136,7 +136,7 @@ export function KapitalAbschnitt({ beteiligungId, organisationId, fondsId, stich
       kopf: k.spalten.inhaber,
       zelle: (x) => (
         <span className="app-zusammenhang">
-          {x.halter.art === "stamm" ? k.stamm : x.halter.art === "organisation" && x.halter.id ? investorLink(x.halter.id, x.halter.name) : (k.halter[x.halter.art]?.(x.halter.name) ?? x.halter.name)}
+          {x.halter.art === "stamm" ? k.stamm : x.halter.art === "organisation" && x.halter.id ? investorLink(x.halter.id, x.halter.name, x.halter.organisationArt) : (k.halter[x.halter.art]?.(x.halter.name) ?? x.halter.name)}
           {x.vehikel.length > 0 ? <span className="app-dubletten__info">{k.vehikelAnzahl(x.vehikel.length)}</span> : null}
           {schaetzung(x.halter.art)}
           {x.diesesFonds ? <Status>{k.diesesFonds}</Status> : null}
@@ -389,7 +389,7 @@ function KlasseDialog({ organisationId, klasse, onSchliessen }: { organisationId
   return (
     <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-kapitalabschnitt-1" disabled={mutation.isPending}>
+      <Button type="submit" form="panel-komponenten-kapitalabschnitt-1" beschaeftigt={mutation.isPending}>
             {f.speichern}
           </Button>
     </>}>

@@ -229,7 +229,7 @@ describe("Deal", () => {
     rendereApp(`/deals/${DEAL_ID}?tab=activity&subtab=appointments`);
     expect(await screen.findByRole("heading", { level: 1, name: "Alpha, Wachstum" })).toBeTruthy();
     const verzeichnis = screen.getByRole("navigation", { name: "Hauptnavigation" });
-    for (const gruppe of ["Deal", "Zusammenarbeit", "Entscheidung", "Ablage"]) expect(within(verzeichnis).getByRole("button", { name: gruppe })).toBeTruthy();
+    for (const gruppe of ["Deal", "Zusammenarbeit", "Entscheidung", "Ablage"]) expect(within(verzeichnis).getByRole("list", { name: gruppe })).toBeTruthy();
     await waitFor(() => expect(within(verzeichnis).getByRole("link", { name: /^Termine/ }).getAttribute("aria-current")).toBe("page"));
     expect(within(verzeichnis).getByRole("link", { name: /^Aktivitäten/ }).getAttribute("aria-current")).toBeNull();
     // Rückweg zum Dealflow oben in der Leiste

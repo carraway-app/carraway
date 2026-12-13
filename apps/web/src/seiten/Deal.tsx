@@ -80,7 +80,7 @@ export function DealSeite() {
   const schliessen = () => setOffen(null);
   const keinWert = t.gemeinsam.keinWert;
   const s = t.deal;
-  const org = d.organisation ?? { id: d.organisationId, name: keinWert };
+  const org = d.organisation ?? { id: d.organisationId, name: keinWert, art: null };
 
   const f = t.dealflow;
   const investmentmanagerName = name(d.investmentmanagerId);
@@ -118,7 +118,7 @@ export function DealSeite() {
       <Seitenkopf
         meta={
           <>
-            <Datensatzlink objekt="organisation" id={org.id}>
+            <Datensatzlink objekt="organisation" id={org.id} art={org.art}>
               {org.name}
             </Datensatzlink>
             <Status variante={STATUS_VARIANTE[d.status]}>{aufzaehlung(t.dealStatus, d.status)}</Status>
@@ -241,7 +241,7 @@ export function DealSeite() {
               </Button>
             ) : null}
             {d.status === "abgesagt" && schreiben ? (
-              <Button variante="sekundaer" disabled={wiederaufnehmen.isPending} onClick={() => wiederaufnehmen.mutate()}>
+              <Button variante="sekundaer" beschaeftigt={wiederaufnehmen.isPending} onClick={() => wiederaufnehmen.mutate()}>
                 {s.wiederaufnehmen}
               </Button>
             ) : null}
@@ -410,7 +410,7 @@ function DealtypDialog({ id, dealtyp, onSchliessen }: { id: string; dealtyp: Dea
   const titel = dealtypTexte[sprache].bearbeiten;
 
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-deal-1" disabled={wert === dealtyp || aendern.isPending}>{t.crm.speichern}</Button>}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-deal-1" beschaeftigt={aendern.isPending} disabled={wert === dealtyp}>{t.crm.speichern}</Button>}>
       <form id="panel-deal-1" className="app-formular" onSubmit={(e) => {
         e.preventDefault();
         if (wert !== dealtyp && !aendern.isPending) aendern.mutate({ dealtyp: wert }, { onSuccess: onSchliessen });

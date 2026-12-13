@@ -578,6 +578,9 @@ const ROH: Regel[] = [
   // Sammelaktionen auf Quartal (Entscheidung 536): Stufe und Bereich wie die Einzelaktion; die Fonds prüft die Route je Datensatz.
   regel("POST", "/quarter/approve-valuations", "freigeber", [], { bereich: "portfolio", nurMensch: true }),
   regel("POST", "/quarter/confirm-values", "bearbeiter", [], { bereich: "kennzahlen" }),
+  // Abfragen planen und Meldeläufe starten (Issue #648): wie die Einzelaktionen bearbeiten in Kennzahlen bzw. Meldewesen, die Fonds prüft die Route.
+  regel("POST", "/quarter/plan-requests", "bearbeiter", [], { bereich: "kennzahlen" }),
+  regel("POST", "/quarter/start-filings", "bearbeiter", [], { bereich: "meldewesen" }),
   regel("GET", "/today/count", "betrachter", [], { bereich: "allgemein" }),
   // Mail und Kalender (Etappe 17). Postfach-Anbindung und Einstellungen gelten nur für die angemeldete Person (die Handler filtern nach ihrer ID), nur Menschen.
   // Entfernen einer synchronisierten Aktivität: nur die Person, deren Abgleich sie angelegt hat (Handler); die Tabelle prüft die Sicht auf den Deal.

@@ -130,7 +130,7 @@ function Berichtigung({ b }: { b: BerichtDetail }) {
             }}>
               <Textbereich label={d.berichtigungsgrund} hilfe={d.grundHilfe} rows={2} required maxLength={1000} value={grund} onChange={(e) => setGrund(e.target.value)} fehler={feldText(t, anlegen.error, "grund")} />
               <FehlerHinweis fehler={anlegen.error} bekannt={["grund"]} />
-              <Button type="submit" disabled={!grund.trim() || anlegen.isPending}>{d.entwurfAnlegen}</Button>
+              <Button type="submit" beschaeftigt={anlegen.isPending} disabled={!grund.trim()}>{d.entwurfAnlegen}</Button>
             </form>
           </details>
         )}
@@ -244,13 +244,13 @@ function Stufen({ b, kontrolle, person }: { b: BerichtDetail; kontrolle: Bericht
           <div className="app-aktionen__knoepfe">
             <Button
               variante={ueberschreiben ? "gefahr" : "primaer"}
-              disabled={aktion.isPending || sperrgrund !== null}
+              beschaeftigt={aktion.isPending} disabled={sperrgrund !== null}
               aria-describedby={sperrgrund ? "stufe-sperrgrund" : undefined}
               onClick={() => ausfuehren("ok")}
             >
               {ueberschreiben ? a.ueberschreiben : a.erteilen(name)}
             </Button>
-            <Button variante="sekundaer" disabled={aktion.isPending || sperrgrund !== null || !zurueckMoeglich} aria-describedby={sperrgrund ? "stufe-sperrgrund" : undefined} onClick={() => ausfuehren("zurueck")}>
+            <Button variante="sekundaer" beschaeftigt={aktion.isPending} disabled={sperrgrund !== null || !zurueckMoeglich} aria-describedby={sperrgrund ? "stufe-sperrgrund" : undefined} onClick={() => ausfuehren("zurueck")}>
               {a.zurueck}
             </Button>
           </div>
@@ -391,7 +391,7 @@ export function AbschnittEditor({ berichtId, schluessel, zeile, person, name: na
       {setzen.isSuccess ? <p className="app-leer-text" role="status">{a.gespeichert}</p> : null}
       {zeile ? <p className="app-leer-text">{a.bearbeitetVon(person(zeile.geaendertVon) ?? "", formatZeitpunkt(zeile.geaendertAm, sprache))}</p> : null}
       <div>
-        <Button type="submit" variante="sekundaer" disabled={setzen.isPending}>
+        <Button type="submit" variante="sekundaer" beschaeftigt={setzen.isPending}>
           {a.speichern(name)}
         </Button>
       </div>

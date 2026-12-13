@@ -294,10 +294,10 @@ describe("/investments/$id ist nur noch eine Weiterleitung (Entscheidung 529)", 
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });
 
-  it("ohne Recht an der Position: Meldung „Berechtigung fehlt“, keine Weiterleitung", async () => {
+  it("ohne Recht an der Position: Ansicht „Kein Zugriff für Ihre Rolle“, keine Weiterleitung", async () => {
     spieleApi({ [`/api/v1/investments/${UNBEKANNT}`]: fehler(403, "forbidden") });
     const { router } = rendereApp(`/investments/${UNBEKANNT}`);
-    expect(await screen.findByText(/Dafür fehlt die Berechtigung/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Kein Zugriff für Ihre Rolle" })).toBeTruthy();
     expect(router.state.location.pathname).toBe(`/investments/${UNBEKANNT}`);
   });
 });

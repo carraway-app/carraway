@@ -105,3 +105,52 @@ it("liefert eine XLSX-Vorlage, die nach dem Ausfüllen dieselbe Vorschau durchl�
   const anlage = await upload(basis, datei, { digest: daten.digest, title: "Excel-Budget" });
   expect(anlage.status).toBe(201);
 });
+
+it("grenzt Budget-Uploads ab: Dateiart nach Inhalt, Größe, Rechte, Zuordnung, offener Entwurf und leere Dateien (#562)", async () => {
+  const vorschau = `${basis}/preview`;
+  // Dateiart nach Inhalt, nicht nach Name: ein PNG mit Endung .csv und ein PDF werden nicht gelesen.
+  const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52])], "budget.csv", { type: "text/csv" });
+  const pdf = new File(["%PDF-1.7\n1 0 obj\n<<>>\nendobj\n"], "budget.pdf", { type: "application/pdf" });
+  for (const datei of [png, pdf]) {
+    const antwort = await upload(vorschau, datei);
+    expect(antwort.status, datei.name).toBe(422);
+    expect((await json(antwort)).error.code).toBe("import_file_unreadable");
+  }
+  // Größe: 2 MB sind die Grenze, auch beim Anlegen (knapp darüber die Feldprüfung, deutlich darüber schon die Grenze der Anfrage).
+  for (const groesse of [2 * 1024 * 1024 + 1, 3 * 1024 * 1024]) {
+    const gross = new File([new Uint8Array(groesse).fill(0x41)], "budget.csv", { type: "text/csv" });
+    expect([400, 413]).toContain((await upload(vorschau, gross)).status);
+    expect([400, 413]).toContain((await upload(basis, gross, { digest: "0".repeat(64), title: "Zu groß" })).status);
+  }
+
+  // Eine Datei ohne Werte legt keine leere Fassung an.
+  const leer = csv("Kennzahlschlüssel;2027-Q1\n");
+  const leereVorschau = await json(await upload(vorschau, leer));
+  expect(leereVorschau).toMatchObject({ digest: null, values: [], issues: [expect.objectContaining({ code: "empty", severity: "error" })] });
+  expect((await upload(basis, leer, { digest: "0".repeat(64), title: "Leer" })).status).toBe(409);
+  expect((await json(await t.requestApi(basis, { als: bearbeiter }))).data).toEqual([]);
+  expect(dateien.size).toBe(0);
+
+  const datei = csv("Kennzahlschlüssel;2027-Q1\numsatz;10\n");
+  const { digest } = await json(await upload(vorschau, datei));
+  for (const als of [betrachter, fremd]) expect((await upload(basis, datei, { digest, title: "Budget" }, als)).status).toBe(403);
+  const fassung = await json(await upload(basis, datei, { digest, title: "Budget" }));
+  // Solange ein Entwurf offen ist, gibt es keine zweite Fassung, und auch keine Datei im Speicher.
+  const anderer = csv("Kennzahlschlüssel;2027-Q1\numsatz;11\n");
+  expect((await json(await upload(vorschau, anderer))).digest).toBeNull();
+  const zweite = await upload(basis, datei, { digest, title: "Budget, zweite Fassung" });
+  expect(zweite.status).toBe(409);
+  expect((await json(zweite)).error.code).toBe("budget_draft_exists");
+  expect(dateien.size).toBe(1);
+
+  // Fremde Fassungen: Prüfen und Lesen nur an der eigenen Beteiligung und mit Rechten an ihrem Fonds.
+  const review = (pfad: string, als: Testperson) => t.requestApi(`${pfad}/review`, {
+    als, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ decision: "confirmed" }),
+  });
+  expect((await review(`${basis}/${fassung.id}`, betrachter)).status).toBe(403);
+  expect((await review(`${basis}/${fassung.id}`, fremd)).status).toBe(403);
+  expect((await review(`/investments/${ID.darlehen}/metrics/budgets/${fassung.id}`, bearbeiter)).status).toBe(404);
+  expect((await t.requestApi(`/investments/${ID.darlehen}/metrics/budgets/${fassung.id}`, { als: bearbeiter })).status).toBe(404);
+  expect((await t.requestApi(`${basis}/${fassung.id}`, { als: fremd })).status).toBe(403);
+  expect((await json(await t.requestApi(basis, { als: bearbeiter }))).data).toMatchObject([{ id: fassung.id, status: "draft" }]);
+});

@@ -110,7 +110,7 @@ Packages in `ee/` use the core through package names with subpaths, for example 
 
 - `routen` adds routes at the root or in the fund layout (`/funds/$fundId/…`). URL types cover the core only.
 - `texte` adds translation namespaces that load with the pages that need them.
-- `fondsReiter`, `beteiligungReiter`, `einstellungenReiter` and `verwaltungBereiche` add entries to navigation lists.
+- `fondsReiter`, `beteiligungReiter`, `einstellungenReiter` and `verwaltungBereiche` add entries to navigation lists. A `beteiligungReiter` may also bring a `chronik` source: the timeline of the position loads it only while the file shows that tab, never with a knowledge date.
 - `datensatzErgaenzung` (section on a person or company page), `postfachEinstellungen` (card under Mailbox and calendar), `fondsInvestoren`, `dokumentAktion`, `anhangAktion`, `berichtsarten`, `anmeldung` and `betriebZeilen` add components in predefined places on core pages.
 - `einstiege` adds entry points alongside the main application, such as the LP portal at `/portal` with its own router.
 

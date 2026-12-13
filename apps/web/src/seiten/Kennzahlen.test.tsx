@@ -76,6 +76,13 @@ const kennzahlenAntworten = {
 
 afterEach(() => vi.unstubAllGlobals());
 
+/** Budget, Kennzahlensatz und Auslesen stehen im Menü „⋯“ des Kennzahlenbereichs (nicht im Menü des Seitenkopfs). */
+async function kennzahlenAktion(name: string | RegExp) {
+  const bereich = await screen.findByRole("region", { name: "Kennzahlen des Unternehmens" });
+  fireEvent.click(within(bereich).getByRole("button", { name: "Weitere Aktionen" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+}
+
 it("öffnet die Budgetfassung zur Bestätigung, wenn das Nachladen die Uploadmaske ausblendet", async () => {
   const basis = `/api/v1/investments/${BET_ID}/metrics/budgets`;
   const fassung = { id: "budget-1", title: "Budget 2027", version: 1, status: "draft", createdAt: "2026-12-01T10:00:00Z", reviewedAt: null };
@@ -90,7 +97,7 @@ it("öffnet die Budgetfassung zur Bestätigung, wenn das Nachladen die Uploadmas
   });
   rendereApp(`/investments/${BET_ID}?view=metrics`);
   const nutzer = userEvent.setup();
-  await nutzer.click(await screen.findByRole("button", { name: /^Budget$/ }));
+  await kennzahlenAktion(/^Budget$/);
   const budget = within(await screen.findByRole("dialog", { name: "Budget" }));
   await nutzer.upload(await budget.findByLabelText("Budgetdatei"), new File(["Metric key,2027-Q1\numsatz,4200"], "Budget 2027.csv", { type: "text/csv" }));
   await nutzer.click(dialog().getByRole("button", { name: "Vorschau prüfen" }));
@@ -106,7 +113,7 @@ it("zeigt Anzahl und Abweichungen des Kennzahlensatzes mit Suche und Filter", as
   });
   rendereApp(`/investments/${BET_ID}?view=metrics`);
   const nutzer = userEvent.setup();
-  await nutzer.click(await screen.findByRole("button", { name: "Kennzahlensatz" }));
+  await kennzahlenAktion("Kennzahlensatz");
   const satz = within(await screen.findByRole("dialog", { name: "Kennzahlensatz" }));
   expect(await satz.findByRole("heading", { name: "Kennzahlensatz" })).toBeTruthy();
   expect(await satz.findByText("2 angefordert · 1 Abweichung")).toBeTruthy();
@@ -161,6 +168,24 @@ it("zeigt den Runway als Bullet Graph mit Vorquartal und die Schwellen als Band 
   expect(screen.getByText(/^Warnung 1,2/)).toBeTruthy();
 });
 
+it("verwendet die Runway-Schwellen des Fonds für Zone, Achse und Hilfetext", async () => {
+  spieleApi({
+    ...kennzahlenAntworten,
+    [`/api/v1/beteiligungen/${BET_ID}/kennzahlen`]: { koerper: {
+      ...reiheDaten,
+      runway: { months: "9.50", asOfDate: "2026-09-30", unit: "EUR", calculation: "", sourceIds: [] },
+      runwayPrevious: null,
+      runwayThresholds: { warningMonths: 9, criticalMonths: 4 },
+    } },
+  });
+  rendereApp(`/investments/${BET_ID}?view=metrics`);
+  const runway = await screen.findByRole("region", { name: "Runway" });
+  // Mit der Vorgabe 12 Monate wäre 9,5 eine Warnung; der Fonds warnt erst unter 9 Monaten.
+  expect(within(runway).getByRole("img", { name: "Runway 9,5 Monate, Unauffällig." })).toBeTruthy();
+  expect(within(runway).getByText("Zonen: unter 4 Monaten kritisch, 4 bis 9 Monate Warnung.")).toBeTruthy();
+  expect(runway.querySelector(".app-runway__achse")!.textContent).toContain("9 Warnung");
+});
+
 it("nennt den offenen Runway ohne Kontostand und Monatswerte", async () => {
   spieleApi({ ...kennzahlenAntworten, [`/api/v1/beteiligungen/${BET_ID}/kennzahlen`]: { koerper: { ...reiheDaten, runway: null } } });
   rendereApp(`/investments/${BET_ID}?view=metrics`);
@@ -195,6 +220,25 @@ describe("Beteiligung: Reiter Kennzahlen", () => {
     // Forecast: nichts bestätigt
     await nutzer.click(screen.getByRole("button", { name: "Forecast" }));
     expect(within(await screen.findByRole("region", { name: "Kennzahlen des Unternehmens, Forecast" })).getAllByText("–").length).toBeGreaterThan(3);
+  });
+
+  it("Namensspalte hat in allen Szenarien dieselbe Struktur: gleiche Spaltenklasse, Tabellenklasse für die feste Breite, Einheit und Hinweis als eigene Einheiten", async () => {
+    spieleApi(kennzahlenAntworten);
+    rendereApp(`/investments/${BET_ID}?view=metrics`);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Tabelle" }));
+    for (const szenario of ["Ist", "Plan", "Forecast"]) {
+      if (szenario !== "Ist") await nutzer.click(screen.getByRole("button", { name: szenario }));
+      const tabelle = await screen.findByRole("region", { name: `Kennzahlen des Unternehmens, ${szenario}` });
+      const kopf = within(tabelle).getByRole("columnheader", { name: "Kennzahl" });
+      expect(kopf.classList.contains("app-kz-zeilenkopf")).toBe(true);
+      expect(tabelle.querySelector("table")?.classList.contains("app-kz-tabelle")).toBe(true);
+      const titel = within(within(tabelle).getByRole("row", { name: /Umsatz/ })).getByText("angefordert");
+      // Name zuerst, Einheit und „angefordert“ folgen als eigene Spannen im selben Titel.
+      expect(titel.classList.contains("app-kz-einheit")).toBe(true);
+      expect(titel.parentElement?.classList.contains("app-kz-einheit")).toBe(false);
+      expect(titel.parentElement?.textContent).toMatch(/^Umsatz \(EUR\) angefordert$/);
+    }
   });
 
   it("öffnet mit Diagrammen samt Textfassung, Tabelle als Alternative; Ja/Nein ohne Diagramm; die Wahl bleibt gemerkt", async () => {
@@ -350,8 +394,8 @@ const uebersichtDaten = (abfrage: Record<string, unknown> | null, extra: Record<
   periode: { beginn: "2026-07-01", ende: "2026-09-30", art: "quartal" },
   kennzahlen: [UMSATZ, EBITDA],
   unternehmen: [
-    { beteiligungId: BET_ID, organisation: "Alpha Energie", angefordert: 2, angeforderteSchluessel: ["umsatz", "ebitda"], eingereicht: 1, bestaetigt: 0, fehlend: ["umsatz", "ebitda"], abfrage, ...extra },
-    { beteiligungId: "b2", organisation: "Beta Medizin", angefordert: 2, angeforderteSchluessel: ["umsatz", "ebitda"], eingereicht: 2, bestaetigt: 2, fehlend: [], abfrage: null },
+    { beteiligungId: BET_ID, organisation: "Alpha Energie", angefordert: 2, angeforderteSchluessel: ["umsatz", "ebitda"], eingereicht: 1, bestaetigt: 0, fehlend: ["ebitda"], zuPruefen: ["umsatz"], abfrage, ...extra },
+    { beteiligungId: "b2", organisation: "Beta Medizin", angefordert: 2, angeforderteSchluessel: ["umsatz", "ebitda"], eingereicht: 2, bestaetigt: 2, fehlend: [], zuPruefen: [], abfrage: null },
   ],
   summe: { angefordert: 4, eingereicht: 3, bestaetigt: 2 },
 });
@@ -360,6 +404,15 @@ describe("Fonds: Kennzahlen-Abfragen", () => {
   const seite = `/funds/${FONDS_ID}/metrics`;
   const uebersichtPfad = `/api/v1/fonds/${FONDS_ID}/kennzahlen/uebersicht`;
   const listePfad = `/api/v1/fonds/${FONDS_ID}/kennzahlen/abfragen`;
+
+  it("ein Stichtag aus der Adresse (Link von Quartal) wählt dessen Quartal; eine andere Wahl nimmt ihn aus der Adresse", async () => {
+    const api = spieleApi({ ...kennzahlenAntworten, [uebersichtPfad]: { koerper: uebersichtDaten(null) }, [listePfad]: { koerper: { daten: [] } } });
+    const { router } = rendereApp(`${seite}?asOf=2025-06-30`);
+    await screen.findByRole("region", { name: "Kennzahlen je Unternehmen im Zeitraum" });
+    await waitFor(() => expect(api.anfragen("GET", uebersichtPfad)[0]!.query.get("periode")).toBe("2025-Q2"));
+    await userEvent.setup().selectOptions(screen.getByLabelText("Nummer"), "3");
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("stichtag"));
+  });
 
   it("zeigt den Stand je Unternehmen für den gewählten Zeitraum und Erinnerungen an offene Anfragen", async () => {
     const api = spieleApi({
@@ -373,7 +426,12 @@ describe("Fonds: Kennzahlen-Abfragen", () => {
     expect(schmal(alpha.textContent)).toMatch(/2\s*1\s*0/);
     expect(alpha.textContent).toContain("Offen");
     expect(alpha.textContent).toContain("fällig 15.10.2026");
-    expect(alpha.textContent).toContain("Umsatz, EBITDA");
+    // Eingereichte, noch nicht bestätigte Werte stehen getrennt von den fehlenden (Rückmeldung aus dem Bewertungstest).
+    const kopf = tabelle.getAllByRole("columnheader").map((z) => z.textContent);
+    const zellen = within(alpha).getAllByRole("cell").map((z) => z.textContent);
+    const spalte = (name: string) => zellen[kopf.indexOf(name) - 1];
+    expect(spalte("Fehlt")).toBe("EBITDA");
+    expect(spalte("Eingereicht, noch nicht bestätigt")).toBe("Umsatz");
     expect(within(alpha).getByRole("link", { name: "Alpha Energie" }).getAttribute("href")).toBe(`/investments/${BET_ID}?tab=metrics`);
     expect(tabelle.getByRole("row", { name: /Beta Medizin/ }).textContent).toContain("Keine Anfrage");
     expect(screen.getByText("Gesamt: 4 angefordert, 3 eingereicht, 2 bestätigt.")).toBeTruthy();
@@ -472,6 +530,8 @@ describe("Fonds: Kennzahlen-Abfragen", () => {
       kennzahlen: [
         { ...UMSATZ, wert: { id: "w1", wert: "100", status: "eingereicht", quelle: "unternehmen", kommentar: "ohne Sonderposten", verworfenAm: null } },
         { ...EBITDA, wert: { id: "w2", wert: "-5", status: "eingereicht", quelle: "unternehmen", kommentar: null, verworfenAm: null } },
+        { ...EBITDA, schluessel: "finanzierungsstand", bezeichnungDe: "Stand der Finanzierung", bezeichnungEn: "Fundraising status", typ: "text", einheit: "", bedingtePflicht: { art: "runway", wert: "6.00", warnungMonate: 12, ausAbfrage: true, stichtag: "2026-09-30" },
+          wert: { id: "w3", wert: "Folgerunde in Verhandlung", status: "eingereicht", quelle: "unternehmen", kommentar: null, verworfenAm: null } },
       ],
     };
     const api = spieleApi({
@@ -490,11 +550,31 @@ describe("Fonds: Kennzahlen-Abfragen", () => {
     expect(await d.findByText("ohne Sonderposten")).toBeTruthy();
     expect(schmal(d.getByRole("row", { name: /Umsatz/ }).textContent)).toContain("100,00 €");
     expect(schmal(d.getByRole("row", { name: /EBITDA/ }).textContent)).toContain("-5,00 €");
+    // Bedingte Pflicht (Issues #583, #699): der Dialog nennt den Grund aus der Pflichtregel.
+    expect(d.getByRole("row", { name: /Stand der Finanzierung/ }).textContent).toContain("Pflichtangabe: Der Runway aus den Angaben dieser Abfrage (6,0 Monate) liegt unter der Warnschwelle des Fonds (12 Monate).");
     await nutzer.click(await within(d.getByRole("row", { name: /Umsatz/ })).findByRole("button", { name: "Weitere Aktionen" }));
     await nutzer.click(await screen.findByRole("menuitem", { name: "Bestätigen" }));
     await waitFor(() => expect(api.anfragen("POST", "/api/v1/kennzahlen/werte/w1/bestaetigen")).toHaveLength(1));
     await nutzer.click(d.getByRole("button", { name: "Alle eingereichten Werte bestätigen" }));
     await waitFor(() => expect(api.anfragen("POST", "/api/v1/kennzahlen/abfragen/a1/bestaetigen")).toHaveLength(1));
+  });
+
+  it("Plan-Dialog: sagt, dass wiederkehrende Abfragen per Mail gehen, und übernimmt die Datenfrist des Fonds als Vorgabe", async () => {
+    spieleApi({
+      ...kennzahlenAntworten,
+      "/api/v1/me": alsRolle("verwalter"),
+      [uebersichtPfad]: { koerper: uebersichtDaten(null) },
+      [listePfad]: { koerper: { daten: [] } },
+      [`/api/v1/investments/${BET_ID}/metrics/request-schedule`]: { koerper: { schedule: null, defaultDueDays: 15 } },
+    });
+    rendereApp(seite);
+    const nutzer = userEvent.setup();
+    const zeile = within(await screen.findByRole("row", { name: /Alpha Energie/ }));
+    await nutzer.click(await zeile.findByRole("button", { name: "Weitere Aktionen" }));
+    await nutzer.click(await screen.findByRole("menuitem", { name: "Abfrage planen" }));
+    const d = dialog();
+    expect(await d.findByText(/Wiederkehrende Abfragen gehen immer per Mail/)).toBeTruthy();
+    expect((d.getByLabelText("Fällig in Tagen nach Periodenende") as HTMLInputElement).value).toBe("15");
   });
 
   it("Verwalter des Fonds ändert die Auswahl, Bearbeiter sieht sie nur", async () => {
@@ -559,9 +639,14 @@ describe("Verwaltung: Kennzahlenkatalog", () => {
     await nutzer.type(dialog().getByLabelText("Schlüssel"), "kunden_wert");
     await nutzer.type(dialog().getByLabelText("Bezeichnung (Deutsch)"), "Kundenwert");
     await nutzer.type(dialog().getByLabelText("Bezeichnung (Englisch)"), "Customer value");
+    // Bedingte Pflicht (Issue #699): nur Zahlenkennzahlen stehen als Bezug zur Wahl, dazu der Runway.
+    const bedingung = dialog().getByLabelText("Pflicht nur, wenn") as HTMLSelectElement;
+    expect([...bedingung.options].map((o) => o.textContent)).toContain("EBITDA die kritische Schwelle erreicht");
+    expect([...bedingung.options].some((o) => o.textContent?.includes("UNGC"))).toBe(false);
+    await nutzer.selectOptions(bedingung, "ebitda");
     await nutzer.click(dialog().getByRole("button", { name: "Speichern" }));
     await waitFor(() => expect(api.anfragen("POST", "/api/v1/kennzahlen/katalog")).toHaveLength(1));
-    expect(api.anfragen("POST", "/api/v1/kennzahlen/katalog")[0]!.koerper).toMatchObject({ schluessel: "kunden_wert", bezeichnungDe: "Kundenwert", bezeichnungEn: "Customer value", typ: "betrag", kategorie: "finanzen" });
+    expect(api.anfragen("POST", "/api/v1/kennzahlen/katalog")[0]!.koerper).toMatchObject({ schluessel: "kunden_wert", bezeichnungDe: "Kundenwert", bezeichnungEn: "Customer value", typ: "betrag", kategorie: "finanzen", pflichtBedingung: { art: "metric", schluessel: "ebitda" } });
   });
 
   it("Fehler der API erscheinen übersetzt im Dialog", async () => {

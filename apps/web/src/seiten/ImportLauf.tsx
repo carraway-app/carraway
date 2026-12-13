@@ -150,7 +150,7 @@ function Pruefen({ lauf }: { lauf: Importlauf }) {
       {uebernommen ? <p className="app-leer-text">{d.pruefen.bereitsUebernommen}</p> : null}
       {!uebernommen && darf("bearbeiter") ? (
         <div>
-          <Button onClick={() => pruefen.mutate()} disabled={pruefen.isPending}>
+          <Button onClick={() => pruefen.mutate()} beschaeftigt={pruefen.isPending}>
             {pruefen.isPending ? d.pruefen.laeuft : geprueft ? d.pruefen.erneut : d.pruefen.knopf}
           </Button>
         </div>
@@ -246,7 +246,7 @@ function Befunde({ lauf }: { lauf: Importlauf }) {
       ) : null}
       {abfrage.hasNextPage ? (
         <div>
-          <Button variante="sekundaer" onClick={() => void abfrage.fetchNextPage()} disabled={abfrage.isFetchingNextPage}>
+          <Button variante="sekundaer" onClick={() => void abfrage.fetchNextPage()} beschaeftigt={abfrage.isFetchingNextPage}>
             {abfrage.isFetchingNextPage ? d.laedt : `${d.mehr} (${BEFUNDE_JE_SEITE})`}
           </Button>
         </div>
@@ -312,7 +312,7 @@ function Uebernehmen({ lauf }: { lauf: Importlauf }) {
         <p className="app-leer-text">{d.bereit}</p>
       )}
       <div>
-        <Button onClick={() => setOffen(true)} disabled={grund !== null || uebernehmen.isPending} aria-describedby={grund ? "uebernehmen-grund" : undefined}>
+        <Button onClick={() => setOffen(true)} beschaeftigt={uebernehmen.isPending} disabled={grund !== null} aria-describedby={grund ? "uebernehmen-grund" : undefined}>
           {d.knopf}
         </Button>
       </div>
@@ -322,7 +322,7 @@ function Uebernehmen({ lauf }: { lauf: Importlauf }) {
             <p>{d.bestaetigung}</p>
             <div className="app-knoepfe">
               <Button
-                disabled={uebernehmen.isPending}
+                beschaeftigt={uebernehmen.isPending}
                 onClick={() => uebernehmen.mutate(undefined, { onSettled: () => setOffen(false) })}
               >
                 {uebernehmen.isPending ? d.laeuft : d.knopf}

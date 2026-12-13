@@ -43,6 +43,7 @@ const verhaeltnis = (a, b) => {
 };
 const hex = ([r, g, b]) => `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
 
+// `min` kann je Thema verschieden sein ({ dunkel, hell }), etwa für die Stufe zwischen Bereich und Grund.
 function farbenDes(thema) {
   const werte = {};
   for (const s of semantik) {
@@ -58,7 +59,8 @@ function farbenDes(thema) {
 function deckend(ausdruck, werte, standardGrund = "bg") {
   const [vorne, grund = standardGrund] = ausdruck.split("@");
   const [name, anteil] = vorne.split("/");
-  const farbe = werte[name];
+  // Feste Farben (#RRGGBB) gibt es nur für Bildmarken mit eigenen Farben, etwa das Zeichen des Logos.
+  const farbe = name.startsWith("#") ? lies(name) : werte[name];
   if (!farbe) throw new Error(`Unbekanntes Token im Paar: ${name}`);
   const oben = anteil === undefined ? farbe : [...farbe.slice(0, 3), (farbe[3] * Number(anteil)) / 100];
   if (oben[3] >= 1) return oben;
@@ -70,19 +72,23 @@ function deckend(ausdruck, werte, standardGrund = "bg") {
 let verstoesse = 0;
 let geprueft = 0;
 const tabelle = [];
-for (const thema of tokens.color.themes.map((t) => t.id)) {
-  const werte = farbenDes(thema);
+for (const themaId of tokens.color.themes.map((t) => t.id)) {
+  const werte = farbenDes(themaId);
+  const thema = themaId;
   for (const paar of tokens.color.kontrast) {
+    // `themen` begrenzt ein Paar auf einzelne Themen (etwa das dunkle Logo, das nur im hellen Thema auf hellem Grund steht).
+    if (paar.themen && !paar.themen.includes(themaId)) continue;
+    const min = typeof paar.min === "number" ? paar.min : paar.min[themaId];
     for (const fg of paar.fg) {
       for (const bg of paar.bg) {
         const hinten = deckend(bg, werte);
         const vorne = deckend(fg, { ...werte }, bg.includes("@") ? bg.split("@")[1] : bg);
         const v = verhaeltnis(vorne, hinten);
         geprueft++;
-        const ok = v >= paar.min;
+        const ok = v >= min;
         if (!ok) verstoesse++;
-        tabelle.push({ thema, fg, bg, v, min: paar.min, ok, vorne: hex(vorne), hinten: hex(hinten) });
-        if (!ok) console.error(`FEHLER ${thema.padEnd(6)} ${fg} auf ${bg}: ${v.toFixed(2)} : 1 (${hex(vorne)} auf ${hex(hinten)}, verlangt ${paar.min} : 1, ${paar.art})`);
+        tabelle.push({ thema, fg, bg, v, min, ok, vorne: hex(vorne), hinten: hex(hinten) });
+        if (!ok) console.error(`FEHLER ${thema.padEnd(6)} ${fg} auf ${bg}: ${v.toFixed(2)} : 1 (${hex(vorne)} auf ${hex(hinten)}, verlangt ${min} : 1, ${paar.art})`);
       }
     }
   }
@@ -122,8 +128,9 @@ const abstand = (a, b, sicht) => {
 };
 let unklar = 0;
 let verglichen = 0;
-for (const thema of tokens.color.themes.map((t) => t.id)) {
-  const werte = farbenDes(thema);
+for (const themaId of tokens.color.themes.map((t) => t.id)) {
+  const werte = farbenDes(themaId);
+  const thema = themaId;
   for (const paar of tokens.color.unterscheidbar?.paare ?? []) {
     for (const a of paar.a) {
       for (const b of paar.b) {

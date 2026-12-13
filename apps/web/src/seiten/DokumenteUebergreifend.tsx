@@ -94,7 +94,7 @@ export function DokumenteUebergreifendSeite() {
         </Auswahl>
       </Werkzeugleiste>
       {abfrage.error ? <FehlerHinweis fehler={abfrage.error} /> : null}
-      {abfrage.isPending ? <Skelettzeilen anzahl={5} /> : <Tabelle beschriftung={u.tabelle} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.id} leer={u.keine} />}
+      {abfrage.isPending ? <Skelettzeilen anzahl={5} /> : <Tabelle karten beschriftung={u.tabelle} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.id} leer={u.keine} />}
       {zeilen.length >= UEBERGREIFEND_GRENZE ? <p className="app-leer-text">{u.gekuerzt(UEBERGREIFEND_GRENZE)}</p> : null}
     </div>
   );

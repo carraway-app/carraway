@@ -1,7 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { fonds, managerProfil, organisation, zielfondsBeteiligung, zielfondsBewegung, zielfondsMeldung, type Db } from "@carraway/db";
+import { fonds, managerProfil, zielfondsBeteiligung, zielfondsBewegung, zielfondsMeldung, type Db } from "@carraway/db";
 import { ausstehendeFreigaben } from "../instrumente/bewertungsarbeitsraum";
 import { Decimal, type ZielfondsKennzahlen } from "@carraway/rechenkern";
 import { gruppiereZielfonds, pruefeVerknuepfung } from "../kennzahlen/zielfonds";
@@ -13,7 +13,7 @@ import { ladeManagerProfil } from "../manager/profil";
 import { portfolioSicht } from "../rechte/sichtbarkeit";
 import { ladeAllokation, ladePortfolioSummen, ladeVerlauf, type Kennzahl } from "../portfolio/uebersicht";
 import { pruefe } from "../pruefung";
-import { betragEingabe, heute, idParam, optionalerText, schreibe, textEingabe } from "../schreiben";
+import { betragEingabe, heute, idParam, ladeOrganisationZumSchreiben, optionalerText, schreibe, textEingabe } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
 
 /**
@@ -190,8 +190,8 @@ async function pruefeVerweise(tx: Tx, c: Parameters<typeof aktuellerAkteur>[0], 
   }
   for (const orgId of [e.organizationId, e.investorOrganizationId]) {
     if (!orgId) continue;
-    const [o] = await tx.select({ id: organisation.id }).from(organisation).where(eq(organisation.id, orgId));
-    if (!o) throw new Fachfehler(404, "organization_not_found", "Organization not found.");
+    // Gesperrt und nicht archiviert (#655); bei einer Änderung nur, wenn die Organisation genannt ist.
+    await ladeOrganisationZumSchreiben(tx, orgId);
   }
 }
 

@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { FONDS_ID, ORG_B, ZL_ID, abgrenzungDaten, alsRolle, fehler, rendereApp, spieleApi, zinslaufDaten, feldImStichtagMenue } from "../test/hilfen";
+import { FONDS_ID, ORG_B, ZL_ID, abgrenzungDaten, alsRolle, fehler, rendereApp, spieleApi, zinslaufDaten, feldImStichtagMenue, alsSchmalesFenster } from "../test/hilfen";
 
 const schmal = (text: string | null) => (text ?? "").replace(/\s/g, " ");
 const dialog = () => within(screen.getByRole("dialog"));
@@ -23,6 +23,7 @@ describe("Zinsläufe: Leerzustand", () => {
 
 describe("Zinsläufe: Liste", () => {
   it("ist über die Navigation erreichbar und listet die Läufe des Fonds", async () => {
+    alsSchmalesFenster();
     const api = spieleApi();
     rendereApp(`/funds/${FONDS_ID}`);
     const nutzer = userEvent.setup();

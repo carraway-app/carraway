@@ -17,14 +17,15 @@ describe("tokens.css", () => {
     }
   });
 
-  it("ordnet die Bogen-Palette und die Schriften den Rollen beider Themen zu", () => {
+  it("ordnet die Palette und die Schriften den Rollen beider Themen zu", () => {
     const primitive = Object.fromEntries(tokens.color.primitives.map((p) => [p.name, p.value]));
     const farben = (name: string) => {
       const rolle = tokens.color.semantic.find((s) => s.name === name)!;
-      return [primitive[rolle["hell"]!], primitive[rolle["dunkel"]!]];
+      return [primitive[rolle["hell"]!] ?? rolle["hell"], primitive[rolle["dunkel"]!] ?? rolle["dunkel"]];
     };
-    // Eine Hauptfläche: Weiß im hellen, fast Schwarz im dunklen Thema; die früheren Aliase surface, field und primary-hover sind entfernt.
-    expect(farben("bg")).toEqual(["#FFFFFF", "#121212"]);
+    // Kontor: Bereiche weiß bzw. dunkles Petrolgrau auf einem getönten Grund; die früheren Aliase surface, field und primary-hover sind entfernt.
+    expect(farben("bg")).toEqual(["#FFFFFF", "#20282A"]);
+    expect(farben("ground")).toEqual(["#ECF0F0", "#090C0D"]);
     for (const alt of ["surface", "field", "primary-hover"]) expect(tokens.color.semantic.some((s) => s.name === alt), alt).toBe(false);
     expect(farben("text")).toEqual(["#151515", "#EDEDED"]);
     expect(farben("rule")).toEqual(farben("text"));
@@ -42,9 +43,10 @@ describe("tokens.css", () => {
     expect(tokens.type.families.mono).toContain('"IBM Plex Mono"');
   });
 
-  it("Radien: 2 px oder eckig, rund nur für Avatar, Schalter und Punkte", () => {
+  it("Radien: 5 px für Bedienelemente, 10 px für Bereiche, rund nur für Avatar, Schalter und Punkte", () => {
     const radien = Object.fromEntries((tokens as unknown as { radius: { tokens: { name: string; value: string }[] } }).radius.tokens.map((r) => [r.name, r.value]));
-    for (const name of ["r-s"]) expect(radien[name], name).toBe("2px");
+    expect(radien["r-s"]).toBe("5px");
+    expect(radien["r-l"]).toBe("10px");
   });
 
   it("enthält kein Orange, keine Verläufe und den alten Akzent nicht mehr", () => {
@@ -65,9 +67,10 @@ describe("tokens.css", () => {
 
   it("Flächen unter klebenden Zellen sind deckend (keine durchscheinenden Werte)", () => {
     const primitive = new Set(tokens.color.primitives.map((p) => p.name));
-    for (const name of ["bg", "surface-2", "raised", "hover", "selected", "well"]) {
+    const deckend = (wert: string) => primitive.has(wert) || /^#[0-9A-F]{6}$/i.test(wert);
+    for (const name of ["bg", "ground", "surface-2", "raised", "hover", "selected", "well", "area-head", "sidebar"]) {
       const s = tokens.color.semantic.find((t) => t.name === name)!;
-      expect(primitive.has(s["dunkel"]!) && primitive.has(s["hell"]!), name).toBe(true);
+      expect(deckend(s["dunkel"]!) && deckend(s["hell"]!), name).toBe(true);
     }
   });
 

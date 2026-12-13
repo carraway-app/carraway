@@ -10,7 +10,7 @@ import { ausstehendeLoeschungen } from "../dokumente/aufbewahrung";
 import { STANDARD_AUFBEWAHRUNG_TAGE } from "../konfiguration";
 import { bereiteVor, hatVerknuepfung, ocrAn, legeDokumentAn, sichtbareDubletten, verknuepfungenVon } from "../dokumente/speichern";
 import { dispositionKopf, INLINE_ERLAUBT, MAX_DOKUMENT } from "../dokumente/typ";
-import { darfZiel, dokumentSichtbar, fundstelleSichtbarFuer, ladeZielFonds, verlangeZiele, ZIEL_TYPEN, zielName, zielSichtbarFuer, type Ziel } from "../dokumente/ziele";
+import { darfZiel, dokumentSichtbar, fundstelleSichtbarFuer, ladeZielFonds, verlangeOffeneZiele, verlangeZiele, ZIEL_TYPEN, zielName, zielSichtbarFuer, type Ziel } from "../dokumente/ziele";
 import { Fachfehler, fehlerAntwort, type Feldfehler } from "../fehler";
 import { idParam, protokolliereLesen, schreibe, textEingabe } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
@@ -286,6 +286,7 @@ export function dokumentRouten(db: Db, speicher: Speicher, aufbewahrungTage = ST
       const vorbereitet = await bereiteVor(speicher, new Uint8Array(await datei.arrayBuffer()), datei.name);
       const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
         await verlangeZiele(tx, akteur, ziele, "bearbeiter");
+        await verlangeOffeneZiele(tx, ziele);
         const dubletten = await sichtbareDubletten(tx, akteur, vorbereitet.hash);
         if (dubletten[0]) {
           throw new Fachfehler(409, "document_exists", "This document already exists.", {
@@ -398,6 +399,8 @@ export function dokumentRouten(db: Db, speicher: Speicher, aufbewahrungTage = ST
         if (alt.status !== "aktiv") throw new Fachfehler(409, "document_not_active", "Only an active document can be replaced.");
         const ziele = await verknuepfungenVon(tx, id);
         await verlangeZiele(tx, akteur, ziele, "bearbeiter");
+        // Die neue Version ist ein neues Dokument an denselben Zielen: an einer archivierten Organisation nicht mehr (#706).
+        await verlangeOffeneZiele(tx, ziele);
         if (alt.sha256 === vorbereitet.hash) {
           throw new Fachfehler(409, "document_exists", "The new file is identical to the current version.", { dokumentId: alt.id, dateiname: alt.dateiname, verknuepfungen: await sichtbareVerknuepfungen(tx, akteur, alt.id) });
         }
@@ -455,6 +458,7 @@ export function dokumentRouten(db: Db, speicher: Speicher, aufbewahrungTage = ST
         await verlangeAlleZiele(tx, akteur, id, "bearbeiter");
         const [neuesZiel] = await verlangeZiele(tx, akteur, [ziel], "bearbeiter");
         if (neuesZiel?.art === "irgendwo" || d.vertraulich) await verlangeAlleZiele(tx, akteur, id, "verwalter");
+        await verlangeOffeneZiele(tx, [ziel]);
         if (!(await hatVerknuepfung(tx, id, ziel))) {
           await tx.insert(dokumentVerknuepfung).values({ dokumentId: id, zielTyp: ziel.typ, zielId: ziel.id, erstelltVon: akteur.id });
           await protokoll("verknuepfen", "dokument", id, null, { ziel });

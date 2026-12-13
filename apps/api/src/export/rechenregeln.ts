@@ -120,7 +120,8 @@ Differenz zur bisherigen Aufteilung (samt früherer Ausgleiche) steht je Posten 
 den getragenen Anteil (keine Zahlung). Ausgleichszins je Posten = Nachzahlung × Satz × Zeitanteil der Zinsmethode vom Datum des Postens
 (oder dem vereinbarten Beginn) bis zum Zinsende, kaufmännisch auf Cent; die Summe der Zahlenden geht nach dem größten Rest an die Empfänger
 im Verhältnis ihrer Rückzahlung. Der Zins steht neben dem Kapitalkonto und zählt im Netto-IRR des Investors als Zahlung. Fondssummen ändern
-sich nicht. Ein Storno negiert Betrag und Anteile.
+sich nicht. Ein Storno negiert Betrag und Anteile. Ausschüttungen vor dem Closing werden nicht ausgeglichen. Ist das Closing selbst storniert
+(erst nach dem Storno seines Ausgleichs möglich), zählen Ausgleich und Storno zu keinem Stichtag mehr.
 
 ## Wandlung
 

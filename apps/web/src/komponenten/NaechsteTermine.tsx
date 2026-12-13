@@ -45,7 +45,7 @@ export function NaechsteTermine({ filter, mitBezug = false }: { filter: TermineF
                         {x.deal.titel}
                       </Link>
                     ) : x.organisation ? (
-                      <Link {...firmaZiel({ organisationId: x.organisation.id })}>
+                      <Link {...firmaZiel({ organisationId: x.organisation.id, art: x.organisation.art })}>
                         {x.organisation.name}
                       </Link>
                     ) : null}

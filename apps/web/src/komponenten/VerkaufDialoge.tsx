@@ -158,7 +158,7 @@ export function VerkaufDialog({ beteiligungId, instrumente, onSchliessen }: { be
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      {!antwort ? <Button type="submit" form="panel-komponenten-verkaufdialoge-1" variante="sekundaer" disabled={vorschauen.isPending}>
+      {!antwort ? <Button type="submit" form="panel-komponenten-verkaufdialoge-1" variante="sekundaer" beschaeftigt={vorschauen.isPending}>
                 {f.vorschau}
               </Button> : null}
     </>}>
@@ -224,7 +224,7 @@ export function VerkaufDialog({ beteiligungId, instrumente, onSchliessen }: { be
               {vorschau.forderung ? <p className="app-leer-text">{f.forderungVorschau(formatBetragCent(vorschau.forderung.betrag, sprache), formatDatum(vorschau.forderung.faelligAm, sprache))}</p> : null}
               {vorschau.verkaeuferdarlehen ? <p className="app-leer-text">{f.darlehenVorschau(formatBetragCent(vorschau.verkaeuferdarlehen.betrag, sprache))}</p> : null}
               <div>
-                <Button disabled={!aktuell || verkaufen.isPending} onClick={() => verkaufen.mutate(eingabe())}>
+                <Button beschaeftigt={verkaufen.isPending} disabled={!aktuell} onClick={() => verkaufen.mutate(eingabe())}>
                   {f.buchen}
                 </Button>
               </div>
@@ -246,7 +246,7 @@ export function VerkaufStornoDialog({ verkauf, onSchliessen }: { verkauf: { id: 
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-verkaufdialoge-2" variante="gefahr" disabled={storno.isPending}>
+      <Button type="submit" form="panel-komponenten-verkaufdialoge-2" variante="gefahr" beschaeftigt={storno.isPending}>
             {f.stornieren}
           </Button>
     </>}>
@@ -282,7 +282,7 @@ export function AnpassungDialog({ beteiligungId, verkaeufe, onSchliessen }: { be
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-verkaufdialoge-3" disabled={anpassen.isPending}>
+      <Button type="submit" form="panel-komponenten-verkaufdialoge-3" beschaeftigt={anpassen.isPending}>
             {f.speichern}
           </Button>
     </>}>
@@ -324,7 +324,7 @@ export function InsolvenzDialog({ beteiligungId, onSchliessen }: { beteiligungId
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-verkaufdialoge-4" variante="gefahr" disabled={melden.isPending}>
+      <Button type="submit" form="panel-komponenten-verkaufdialoge-4" variante="gefahr" beschaeftigt={melden.isPending}>
             {f.melden}
           </Button>
     </>}>

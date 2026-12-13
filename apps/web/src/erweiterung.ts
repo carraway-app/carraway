@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import type { AnyRoute } from "@tanstack/react-router";
-import type { IconKomponente } from "@carraway/ui";
+import type { IconKomponente, Sprache } from "@carraway/ui";
 import type { BerichtDetail } from "./api/abfragen";
 import type { Texte } from "./i18n";
 
@@ -24,6 +24,14 @@ export interface FondsReiter {
   bereich?: string;
 }
 
+/** Ein Ereignis einer Quelle der Chronik: Datum als ISO-Tag (`JJJJ-MM-TT`), Titel und Zusatz in der Sprache der Oberfläche. */
+export interface ChronikEintrag {
+  id: string;
+  datum: string;
+  titel: string;
+  zusatz?: string | undefined;
+}
+
 /** Eine Sicht der Beteiligung: `gruppe` ist der Ort in der Seitenleiste (zum Beispiel `unternehmen`), dort steht sie als Reiter mit `unter`. */
 export interface BeteiligungReiter {
   id: string;
@@ -34,6 +42,11 @@ export interface BeteiligungReiter {
   label: (t: Texte) => string;
   bereich?: string;
   inhalt: (k: { beteiligungId: string; organisationId: string; fondsId: string; name: string; lesend: boolean }) => ReactNode;
+  /**
+   * Quelle der Chronik der Position (Issue #713). Die Chronik lädt sie nur, wenn die Akte diesen Reiter zeigt (dieselben Rechte), und nie mit Wissensstand.
+   * Liefert eine Funktion, die die Einträge in der Sprache der Oberfläche bildet; ohne Zugriff eine leere Liste statt eines Fehlers.
+   */
+  chronik?: (k: { beteiligungId: string; organisationId: string; fondsId: string }) => Promise<(t: Texte, sprache: Sprache) => ChronikEintrag[]>;
 }
 
 /** Ein Reiter der persönlichen Einstellungen mit eigener Seite. */

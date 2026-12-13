@@ -1,3 +1,4 @@
+import { pruefeMcpStand } from "../anmeldung/erweiterungs-zugang";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -201,6 +202,7 @@ export function meldelaufRouten(db: Db, speicher: Speicher = erstelleStandardSpe
         }
         const [vorher] = await tx.select().from(meldeWert).where(and(eq(meldeWert.laufId, id), eq(meldeWert.schluessel, e.schluessel)));
         if (!vorher) throw new Fachfehler(404, "reporting_field_not_found", "The field does not exist in the run.", { schluessel: e.schluessel });
+        pruefeMcpStand(anApi({ schluessel: vorher.schluessel, wert: vorher.wert }));
         const herkunft = { schritte: wert === null ? [{ zeichen: "=", bezeichnung: "Kein Wert vorhanden (k. A.)", wert: "" }] : [{ zeichen: "=", bezeichnung: "Eingabe von Hand", wert }], filter: [], beteiligungen: [], vorgaenge: [], kennzahlWerte: [], bewegungen: [] };
         const [neu] = await tx.update(meldeWert).set({ wert, herkunft, geaendertVon: protokoll.akteur, geaendertAm: new Date() }).where(eq(meldeWert.id, vorher.id)).returning();
         await protokoll("eingabe", "melde_wert", vorher.id, { ...vorher, fondsId: l.fondsId }, { ...neu, fondsId: l.fondsId });

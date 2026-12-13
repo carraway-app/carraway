@@ -17,13 +17,12 @@ export function merkeFonds(fondsId: string): void {
   }
 }
 
-/** Zustand der Seitenleiste je angemeldeter Person: schmal (nur Zeichen) und die eingeklappten Gruppen. */
+/** Zustand der Seitenleiste je angemeldeter Person: schmal (nur Zeichen). Früher gemerkte eingeklappte Gruppen werden nicht mehr gelesen. */
 export interface NavZustand {
   schmal: boolean;
-  eingeklappt: string[];
 }
 
-const NAV_STANDARD: NavZustand = { schmal: false, eingeklappt: [] };
+const NAV_STANDARD: NavZustand = { schmal: false };
 const navSchluessel = (nutzerId: string) => `carraway.nav.${nutzerId}`;
 
 export function ladeNavZustand(nutzerId: string): NavZustand {
@@ -31,7 +30,7 @@ export function ladeNavZustand(nutzerId: string): NavZustand {
     const roh = localStorage.getItem(navSchluessel(nutzerId));
     if (!roh) return NAV_STANDARD;
     const w = JSON.parse(roh) as Partial<NavZustand>;
-    return { schmal: w.schmal === true, eingeklappt: Array.isArray(w.eingeklappt) ? w.eingeklappt.filter((g): g is string => typeof g === "string") : [] };
+    return { schmal: w.schmal === true };
   } catch {
     return NAV_STANDARD;
   }

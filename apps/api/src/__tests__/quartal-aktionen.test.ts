@@ -1,8 +1,11 @@
+import { randomBytes } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import * as s from "@carraway/db";
 import { eq } from "drizzle-orm";
 import { json, leeren, oeffneTestdb } from "./hilfen";
 import { erstelleTestApp, legePersonAn, person, type Testperson } from "./hilfen-auth";
+import { Schluesselring } from "../geheimnis/krypto";
+import type { MailKonfiguration } from "../mail/konfiguration";
 
 /**
  * Sammelaktionen auf Quartal (Entscheidung 536): Die Sammelfreigabe der Bewertungen nutzt die Freigabe der Einzelbewertung. Vier-Augen: Wer einen
@@ -94,5 +97,53 @@ describe("POST /quarter/confirm-values", () => {
     const [a] = await db.select({ status: s.kennzahlAbfrage.status }).from(s.kennzahlAbfrage).where(eq(s.kennzahlAbfrage.id, ids.abfrage!));
     const einzeln = await t.requestApi(`/metrics/metric-requests/${ids.abfrage}/confirm`, { als: BEARBEITER, method: "POST" });
     expect(einzeln.status).toBe(a!.status === "eingereicht" ? 200 : 409);
+  });
+});
+
+/** Issue #648: Abfragen planen und Meldeläufe starten über die Einzelaktionen, mit Ergebnis je Datensatz. */
+describe("POST /quarter/plan-requests und /quarter/start-filings", () => {
+  const MAIL: MailKonfiguration = { host: "smtp.example.org", port: 25, tls: "keine", absender: "carraway@example.org", limitProStunde: 200 };
+  const mitMail = erstelleTestApp(db, { mail: MAIL, schluessel: new Schluesselring(randomBytes(32)) });
+  const senden = (app: typeof t, pfad: string, koerper: unknown, als: Testperson) =>
+    app.requestApi(`/quarter/${pfad}`, { als, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(koerper) });
+
+  it("plant Abfragen für Beteiligungen ohne Abfrage zum Quartal; ohne Empfänger mit Adresse übersprungen", async () => {
+    const [mitKontakt, ohneKontakt] = await db.insert(s.organisation).values([
+      { name: "Reiher Optik GmbH", art: "unternehmen" }, { name: "Star Logistik GmbH", art: "unternehmen" },
+    ]).returning();
+    const [b3, b4] = await db.insert(s.beteiligung).values([mitKontakt!, ohneKontakt!].map((o) => ({ fondsId: F1, organisationId: o.id, instrument: "offene_beteiligung" as const, erstinvestment: "2024-03-01" }))).returning();
+    const [kontakt] = await db.insert(s.person).values({ vorname: "Rita", nachname: "Reiher", email: "rita@reiher.example.com", organisationId: mitKontakt!.id }).returning();
+    await db.insert(s.fondsKennzahl).values({ fondsId: F1, schluessel: "umsatz", reihenfolge: 1 });
+    await db.insert(s.kennzahlAbfragePlan).values({ beteiligungId: b3!.id, personId: kontakt!.id, periodizitaet: "quarterly", faelligTage: 20, sprache: "en", aktiv: false });
+    const koerper = { asOf: Q, dueOn: "2099-07-31" };
+    expect((await senden(mitMail, "plan-requests", koerper, BETRACHTER)).status).toBe(403);
+    expect((await senden(mitMail, "plan-requests", { ...koerper, dueOn: "2000-01-01" }, BEARBEITER)).status).toBe(400);
+    expect((await senden(mitMail, "plan-requests", { ...koerper, dueOn: "2099-02-30" }, BEARBEITER)).status).toBe(400);
+    const antwort = await senden(mitMail, "plan-requests", koerper, BEARBEITER);
+    expect(antwort.status, await antwort.clone().text()).toBe(200);
+    const d = (await json(antwort)) as Antwort;
+    // Die Beteiligung mit eingereichter Abfrage zum Quartal fehlt; Fonds Zwei ist ohne Bearbeiterrecht.
+    expect(d.results.map((r) => [r.id, r.result, r.code]).sort()).toEqual([[b3!.id, "done", null], [b4!.id, "skipped", "metric_request_recipient_missing"]].sort());
+    const [neu] = await db.select().from(s.kennzahlAbfrage).where(eq(s.kennzahlAbfrage.beteiligungId, b3!.id));
+    expect(neu).toMatchObject({ periodeBeginn: "2026-04-01", periodeEnde: Q, faelligAm: "2099-07-31", sprache: "en", mailPersonId: kontakt!.id, status: "offen" });
+    // Ein zweiter Lauf findet die neue Abfrage und lässt die Beteiligung aus; eine monatliche Abfrage zum Quartalsende zählt ebenso.
+    const [monatlich] = await db.insert(s.organisation).values({ name: "Fink Akustik GmbH", art: "unternehmen" }).returning();
+    const [b5] = await db.insert(s.beteiligung).values({ fondsId: F1, organisationId: monatlich!.id, instrument: "offene_beteiligung", erstinvestment: "2024-03-01" }).returning();
+    await db.insert(s.kennzahlAbfrage).values({ beteiligungId: b5!.id, periodeBeginn: "2026-06-01", periodeEnde: Q, faelligAm: "2026-07-31", status: "offen", tokenHash: "sammel-monat", tokenAblauf: new Date("2027-01-01"), erstelltVon: "test" });
+    const zweiter = (await json(await senden(mitMail, "plan-requests", koerper, BEARBEITER))) as Antwort;
+    expect(zweiter.results.map((r) => r.id)).toEqual([b4!.id]);
+  });
+
+  it("startet je Fonds und aktivierter Definition einen Lauf und überspringt vorhandene", async () => {
+    const [definition] = await db.select({ schluessel: s.meldeDefinition.schluessel, rhythmus: s.meldeDefinition.rhythmus }).from(s.meldeDefinition).where(eq(s.meldeDefinition.schluessel, "bewertungstabelle")).limit(1);
+    expect(definition).toBeTruthy();
+    await db.insert(s.meldeAktivierung).values([{ fondsId: F1, schluessel: "bewertungstabelle", aktiviertVon: "test" }, { fondsId: F2, schluessel: "bewertungstabelle", aktiviertVon: "test" }]);
+    expect((await senden(t, "start-filings", { asOf: Q }, BETRACHTER)).status).toBe(403);
+    const erste = await senden(t, "start-filings", { asOf: Q }, BEARBEITER);
+    expect(erste.status, await erste.clone().text()).toBe(200);
+    expect(((await json(erste)) as Antwort).results).toEqual([{ id: "bewertungstabelle", fundId: F1, result: "done", code: null }]);
+    expect(await db.select({ id: s.meldeLauf.id }).from(s.meldeLauf).where(eq(s.meldeLauf.fondsId, F1))).toHaveLength(1);
+    const zweite = (await json(await senden(t, "start-filings", { asOf: Q }, BEARBEITER))) as Antwort;
+    expect(zweite.results).toEqual([{ id: "bewertungstabelle", fundId: F1, result: "skipped", code: "reporting_run_exists" }]);
   });
 });

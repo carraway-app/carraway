@@ -50,7 +50,7 @@ export function MandateAbschnitt({ beteiligungId, schreiben }: { beteiligungId: 
                 <Button variante="sekundaer" aria-label={g.bearbeitenFuer(personName(m))} onClick={() => setDialog({ mandat: m })}>
                   {g.bearbeiten}
                 </Button>
-                <Button variante="gefahr" aria-label={g.loeschenFuer(personName(m))} disabled={loeschen.isPending} onClick={() => loeschen.mutate(m.id)}>
+                <Button variante="gefahr" aria-label={g.loeschenFuer(personName(m))} beschaeftigt={loeschen.isPending} onClick={() => loeschen.mutate(m.id)}>
                   {g.loeschen}
                 </Button>
               </span>
@@ -159,7 +159,7 @@ function MandatDialog({ beteiligungId, mandat, onSchliessen }: { beteiligungId: 
   return (
     <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      <Button type="submit" form="panel-komponenten-mandateabschnitt-1" disabled={mutation.isPending || !person || werte.beginn === ""}>
+      <Button type="submit" form="panel-komponenten-mandateabschnitt-1" beschaeftigt={mutation.isPending} disabled={!person || werte.beginn === ""}>
             {f.speichern}
           </Button>
     </>}>

@@ -179,21 +179,24 @@ export function KontaktePage() {
               setzeDetail(id);
             }}
             detailId={detailId}
-            detail={(zeile, bezuege) => (
+            detail={(zeile, bezuege) => {
+              const ziel = recordLink(objekt, detailId!, typeof zeile?.art === "string" ? zeile.art : null) as { to: string; params: unknown; search?: unknown };
+              return (
               <Detailbereich
                 key={detailId}
                 titel={(zeile ? schnellName(objekt, zeile, bezuege) : undefined) || t.crm.objekte[objekt]}
                 titelSprache={DATENSPRACHE}
                 onSchliessen={() => setzeDetail(undefined)}
                 aktionen={
-                  <Link to={recordLink(objekt, detailId!).to as never} params={recordLink(objekt, detailId!).params as never} className="cw-button cw-button--s">
+                  <Link to={ziel.to as never} params={ziel.params as never} search={ziel.search as never} className="cw-button cw-button--s">
                     {t.crm.oeffnen}
                   </Link>
                 }
               >
                 <Datensatzpanel objekt={objekt} id={detailId!} darfSchreiben={darfBearbeiten} titel={(zeile ? schnellName(objekt, zeile, bezuege) : undefined) ?? ""} />
               </Detailbereich>
-            )}
+              );
+            }}
           />
         </section>
       </Tabs>
@@ -219,7 +222,7 @@ export function KontaktePage() {
               <Button
                 type="submit"
                 form="liste-neu"
-                disabled={listeAnlegen.isPending}
+                beschaeftigt={listeAnlegen.isPending}
               >
                 {t.crm.anlegen}
               </Button>

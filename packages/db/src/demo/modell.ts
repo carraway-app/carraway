@@ -1,6 +1,5 @@
 import { aufCent, type Decimal, kapitalverlauf, wandlung as rechneWandlung, zinsenAufVerlauf, type Kapitalbewegung } from "@carraway/rechenkern";
 import type { NeueAnteilsklasse, NeueBewertung, NeueDarlehenKondition, NeueFinanzierungsrunde, NeueRundenposition, NeuerVorgang, NeuesInstrument, NeueTranche } from "../index";
-import { INSTRUMENT_BEZEICHNUNG } from "../instrument";
 import type { Demodaten } from "./erzeuge";
 import type { DemoTexte } from "./texte";
 import { vehikelFuer } from "./vehikel";
@@ -30,9 +29,6 @@ type Beteiligung = Demodaten["beteiligungen"][number];
 
 const EIGENKAPITAL = new Set(["offene_beteiligung", "stille_beteiligung"]);
 const DARLEHEN = new Set(["darlehen", "wandeldarlehen", "venture_debt", "gesellschafterdarlehen"]);
-const RUNDEN_NAMEN = ["Seed-Runde", "Serie-A-Runde", "Serie-B-Runde", "Serie-C-Runde"];
-const KLASSEN_KURZ = ["Seed", "Serie A", "Serie B", "Serie C"];
-const BEDINGUNGEN = ["Unterzeichneter Vertrag", "Erreichen des Umsatzziels", "Freigabe durch den Beirat", "Nachweis der Produktzulassung", "Unterzeichnetes Term Sheet der nächsten Runde"];
 const HEUTE = "2026-11-20";
 const BEWERTUNG_BIS = "2026-09-30";
 
@@ -63,6 +59,12 @@ const MENGEN_BEMERKUNG = "Zahlung (Mengen-Referenz)";
 
 export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
   const { tx } = optionen;
+  const pt = tx.portfolio;
+  const vt = tx.vorgang;
+  const RUNDEN_NAMEN = pt.runden;
+  const KLASSEN_KURZ = pt.klassenKurz;
+  const BEDINGUNGEN = pt.bedingungen;
+  const INSTRUMENT_BEZEICHNUNG = pt.instrument;
   const modellId = (basis: string, schluessel: string) => abgeleiteteId(basis, `modell:${schluessel}`);
 
   const vorne = d.vorgaenge.slice(0, optionen.mengenStart) as V[];
@@ -98,7 +100,7 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
     const laufzeit = `${Number(ausgabe.slice(0, 4)) + 7}${ausgabe.slice(4)}`;
     legeInstrumentAn(b, "optionsschein", {
       art: "optionsschein",
-      bezeichnung: `Optionsscheine zur ${vd.bezeichnung}`,
+      bezeichnung: pt.optionsscheineZur(vd.bezeichnung),
       rundeId: vd.rundeId ?? null,
       status: "aktiv",
       optionsscheinAnzahl: "15000",
@@ -113,7 +115,7 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
     const safe = legeInstrumentAn(b, "safe", { art: "safe", bezeichnung: `SAFE ${jahrVon(safeDatum)}`, status: "aktiv", wandlungsabschlag: "0.200000", bewertungsobergrenze: obergrenze, erstelltAm: new Date(`${safeDatum}T08:00:00Z`) });
     bruecke(b, safe.id, `SAFE ${jahrVon(safeDatum)}`, safeDatum);
     for (const art of ["zusage", "auszahlung"] as const) {
-      const zeile: V = { id: beispielId(`safe-${art}`), beteiligungId: b.id, instrumentId: safe.id, art, valuta: safeDatum, betrag: euro(15_000_000), bemerkung: art === "zusage" ? "Zusage SAFE" : "Auszahlung SAFE" };
+      const zeile: V = { id: beispielId(`safe-${art}`), beteiligungId: b.id, instrumentId: safe.id, art, valuta: safeDatum, betrag: euro(15_000_000), bemerkung: art === "zusage" ? vt.zusage.safe : vt.auszahlungSafe };
       neu.push(zeile);
       vorgJe.set(b.id, [...(vorgJe.get(b.id) ?? []), zeile]);
     }
@@ -177,7 +179,7 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
     liste.forEach((t, i) => {
       const alt = t.bezeichnung;
       t.nummer = i + 1;
-      t.bezeichnung = erstauszahlung && i === 0 ? "Erstauszahlung" : `Tranche ${i + 1}`;
+      t.bezeichnung = erstauszahlung && i === 0 ? pt.erstauszahlung : pt.tranche(i + 1);
       if (alt !== t.bezeichnung) for (const v of vorne) if (v.trancheId === t.id && v.bemerkung === alt) v.bemerkung = t.bezeichnung;
     });
   };
@@ -191,13 +193,13 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
       const z = aufCent(zinsenAufVerlauf(verlauf, vorher, ende, { satzFix: satz, methode }).betragGesamt);
       vorher = ende;
       if (!z.greaterThan(0)) continue;
-      const zeile = vorgang(b, instrumentId, "zins", ende, Math.round(Number(z.toFixed(2)) * 100), `${text} bis ${ende}`);
+      const zeile = vorgang(b, instrumentId, "zins", ende, Math.round(Number(z.toFixed(2)) * 100), vt.zinsenBis(text, ende));
       gebucht.push(zeile);
     }
     if (bar) {
       for (const z of gebucht.slice(0, -1)) {
         if (plusTage(z.valuta, 14) > HEUTE) continue;
-        vorgang(b, instrumentId, "zinszahlung", plusTage(z.valuta, 14), cent(z.betrag), `Zinszahlung zu den Zinsen bis ${z.valuta}`, { beglichenVorgangId: z.id });
+        vorgang(b, instrumentId, "zinszahlung", plusTage(z.valuta, 14), cent(z.betrag), vt.zinszahlungBis(z.valuta), { beglichenVorgangId: z.id });
       }
     }
     return gebucht;
@@ -247,7 +249,7 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
   const rundenJeOrg = () => gruppiere(runden.filter((r) => r.art !== "bruecke"), (r) => r.organisationId);
   const klasseFuerNeueRunde = (organisationId: string, rundeId: string, index: number) => {
     const namen = new Set(klassen.filter((k) => k.organisationId === organisationId).map((k) => k.name));
-    let name = `${KLASSEN_KURZ[index] ?? `Runde ${index + 1}`}-Vorzugsanteile`;
+    let name = pt.vorzugsanteile(KLASSEN_KURZ[index] ?? pt.runde(index + 1));
     if (namen.has(name)) name = `${name} (${rundeId.slice(0, 4)})`;
     const klasse = { id: modellId(rundeId, "klasse"), organisationId, name, rang: 1, praeferenzFaktor: "1", partizipierend: false, capFaktor: null, kumulierteVerzinsung: null, umwandelbar: true };
     klassen.push(klasse);
@@ -277,8 +279,7 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
     const nominal = e.nominal;
     const agio = umgewandelt.minus(nominal);
     const wandlungId = modellId(b.id, `wandlung-${quelle.id}`);
-    const kennung = "Wandlung";
-    const zahl = (x: Decimal, stellen: number) => new Intl.NumberFormat("de-DE", { minimumFractionDigits: stellen, maximumFractionDigits: stellen }).format(Number(x.toFixed(stellen)));
+    const zahl = (x: Decimal, stellen: number) => new Intl.NumberFormat(vt.zahlformat, { minimumFractionDigits: stellen, maximumFractionDigits: stellen }).format(Number(x.toFixed(stellen)));
     const ids: Record<string, string> = {};
     let nummer = 0;
     const plan = (seite: "darlehen" | "ziel", art: "zins" | "tilgung" | "zusage" | "auszahlung", betrag: Decimal, bemerkung: string) => {
@@ -287,12 +288,12 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
       rundeFuerVorgang(zeile.id, runde.id);
       ids[`${seite}_${art}_${nummer++}`] = zeile.id;
     };
-    plan("darlehen", "zins", e.zinsenGebucht, `${kennung}: Zinsen bis zum Cut-off${zinsenWandeln ? " (werden gewandelt)" : " (werden ausgezahlt)"}`);
-    plan("darlehen", "tilgung", e.restkapital.minus(spitz), `${kennung}: Tilgung durch Wandlung in Anteile`);
-    plan("darlehen", "tilgung", spitz, `${kennung}: Spitzenbetrag ausgezahlt`);
-    const tail = `(${zahl(e.anzahlAnteile, 0)} Anteile, Nominal ${zahl(nominal, 2)} €, Agio ${zahl(agio, 2)} €)`;
-    plan("ziel", "zusage", umgewandelt, `${kennung}: Zusage aus Wandlung ${tail}`);
-    plan("ziel", "auszahlung", umgewandelt, `${kennung}: Einlage aus Wandlung ${tail}`);
+    plan("darlehen", "zins", e.zinsenGebucht, vt.wandlung.zinsen(zinsenWandeln));
+    plan("darlehen", "tilgung", e.restkapital.minus(spitz), vt.wandlung.tilgung);
+    plan("darlehen", "tilgung", spitz, vt.wandlung.spitzenbetrag);
+    const tail = vt.wandlung.angaben(zahl(e.anzahlAnteile, 0), zahl(nominal, 2), zahl(agio, 2));
+    plan("ziel", "zusage", umgewandelt, vt.wandlung.zusage(tail));
+    plan("ziel", "auszahlung", umgewandelt, vt.wandlung.einlage(tail));
     quelle.status = "gewandelt";
     d.wandlungen.push({
       id: wandlungId,
@@ -322,7 +323,7 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
 
   /** Das Ziel einer Wandlung: neues Eigenkapital-Instrument der Zielrunde, benannt wie in der API. */
   const zielInstrument = (b: Beteiligung, runde: Runde, klasseId: string | null, schluessel: string) =>
-    legeInstrumentAn(b, schluessel, { art: "offene_beteiligung", bezeichnung: `${runde.bezeichnung}-Anteile`, rundeId: runde.id, anteilsklasseId: klasseId, status: "aktiv", erstelltAm: new Date(`${runde.datum}T08:00:00Z`) });
+    legeInstrumentAn(b, schluessel, { art: "offene_beteiligung", bezeichnung: pt.anteile(runde.bezeichnung), rundeId: runde.id, anteilsklasseId: klasseId, status: "aktiv", erstelltAm: new Date(`${runde.datum}T08:00:00Z`) });
 
   // Schaufenster ------------------------------------------------------------------------------------------------
   const umgestellt = new Set<string>();
@@ -349,7 +350,7 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
 
     // 1. Seed-Anteile: Hauptinstrument wird Eigenkapital der Seed-Runde.
     haupt.art = "offene_beteiligung";
-    haupt.bezeichnung = `${r1.bezeichnung}-Anteile`;
+    haupt.bezeichnung = pt.anteile(r1.bezeichnung);
     haupt.rundeId = r1.id;
     haupt.anteilsklasseId = p1.anteilsklasseId ?? null;
     haupt.erstelltAm = new Date(`${r1.datum}T08:00:00Z`);
@@ -362,13 +363,13 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
     // 2. Wandeldarlehen 2024: zwei Tranchen mit Bedingung, 6 % nach 30E/360, Brückenrunde.
     const start = plusTage(r1.datum, 32);
     const zweite = plusTage(start, 28);
-    const wd = legeInstrumentAn(b, "wandel", { art: "wandeldarlehen", bezeichnung: `Wandeldarlehen ${jahrVon(start)}`, status: "aktiv", erstelltAm: new Date(`${start}T08:00:00Z`) });
-    bruecke(b, wd.id, `Wandeldarlehen ${jahrVon(start)}`, start);
-    vorgang(b, wd.id, "zusage", start, 57_440_000, "Zusage Wandeldarlehen");
-    const w1 = trancheAnlegen(b, wd.id, "w1", { nummer: 1, bezeichnung: "Tranche 1", betrag: "287200.00", geplantAm: start, bedingung: "Unterzeichnung des Vertrags", erfuelltAm: start });
-    const w2 = trancheAnlegen(b, wd.id, "w2", { nummer: 2, bezeichnung: "Tranche 2", betrag: "287200.00", geplantAm: zweite, bedingung: "Unterzeichnetes Term Sheet der Serie A", erfuelltAm: plusTage(zweite, -4) });
-    vorgang(b, wd.id, "auszahlung", start, 28_720_000, "Tranche 1", { trancheId: w1.id });
-    vorgang(b, wd.id, "auszahlung", zweite, 28_720_000, "Tranche 2", { trancheId: w2.id });
+    const wd = legeInstrumentAn(b, "wandel", { art: "wandeldarlehen", bezeichnung: `${pt.instrument.wandeldarlehen} ${jahrVon(start)}`, status: "aktiv", erstelltAm: new Date(`${start}T08:00:00Z`) });
+    bruecke(b, wd.id, `${pt.instrument.wandeldarlehen} ${jahrVon(start)}`, start);
+    vorgang(b, wd.id, "zusage", start, 57_440_000, vt.zusage.wandeldarlehen);
+    const w1 = trancheAnlegen(b, wd.id, "w1", { nummer: 1, bezeichnung: pt.tranche(1), betrag: "287200.00", geplantAm: start, bedingung: pt.bedingung.vertrag, erfuelltAm: start });
+    const w2 = trancheAnlegen(b, wd.id, "w2", { nummer: 2, bezeichnung: pt.tranche(2), betrag: "287200.00", geplantAm: zweite, bedingung: pt.bedingung.termSheet, erfuelltAm: plusTage(zweite, -4) });
+    vorgang(b, wd.id, "auszahlung", start, 28_720_000, pt.tranche(1), { trancheId: w1.id });
+    vorgang(b, wd.id, "auszahlung", zweite, 28_720_000, pt.tranche(2), { trancheId: w2.id });
     abrufDeltas.push({ fondsId: fonds, valuta: start, cent: 28_720_000 }, { fondsId: fonds, valuta: zweite, cent: 28_720_000 });
     kondition(b, wd.id, { gueltigAb: start, satzFix: "0.060000", methode: "30E/360", zinsperiode: "jaehrlich", anker: `${jahrVon(start)}-12-31`, faelligAm: plusTage(start, 730), kapitalisieren: false });
 
@@ -383,15 +384,15 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
     // 4. Venture Debt: Zusage 400.000, zwei Tranchen, 8 % act/360, Zinsen vierteljährlich in bar, Tilgung ab dem ersten Quartal 2026.
     const vdStart = plusTage(r2.datum, 134);
     const vdZweite = plusTage(vdStart, 121);
-    const vd = legeInstrumentAn(b, "venture-debt", { art: "venture_debt", bezeichnung: `Venture Debt ${jahrVon(vdStart)}`, status: "aktiv", erstelltAm: new Date(`${vdStart}T08:00:00Z`) });
-    bruecke(b, vd.id, `Venture Debt ${jahrVon(vdStart)}`, vdStart);
-    vorgang(b, vd.id, "zusage", vdStart, 40_000_000, "Zusage Venture Debt");
-    const v1 = trancheAnlegen(b, vd.id, "v1", { nummer: 1, bezeichnung: "Tranche 1", betrag: "250000.00", geplantAm: vdStart });
-    const v2 = trancheAnlegen(b, vd.id, "v2", { nummer: 2, bezeichnung: "Tranche 2", betrag: "150000.00", geplantAm: vdZweite, bedingung: "Umsatzziel erreicht", erfuelltAm: plusTage(vdZweite, -5) });
-    vorgang(b, vd.id, "auszahlung", vdStart, 25_000_000, "Tranche 1", { trancheId: v1.id });
-    vorgang(b, vd.id, "auszahlung", vdZweite, 15_000_000, "Tranche 2", { trancheId: v2.id });
+    const vd = legeInstrumentAn(b, "venture-debt", { art: "venture_debt", bezeichnung: `${pt.instrument.venture_debt} ${jahrVon(vdStart)}`, status: "aktiv", erstelltAm: new Date(`${vdStart}T08:00:00Z`) });
+    bruecke(b, vd.id, `${pt.instrument.venture_debt} ${jahrVon(vdStart)}`, vdStart);
+    vorgang(b, vd.id, "zusage", vdStart, 40_000_000, vt.zusage.ventureDebt);
+    const v1 = trancheAnlegen(b, vd.id, "v1", { nummer: 1, bezeichnung: pt.tranche(1), betrag: "250000.00", geplantAm: vdStart });
+    const v2 = trancheAnlegen(b, vd.id, "v2", { nummer: 2, bezeichnung: pt.tranche(2), betrag: "150000.00", geplantAm: vdZweite, bedingung: pt.bedingung.umsatzziel, erfuelltAm: plusTage(vdZweite, -5) });
+    vorgang(b, vd.id, "auszahlung", vdStart, 25_000_000, pt.tranche(1), { trancheId: v1.id });
+    vorgang(b, vd.id, "auszahlung", vdZweite, 15_000_000, pt.tranche(2), { trancheId: v2.id });
     abrufDeltas.push({ fondsId: fonds, valuta: vdStart, cent: 25_000_000 }, { fondsId: fonds, valuta: vdZweite, cent: 15_000_000 });
-    const tilgungen = ["2026-03-31", "2026-06-30", "2026-09-30"].map((tag) => vorgang(b, vd.id, "tilgung", tag, 2_500_000, "Tilgungsrate Venture Debt"));
+    const tilgungen = ["2026-03-31", "2026-06-30", "2026-09-30"].map((tag) => vorgang(b, vd.id, "tilgung", tag, 2_500_000, vt.tilgungsrate));
     kondition(b, vd.id, { gueltigAb: vdStart, satzFix: "0.080000", methode: "act/360", zinsperiode: "quartalsweise", anker: "2025-06-30", faelligAm: plusTage(vdStart, 1096), kapitalisieren: false });
     const enden = ["2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"].filter((tag) => tag > vdStart);
     const bew: Kapitalbewegung[] = [
@@ -399,7 +400,7 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
       { datum: vdZweite, art: "auszahlung", betrag: "150000" },
       ...tilgungen.map((t) => ({ datum: t.valuta, art: "tilgung" as const, betrag: t.betrag as string })),
     ];
-    zinsReihe(b, vd.id, "Zinsen Venture Debt", bew, vdStart, enden, "0.08", "act/360", true);
+    zinsReihe(b, vd.id, vt.zinsenVentureDebt, bew, vdStart, enden, "0.08", "act/360", true);
 
     // 5. Folgerunde (Serie B) mit Anteilen des Fonds, zweite Tranche noch offen.
     const bDatum = plusTage(r2.datum, 512) <= "2026-09-30" ? plusTage(r2.datum, 512) : "2026-06-15";
@@ -408,13 +409,13 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
     const klasseB = klasseFuerNeueRunde(b.organisationId, rb.id, 2);
     const lead = investoren[Math.abs(tagesnummer(bDatum)) % Math.max(1, investoren.length)];
     if (lead) neuePosition(rb.id, "lead", { vehikelId: vehikelFuer(d.vehikel, lead.id, rb.id), betrag: "2500000.00", anteile: "0", rolle: "lead", anteilsklasseId: klasseB });
-    const sb = legeInstrumentAn(b, "serie-b", { art: "offene_beteiligung", bezeichnung: `${rb.bezeichnung}-Anteile`, rundeId: rb.id, anteilsklasseId: klasseB, status: "aktiv", erstelltAm: new Date(`${bDatum}T08:00:00Z`) });
+    const sb = legeInstrumentAn(b, "serie-b", { art: "offene_beteiligung", bezeichnung: pt.anteile(rb.bezeichnung), rundeId: rb.id, anteilsklasseId: klasseB, status: "aktiv", erstelltAm: new Date(`${bDatum}T08:00:00Z`) });
     const pb = neuePosition(rb.id, "fonds", { fondsId: fonds, betrag: "500000.00", anteile: "0", rolle: "co", anteilsklasseId: klasseB, instrumentId: sb.id });
     const bZweite = plusTage(bDatum, 183);
-    vorgang(b, sb.id, "zusage", bDatum, 50_000_000, "Zusage Serie B");
-    const s1 = trancheAnlegen(b, sb.id, "s1", { nummer: 1, bezeichnung: "Tranche 1", betrag: "300000.00", geplantAm: bDatum, erfuelltAm: bDatum });
-    trancheAnlegen(b, sb.id, "s2", { nummer: 2, bezeichnung: "Tranche 2", betrag: "200000.00", geplantAm: bZweite, bedingung: "Meilenstein Produktfreigabe" });
-    vorgang(b, sb.id, "auszahlung", bDatum, 30_000_000, "Tranche 1", { trancheId: s1.id });
+    vorgang(b, sb.id, "zusage", bDatum, 50_000_000, vt.zusage.serieB);
+    const s1 = trancheAnlegen(b, sb.id, "s1", { nummer: 1, bezeichnung: pt.tranche(1), betrag: "300000.00", geplantAm: bDatum, erfuelltAm: bDatum });
+    trancheAnlegen(b, sb.id, "s2", { nummer: 2, bezeichnung: pt.tranche(2), betrag: "200000.00", geplantAm: bZweite, bedingung: pt.bedingung.produktfreigabe });
+    vorgang(b, sb.id, "auszahlung", bDatum, 30_000_000, pt.tranche(1), { trancheId: s1.id });
     abrufDeltas.push({ fondsId: fonds, valuta: bDatum, cent: 30_000_000 });
     void pb;
     weitere = { b, vd, vdStart, r2, rb };
@@ -423,9 +424,9 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
     const poolDatum = plusTage(bDatum, 30);
     const poolId = modellId(b.organisationId, "esop");
     d.mitarbeiterpools.push({ id: poolId, organisationId: b.organisationId, art: "esop", bezeichnung: "ESOP", regel: "wie_anteile", erfassung: "einzeln" });
-    d.poolAenderungen.push({ id: modellId(poolId, "schaffung"), poolId, datum: poolDatum, anzahl: "120000", beschluss: "Gesellschafterbeschluss zur Schaffung des Pools" });
+    d.poolAenderungen.push({ id: modellId(poolId, "schaffung"), poolId, datum: poolDatum, anzahl: "120000", beschluss: pt.pool.beschluss });
     d.mitarbeiterzuteilungen.push(
-      { id: modellId(poolId, "fuehrung"), poolId, kategorie: "fuehrung", anzahl: "40000", basispreis: "1.0000", zugeteiltAm: poolDatum, cliffMonate: 12, vestingMonate: 48, beschleunigung: "1.0000", leaverRegel: "Good Leaver behält gevestete Optionen" },
+      { id: modellId(poolId, "fuehrung"), poolId, kategorie: "fuehrung", anzahl: "40000", basispreis: "1.0000", zugeteiltAm: poolDatum, cliffMonate: 12, vestingMonate: 48, beschleunigung: "1.0000", leaverRegel: pt.pool.leaverRegel },
       { id: modellId(poolId, "mitarbeitende"), poolId, kategorie: "mitarbeitende", anzahl: "35000", basispreis: "1.0000", zugeteiltAm: plusTage(poolDatum, 30), cliffMonate: 12, vestingMonate: 48 },
       { id: modellId(poolId, "beirat"), poolId, kategorie: "beirat", anzahl: "6000", basispreis: "0.0000", zugeteiltAm: poolDatum, cliffMonate: 0, vestingMonate: 24 },
     );
@@ -484,7 +485,7 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
     if (cutoff > BEWERTUNG_BIS || bestehend.some((r) => r.datum >= cutoff)) return;
     const quelle = hauptInstrument(b);
     const index2 = bestehend.length;
-    const name = RUNDEN_NAMEN[index2] ?? `Runde ${index2 + 1}`;
+    const name = RUNDEN_NAMEN[index2] ?? pt.runde(index2 + 1);
     const r = neueRunde(b.organisationId, `wandlung-${b.id}`, { bezeichnung: name, datum: cutoff, art: "eigenkapital", preMoney: "0.00", postMoney: "0.00", preisJeAnteil: "0.0000", anteileGesamtNach: "0" });
     const investiert = zahlungen.reduce((s, v) => s + cent(v.betrag), 0);
     const faktor = 1.8 + (Math.abs(tagesnummer(cutoff)) % 20) / 10;
@@ -512,13 +513,13 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
       const erste = rundenJeOrg().get(b.organisationId)?.sort(nachDatum)[0];
       if (erste) {
         haupt.rundeId = erste.id;
-        haupt.bezeichnung = EIGENKAPITAL.has(haupt.art) && haupt.art === "stille_beteiligung" ? `${INSTRUMENT_BEZEICHNUNG[haupt.art]} ${erste.bezeichnung}` : `${erste.bezeichnung}-Anteile`;
+        haupt.bezeichnung = EIGENKAPITAL.has(haupt.art) && haupt.art === "stille_beteiligung" ? `${INSTRUMENT_BEZEICHNUNG[haupt.art]} ${erste.bezeichnung}` : pt.anteile(erste.bezeichnung);
       }
       continue;
     }
     const instrumente = ps.map((e, k) => {
       const art = haupt.art;
-      const bezeichnung = art === "stille_beteiligung" ? `${INSTRUMENT_BEZEICHNUNG[art]} ${e.r.bezeichnung}` : `${e.r.bezeichnung}-Anteile`;
+      const bezeichnung = art === "stille_beteiligung" ? `${INSTRUMENT_BEZEICHNUNG[art]} ${e.r.bezeichnung}` : pt.anteile(e.r.bezeichnung);
       const werte = { art, bezeichnung, rundeId: e.r.id, anteilsklasseId: e.p.anteilsklasseId ?? null, status, erstelltAm: new Date(`${e.r.datum}T08:00:00Z`) };
       if (k === 0) {
         Object.assign(haupt, werte);
@@ -569,7 +570,7 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
         const t = summeTr.get(i.id);
         if (!t) return;
         abgezogen += t.cent;
-        vorgang(b, i.id, "zusage", t.erste, t.cent, "Zusage Folgerunde");
+        vorgang(b, i.id, "zusage", t.erste, t.cent, vt.zusage.folgerunde);
       });
       zusage.betrag = euro(cent(zusage.betrag) - abgezogen);
     }
@@ -606,7 +607,7 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
     if (tilgungBei.has(b.id)) {
       const kapital = (vorgJe.get(b.id) ?? []).filter((v) => v.art === "auszahlung").reduce((s, v) => s + cent(v.betrag), 0);
       const rate = Math.round((kapital * 0.25) / 10_000) * 10_000;
-      if (rate > 0) vorgang(b, haupt.id, "tilgung", "2026-03-31", rate, "Teiltilgung");
+      if (rate > 0) vorgang(b, haupt.id, "tilgung", "2026-03-31", rate, vt.teiltilgung);
     }
   }
 
@@ -620,7 +621,7 @@ export function richteModellAus(d: Demodaten, optionen: ModellOptionen): void {
       kondition(stille, i.id, { gueltigAb: erste, satzFix: "0.070000", methode: "30E/360", zinsperiode: "jaehrlich", anker: `${jahrVon(erste)}-12-31`, kapitalisieren: false });
       const enden: string[] = [];
       for (let j = Number(jahrVon(erste)); j <= 2025; j++) enden.push(`${j}-12-31`);
-      zinsReihe(stille, i.id, "Zinsen stille Beteiligung", zeilen.map((v) => ({ datum: v.valuta, art: "auszahlung" as const, betrag: v.betrag as string })), erste, enden.filter((e) => e > erste), "0.07", "30E/360", true);
+      zinsReihe(stille, i.id, vt.zinsenStille, zeilen.map((v) => ({ datum: v.valuta, art: "auszahlung" as const, betrag: v.betrag as string })), erste, enden.filter((e) => e > erste), "0.07", "30E/360", true);
     }
   }
 

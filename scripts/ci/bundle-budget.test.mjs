@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const skript = fileURLToPath(new URL("./bundle-budget.mjs", import.meta.url));
 
-function pruefeVoll(t, portalDatei, bibliotheken = []) {
+function pruefeVoll(t, portalDatei, bibliotheken = [], mitAnmeldung = true) {
   const dist = mkdtempSync(join(tmpdir(), "carraway-bundle-budget-"));
   t.after(() => rmSync(dist, { recursive: true, force: true }));
   mkdirSync(join(dist, "assets"));
@@ -17,6 +17,8 @@ function pruefeVoll(t, portalDatei, bibliotheken = []) {
 
   const manifest = {
     "src/start.tsx": { file: "assets/start-aB234567.js" },
+    "src/i18n/kern.de.ts": { file: "assets/kern.de-aB234567.js" },
+    ...(mitAnmeldung ? { "../../ee/web/src/anmelden.ts": { file: "assets/anmelden-aB234567.js" } } : {}),
     "src/extern/start.tsx": { file: "assets/start-xY234567.js" },
     "../../ee/web/src/portal/start.tsx": { file: portalDatei, imports: bibliotheken },
   };
@@ -42,4 +44,10 @@ test("Bibliotheksnamen in statischen Importen werden weiterhin gemeldet", (t) =>
   const { status, stderr } = pruefeVoll(t, "assets/start-aB234569.js", bibliotheken);
   assert.equal(status, 1);
   for (const datei of bibliotheken) assert.ok(stderr.includes(`Schwere Bibliothek im Anfangsumfang: ${datei}`), stderr);
+});
+
+test("Fehlt der Anmeldeabschnitt der Erweiterungen im Manifest, schlägt die Prüfung fehl", (t) => {
+  const { status, stderr } = pruefeVoll(t, "assets/start-aB234569.js", [], false);
+  assert.equal(status, 1);
+  assert.ok(stderr.includes("Pflichtabschnitt ../../ee/web/src/anmelden.ts"), stderr);
 });

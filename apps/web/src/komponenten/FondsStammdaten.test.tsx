@@ -100,6 +100,36 @@ describe("Fondsstammdaten: Briefkopf und Bankverbindung (Issue #612)", () => {
   });
 });
 
+describe("Fondsstammdaten: Runway-Warnung und Fristen im Quartal (Rückmeldung aus dem Bewertungstest)", () => {
+  it("zeigt die Vorgabe und speichert Warnschwelle und Fristen; leere Fristen fehlen", async () => {
+    const api = spieleApi({
+      "/api/v1/me": alsRolle("verwalter"),
+      [detailPfad]: { koerper: bestand },
+      [`PATCH ${detailPfad}`]: { koerper: bestand },
+    });
+    await rendereStammdaten(FONDS_ID);
+    expect(await screen.findByText("Warnung unter 12 Monaten, kritisch unter 6 Monaten")).toBeTruthy();
+    expect(screen.getByText("Keine Fristen")).toBeTruthy();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Fonds bearbeiten" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Fonds bearbeiten" }));
+    await user.clear(dialog.getByLabelText("Warnung unter (Monaten)"));
+    await user.type(dialog.getByLabelText("Warnung unter (Monaten)"), "9");
+    await user.type(dialog.getByLabelText("Daten"), "15");
+    await user.type(dialog.getByLabelText("Bewertung"), "20");
+    await user.click(dialog.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(api.anfragen("PATCH", detailPfad)).toHaveLength(1));
+    expect(api.anfragen("PATCH", detailPfad)[0]?.koerper).toEqual({ runwayWarnungMonate: 9, quartalsfristen: { datenTage: 15, bewertungTage: 20 } });
+  });
+
+  it("nennt gespeicherte Fristen in Worten", async () => {
+    spieleApi({ "/api/v1/me": alsRolle("betrachter"), [detailPfad]: { koerper: { ...bestand, runwayWarnungMonate: 9, runwayKritischMonate: 6, quartalsfristen: { datenTage: 15, freigabeTage: 25 } } } });
+    await rendereStammdaten(FONDS_ID);
+    expect(await screen.findByText("Daten bis Tag 15 · Freigabe bis Tag 25")).toBeTruthy();
+    expect(screen.getByText("Warnung unter 9 Monaten, kritisch unter 6 Monaten")).toBeTruthy();
+  });
+});
+
 describe("Fondsstammdaten: Prüfung am Feld", () => {
   it("bietet die Währung als Auswahl und prüft das Zeichnungskapital beim Verlassen", async () => {
     spieleApi({

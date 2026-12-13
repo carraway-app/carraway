@@ -104,7 +104,7 @@ function ArbeitsraumTabelle({ fondsId, datum, freigabe }: { fondsId: string; dat
         <Auswahl label={t.runde.vorschlag} value={vorschlag} onChange={(e) => setVorschlag(e.target.value === "letzte_runde" ? "letzte_runde" : "fortschreiben")}>
           {(["fortschreiben", "letzte_runde"] as const).map((v) => <option key={v} value={v}>{aufzaehlung(t.runde.vorschlaege, v)}</option>)}
         </Auswahl>
-        <Button disabled={anlegen.isPending} onClick={() => anlegen.mutate({ stichtag: datum, vorschlag, investmentIds: erlaubteAuswahl }, {
+        <Button beschaeftigt={anlegen.isPending} onClick={() => anlegen.mutate({ stichtag: datum, vorschlag, investmentIds: erlaubteAuswahl }, {
           onSuccess: (a) => { setAuswahl([]); setMeldung(t.runde.angelegt(a.bewertungen.length, a.uebersprungen.length)); },
         })}>{w.fortschreiben(erlaubteAuswahl.length)}</Button>
       </> : null}
@@ -158,7 +158,7 @@ function Bewertungsexport({ fondsId, datum }: { fondsId: string; datum: string }
   const standard = definitionen.data?.find((d) => d.schluessel === "bewertungstabelle");
   if (!standard || (!standard.aktiviert && !verwalten)) return null;
   return <div>
-    {standard.aktiviert && schreiben ? <Button variante="sekundaer" disabled={anlegen.isPending} onClick={() => anlegen.mutate({
+    {standard.aktiviert && schreiben ? <Button variante="sekundaer" beschaeftigt={anlegen.isPending} onClick={() => anlegen.mutate({
       fondsId, definition: standard.schluessel, stichtag: datum, sprache, reuseUnchanged: true,
     }, { onSuccess: (a) => {
       setLauf({ id: a.id, entwurf: !a.interneDateiFertig });
@@ -167,7 +167,7 @@ function Bewertungsexport({ fondsId, datum }: { fondsId: string; datum: string }
       link.download = "";
       link.click();
     } })}>{w.excel}</Button> : null}
-    {!standard.aktiviert && verwalten ? <Button variante="sekundaer" disabled={aktivierung.isPending}
+    {!standard.aktiviert && verwalten ? <Button variante="sekundaer" beschaeftigt={aktivierung.isPending}
       onClick={() => aktivierung.mutate({ schluessel: standard.schluessel, aktiv: true })}>{w.tabelleAktivieren}</Button> : null}
     {lauf ? <p role="status">{lauf.entwurf ? w.excelEntwurf : w.excelFertig}{" "}
       <Link to="/filings/$id" params={{ id: lauf.id }}>{w.meldelaufOeffnen}</Link></p> : null}

@@ -4,6 +4,7 @@ import axe from "axe-core";
 import { afterEach, describe, expect, it } from "vitest";
 import { portfolioAnApi } from "@carraway/api/portfolio-vertrag";
 import { BET_ID, bewertungZeile, FONDS_ID, ORG_A, rendereApp, spieleApi } from "../test/hilfen";
+import { vorschlagAus } from "../komponenten/Bewertungsrichtlinie";
 
 /** Gespeicherter Bewertungsbogen in der Bewertungsliste (Issue #544). Alle Daten sind erfunden. */
 
@@ -231,7 +232,7 @@ describe("Gespeicherter Bewertungsbogen", () => {
     for (const erwartet of [
       "Beispielbewertung v1", "25 % · Wesentlicher Rückgang", "Der Kontostand ist deutlich gesunken. Die Planung wird überarbeitet.",
       "Saldenliste zum Stichtag, Konto 1200", "Rückfrage zur Planung offen", "Bis dahin bleibt das Kriterium offen.",
-      "Kennzahl fehlt: Umsatzerlöse", "Kriterium offen: Wie hat sich der Umsatz entwickelt?", "KontostandStichtag: 123.400,00 € · 09/2026", "UmsatzerlöseStichtag: Fehlt", "75.000,00 €",
+      "Kennzahl fehlt: Umsatzerlöse", "Stufe und Antwort fehlen: Wie hat sich der Umsatz entwickelt?", "KontostandStichtag: 123.400,00 € · 09/2026", "UmsatzerlöseStichtag: Fehlt", "75.000,00 €",
     ]) expect(text).toContain(erwartet);
     for (const intern of ["Neuere Frage", "liquidity", "revenue_trend", "cash_position", "liquiditaet", "criterion:"]) expect(text).not.toContain(intern);
 
@@ -251,7 +252,7 @@ describe("Gespeicherter Bewertungsbogen", () => {
     const text = schmal(dialog.textContent);
     for (const erwartet of [
       "Valuation policy", "Discount level25% · Wesentlicher Rückgang", "Discount levelPending", "AnswerMissing", "Evidence or source reference",
-      "Metric missing: Sales revenue", "Criterion pending: Wie hat sich der Umsatz entwickelt?", "Cash balanceValuation date: €123,400.00 · 09/2026", "Proposed value€75,000.00",
+      "Metric missing: Sales revenue", "Level and answer missing: Wie hat sich der Umsatz entwickelt?", "Cash balanceValuation date: €123,400.00 · 09/2026", "Proposed value€75,000.00",
     ]) expect(text).toContain(erwartet);
     for (const intern of ["liquidity", "revenue_trend", "cash_position", "criterion:", "Kontostand123", "Fehlende Angaben"]) expect(text).not.toContain(intern);
   });
@@ -292,5 +293,193 @@ describe("Runde ohne Bewertung und Ausgangswert aus der Runde (Issue #650)", () 
     const panel = within(await screen.findByRole("dialog", { name: "Ausgangswert festlegen" }));
     expect((panel.getByLabelText("Herkunft") as HTMLSelectElement).value).toBe("financingRound");
     await waitFor(() => expect((panel.getByLabelText("Finanzierungsrunde") as HTMLSelectElement).value).toBe(runde.id));
+  });
+});
+
+describe("Rückmeldungen aus dem Bewertungstest", () => {
+  it("rechnet den Vorschlag im Bogen in Cent und rundet wie die API", () => {
+    expect(vorschlagAus("1092118.10", 25)).toBe("819088.58");
+    expect(vorschlagAus("90000.00", 25)).toBe("67500.00");
+    expect(vorschlagAus("0.05", 10)).toBe("0.05");
+  });
+
+  const RUNDEN_API = `/api/v1/organizations/${ORG_A}/financing-rounds`;
+  const VORSCHAU_API = `/api/v1/investments/${BET_ID}/valuation-reference-preview`;
+  const regel = { version: 1, name: "Beispielbewertung", roundChecks: ["Sind Ausgabepreis und Konditionen belegt?"], criteria: [kriterium("markt", "Wie hat sich der Markt entwickelt?", [])], allowLowerPriceReference: false };
+  const referenzen = [
+    { id: "00000000-0000-4000-8000-0000000000c2", asOfDate: "2026-10-15", value: "90000.00", source: "manual", justification: "Neuer Ansatz", round: null },
+    { id: "00000000-0000-4000-8000-0000000000c1", asOfDate: "2026-06-30", value: "100000.00", source: "entry", justification: "Einstieg", round: null },
+  ];
+
+  it("öffnet mit dem Stichtag der laufenden Runde und behält Stufen und Antworten beim Wechsel des Stichtags", async () => {
+    const api = spieleApi({ ...antworten(), [LISTE]: { koerper: { daten: [] } }, [RICHTLINIEN_API]: { koerper: [regel] }, [REFERENZ_API]: { koerper: referenzen }, [`POST ${BOGEN_API}`]: { status: 201, koerper: {} } });
+    rendereApp(URL);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Bewertung erfassen" }));
+    await nutzer.click(screen.getByRole("button", { name: "Mit Richtlinie" }));
+    const editor = within(await screen.findByRole("dialog", { name: /^Bewertungsbogen · / }));
+    // Die Testdaten haben eine laufende Runde zum 31.12.2026.
+    expect(((await editor.findByLabelText("Stichtag")) as HTMLInputElement).value).toBe("2026-12-31");
+    await nutzer.selectOptions(editor.getByRole("combobox", { name: "Abschlagsstufe" }), "25");
+    await nutzer.type(editor.getByLabelText("Antwort"), "Rückgang dokumentiert.");
+    fireEvent.change(editor.getByLabelText("Stichtag"), { target: { value: "2026-09-30" } });
+    expect((editor.getByRole("combobox", { name: "Abschlagsstufe" }) as HTMLSelectElement).value).toBe("25");
+    expect((editor.getByLabelText("Antwort") as HTMLTextAreaElement).value).toBe("Rückgang dokumentiert.");
+    // Zum 30.09. gilt ein anderer Ausgangswert; der Bogen sagt das, statt Eingaben zu verwerfen.
+    expect(schmal(editor.getByText(/Eingaben bleiben erhalten/).textContent)).toContain("100.000,00 €");
+    await nutzer.type(editor.getByLabelText("Begründung"), "Begründet.");
+    await nutzer.click(editor.getByRole("button", { name: "Entwurf speichern" }));
+    await waitFor(() => expect(api.anfragen("POST", BOGEN_API)[0]?.koerper).toMatchObject({ asOfDate: "2026-09-30", referenceId: referenzen[1]!.id, answers: [{ key: "markt", level: 25 }] }));
+  });
+
+  it("zeigt, ob Stufe oder Antwort fehlt, und verlangt für einen abweichenden Wert eine eigene Begründung", async () => {
+    const api = spieleApi({ ...antworten(), [LISTE]: { koerper: { daten: [] } }, [RICHTLINIEN_API]: { koerper: [regel] }, [REFERENZ_API]: { koerper: referenzen }, [`POST ${BOGEN_API}`]: { status: 201, koerper: {} } });
+    rendereApp(URL);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Bewertung erfassen" }));
+    await nutzer.click(screen.getByRole("button", { name: "Mit Richtlinie" }));
+    const editor = within(await screen.findByRole("dialog", { name: /^Bewertungsbogen · / }));
+    const kriteriumA = within(await editor.findByRole("region", { name: "Wie hat sich der Markt entwickelt?" }));
+    expect(kriteriumA.getByText("Stufe und Antwort fehlen")).toBeTruthy();
+    expect(schmal(editor.getByLabelText("Antwort").getAttribute("aria-describedby") ? document.getElementById(editor.getByLabelText("Antwort").getAttribute("aria-describedby")!.split(" ")[0]!)?.textContent ?? "" : "")).toContain("Pflichtangabe");
+    await nutzer.selectOptions(editor.getByRole("combobox", { name: "Abschlagsstufe" }), "25");
+    expect(kriteriumA.getByText("Antwort fehlt")).toBeTruthy();
+    await nutzer.type(editor.getByLabelText("Antwort"), "Rückgang dokumentiert.");
+    expect(kriteriumA.queryByText(/fehlt/)).toBeNull();
+    // Vorschlag 90.000 € − 25 % = 67.500 €; ein anderer Wert braucht die Begründung der Abweichung.
+    expect(schmal(editor.getByRole("region", { name: "Ergebnis" }).textContent)).toContain("67.500,00 €");
+    expect(editor.queryByLabelText("Begründung der Abweichung")).toBeNull();
+    await nutzer.type(editor.getByLabelText("Abweichender Wert (optional)"), "60000");
+    const abweichung = editor.getByLabelText("Begründung der Abweichung") as HTMLTextAreaElement;
+    expect(abweichung.required).toBe(true);
+    expect(schmal(editor.getByRole("region", { name: "Ergebnis" }).textContent)).toContain("−7.500,00 €");
+    await nutzer.type(abweichung, "Vergleichstransaktion liegt niedriger.");
+    await nutzer.click(editor.getByRole("button", { name: "Entwurf speichern" }));
+    await waitFor(() => expect(api.anfragen("POST", BOGEN_API)[0]?.koerper).toMatchObject({ wert: "60000", overrideJustification: "Vergleichstransaktion liegt niedriger." }));
+  });
+
+  it("kennzeichnet eine Abweichung in der Liste und im gespeicherten Bogen und nennt fehlende Stufe und Antwort getrennt", async () => {
+    const blatt = { ...bogen, overrideJustification: "Vergleichstransaktion liegt niedriger.", answers: [{ ...bogen.answers[0]!, answer: "" }, bogen.answers[1]!], missing: ["revenue", "criterion:liquidity", "criterion:revenue_trend"] };
+    spieleApi({ ...antworten(blatt), [LISTE]: { koerper: { daten: [bewertungZeile("s1", "2026-09-30", "70000.00", "entwurf", { methode: "sonstige", begruendung: BEGRUENDUNG, bogen: blatt })] } } });
+    rendereApp(URL);
+    const nutzer = userEvent.setup();
+    const tabelle = await screen.findByRole("table", { name: "Bewertungen mit Status und Verlauf" });
+    expect(schmal(tabelle.textContent)).toContain("Weicht vom Vorschlag ab: −5.000,00 €");
+    await nutzer.click(screen.getByRole("button", { name: /^Bewertungsbogen v1/ }));
+    const dialog = await screen.findByRole("dialog", { name: /^Bewertungsbogen v1 · / });
+    await within(dialog).findByRole("heading", { name: "Begründung der Abweichung" });
+    const text = schmal(dialog.textContent);
+    for (const erwartet of ["Abweichung vom Vorschlag−5.000,00 €", "Vergleichstransaktion liegt niedriger.", "Antwort fehlt: Wie hat sich die Liquiditätslage verändert?", "Stufe und Antwort fehlen: Wie hat sich der Umsatz entwickelt?"]) expect(text).toContain(erwartet);
+  });
+
+  it("beschriftet im Dialog Ausgangswert festlegen, welche Runde und welcher Stand gerechnet wird", async () => {
+    const runde1 = { id: "00000000-0000-4000-8000-0000000000a1", organisationId: ORG_A, art: "eigenkapital", status: "abgeschlossen", bezeichnung: "Runde 1", datum: "2026-03-31", preisJeAnteil: "12.0000", positionen: [] };
+    const runde2 = { ...runde1, id: "00000000-0000-4000-8000-0000000000a2", bezeichnung: "Runde 2", datum: "2026-08-31", preisJeAnteil: "8.0000" };
+    const geltend = { id: "00000000-0000-4000-8000-0000000000c3", asOfDate: "2026-08-31", value: "1200.00", source: "financingRound", justification: "Runde 2", round: { roundId: runde2.id, policyVersion: 1, qualified: true, lowerPrice: true, checks: [] } };
+    const vorschau = {
+      round: { name: "Runde 1", date: "2026-03-31" }, previousRound: null, sharesAsOf: "2026-09-30",
+      reference: { asOfDate: "2026-08-31", source: "financingRound", value: "1200.00", round: { name: "Runde 2", date: "2026-08-31" } },
+      previousSharePrice: null, referenceSharePrice: "8.0000", comparisonSource: "reference", referenceValue: "1200.00",
+      lowerPrice: null, lowerThanReference: false, eligibleWithoutQualification: false,
+      calculation: { shares: "150", sharePrice: "12.0000", proposedValue: "1800.00", currency: "EUR", localCurrency: "EUR", rate: "1" },
+    };
+    const api = spieleApi({ ...antworten(), [RICHTLINIEN_API]: { koerper: [regel] }, [REFERENZ_API]: { koerper: [geltend] }, [RUNDEN_API]: { koerper: { daten: [runde1, runde2] } }, [VORSCHAU_API]: { koerper: vorschau }, [`POST ${REFERENZ_API}`]: { status: 201, koerper: { id: "x" } } });
+    rendereApp(URL);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Ausgangswert festlegen" }));
+    const panel = within(await screen.findByRole("dialog", { name: "Ausgangswert festlegen" }));
+    fireEvent.change(panel.getByLabelText("Stichtag"), { target: { value: "2026-09-30" } });
+    await nutzer.selectOptions(panel.getByLabelText("Herkunft"), "financingRound");
+    const auswahl = await panel.findByLabelText("Finanzierungsrunde");
+    await waitFor(() => expect(within(auswahl).getAllByRole("option").map((o) => schmal(o.textContent))).toContain("Runde 2 · 31.08.2026 · 8 · geltender Ausgangswert"));
+    await nutzer.selectOptions(auswahl, runde1.id);
+    const text = () => schmal(panel.getByRole("form").textContent);
+    await waitFor(() => expect(text()).toContain("Anteilspreis Runde 1 (31.03.2026)"));
+    for (const erwartet of [
+      "Geltender Ausgangswert1.200,00 € seit 31.08.2026 · Runde 2", "Vergleichspreis8,00 € · geltender Ausgangswert (Runde 2 vom 31.08.2026)",
+      "Anteile des Fonds laut Captable zum 30.09.2026", "Runde 1 vom 31.03.2026 ist älter als der geltende Ausgangswert vom 31.08.2026.",
+    ]) expect(text()).toContain(erwartet);
+    // Nicht qualifiziert und ohne Ausnahme: der Dialog sagt vor dem Speichern, dass nur die Prüfung gespeichert wird.
+    expect(text()).toContain("Diese Runde wird nur als Prüfung gespeichert. Der Ausgangswert bleibt 1.200,00 € vom 31.08.2026.");
+    expect(text()).toContain("Der Anteilspreis liegt nicht unter dem Vergleichspreis.");
+    expect(panel.queryByLabelText("Ausgangswert in Fondswährung")).toBeNull();
+    expect(screen.getByRole("button", { name: "Nur Prüfung speichern" })).toBeTruthy();
+    await nutzer.click(panel.getByRole("button", { name: "Stichtag auf 31.03.2026 setzen" }));
+    expect((panel.getByLabelText("Stichtag") as HTMLInputElement).value).toBe("2026-03-31");
+    // Ausweg: als manuellen Ausgangswert mit dem Vorschlag erfassen.
+    await nutzer.click(panel.getByRole("button", { name: "Als manuellen Ausgangswert erfassen" }));
+    expect((panel.getByLabelText("Herkunft") as HTMLSelectElement).value).toBe("manual");
+    expect((panel.getByLabelText("Ausgangswert in Fondswährung") as HTMLInputElement).value).toBe("1800.00");
+    await nutzer.type(panel.getByLabelText("Begründung"), "Niedrigerer Preis trotz fehlender Qualifizierung.");
+    await nutzer.click(screen.getByRole("button", { name: "Speichern" }));
+    // Die Testhilfe gibt den Körper in den internen Feldnamen wieder (quelle, wert).
+    await waitFor(() => expect(api.anfragen("POST", REFERENZ_API)[0]?.koerper).toMatchObject({ quelle: "manuell", wert: "1800.00" }));
+  });
+
+  it("übernimmt eine nicht qualifizierte Runde als markierte Ausnahme mit eigener Begründung (Issue #686)", async () => {
+    const runde = { id: "00000000-0000-4000-8000-0000000000a1", organisationId: ORG_A, art: "eigenkapital", status: "abgeschlossen", bezeichnung: "Runde 1", datum: "2026-08-31", preisJeAnteil: "6.0000", positionen: [] };
+    const vorschau = {
+      round: { name: "Runde 1", date: "2026-08-31" }, previousRound: null, sharesAsOf: "2026-09-30", reference: null,
+      previousSharePrice: null, referenceSharePrice: null, comparisonSource: null, referenceValue: null,
+      lowerPrice: null, lowerThanReference: null, eligibleWithoutQualification: false,
+      calculation: { shares: "50", sharePrice: "6.0000", proposedValue: "300.00", currency: "EUR", localCurrency: "EUR", rate: "1" },
+    };
+    const api = spieleApi({ ...antworten(), [RICHTLINIEN_API]: { koerper: [regel] }, [REFERENZ_API]: { koerper: [] }, [RUNDEN_API]: { koerper: { daten: [runde] } }, [VORSCHAU_API]: { koerper: vorschau }, [`POST ${REFERENZ_API}`]: { status: 201, koerper: { id: "x" } } });
+    rendereApp(URL);
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: "Ausgangswert festlegen" }));
+    const panel = within(await screen.findByRole("dialog", { name: "Ausgangswert festlegen" }));
+    await waitFor(() => expect(schmal(panel.getByRole("form").textContent)).toContain("Diese Runde wird nur als Prüfung gespeichert."));
+    await nutzer.click(panel.getByLabelText("Runde als Ausnahme übernehmen"));
+    expect(schmal(panel.getByRole("form").textContent)).toContain("Wer sie setzt, kann Bewertungen auf diesem Ausgangswert nicht freigeben.");
+    expect(panel.getByLabelText("Ausgangswert in Fondswährung")).toBeTruthy();
+    await nutzer.type(panel.getByLabelText("Begründung der Ausnahme"), "Runde bildet den Wert trotz fehlender Prüfpunkte am besten ab.");
+    await nutzer.click(screen.getByRole("button", { name: "Als Ausnahme übernehmen" }));
+    // Die Testhilfe gibt den Körper in den internen Feldnamen wieder (runde statt round).
+    await waitFor(() => expect(api.anfragen("POST", REFERENZ_API)[0]?.koerper).toMatchObject({ runde: { exception: true, qualified: false } }));
+  });
+
+  it("kennzeichnet einen Ausgangswert als Ausnahme in Historie, Liste und gespeichertem Bogen", async () => {
+    const blatt = { ...bogen, referenceException: true, referenceExceptionJustification: "Runde bildet den Wert am besten ab.", referenceExceptionBy: "00000000-0000-4000-8000-000000000077" };
+    const referenz = { id: "00000000-0000-4000-8000-0000000000c4", asOfDate: "2026-09-30", value: "300.00", source: "financingRound", justification: "Runde bildet den Wert am besten ab.",
+      round: { roundId: "00000000-0000-4000-8000-0000000000a1", policyVersion: 1, qualified: false, eligible: false, exception: true, lowerPrice: null, checks: [] } };
+    spieleApi({ ...antworten(blatt), [RICHTLINIEN_API]: { koerper: [regel] }, [REFERENZ_API]: { koerper: [referenz] }, [LISTE]: { koerper: { daten: [bewertungZeile("s1", "2026-09-30", "75000.00", "entwurf", { methode: "sonstige", begruendung: BEGRUENDUNG, bogen: blatt })] } } });
+    rendereApp(URL);
+    const nutzer = userEvent.setup();
+    const tabelle = await screen.findByRole("table", { name: "Bewertungen mit Status und Verlauf" });
+    expect(tabelle.textContent).toContain("Ausgangswert als Ausnahme");
+    expect(await screen.findByText("Ausnahme: nicht qualifizierte Runde als Ausgangswert übernommen")).toBeTruthy();
+    await nutzer.click(screen.getByRole("button", { name: /^Bewertungsbogen v1/ }));
+    const dialog = await screen.findByRole("dialog", { name: /^Bewertungsbogen v1 · / });
+    await within(dialog).findByRole("heading", { name: "Begründung der Ausnahme" });
+    expect(schmal(dialog.textContent)).toContain("Nicht qualifizierte Runde, bewusst übernommen");
+    expect(dialog.textContent).toContain("Runde bildet den Wert am besten ab.");
+  });
+});
+
+describe("Bewertungsrichtlinie in der Verwaltung", () => {
+  const versionen = [
+    { version: 2, name: "Beispielbewertung neu", roundChecks: ["Sind Ausgabepreis und Konditionen belegt?"], criteria: [kriterium("liquidity", "Neuere Frage zur Liquidität", ["cash_position"])], allowLowerPriceReference: true, createdBy: "00000000-0000-4000-8000-000000000099", createdAt: "2026-11-02T09:00:00.000Z" },
+    { version: 1, name: "Beispielbewertung", roundChecks: [], criteria: [BEOBACHTUNG], allowLowerPriceReference: false, createdBy: "00000000-0000-4000-8000-000000000099", createdAt: "2026-01-15T09:00:00.000Z" },
+  ];
+
+  it("kennzeichnet die aktive Version und öffnet jede Version lesend", async () => {
+    spieleApi({ [RICHTLINIEN_API]: { koerper: versionen } });
+    rendereApp("/administration?tab=kennzahlen");
+    const nutzer = userEvent.setup();
+    const liste = within(await screen.findByRole("list", { name: "Versionen der Bewertungsrichtlinie" }));
+    const zeilen = liste.getAllByRole("listitem");
+    expect(schmal(zeilen[0]!.textContent)).toContain("v2 · Beispielbewertung neu");
+    expect(within(zeilen[0]!).getByText("Aktiv")).toBeTruthy();
+    expect(within(zeilen[1]!).queryByText("Aktiv")).toBeNull();
+    expect(screen.getByText(/Gespeicherte Bögen behalten ihre Version/)).toBeTruthy();
+    await nutzer.click(liste.getByRole("button", { name: "Version 1 öffnen" }));
+    const panel = within(await screen.findByRole("dialog", { name: "Bewertungsrichtlinie v1 · Beispielbewertung" }));
+    const text = schmal(panel.getByRole("region", { name: "Inhalt der Version" }).textContent);
+    for (const erwartet of ["Frühere Version", "15.01.2026", "Nicht zugelassen", BEOBACHTUNG.question, "0 % · Entwicklung dokumentiert", "Keine Prüfpunkte"]) expect(text).toContain(erwartet);
+    expect(panel.queryByRole("textbox")).toBeNull();
+    await nutzer.click(panel.getByRole("button", { name: "Als Vorlage für neue Version" }));
+    const anlegen = within(await screen.findByRole("dialog", { name: "Bewertungsrichtlinie anlegen" }));
+    expect((anlegen.getByLabelText("Name", { exact: true }) as HTMLInputElement).value).toBe("Beispielbewertung");
   });
 });

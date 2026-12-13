@@ -4,7 +4,7 @@ import { beteiligung, dokument, dokumentVerknuepfung, fonds, kontaktrolle, organ
 import { Fachfehler } from "../fehler";
 import type { MailKontext } from "../mail/auftraege";
 import { sendeRegisterEreignis } from "../mail/benachrichtigung";
-import { heute, ladeOrganisation, type Protokollant } from "../schreiben";
+import { heute, type Protokollant, ladeOrganisationZumSchreiben } from "../schreiben";
 import type { Tx } from "../zeitlimit";
 import { personenSchluessel, vergleiche, zerlegeName, type Abweichung } from "./abgleich";
 import { HINWEIS_ARTEN, type EintragWerte, type EreignisWerte, type UebernahmeFeld } from "./typen";
@@ -159,7 +159,7 @@ async function aktiveGeschaeftsfuehrung(tx: Tx, organisationId: string) {
  * (Aktion `register_uebernehmen`, Akteur, Registereintrag). Felder ohne Unterschied sind 409 `register_no_difference`.
  */
 export async function uebernehme(tx: Tx, protokoll: Protokollant, organisationId: string, felder: UebernahmeFeld[]): Promise<{ uebernommen: UebernahmeFeld[] }> {
-  const org = await ladeOrganisation(tx, organisationId);
+  const org = await ladeOrganisationZumSchreiben(tx, organisationId, "update");
   const eintrag = await aktuellerEintrag(tx, organisationId);
   if (!eintrag) throw new Fachfehler(404, "register_entry_missing", "There is no register entry for this organization.");
   const abweichungen = await ladeAbweichungen(tx, organisationId, eintrag);

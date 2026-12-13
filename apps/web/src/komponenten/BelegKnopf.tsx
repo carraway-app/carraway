@@ -34,7 +34,7 @@ export function BelegPanel({ art, bezugArt, bezugId, fondsId, onSchliessen }: Be
   const gewaehlt = eigene.find((v) => v.eigeneArtId === eigeneArtId) ?? (art === "frei" ? eigene[0] : undefined);
   const vorhanden = erzeugen.error instanceof ApiFehler && erzeugen.error.code === "voucher_exists" ? String(erzeugen.error.zusatz.belegId ?? "") : "";
   return (
-    <Seitenpanel titel={e.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-belegknopf-1" disabled={erzeugen.isPending || (art === "frei" && !gewaehlt)}>{e.erzeugen}</Button>}>
+    <Seitenpanel titel={e.titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-belegknopf-1" beschaeftigt={erzeugen.isPending} disabled={(art === "frei" && !gewaehlt)}>{e.erzeugen}</Button>}>
       <h2 className="cw-t-untertitel">{e.titel}</h2>
       <p className="app-leer-text">{e.beschreibung}</p>
       <form id="panel-belegknopf-1"

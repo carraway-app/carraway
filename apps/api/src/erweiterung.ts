@@ -25,6 +25,8 @@ export interface InterneOperation {
   /** Kennung einer bereits menschlich bestätigten MCP-Änderung für das Änderungsprotokoll. */
   mcpFreigabe?: string;
   mcpErwarteterStand?: string;
+  /** Probelauf: Der Schreibweg ermittelt seinen Stand unter Zeilensperre und schreibt nichts (`pruefeMcpStand`). */
+  mcpStandErmitteln?: boolean;
 }
 
 /** Was eine Erweiterung beim Bau der Anwendung bekommt. */
@@ -88,6 +90,11 @@ export interface ApiErweiterung {
    * ohne die Rechteprüfung der API und müssen Zugriff, Eingaben und Begrenzung selbst prüfen; sie stehen vor der ausgelieferten Oberfläche.
    */
   wurzelRouten?: (k: ErweiterungsKontext) => Hono<any, any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- jede Hono-Unter-App
+  /**
+   * Pfade unter `/api/v1` (genau, ohne Parameter), die Anfragen von fremden Ursprüngen ohne Cookie annehmen: Browser-Clients, die sich mit einem Token oder gar nicht
+   * ausweisen (`ursprungPruefung`). Mit einem Cookie bleibt ein fremder Ursprung abgelehnt; die CORS-Kopfzeilen setzt die Erweiterung selbst.
+   */
+  browserPfade?: readonly string[];
   /** Prüfer für Bearer-Token mit eigenem Präfix (`anmeldung/erweiterungs-zugang.ts`): Die Person und ihre aktuellen Rechte bestimmt weiter der Kern. */
   bearerPruefer?: (k: Pick<ErweiterungsKontext, "db" | "konfig">) => BearerPruefer;
   /**

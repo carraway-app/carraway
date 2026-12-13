@@ -158,7 +158,7 @@ export function SzenarienSeite() {
         <Seitenpanel titel={z.festschreiben} onSchliessen={schliessen}>
           <p>{z.festschreibenFrage(offen.festschreiben.name)}</p>
           <FehlerHinweis fehler={festschreiben.error} />
-          <Button disabled={festschreiben.isPending} onClick={() => festschreiben.mutate(offen.festschreiben.id, { onSuccess: schliessen })}>
+          <Button beschaeftigt={festschreiben.isPending} onClick={() => festschreiben.mutate(offen.festschreiben.id, { onSuccess: schliessen })}>
             {z.festschreibenBestaetigen}
           </Button>
         </Seitenpanel>
@@ -166,7 +166,7 @@ export function SzenarienSeite() {
       {typeof offen === "object" && offen && "loeschen" in offen ? (
         <Seitenpanel titel={z.loeschen} onSchliessen={schliessen}>
           <p>{z.loeschenFrage(offen.loeschen.name)}</p>
-          <Button disabled={loeschen.isPending} onClick={() => loeschen.mutate(offen.loeschen.id, { onSuccess: () => { setAuswahl((a) => a.filter((x) => x !== offen.loeschen.id)); schliessen(); } })}>
+          <Button beschaeftigt={loeschen.isPending} onClick={() => loeschen.mutate(offen.loeschen.id, { onSuccess: () => { setAuswahl((a) => a.filter((x) => x !== offen.loeschen.id)); schliessen(); } })}>
             {z.loeschen}
           </Button>
         </Seitenpanel>

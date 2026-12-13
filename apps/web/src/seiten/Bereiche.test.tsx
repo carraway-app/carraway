@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { BET_ID, DEAL_ID, FONDS_ID, ORG_A, alsRolle, rendereApp, spieleApi, unternehmensKopfDaten } from "../test/hilfen";
+import { BET_ID, DEAL_ID, FONDS_ID, ORG_A, alsRolle, rendereApp, spieleApi, unternehmensKopfDaten, weitereAktion, alsSchmalesFenster } from "../test/hilfen";
 
 /** Demo-Rollen des Rechtemodells (`packages/db/src/demo/zugaenge.ts`) als Antwort von `/me`. */
 const NUR_KONTAKTE = alsRolle("bearbeiter", { bereiche: ["kontakte"], stufeOhneFonds: "bearbeiter" });
@@ -43,9 +43,8 @@ describe("Bereiche in der Oberfläche", () => {
 
   it("Organisation bearbeiten (nur Kontakte): ohne Meldewesen keine Felder für Sitzland und Region, keine Meldedaten-Anfrage", async () => {
     const api = spieleApi({ "/api/v1/me": NUR_KONTAKTE });
-    const nutzer = userEvent.setup();
     rendereApp(`/organizations/${ORG_A}`);
-    await nutzer.click(await screen.findByRole("button", { name: "Organisation bearbeiten" }));
+    await weitereAktion("Organisation bearbeiten");
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText("Rechtsform")).toBeTruthy();
     expect(within(dialog).queryByLabelText(/Sitzland/)).toBeNull();
@@ -91,6 +90,20 @@ describe("Bereiche in der Oberfläche", () => {
     expect(screen.queryByRole("menuitem", { name: "Beleg erzeugen" })).toBeNull();
   });
 
+  it("Beteiligung (Portfolio ohne Dealflow): der Deal der Position ist kein Link, in der Leiste fehlt er unter Verknüpft", async () => {
+    spieleApi({ "/api/v1/me": alsRolle("bearbeiter", { bereiche: ["portfolio"] }) });
+    rendereApp(`/investments/${BET_ID}`);
+    expect(await screen.findByRole("heading", { level: 1, name: "Alpha Energie" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Zum Deal/ })).toBeNull();
+    expect(screen.queryAllByRole("link").some((l) => (l.getAttribute("href") ?? "").startsWith("/deals/"))).toBe(false);
+  });
+
+  it("Beteiligung (mit Dealflow): der Deal der Position bleibt ein Link", async () => {
+    spieleApi({ "/api/v1/me": alsRolle("bearbeiter", { bereiche: ["portfolio", "dealflow"] }) });
+    rendereApp(`/investments/${BET_ID}`);
+    expect(await screen.findByRole("link", { name: "Zum Deal: Alpha, Wachstum" })).toBeTruthy();
+  });
+
   it("Deal (Dealflow ohne Kontakte): Aufgaben, Termine, Verknüpft, Dokumente und Seitenpanel fehlen", async () => {
     const api = spieleApi({ "/api/v1/me": alsRolle("bearbeiter", { bereiche: ["dealflow"], stufeOhneFonds: "bearbeiter" }) });
     rendereApp(`/deals/${DEAL_ID}`);
@@ -110,6 +123,7 @@ describe("Bereiche in der Oberfläche", () => {
   });
 
   it("Fonds (Controlling): Kennzahlen und Zinsen stehen in der Leiste", async () => {
+    alsSchmalesFenster();
     spieleApi({ "/api/v1/me": CONTROLLING });
     rendereApp(`/funds/${FONDS_ID}`);
     await screen.findByRole("heading", { level: 1, name: "Beispielfonds I" });

@@ -110,7 +110,7 @@ function NeuerZielfonds({ fondsId, onFertig }: { fondsId: string; onFertig: () =
     anlegen.mutate({ name: name.trim(), ...(ziel ? { targetFundId: ziel } : {}) }, { onSuccess: onFertig });
   };
   return (
-    <Seitenpanel titel={z.neu} onSchliessen={onFertig} hauptaktion={<Button type="submit" form="panel-zielfonds-1" disabled={!name.trim() || anlegen.isPending}>{z.anlegen}</Button>}>
+    <Seitenpanel titel={z.neu} onSchliessen={onFertig} hauptaktion={<Button type="submit" form="panel-zielfonds-1" beschaeftigt={anlegen.isPending} disabled={!name.trim()}>{z.anlegen}</Button>}>
       <form id="panel-zielfonds-1" className="app-formular" onSubmit={absenden}>
         <Feld label={z.name} value={name} onChange={(e) => setName(e.currentTarget.value)} required maxLength={200} />
         <Auswahl label={z.zielfondsWahl} value={ziel} onChange={(e) => setZiel(e.currentTarget.value)}>
@@ -156,7 +156,7 @@ function ZielfondsDetail({ fondsId, id, waehrung, schreiben, onSchliessen }: { f
       kopf: "",
       zelle: (b) =>
         b.reversed ? z.storniert : schreiben && !b.reversesId ? (
-          <Button variante="ruhig" groesse="s" disabled={storno.isPending} onClick={() => storno.mutate(b.id)}>
+          <Button variante="ruhig" groesse="s" beschaeftigt={storno.isPending} onClick={() => storno.mutate(b.id)}>
             {z.storno}
           </Button>
         ) : null,
@@ -189,7 +189,7 @@ function ZielfondsDetail({ fondsId, id, waehrung, schreiben, onSchliessen }: { f
           </Auswahl>
           <Feld label={z.valuta} type="date" value={valuta} onChange={(e) => setValuta(e.currentTarget.value)} required />
           <BetragFeld label={z.betrag} value={betrag} onChange={(e) => setBetrag(e.currentTarget.value)} required />
-          <Button type="submit" disabled={!betrag || bewegung.isPending}>
+          <Button type="submit" beschaeftigt={bewegung.isPending} disabled={!betrag}>
             {z.buchen}
           </Button>
         </form>
@@ -209,7 +209,7 @@ function ZielfondsDetail({ fondsId, id, waehrung, schreiben, onSchliessen }: { f
           <Feld label={z.meldestichtag} type="date" value={stichtag} onChange={(e) => setStichtag(e.currentTarget.value)} required />
           <BetragFeld label={z.meldungNav} value={nav} onChange={(e) => setNav(e.currentTarget.value)} />
           {data.targetFundId ? <Feld label={z.meldungAnteil} inputMode="decimal" value={anteil} onChange={(e) => setAnteil(e.currentTarget.value)} /> : null}
-          <Button type="submit" disabled={(!nav && !anteil) || meldung.isPending}>
+          <Button type="submit" beschaeftigt={meldung.isPending} disabled={(!nav && !anteil)}>
             {z.melden}
           </Button>
         </form>

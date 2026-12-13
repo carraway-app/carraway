@@ -105,7 +105,7 @@ export const SEITEN: readonly SitemapSeite[] = [
 
   // Globale Übersicht
   { id: "/funds", pfad: "/funds", name: "Fonds", art: "seite", kontext: "global", rechte: "Liste für alle; frühere Adressen mit `fondsId` führen in den Fonds", heimat: fonds("fonds"), quelle: `${S}Fondsverwaltung.tsx` },
-  { id: "/portfolio", pfad: "/portfolio", name: "Portfolioübersicht", art: "seite", kontext: "global", bereich: "portfolio", heimat: portfolio("uebersicht"), quelle: `${S}PortfolioDashboard.tsx` },
+  { id: "/portfolio", pfad: "/portfolio", name: "Portfolioübersicht", art: "seite", kontext: "global", bereich: "portfolio", rechte: "ohne den Bereich die Ansicht „Kein Zugriff für Ihre Rolle“", heimat: portfolio("uebersicht"), quelle: `${S}PortfolioDashboard.tsx` },
   // Listen über alle Fonds (Entscheidung 530); die Liste der Berichte steht bei den Berichten.
   { id: "/valuations", pfad: "/valuations", name: "Bewertungen aller Fonds", art: "seite", kontext: "global", bereich: "portfolio", rechte: "nur Fonds mit Portfolio; Freigaben auf der Seite des Fonds", heimat: portfolio("bewertungen"), quelle: `${S}Uebergreifend.tsx` },
   { id: "/metric-requests", pfad: "/metric-requests", name: "Kennzahlenabfragen aller Fonds", art: "seite", kontext: "global", bereich: "kennzahlen", rechte: "nur Fonds mit Kennzahlen", heimat: portfolio("kennzahlen"), quelle: `${S}Uebergreifend.tsx` },
@@ -150,23 +150,23 @@ export const SEITEN: readonly SitemapSeite[] = [
   { id: "/investments/$id", pfad: "/investments/$id", name: "Beteiligung (alte Adresse, in die Unternehmensakte)", art: "weiterleitung", kontext: "objekt", bereich: "portfolio", rechte: "Portfolio am Fonds der Beteiligung", heimat: null, quelle: R },
 
   // Dealflow
-  { id: "/dealflow", pfad: "/dealflow", name: "Dealflow", art: "seite", kontext: "global", bereich: "dealflow", heimat: beziehungen("dealflow"), quelle: `${S}Dealflow.tsx` },
-  { id: "/dealflow/analytics", pfad: "/dealflow/analytics", name: "Dealflow-Auswertung", art: "seite", kontext: "global", bereich: "dealflow", heimat: beziehungen("dealflow"), quelle: `${S}Auswertung.tsx` },
-  { id: "/decision-proposals", pfad: "/decision-proposals", name: "Beschlussvorlagen", art: "seite", kontext: "global", bereich: "dealflow", rechte: "Fonds als Filter in `fondsId`", heimat: beziehungen("dealflow"), quelle: `${S}Beschlussvorlagen.tsx` },
+  { id: "/dealflow", pfad: "/dealflow", name: "Dealflow", art: "seite", kontext: "global", bereich: "dealflow", rechte: "ohne den Bereich die Ansicht „Kein Zugriff für Ihre Rolle“", heimat: beziehungen("dealflow"), quelle: `${S}Dealflow.tsx` },
+  { id: "/dealflow/analytics", pfad: "/dealflow/analytics", name: "Dealflow-Auswertung", art: "seite", kontext: "global", bereich: "dealflow", rechte: "ohne den Bereich die Ansicht „Kein Zugriff für Ihre Rolle“", heimat: beziehungen("dealflow"), quelle: `${S}Auswertung.tsx` },
+  { id: "/decision-proposals", pfad: "/decision-proposals", name: "Beschlussvorlagen", art: "seite", kontext: "global", bereich: "dealflow", rechte: "Fonds als Filter in `fondsId`; ohne den Bereich die Ansicht „Kein Zugriff für Ihre Rolle“", heimat: beziehungen("dealflow"), quelle: `${S}Beschlussvorlagen.tsx` },
   { id: "/deals/$id", pfad: "/deals/$id", name: "Deal", art: "seite", kontext: "objekt", bereich: "dealflow", rechte: "Abschnitte einzeln nach Bereich", heimat: beziehungen("dealflow"), quelle: `${S}Deal.tsx` },
 
   // Kontakte
-  { id: "/contacts", pfad: "/contacts", name: "Kontakte", art: "seite", kontext: "global", bereich: "kontakte", heimat: beziehungen("kontakte"), quelle: `${S}Kontakte.tsx` },
-  { id: "/contacts/suggestions", pfad: "/contacts/suggestions", name: "Kontaktvorschläge", art: "seite", kontext: "global", bereich: "kontakte", heimat: beziehungen("kontakte"), quelle: `${S}KontaktVorschlaege.tsx` },
-  { id: "/contacts/import", pfad: "/contacts/import", name: "Kontaktimport", art: "seite", kontext: "global", bereich: "kontakte", heimat: beziehungen("kontakte"), quelle: `${S}KontaktImport.tsx` },
+  { id: "/contacts", pfad: "/contacts", name: "Kontakte", art: "seite", kontext: "global", bereich: "kontakte", rechte: "ohne den Bereich die Ansicht „Kein Zugriff für Ihre Rolle“", heimat: beziehungen("kontakte"), quelle: `${S}Kontakte.tsx` },
+  { id: "/contacts/suggestions", pfad: "/contacts/suggestions", name: "Kontaktvorschläge", art: "seite", kontext: "global", bereich: "kontakte", rechte: "ohne den Bereich die Ansicht „Kein Zugriff für Ihre Rolle“", heimat: beziehungen("kontakte"), quelle: `${S}KontaktVorschlaege.tsx` },
+  { id: "/contacts/import", pfad: "/contacts/import", name: "Kontaktimport", art: "seite", kontext: "global", bereich: "kontakte", rechte: "ohne den Bereich die Ansicht „Kein Zugriff für Ihre Rolle“", heimat: beziehungen("kontakte"), quelle: `${S}KontaktImport.tsx` },
   { id: "/follow-ups", pfad: "/follow-ups", name: "Wiedervorlagen", art: "seite", kontext: "global", bereich: "kontakte", heimat: beziehungen("wiedervorlagen"), quelle: `${S}WiedervorlagenListe.tsx` },
   { id: "/organizations/$id", pfad: "/organizations/$id", name: "Organisation", art: "seite", kontext: "objekt", bereich: "kontakte", rechte: "Abschnitte einzeln nach Bereich; eine Firma öffnet die Unternehmensakte", heimat: beziehungen("kontakte"), quelle: `${S}Organisation.tsx` },
   { id: "/people/$id", pfad: "/people/$id", name: "Person", art: "seite", kontext: "objekt", bereich: "kontakte", heimat: beziehungen("kontakte"), quelle: `${S}Person.tsx` },
 
   // Daten
-  { id: "/register", pfad: "/register", name: "Handelsregister", art: "seite", kontext: "global", bereich: "kontakte", heimat: daten("register"), quelle: `${S}RegisterUebersicht.tsx` },
-  { id: "/import", pfad: "/import", name: "Datenübernahme", art: "seite", kontext: "global", bereich: "daten", rechte: "mindestens Stufe Bearbeiter", heimat: daten("import"), quelle: `${S}Import.tsx` },
-  { id: "/import/$id", pfad: "/import/$id", name: "Übernahmelauf", art: "seite", kontext: "global", bereich: "daten", rechte: "mindestens Stufe Bearbeiter", heimat: daten("import"), quelle: `${S}ImportLauf.tsx` },
+  { id: "/register", pfad: "/register", name: "Handelsregister", art: "seite", kontext: "global", bereich: "kontakte", rechte: "ohne den Bereich die Ansicht „Kein Zugriff für Ihre Rolle“", heimat: daten("register"), quelle: `${S}RegisterUebersicht.tsx` },
+  { id: "/import", pfad: "/import", name: "Datenübernahme", art: "seite", kontext: "global", bereich: "daten", rechte: "mindestens Stufe Bearbeiter; ohne den Bereich die Ansicht „Kein Zugriff für Ihre Rolle“", heimat: daten("import"), quelle: `${S}Import.tsx` },
+  { id: "/import/$id", pfad: "/import/$id", name: "Übernahmelauf", art: "seite", kontext: "global", bereich: "daten", rechte: "mindestens Stufe Bearbeiter; ohne den Bereich die Ansicht „Kein Zugriff für Ihre Rolle“", heimat: daten("import"), quelle: `${S}ImportLauf.tsx` },
 
   // Dokumente
   { id: "/documents", pfad: "/documents", name: "Dokumente", art: "seite", kontext: "global", bereich: "dokumente", rechte: "Bereich Dokumente; je Dokument nach den Rechten an den Zielen", heimat: fonds("dokumente"), quelle: `${S}DokumenteUebergreifend.tsx` },
