@@ -209,7 +209,7 @@ const SEITEN: [RegExp, readonly Bereich[]][] = [
   [/^\/funds\/[^/]+\/metrics\/?$/, ["kennzahlen", "mail", "stamm"]],
   [/^\/funds\/[^/]+\/filings\/?$/, ["melde", "stamm"]],
   [/^\/filings\/[^/]+\/?$/, ["instrumente", "kennzahlen", "melde", "stamm"]],
-  [/^\/funds\/[^/]+\/scenarios\/?$/, ["kennzahlen", "runden", "szenarien", "stamm"]],
+  [/^\/funds\/[^/]+\/(valuation-)?scenarios\/?$/, ["kennzahlen", "runden", "szenarien", "stamm"]],
   [/^\/funds\/[^/]+\/reserves\/?$/, ["runden", "szenarien", "stamm"]],
   [/^\/funds\/[^/]+\/interest\/?$/, ["instrumente", "stamm"]],
   [/^\/funds\/[^/]+\/valuation-round\/?$/, ["instrumente", "kennzahlen", "mail", "runden", "stamm"]],

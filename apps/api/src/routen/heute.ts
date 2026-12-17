@@ -81,7 +81,7 @@ async function wiedervorlagen(tx: Tx, c: Context, heuteIso: string): Promise<Heu
   return zeilen.map((z) => {
     const person = z.person?.id ? `${z.person.vorname ?? ""} ${z.person.nachname ?? ""}`.trim() : null;
     const ziel = z.deal?.id ? `/deals/${z.deal.id}` : z.organisation?.id ? `/organizations/${z.organisation.id}` : z.person?.id ? `/people/${z.person.id}` : "/follow-ups?assignee=me";
-    return zeile({ id: z.id, title: z.titel ?? "", detail: z.deal?.titel ?? z.organisation?.name ?? person, date: z.wiedervorlage, overdue: z.ueberfaellig, path: ziel });
+    return zeile({ id: z.id, title: z.titel ?? "", detail: z.deal?.titel ?? z.organisation?.name ?? person, date: z.wiedervorlage, overdue: z.ueberfaellig, fundId: z.dealFondsId, path: ziel });
   });
 }
 
@@ -90,7 +90,7 @@ async function aufgaben(tx: Tx, c: Context, heuteIso: string): Promise<HeuteZeil
   if (!hatBereich(akteur, "kontakte")) return [];
   const sichtbar = dealSichtbar(c);
   const zeilen = await tx
-    .select({ id: aufgabe.id, titel: aufgabe.titel, faellig: aufgabe.faellig, organisationId: organisation.id, organisation: organisation.name, dealId: deal.id, deal: deal.titel, personId: aufgabe.personId })
+    .select({ id: aufgabe.id, titel: aufgabe.titel, faellig: aufgabe.faellig, organisationId: organisation.id, organisation: organisation.name, dealId: deal.id, deal: deal.titel, dealFondsId: deal.fondsId, personId: aufgabe.personId })
     .from(aufgabe)
     .leftJoin(organisation, eq(organisation.id, aufgabe.organisationId))
     .leftJoin(deal, eq(deal.id, aufgabe.dealId))
@@ -98,8 +98,9 @@ async function aufgaben(tx: Tx, c: Context, heuteIso: string): Promise<HeuteZeil
     .orderBy(sql`${aufgabe.faellig} ASC NULLS LAST`, asc(aufgabe.id))
     .limit(HEUTE_GRENZE + 1);
   return zeilen.map((z) => {
-    const ziel = z.dealId ? `/deals/${z.dealId}` : z.organisationId ? `/organizations/${z.organisationId}` : z.personId ? `/people/${z.personId}` : "/follow-ups?assignee=me";
-    return zeile({ id: z.id, title: z.titel, detail: z.deal ?? z.organisation, date: z.faellig, overdue: istDatumBisHeute(z.faellig, heuteIso), path: ziel });
+    const ziel = z.dealId ? `/deals/${z.dealId}` : z.organisationId ? `/organizations/${z.organisationId}` : z.personId ? `/people/${z.personId}` : null;
+    const path = ziel ? `${ziel}?tab=tasks&highlight=${z.id}` : "/follow-ups?assignee=me";
+    return zeile({ id: z.id, title: z.titel, detail: z.deal ?? z.organisation, date: z.faellig, overdue: istDatumBisHeute(z.faellig, heuteIso), fundId: z.dealFondsId, path });
   });
 }
 

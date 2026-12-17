@@ -253,6 +253,9 @@ export function DealSeite() {
         {grund ? (
           <Hinweis id="uebernahme-grund" titel={s.insPortfolioGesperrt}>
             {grund}
+            {istOffen && !zustimmung && sichtbar("beschluss") ? (
+              <>{" "}<Link to="/deals/$id" params={{ id: d.id }} search={{ tab: "beschluss" }} hash="decisions">{s.zuBeschluessen}</Link></>
+            ) : null}
           </Hinweis>
         ) : null}
       </RasterAbschnitt>
@@ -334,7 +337,7 @@ export function DealSeite() {
               },
               { id: "termine", icon: <CalendarCheckIcon />, label: t.tabs.termine, inhalt: () => <NaechsteTermine filter={{ dealId: d.id }} /> },
               { id: "kontakte", icon: <UsersIcon />, label: t.crm.tabKontakte, inhalt: () => <DealKontakteAbschnitt dealId={d.id} schreiben={schreiben} /> },
-              { id: "aufgaben", icon: <ListChecksIcon />, label: t.crm.tabAufgaben, inhalt: () => <AufgabenAbschnitt bezug={{ dealId: d.id }} fondsId={d.fondsId} /> },
+              { id: "aufgaben", icon: <ListChecksIcon />, label: t.crm.tabAufgaben, inhalt: () => <AufgabenAbschnitt bezug={{ dealId: d.id }} fondsId={d.fondsId} hervorgehoben={suche.hervorgehoben} /> },
             ].filter((e) => sichtbar(e.id)),
           },
           {
@@ -351,7 +354,7 @@ export function DealSeite() {
                   <>
       <BeschlussvorschlagAbschnitt dealId={d.id} fondsId={d.fondsId} text={d.beschlussvorschlag} schreiben={schreiben && istOffen} />
 
-      <Abschnitt titel={s.beschluesse} aktion={schreiben ? <Button variante="sekundaer" onClick={() => setOffen("beschluss")}>{s.beschlussErfassen}</Button> : undefined}>
+      <Abschnitt id="decisions" titel={s.beschluesse} aktion={schreiben ? <Button variante="sekundaer" onClick={() => setOffen("beschluss")}>{s.beschlussErfassen}</Button> : undefined}>
         {d.beschluesse.length === 0 ? (
           <p className="app-leer-text">{s.keineBeschluesse}</p>
         ) : (
@@ -423,9 +426,9 @@ function DealtypDialog({ id, dealtyp, onSchliessen }: { id: string; dealtyp: Dea
   );
 }
 
-function Abschnitt({ titel, aktion, children }: { titel: string; aktion?: ReactNode; children: ReactNode }) {
+function Abschnitt({ id, titel, aktion, children }: { id?: string; titel: string; aktion?: ReactNode; children: ReactNode }) {
   return (
-    <section className="app-karte">
+    <section id={id} className="app-karte">
       <div className="app-karte__kopf">
         <h2 className="cw-t-untertitel app-karte__titel">{titel}</h2>
         {aktion}

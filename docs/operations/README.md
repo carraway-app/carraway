@@ -65,6 +65,8 @@ The script pipes the database dump and file archive through age before writing t
 
 For scheduling, retention (`BACKUP_RETENTION_DAYS`, default 30) and storage location, see [Backup and restore](../../deploy/README.en.md#backup-and-restore). Keep backups on separate media at another location. Take an additional backup before each upgrade involving a migration.
 
+For a managed installation, use the [external backup runbook](external-backups.md) to set up a daily encrypted transfer, retention, monitoring and technical acceptance.
+
 ## Restore
 
 ```bash

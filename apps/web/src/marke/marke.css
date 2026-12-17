@@ -1,0 +1,18 @@
+.marken-logo {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(11rem, 55vw);
+  max-height: 3rem;
+  object-fit: contain;
+}
+
+@supports (color: light-dark(currentColor, currentColor)) {
+  .marken-huelle {
+    --cw-accent: light-dark(var(--marke-hell, var(--cw-default-accent-light)), var(--marke-dunkel, var(--cw-default-accent-dark)));
+    --cw-focus: var(--cw-accent);
+    --cw-primary: var(--cw-accent);
+    --cw-primary-hover: color-mix(in srgb, var(--cw-primary) 88%, var(--cw-text));
+    --cw-accent-tint: color-mix(in srgb, var(--cw-accent) 10%, transparent);
+  }
+}

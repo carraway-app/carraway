@@ -226,7 +226,7 @@ export function rechtePruefung(db: Db, auth: Auth, konfig: Konfiguration, regelw
 
     let akteur: Akteur;
     try {
-      akteur = await ermittleAkteur(db, auth, konfig, c, regel?.werteSchreiben === true && regel.muster.startsWith("/values/"), bearerPruefer, fachverwaltung);
+      akteur = c.get("delegation")?.ziel ?? await ermittleAkteur(db, auth, konfig, c, regel?.werteSchreiben === true && regel.muster.startsWith("/values/"), bearerPruefer, fachverwaltung);
     } catch (fehler) {
       // Ein Server mit Anmeldung für Clients (OAuth) nennt bei jedem 401 an seinem Endpunkt, wo die Anmeldung beginnt (RFC 9728, `WWW-Authenticate`).
       if (fehler instanceof Fachfehler && fehler.status === 401) {

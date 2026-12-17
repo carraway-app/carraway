@@ -99,12 +99,12 @@ describe("Quartalsablauf außerhalb des Arbeitsraums", () => {
     rendereApp("/investments/b1?asOf=2026-12-31");
     const band = within(await screen.findByRole("region", { name: "Quartal Q4 2026" }));
     const liste = band.getByRole("list", { name: "Stand im Quartal" });
-    // Die Zeile scrollt bei schmaler Fläche waagerecht und ist deshalb mit der Tastatur erreichbar (axe: scrollable-region-focusable).
-    expect(liste.tabIndex).toBe(0);
+    // Alle Stufen sind sichtbar, die Liste braucht keinen zusätzlichen Tabstopp.
+    expect(liste.hasAttribute("tabindex")).toBe(false);
     const stufen = within(liste).getAllByRole("listitem");
     expect(stufen.map((s) => s.textContent)).toEqual(["✓Werte vorhanden", "✓Werte bestätigt", "3Bewertet", "4Freigegeben", "5Im Meldelauf"]);
     expect(stufen[2]!.getAttribute("aria-current")).toBe("step");
-    expect(band.getByText("Schritt 3 von 5")).toBeTruthy();
+    expect(band.getByText("Quartalswerte bestätigt · Als Nächstes „Bewerten“ (Bearbeiter).")).toBeTruthy();
     expect(band.getAllByRole("button")).toHaveLength(1);
     expect(band.getByRole("button", { name: "Bewerten" })).toBeTruthy();
     expect(band.getByRole("link", { name: "In den Bewertungen zum Stichtag öffnen" }).getAttribute("href")).toContain("/valuation-round");
@@ -129,7 +129,37 @@ describe("Quartalsablauf außerhalb des Arbeitsraums", () => {
     rendereApp("/investments/b1?asOf=2026-12-31");
     const band = within(await screen.findByRole("region", { name: "Quartal Q4 2026" }));
     expect(band.queryByRole("button")).toBeNull();
-    expect(band.getByText("Kein Schritt bei Ihnen")).toBeTruthy();
+    expect(band.getByText("Quartalswerte eingereicht · Für Sie ist nichts offen.")).toBeTruthy();
+  });
+
+  it.each([
+    { lauf: null, text: "Bewertung freigegeben · Meldelauf noch offen" },
+    { lauf: "m1", text: "Bewertung freigegeben · Im freigegebenen Meldelauf enthalten" },
+  ])("unterscheidet Bewertungsfreigabe und Meldelauf ($lauf)", async ({ lauf, text }) => {
+    const freigegeben = bewertungZeile("rw1", "2026-12-31", "150.00", "freigegeben");
+    spieleApi({ [API]: daten([{ ...erster, freigegeben, meldelaufId: lauf }]) });
+    rendereApp("/investments/b1?asOf=2026-12-31");
+    const band = within(await screen.findByRole("region", { name: "Quartal Q4 2026" }));
+    expect(band.getByText(`${text} · Für Sie ist nichts offen.`)).toBeTruthy();
+    expect(band.queryByRole("button")).toBeNull();
+  });
+
+  it("beschreibt bei fehlendem Recht nur den Stand der Bewertung", async () => {
+    const freigegeben = bewertungZeile("rw1", "2026-12-31", "150.00", "freigegeben");
+    spieleApi({ "/api/v1/me": alsRolle("betrachter", { bereiche: ["portfolio"] }), [API]: daten([{ ...erster, freigegeben }]) });
+    rendereApp("/investments/b1?asOf=2026-12-31");
+    const band = within(await screen.findByRole("region", { name: "Quartal Q4 2026" }));
+    expect(band.getByText("Bewertung freigegeben · Für Sie ist nichts offen.")).toBeTruthy();
+    expect(band.queryByText(/Meldelauf/)).toBeNull();
+  });
+
+  it("filtert auf bei mir offene Quartalsschritte", async () => {
+    const entwurf = { ...bewertungZeile("rw1", "2026-09-30", "150.00", "entwurf"), erstelltVon: ICH_ID };
+    spieleApi({ "/api/v1/me": alsRolle("freigeber"), [API]: daten([{ ...erster, entwurf }, zweiter]) });
+    rendereApp(`/funds/${FONDS_ID}`);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Bei mir offen (1)" }));
+    expect(await screen.findByRole("link", { name: "Beta Medizin" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Alpha Energie" })).toBeNull();
   });
 
   it("führt im Portfolio je Beteiligung genau einen nächsten Schritt", async () => {

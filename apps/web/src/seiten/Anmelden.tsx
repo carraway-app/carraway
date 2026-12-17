@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Button, CodeEingabe, Feld, Hinweis, Logo } from "@carraway/ui";
+import { Button, CodeEingabe, Feld, Hinweis, Kontrollfeld, Logo } from "@carraway/ui";
 import { umgebungAbfrage } from "../api/anmeldung";
 import { authAnfrage } from "../api/client";
 import { useAnmeldeschritt, useAnmeldungAbschliessen } from "../komponenten/anmeldeschritt";
@@ -28,6 +28,7 @@ export function AnmeldenSeite() {
   const [schritt, setSchritt] = useState<"email" | "passwort" | "code">(zweiterFaktor ? "code" : "email");
   const [wiederherstellung, setWiederherstellung] = useState(false);
   const [werte, setWerte] = useState({ email: "", passwort: "", code: "" });
+  const [angemeldetBleiben, setAngemeldetBleiben] = useState(false);
   const [emailFehler, setEmailFehler] = useState(false);
   // Nach einem falschen Code werden die Felder neu aufgebaut: leer, Fokus im ersten.
   const [codeVersuch, setCodeVersuch] = useState(0);
@@ -51,7 +52,8 @@ export function AnmeldenSeite() {
   function passwort(e: FormEvent) {
     e.preventDefault();
     void ausfuehren(async () => {
-      const antwort = await authAnfrage<{ twoFactorRedirect?: boolean }>("/sign-in/email", { email: werte.email.trim(), password: werte.passwort });
+      const antwort = await authAnfrage<{ twoFactorRedirect?: boolean }>("/sign-in/email", { email: werte.email.trim(), password: werte.passwort },
+        angemeldetBleiben ? { "X-Carraway-Remember-Session": "true" } : undefined);
       // Das Passwort wird nicht länger gehalten als nötig.
       setWerte((alt) => ({ ...alt, passwort: "" }));
       if (antwort.twoFactorRedirect) {
@@ -86,6 +88,7 @@ export function AnmeldenSeite() {
   function zurAdresse() {
     setSchritt("email");
     setWiederherstellung(false);
+    setAngemeldetBleiben(false);
     setWerte((alt) => ({ ...alt, passwort: "", code: "" }));
     setFehler(null);
   }
@@ -166,6 +169,11 @@ export function AnmeldenSeite() {
           {/* Für Passwortmanager: Die Adresse bleibt als Benutzername im Formular, auch wenn sie oben nur gelesen wird. */}
           <input type="email" name="email" className="cw-nur-lesen" tabIndex={-1} aria-hidden="true" autoComplete="username" value={werte.email} readOnly />
           <Feld zugang label={a.passwort} name="passwort" type="password" value={werte.passwort} onChange={(e) => setWerte((alt) => ({ ...alt, passwort: e.target.value }))} autoComplete="current-password" required autoFocus />
+          <div>
+            <Kontrollfeld label={a.angemeldetBleiben} checked={angemeldetBleiben} onChange={(e) => setAngemeldetBleiben(e.target.checked)}
+              aria-describedby="anmelden-geraetehinweis" />
+            <p className="app-leer-text" id="anmelden-geraetehinweis">{a.angemeldetBleibenHinweis}</p>
+          </div>
           <Button type="submit" beschaeftigt={laeuft} disabled={werte.passwort === ""}>
             {laeuft ? a.laeuft : a.anmelden}
           </Button>

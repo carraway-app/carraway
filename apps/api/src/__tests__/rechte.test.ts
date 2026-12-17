@@ -111,10 +111,13 @@ describe("Berechtigungstabelle", () => {
     }
   });
 
-  it("alle öffentlichen Routen sind bewusst öffentlich: Gesundheit, Umgebung, Anmeldung, Ersteinrichtung und die API-Beschreibung und der Link der Kennzahlen-Abfrage", () => {
+  it("nur die ausdrücklich aufgeführten Routen sind öffentlich", () => {
     expect(REGELN.filter((r) => r.zugriff === "oeffentlich").map((r) => `${r.methode} ${r.muster}`)).toEqual([
       "GET /health",
       "GET /environment",
+      // Abfragelink und Portale zeigen Farben und das normalisierte Logo bereits vor der Anmeldung.
+      "GET /branding",
+      "GET /branding/logo",
       "GET /auth/*",
       "POST /auth/*",
       "POST /setup",

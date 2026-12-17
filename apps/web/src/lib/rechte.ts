@@ -1,3 +1,4 @@
+import { abgetrennteAnsicht } from "./abgetrennte-ansicht";
 import { useQuery } from "@tanstack/react-query";
 import { ichAbfrage, type Ich } from "../api/anmeldung";
 
@@ -68,7 +69,11 @@ export function useRechte(): Rechte {
   const { data: ich } = useQuery(ichAbfrage());
   return {
     ich,
-    darf: (mindest, fondsId, bereich) => darf(ich, mindest, fondsId, bereich),
+    darf: (mindest, fondsId, bereich) => {
+      const ansicht = abgetrennteAnsicht();
+      if (ansicht && mindest !== "betrachter" && (ansicht.umfang === "read" || mindest !== "bearbeiter" || (bereich !== "kontakte" && bereich !== "dealflow"))) return false;
+      return darf(ich, mindest, fondsId, bereich);
+    },
     hatBereich: (bereich) => !!ich && hatBereich(ich, bereich),
   };
 }

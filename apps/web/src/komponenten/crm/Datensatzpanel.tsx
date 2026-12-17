@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Abschnitt, Kontrollfeld, Button, Feld as Eingabe, PencilSimpleIcon, Segment, Status, Textbereich, XIcon, formatDatum } from "@carraway/ui";
 import { crmAufgaben, crmDatensatz, crmVerknuepfungen, useAufgabeAendern, useAufgabeAnlegen, useAufgabeErledigen, useDatensatzAendern, type Aufgabe, type Feld, type Objekt } from "../../api/crm";
@@ -11,9 +11,10 @@ import { ZustaendigWahl } from "./ZustaendigWahl";
 import { Anzeige, Editor, Schnellaktionen, istInlineBearbeitbar, wertAusEingabe } from "./Zelle";
 import { NAMENSFELD, feldName, schnellWerte } from "./typen";
 
-/** Heute als `JJJJ-MM-TT` (Ortszeit des Browsers) für die Markierung überfälliger Aufgaben. */
-const heuteIso = () => {
+/** Lokales Kalenderdatum als `JJJJ-MM-TT`, auch beim Wechsel von Monat, Jahr oder Sommerzeit. */
+const heuteIso = (tage = 0) => {
   const d = new Date();
+  d.setDate(d.getDate() + tage);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
@@ -213,7 +214,7 @@ function AufgabenFilterWahl({ wert, onChange }: { wert: "ich" | "alle"; onChange
 }
 
 /** Eine Aufgabenzeile: Kontrollkästchen, Titel, Fälligkeit, Zuständigkeit (mit Wahl, wenn die Person schreiben darf), Bezug. */
-function AufgabeZeile({ a, schreiben, heute, mitBezug }: { a: Aufgabe; schreiben: boolean; heute: string; mitBezug: boolean }) {
+function AufgabeZeile({ a, schreiben, heute, mitBezug, hervorgehoben = false }: { a: Aufgabe; schreiben: boolean; heute: string; mitBezug: boolean; hervorgehoben?: boolean }) {
   const t = useT();
   const sprache = useSprache();
   const { ich } = useRechte();
@@ -222,8 +223,14 @@ function AufgabeZeile({ a, schreiben, heute, mitBezug }: { a: Aufgabe; schreiben
   const erledigt = a.erledigtAm !== null;
   const ueberfaellig = !erledigt && a.faellig !== null && a.faellig < heute;
   const name = a.zustaendigName ?? (a.zustaendigId && a.zustaendigId === ich?.id ? t.crm.ich : null);
+  const zeile = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!hervorgehoben) return;
+    zeile.current?.focus({ preventScroll: true });
+    zeile.current?.scrollIntoView?.({ block: "nearest" });
+  }, [hervorgehoben]);
   return (
-    <li data-erledigt={erledigt || undefined}>
+    <li ref={zeile} data-erledigt={erledigt || undefined} aria-current={hervorgehoben || undefined} tabIndex={hervorgehoben ? -1 : undefined}>
       <label>
         <Kontrollfeld checked={erledigt} disabled={!schreiben || erledigen.isPending} aria-label={t.crm.aufgabeErledigt(a.titel)} onChange={(e) => erledigen.mutate({ id: a.id, erledigt: e.target.checked })} />
         <span className="app-aufgaben__titel">{a.titel}</span>
@@ -274,7 +281,7 @@ export function AufgabenListe({ zustaendig: start = "ich" }: { zustaendig?: "ich
 }
 
 /** Aufgaben an einem Datensatz: offene zuerst, erledigen per Kontrollkästchen, neue mit Fälligkeit und Zuständigkeit (Auswahl jeder Person mit Zugriff), Filter „Meine“ und „Alle“. */
-export function AufgabenAbschnitt({ bezug, fondsId }: { bezug: Bezug; fondsId?: string | null }) {
+export function AufgabenAbschnitt({ bezug, fondsId, hervorgehoben }: { bezug: Bezug; fondsId?: string | null; hervorgehoben?: string | undefined }) {
   const t = useT();
   const { darf, ich } = useRechte();
   const [zustaendigFilter, setZustaendigFilter] = useState<"ich" | "alle">("alle");
@@ -282,10 +289,23 @@ export function AufgabenAbschnitt({ bezug, fondsId }: { bezug: Bezug; fondsId?: 
   const anlegen = useAufgabeAnlegen();
   const [titel, setTitel] = useState("");
   const [faellig, setFaellig] = useState("");
+  const sprache = useSprache();
+  const datumId = useId();
   // `undefined`: Standard (die eigene Person), `null`: niemand.
   const [wer, setWer] = useState<{ id: string; name: string } | null | undefined>(undefined);
   const schreiben = darf("bearbeiter", fondsId);
   const heute = heuteIso();
+
+  function datumAuswaehlen() {
+    const feld = document.getElementById(datumId);
+    if (!(feld instanceof HTMLInputElement)) return;
+    feld.focus();
+    try {
+      feld.showPicker?.();
+    } catch {
+      // Bei gesperrtem Kalender bleibt das Datumsfeld fokussiert und kann direkt bearbeitet werden.
+    }
+  }
 
   function senden(e: FormEvent) {
     e.preventDefault();
@@ -314,21 +334,32 @@ export function AufgabenAbschnitt({ bezug, fondsId }: { bezug: Bezug; fondsId?: 
       {schreiben ? (
         <form className="cw-aufgabenformular" onSubmit={senden} noValidate aria-label={t.crm.aufgabeNeu}>
           <Eingabe label={t.crm.aufgabeTitel} value={titel} onChange={(e) => setTitel(e.target.value)} />
-          <Eingabe label={t.crm.aufgabeFaellig} type="date" value={faellig} onChange={(e) => setFaellig(e.target.value)} />
           <div className="cw-aufgabenformular__wer">
             <span className="cw-t-beschriftung">{t.crm.zustaendig}</span>
             <ZustaendigWahl name={gewaehlterName} beschriftung={`${gewaehlterName ?? t.crm.nichtZugewiesen}: ${t.crm.zustaendigWaehlen}`} {...(bezug.dealId ? { dealId: bezug.dealId } : {})} onWaehlen={setWer} />
           </div>
-          <Button type="submit" beschaeftigt={anlegen.isPending}>
-            {t.crm.aufgabeAnlegen}
-          </Button>
+          <div className="cw-aufgabenformular__datum">
+            <Eingabe id={datumId} label={t.crm.aufgabeFaellig} type="date" value={faellig} onChange={(e) => setFaellig(e.target.value)} />
+            <div className="cw-aufgabenformular__termine" role="group" aria-label={t.crm.aufgabeTerminwahl}>
+              <Button variante="sekundaer" groesse="s" onClick={() => setFaellig(heuteIso(1))}>{t.crm.aufgabeMorgen}</Button>
+              {[7, 14].map((tage) => (
+                <Button key={tage} variante="sekundaer" groesse="s" onClick={() => setFaellig(heuteIso(tage))}>{t.crm.aufgabeInTagen(tage)}</Button>
+              ))}
+              <Button variante="sekundaer" groesse="s" onClick={datumAuswaehlen}>{t.crm.aufgabeDatumWaehlen}</Button>
+              {faellig ? <Button variante="ruhig" groesse="s" onClick={() => { setFaellig(""); document.getElementById(datumId)?.focus(); }}>{t.crm.aufgabeDatumEntfernen}</Button> : null}
+            </div>
+            <output className="cw-nur-lesen">{faellig ? formatDatum(faellig, sprache) : t.crm.ohneFaelligkeit}</output>
+            <Button className="cw-aufgabenformular__senden" type="submit" beschaeftigt={anlegen.isPending}>
+              {t.crm.aufgabeAnlegen}
+            </Button>
+          </div>
         </form>
       ) : null}
       {offen.isPending ? <div className="app-skelett app-skelett--zeile" aria-hidden="true" /> : null}
       {offen.data && zeilen.length === 0 ? <p className="app-leer-text">{zustaendigFilter === "ich" ? t.crm.keineMeinenAufgaben : t.crm.keineAufgaben}</p> : null}
       <ul className="app-aufgaben">
         {zeilen.map((a) => (
-          <AufgabeZeile key={a.id} a={a} schreiben={schreiben} heute={heute} mitBezug={false} />
+          <AufgabeZeile key={a.id} a={a} schreiben={schreiben} heute={heute} mitBezug={false} hervorgehoben={a.id === hervorgehoben} />
         ))}
       </ul>
     </section>

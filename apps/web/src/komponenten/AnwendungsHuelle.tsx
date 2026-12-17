@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Outlet, useParams, useRouter, useRouterState, useSearch, type NavigateOptions } from "@tanstack/react-router";
-import { BankIcon, BriefcaseIcon, HandshakeIcon, ListIcon, MagnifyingGlassIcon, TableIcon, TrayIcon, type NavGruppe } from "@carraway/ui";
+import { BankIcon, BriefcaseIcon, HandshakeIcon, ListIcon, TableIcon, TrayIcon, type NavGruppe } from "@carraway/ui";
 import { KontextLeisteKontext, KruemelKontext, type ObjektKontext, type SeitenKruemel } from "./kontextLeiste";
 import { sicheresZiel } from "../api/anmeldung";
 import { rundenListe } from "../api/abfragen";
@@ -12,13 +12,16 @@ import { Hinweisgeber } from "./Hinweisgeber";
 import { Gebietsleiste, type Gebiet } from "./Gebietsleiste";
 import { brotkruemel, type Brotkrume, hauptNavigation, leistenZiele, type Kontext, type NavGruppeDefinition } from "./navigation";
 import { HeuteZaehler } from "./HeuteZaehler";
+import { useFensterbreite } from "../lib/fensterbreite";
 import { useRechte } from "../lib/rechte";
 import { Umgebungsbanner } from "./Umgebungsbanner";
 import { useT } from "../i18n";
+import { alle } from "../erweiterung";
 import { umschalterZiel } from "../lib/fondsumschalter";
 import { folgeSchritt, tasteFuer, tastenfolgenAn, zaehltFuerFolge } from "../lib/tastenfolgen";
+import { abgetrennteAnsicht } from "../lib/abgetrennte-ansicht";
 import { ladeNavZustand, speichereNavZustand, type NavZustand } from "../zustand";
-import { SuchDialogRahmen, bereiteSuchDialogVor } from "./SuchDialogRahmen";
+import { SuchDialogRahmen, useKopfsuche } from "./SuchDialogRahmen";
 
 // Das Thema der Person kommt vom Server, sobald die Anmeldung steht; der Abgleich lädt nach dem ersten Zeichnen (Budget des Anfangsumfangs).
 const ThemaAbgleich = lazy(() => import("./ThemaAbgleich"));
@@ -28,20 +31,6 @@ const GEBIETE = ["arbeit", "portfolio", "fonds", "beziehungen", "daten"] as cons
 type GebietId = (typeof GEBIETE)[number];
 const GEBIET_DER_GRUPPE: Record<string, GebietId | undefined> = { arbeit: "arbeit", portfolio: "portfolio", fonds: "fonds", finanzen: "fonds", beziehungen: "beziehungen", daten: "daten" };
 const GEBIET_ZEICHEN: Record<GebietId, ReactNode> = { arbeit: <TrayIcon />, portfolio: <BriefcaseIcon />, fonds: <BankIcon />, beziehungen: <HandshakeIcon />, daten: <TableIcon /> };
-
-/** `true`, solange das Fenster schmal ist (bis 807 px): Dann ist die Seitenleiste ein Menü über dem Inhalt. */
-function useSchmalesFenster(): boolean {
-  const abfrage = "(max-width: 807px)";
-  const [schmal, setSchmal] = useState(() => typeof window.matchMedia === "function" && window.matchMedia(abfrage).matches);
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const m = window.matchMedia(abfrage);
-    const aendern = () => setSchmal(m.matches);
-    m.addEventListener("change", aendern);
-    return () => m.removeEventListener("change", aendern);
-  }, []);
-  return schmal;
-}
 
 /**
  * Rahmen der Anwendung: Seitenleiste im Kontext (global, Fonds oder Objekt) mit Rückweg und Umschalter, Navigation und Konto; Kopfzeile mit
@@ -83,36 +72,9 @@ export function AnwendungsHuelle() {
 
   const menueAusloeser = useRef<HTMLButtonElement>(null);
   const [mobilOffen, setMobilOffen] = useState(false);
-  const [sucheOffen, setSucheOffen] = useState(false);
-  const queryClient = useQueryClient();
   const nutzerId = ich?.id ?? "";
-  const bereiteSucheVor = useCallback(() => {
-    if (nutzerId) bereiteSuchDialogVor(queryClient, nutzerId);
-  }, [queryClient, nutzerId]);
-
-  useEffect(() => {
-    if (!nutzerId) return;
-    if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(bereiteSucheVor, { timeout: 1500 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = window.setTimeout(bereiteSucheVor, 250);
-    return () => window.clearTimeout(id);
-  }, [bereiteSucheVor, nutzerId]);
-
-  const schliesseSuche = useCallback(() => setSucheOffen(false), []);
-  // Tastenkürzel: Strg+K oder Cmd+K öffnet die Suche, von überall.
-  useEffect(() => {
-    const beiTaste = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setMobilOffen(false);
-        setSucheOffen(true);
-      }
-    };
-    document.addEventListener("keydown", beiTaste);
-    return () => document.removeEventListener("keydown", beiTaste);
-  }, []);
+  const schliesseMobil = useCallback(() => setMobilOffen(false), []);
+  const { suchknopf, sucheOffen, schliesseSuche } = useKopfsuche(nutzerId, schliesseMobil);
 
   const fonds = useQuery(fondsListe());
 
@@ -135,8 +97,11 @@ export function AnwendungsHuelle() {
     setNav(neu);
     speichereNavZustand(nutzerId, neu);
   };
-  const schmalesFenster = useSchmalesFenster();
-  const schliesseMobil = useCallback(() => setMobilOffen(false), []);
+  const schmalesFenster = useFensterbreite("(max-width: 807px)");
+  // Die manuelle Wahl bei mittlerer Breite verändert die gespeicherte Desktopansicht nicht.
+  const kompakt = useFensterbreite("(min-width: 808px) and (max-width: 1100px)");
+  const [kompaktSchmal, setKompaktSchmal] = useState(true);
+
   // Jede Navigation schließt das Menü.
   useEffect(() => {
     setMobilOffen(false);
@@ -147,6 +112,7 @@ export function AnwendungsHuelle() {
   const ort = { pfad, tab: roh.tab, seite: pfad === "/funds" && typeof roh.seite === "string" ? roh.seite : undefined };
   const fondsImKontext = fondsAusPfad ?? fondsAusDetail ?? fondsDesDokuments ?? fondsDerListe;
   const kontextFonds = (fonds.data ?? []).find((f) => f.id === fondsImKontext);
+  const Arbeitsbereich = abgetrennteAnsicht() ? undefined : alle("arbeitsbereich")[0]?.umschalter;
   const freigaben = useQuery({ ...rundenListe(kontextFonds?.id ?? ""),
     enabled: Boolean(!objekt && kontextFonds && darf("freigeber", kontextFonds.id, "portfolio")), refetchInterval: 60_000 });
   const wartend = freigaben.data?.pendingValuations ?? [];
@@ -204,7 +170,7 @@ export function AnwendungsHuelle() {
   if (gebietAusSeite) letztesGebiet.current = GEBIET_DER_GRUPPE[gebietAusSeite] ?? letztesGebiet.current;
   // Objektseiten ohne Eintrag in der Hauptnavigation (Verwaltung, Einstellungen) gehören zu keinem Fachgebiet.
   const aktivesGebiet: GebietId | undefined = !gebietAusSeite && kontext.art === "objekt" ? undefined : letztesGebiet.current;
-  const gebiete: Gebiet[] = mitLeiste
+  const gebiete: Gebiet[] = mitLeiste || kontext.art === "objekt"
     ? GEBIETE.flatMap((id) => {
         const erstes = hauptGruppen.find((g) => GEBIET_DER_GRUPPE[g.id] === id && g.items.length > 0)?.items[0];
         if (!erstes) return [];
@@ -253,8 +219,9 @@ export function AnwendungsHuelle() {
       {mitLeiste ? <Gebietsleiste gebiete={gebiete} label={t.nav.gebiete.leiste} fuss={<LeistenFuss schmal inLeiste />} /> : null}
       <Seitenleiste
         gruppen={gruppen}
-        schmal={nav.schmal && !schmalesFenster}
-        onSchmal={(schmal) => aendereNav({ ...nav, schmal })}
+        mobilGebiete={!mitLeiste && kontext.art === "objekt" ? gebiete : []}
+        schmal={!schmalesFenster && (kompakt ? kompaktSchmal : nav.schmal)}
+        onSchmal={kompakt ? setKompaktSchmal : (schmal) => aendereNav({ ...nav, schmal })}
         fussInLeiste={mitLeiste}
         kontextArt={kontext.art}
         kopf={kopfDerLeiste}
@@ -264,7 +231,7 @@ export function AnwendungsHuelle() {
         mobilOffen={mobilOffen}
         onMobilSchliessen={schliesseMobil}
       />
-      <div className="app-haupt" inert={mobilOffen}>
+      <div className="app-haupt" data-popup-bereich="" inert={mobilOffen}>
         <header className="app-kopf app-kopf--mit-suche" aria-label={t.kopf.beschriftung}>
           <div className="app-kopf__gruppe">
             <button
@@ -300,21 +267,9 @@ export function AnwendungsHuelle() {
               </nav>
             ) : null}
           </div>
-          <button
-            type="button"
-            className="app-kopfsuche"
-            aria-haspopup="dialog"
-            aria-expanded={sucheOffen}
-            aria-keyshortcuts="Control+K Meta+K"
-            onFocus={bereiteSucheVor}
-            onPointerEnter={bereiteSucheVor}
-            onClick={() => setSucheOffen(true)}
-          >
-            <MagnifyingGlassIcon />
-            <span>{t.suche.platzhalter}</span>
-            <kbd>{/Mac|iPhone|iPad/i.test(navigator.platform) ? "⌘ K" : t.suche.kuerzel}</kbd>
-          </button>
+          {suchknopf}
           <div className="app-kopf__gruppe">
+            {Arbeitsbereich ? <Arbeitsbereich fondsId={kontextFonds?.id} /> : null}
             <HeuteZaehler />
           </div>
         </header>
@@ -327,7 +282,7 @@ export function AnwendungsHuelle() {
     {sucheOffen ? (
       <SuchDialogRahmen onSchliessen={schliesseSuche} orte={suchOrte(kontext, kontext.art === "global" ? [] : leistenZiele({ art: "global", gruppen: hauptNavigation(t, ich, null), pfad: [] }))} />
     ) : null}
-    {ich ? (
+    {ich && !abgetrennteAnsicht() ? (
       <Suspense fallback={null}>
         <ThemaAbgleich />
       </Suspense>

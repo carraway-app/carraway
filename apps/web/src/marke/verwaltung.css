@@ -1,0 +1,4 @@
+.marken-vorschauen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--s-2); }
+.marken-vorschau { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-2); border: 1px solid var(--cw-line); border-radius: var(--r-s); background: var(--cw-bg); color: var(--cw-text); }
+.marken-vorschau > p { margin: 0; color: inherit; }
+.marken-vorschau__aktion { background: var(--cw-primary); color: var(--cw-on-primary); padding: var(--s-1) var(--s-2); border-radius: var(--r-s); }

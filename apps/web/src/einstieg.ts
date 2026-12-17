@@ -12,9 +12,9 @@ import { alle } from "./erweiterung";
 /** `vorAnwendung`: läuft vor dem Start der internen Anwendung (Einstieg „Voll“: die Erweiterungen anmelden, dynamisch geladen). */
 export function starteEinstieg(optionen: { vorAnwendung?: () => Promise<void> } = {}): void {
   const wurzel = document.getElementById("root");
-  if (!wurzel) throw new Error("Element #root fehlt in index.html");
+  if (!wurzel) throw new Error("#root fehlt");
 
-  const pfad = window.location.pathname;
+  const pfad = location.pathname;
   const extern = /^\/external\/requests\/([^/]+)\/?$/.exec(pfad);
   const weiterer = alle("einstiege").find((e) => e.passt(pfad));
   if (extern) {

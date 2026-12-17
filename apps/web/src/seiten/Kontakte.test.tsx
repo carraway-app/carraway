@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
-import { NEUE_ORG_ID, ORG_A, kandidat, fehler, organisationDaten, rendereApp, spieleApi, unternehmensKopfDaten, weitereAktion } from "../test/hilfen";
+import { describe, expect, it, vi } from "vitest";
+import { NEUE_ORG_ID, ORG_A, crmZeilenDaten, kandidat, fehler, organisationDaten, rendereApp, spieleApi, unternehmensKopfDaten, weitereAktion } from "../test/hilfen";
 
 const LISTE = { id: "11111111-aaaa-4aaa-8aaa-111111111111", name: "Co-Investoren 2026", objekt: "organisation", beschreibung: null, besitzerId: null, eintraege: 3 };
 const abfragen = (api: ReturnType<typeof spieleApi>, objekt = "organisation") => api.anfragen("POST", `/api/v1/crm/objekte/${objekt}/abfrage`);
@@ -28,6 +28,46 @@ describe("Kontakte: Detailbereich", () => {
 });
 
 describe("Kontakte (CRM)", () => {
+  it("bündelt mobile Ansichtsaktionen und entfernt einen Filter direkt", async () => {
+    vi.stubGlobal("matchMedia", (abfrage: string) => ({
+      matches: abfrage === "(max-width: 599px)", addEventListener: () => undefined, removeEventListener: () => undefined,
+    }));
+    const api = spieleApi({
+      "POST /api/v1/crm/objekte/organisation/abfrage": ({ koerper }) => {
+        const gefiltert = Boolean((koerper as { filter?: unknown }).filter);
+        const daten = gefiltert ? crmZeilenDaten.organisation.filter((z) => z.art === "investor") : crmZeilenDaten.organisation;
+        return { koerper: { daten, gesamt: daten.length, limit: 100, offset: 0, bezuege: {} } };
+      },
+    });
+    rendereApp("/contacts");
+    const nutzer = userEvent.setup();
+    const liste = await gitter();
+    expect(liste.getAttribute("data-karten")).toBe("true");
+    expect(screen.getByRole("searchbox", { name: /Unternehmen suchen/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Spalten" })).toBeNull();
+
+    await nutzer.click(screen.getByRole("button", { name: "Ansicht" }));
+    const ansicht = within(screen.getByRole("group", { name: "Ansicht" }));
+    expect(ansicht.getByRole("button", { name: "Spalten" })).toBeTruthy();
+    expect(ansicht.getByRole("button", { name: "Gruppieren" })).toBeTruthy();
+    expect(ansicht.getByRole("button", { name: /CSV/ })).toBeTruthy();
+    await nutzer.keyboard("{Escape}");
+
+    await nutzer.click(screen.getByRole("button", { name: "Filter" }));
+    const filter = within(await screen.findByRole("dialog", { name: "Filter" }));
+    await nutzer.click(filter.getByRole("button", { name: "Bedingung hinzufügen" }));
+    await nutzer.selectOptions(filter.getByLabelText("Feld der Bedingung 1"), "art");
+    await nutzer.selectOptions(filter.getByLabelText("Wert der Bedingung 1"), "investor");
+    await nutzer.click(filter.getByRole("button", { name: "Anwenden" }));
+    const chip = within(await screen.findByRole("list", { name: "Aktive Filter" }));
+    const entfernen = chip.getByRole("button", { name: /Filter entfernen.*Investor/ });
+    await waitFor(() => expect(letzte(api)).toHaveProperty("filter"));
+    await waitFor(() => expect(within(liste).queryByRole("link", { name: "Alpha Energie" })).toBeNull());
+    await nutzer.click(entfernen);
+    expect(screen.queryByRole("list", { name: "Aktive Filter" })).toBeNull();
+    expect(await within(liste).findByRole("link", { name: "Alpha Energie" })).toBeTruthy();
+  });
+
   it("zeigt Unternehmen und Kontakte als Tabellen in Reitern; die Tabelle der Deals ist die Liste im Dealflow", async () => {
     spieleApi();
     const { router } = rendereApp("/contacts");

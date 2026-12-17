@@ -31,11 +31,11 @@ The level rule decides which surface and which edge an element gets. It also pre
 | Ground | `--cw-ground` | none | Behind everything: shell, header, context header, tab bar, jump marks. |
 | Area | `--cw-bg` | 1 px `--cw-area-line`, radius `--r-l` (10 px) | `Karte`, `app-karte`, `Abschnitt`, metric row, quarter band. A head bar (`--cw-area-head`, hairline below) when the area starts with its head. |
 | Sub-section | `--cw-bg` | 1 px `--cw-line` on top | An area inside an area, groups in `Kennwerte`, an empty state. A metric row inside an area loses its frame and sits between two hairlines. |
-| Floating | `--cw-raised` | `--cw-line-strong` border, or a 3 px `--cw-rule` top edge for dialogs, plus `--cw-schatten` | Dialog, side panel, menu, popover, result list, a lifted row while dragging. |
+| Floating | `--cw-raised` | `--cw-line-strong` border plus `--cw-schatten` | Dialog, side panel, menu, popover, result list, a lifted row while dragging. |
 
 Rules:
 
-1. Only floating surfaces get their own surface and the shadow. Areas have a frame, never a shadow.
+1. Floating surfaces and the active area tile can use a shadow. Areas have a frame, never a shadow.
 2. Put every content block in an area. Notes, empty lines and key values that belong to a block go inside its area, not between areas.
 3. `--cw-surface-2` is for small elements: tracks of segments and switches, loading placeholders, inline code and counters. It is never used for a container.
 4. An area inside an area becomes a sub-section automatically. `komponenten.css` turns any `cw-karte`, `app-karte`, `cw-ebene-karte` or `cw-abschnitt` inside another one into a hairline sub-section.
@@ -45,9 +45,9 @@ Rules:
 
 ### Sidebar and area bar
 
-- **Area bar.** In windows wider than 807 px a narrow bar near ink (`--cw-areabar`, both themes) sits left of the sidebar. It holds one Phosphor Light icon per area: Work, Portfolio, Funds and investors (with Finance), Relationships, Data. Areas without a visible entry are left out. An icon leads to the first visible page of its area. The active area has a fill and a 2 px accent stroke. Arrow keys, Home and End move within the bar.
+- **Area bar.** In windows wider than 807 px a narrow bar in dark petrol (`--cw-areabar`, both themes) sits left of the sidebar. It holds one Phosphor Light icon per area: Work, Portfolio, Funds and investors (with Finance), Relationships, Data. Areas without a visible entry are left out. An icon leads to the first visible page of its area. A mint tile with a dark icon marks the active area. Arrow keys, Home and End move within the bar.
 - **Footer in the bar.** At the bottom of the bar sit the setup progress (ring with a counter such as `3/5`, hidden once setup is complete) and a round button with the initials. The account menu opens up and to the right. It holds the full name, language, settings, administration, help, sign-out and the legal links (imprint, privacy, terms) as external entries. The bar scrolls when the window is low, so icons never collide with the footer.
-- **Context column.** The petrol sidebar (`--cw-sidebar`, both themes) next to the bar shows only the active area's groups. Group heads are plain headings and cannot be collapsed: all entries are always visible and the column scrolls. Exactly one entry carries `aria-current="page"`. Every entry has its own Phosphor Light icon.
+- **Context column.** The petrol sidebar (a gradient from `--cw-sidebar-start` to `--cw-sidebar` in both themes) next to the bar shows only the active area's groups. Group heads are plain headings and cannot be collapsed: all entries are always visible and the column scrolls. Exactly one entry carries `aria-current="page"`. Every entry has its own Phosphor Light icon.
 - **Collapsed column.** Collapsed, the column shows icons only. Each entry, the fund switcher (icon `CaretUpDown`), the expand button and the back link show an instant hint on pointer and keyboard focus, in the same form as the area bar. The hint is drawn outside the scroll area (`app-hinweis`, fixed position), so it is never clipped.
 - **Exactly one mark.** A page marks one area icon and at most one entry. Pages reached from the account menu (settings, help) mark no area icon; the column keeps the last area. Long entry names wrap instead of being cut.
 - **Narrow windows.** Below 808 px there is no area bar. The sidebar becomes a drawer with the full navigation under plain group heads, the fund switcher and its own footer (setup, account with full name, legal links).
@@ -67,7 +67,7 @@ Rules:
 | Accent as text on its tint | 5.92:1 | 8.08:1 |
 | Text on an accent fill (`on-accent`) | 6.67:1 | 10.04:1 |
 | Focus ring on the background, 3:1 required | 6.67:1 | 10.04:1 |
-| Field underline (`--cw-line-control`), 3:1 required | 4.75:1, lowest 3.94:1 on selected | 5.57:1, lowest 4.50:1 on selected |
+| Field border (`--cw-line-control`), 3:1 required | 4.75:1, lowest 3.94:1 on selected | 5.57:1, lowest 4.50:1 on selected |
 
 Why this petrol: it is close to the brand petrol (`#096D69`) but bluer. The bluer hue keeps it apart from the success green. The light value is dark enough for text on white, on selected rows and on its own tint. The dark value is light enough to read as a link on near-black without glowing. Several other blue-greens were tested and rejected. A greener sea green was too close to success. A bluer cyan was too close to information. Lighter teals fell under 4.5:1 on the tint.
 
@@ -83,15 +83,15 @@ Under tritan vision a blue-green and a green look almost the same hue, so hue ca
 
 | Use | Treatment |
 |---|---|
-| Active navigation | 2 px accent stroke on the left, text colour, icon in the accent |
-| Focus | 2 px `--cw-focus` outline; fields: the underline becomes 2 px accent with a soft second line |
+| Active navigation | Mint area tile and a softly tinted row with mint text and icon |
+| Focus | 2 px `--cw-focus` outline around the focused control |
 | Links | Underlined in text colour; quiet buttons underline in `--cw-line-control` |
 | Checked controls | Checkbox, radio and switch in the accent |
 | Highlighted metric | Value in the accent, one per row |
 | Table row hover | `--cw-accent-tint`; the current row uses `--cw-selected` with a 2 px accent stroke |
 | Charts | At most one highlighted series (`--cw-chart-2`) |
 
-Primary buttons are inverted (text colour fill) and turn petrol on hover. Active tabs use a 2 px rule in text colour, not the accent.
+Primary buttons use petrol and change shade on hover. Active tabs use a 2 px rule in text colour, not the accent.
 
 ### Tokens in both themes
 
@@ -99,7 +99,7 @@ Primitives (`--p-…`) are fixed palette values that only semantic tokens read. 
 
 | Token | Dark | Light | Role |
 |---|---|---|---|
-| `--cw-bg` | `#121212` (nacht-950) | `#FFFFFF` (weiss) | The one main surface: application, sidebar, header, context header, sections and tables. |
+| `--cw-bg` | `#121212` (nacht-950) | `#FFFFFF` (weiss) | The one main surface: application, header, context header, sections and tables. |
 | `--cw-surface-2` | `#1B1B1B` (nacht-900) | `#F2F2F1` (papier-100) | Small elements only: tracks of segments and switches, loading placeholders, inline code. Never a container. |
 | `--cw-raised` | `#1F1F1F` (nacht-880) | `#FFFFFF` (weiss) | Floating surfaces only: dialog, side panel, menu, popover, result list. Always with `--cw-schatten`. |
 | `--cw-hover` | `#1B1B1B` (nacht-900) | `#F7F7F6` (papier-50) | Hover on the main surface (rare; most hovers underline instead). |
@@ -114,19 +114,20 @@ Primitives (`--p-…`) are fixed palette values that only semantic tokens read. 
 | `--cw-rule` | `#EDEDED` (nacht-100) | `#151515` (tinte-900) | Section rule in text colour: opens a section (`Karte`, `Abschnitt`, metric row, table head, dialog top edge); 2 px above the totals row. |
 | `--cw-table-head` | `#1B1B1B` (nacht-900) | `#F2F2F1` (papier-100) | Band behind the column heads of a table. |
 | `--cw-subtotal` | `#262626` (nacht-850) | `#EAEAE9` (papier-200) | Tinted subtotal row of a group in a table. |
-| `--cw-line-control` | `#8C8C8C` (nacht-450) | `#737372` (stein-500) | Underline of open fields and borders of controls, 3:1 on every surface. |
+| `--cw-line-control` | `#8C8C8C` (nacht-450) | `#737372` (stein-500) | Borders of fields and controls, 3:1 on every surface. |
 | `--cw-text` | `#EDEDED` (nacht-100) | `#151515` (tinte-900) | Text and titles. |
 | `--cw-text-muted` | `#ABABAB` (nacht-300) | `#545453` (stein-700) | Secondary text, labels, table heads, inactive navigation. |
 | `--cw-text-subtle` | `#969696` (nacht-400) | `#646463` (stein-600) | Hints, placeholders, counts. Still 4.5:1. |
 | `--cw-text-disabled` | `#5E5E5E` (nacht-550) | `#A0A09F` (stein-300) | Disabled text (exempt from the contrast rule). |
-| `--cw-accent` | `#70CCD2` (petrol-300) | `#0B6670` (petrol-650) | Petrol: active navigation stroke, links on hover, focus, checked controls, the one highlighted metric or series. |
+| `--cw-accent` | `#70CCD2` (petrol-300) | `#0B6670` (petrol-650) | Petrol: links on hover, focus, checked controls, the one highlighted metric or series. |
 | `--cw-accent-tint` | `rgba(112, 204, 210, 0.12)` | `rgba(11, 102, 112, 0.08)` | Row hover in tables, the next step in a checklist. |
 | `--cw-on-accent` | `#121212` (nacht-950) | `#FFFFFF` (weiss) | Text and knobs on an accent fill (switch, completed step). |
-| `--cw-focus` | `#70CCD2` (petrol-300) | `#0B6670` (petrol-650) | Focus ring and focused field underline. |
-| `--cw-primary` | `#EDEDED` (nacht-100) | `#151515` (tinte-900) | Primary button fill (inverted). |
-| `--cw-primary-hover` | `#70CCD2` (petrol-300) | `#0B6670` (petrol-650) | Primary button hover: petrol. |
+| `--cw-focus` | `#70CCD2` (petrol-300) | `#0B6670` (petrol-650) | Focus ring and focused field border. |
+| `--cw-field` | `#1D2426` | `#F7F9F9` | Input background. |
+| `--cw-primary` | `#70CCD2` | `#0B6670` | Primary button fill. |
+| `--cw-primary-hover` | `#96DBDF` | `#08555E` | Primary hover and pressed states. |
 | `--cw-on-primary` | `#121212` (nacht-950) | `#FFFFFF` (weiss) | Text on the primary button. |
-| `--cw-inverse` | `#EDEDED` (nacht-100) | `#151515` (tinte-900) | Inverted tiles: pressed filter chip, current step, secondary button hover. |
+| `--cw-inverse` | `#EDEDED` (nacht-100) | `#151515` (tinte-900) | Inverted tiles: current step and pressed segments. |
 | `--cw-on-inverse` | `#121212` (nacht-950) | `#FFFFFF` (weiss) | Text on inverted tiles. |
 | `--cw-success` | `#6AAE4C` (gruen-300) | `#1E4C0E` (gruen-700) | Status colour for text, dots and icons; 4.5:1 on all surfaces. |
 | `--cw-success-tint` | `rgba(106, 174, 76, 0.14)` | `rgba(30, 76, 14, 0.10)` | Status tint; text on top uses `--cw-text`. |
@@ -197,7 +198,7 @@ The dark theme is near-black (`#121212`), not pure black. Floating surfaces step
 | `hauptreiter` | Inter Tight | 15 / 1.3 | 500 (600 active) | Tabs |
 | `text-stark` | Inter Tight | 14 / 1.35 | 500 | Buttons |
 | `klein` | Inter Tight | 13 / 1.45 | 400 | Table heads, labels of metrics, hints, notes |
-| `beschriftung` | Inter Tight | 12 / 1.35 | 500 | Group heads in navigation and menus, sentence case, never uppercase |
+| `beschriftung` | Inter Tight | 12 / 1.35 | 500 | Menu group heads in sentence case. Sidebar headings use spaced capitals. |
 | `zahl` | Inter Tight | 15 / 1.4 | 400 | Figures in tables, with tabular figures |
 | `code` | IBM Plex Mono | 13 | 400 | Codes, hashes, API keys only |
 
@@ -210,25 +211,24 @@ The dark theme is near-black (`#121212`), not pure black. Floating surfaces step
 
 - Spacing grid: `s-0` 4 · `s-1` 8 · `s-1h` 12 · `s-2` 16 · `s-3` 24 · `s-4` 32 · `s-5` 40 · `s-6` 48 · `s-7` 64 · `s-8` 80. Inside components 8, between fields 12, between blocks 16 to 24, between sections 24 to 32.
 - Radii: controls use `r-s` (5 px), areas use `r-l` (10 px). `r-voll` is only for dots, avatars, switch tracks and step markers.
-- Heights: `h-xs` 28 · `h-s` 32 · `h-m` 40 · `h-l` 48 (header). Table row `zeile` 40, dense row `zeile-dicht` 32. On touch screens `h-xs` grows to 36 and `h-s` to 40. Hit areas are at least 24 × 24 px.
+- Heights: `h-xs` 28 · `h-s` 32 · `h-m` 40 · `h-l` 48 (header). CRM grid row 48, table row `zeile` 40, dense row `zeile-dicht` 32. On touch screens `h-xs` grows to 36 and `h-s` to 40. Hit areas are at least 24 × 24 px.
 - Page: margin `seitenrand` 32 px (16 px on phones), margin column `randspalte` 200 px with a gap of 40 px (`randspalte-luecke`), reading width `lesebreite` 70ch. Sidebar 240 px, collapsed 56 px.
-- **Shadow rule.** There is exactly one shadow colour (`--cw-schatten`), used only by floating surfaces: `0 8px 24px` for menus and popovers, `0 20px 40px` for dialogs, `0 2px 8px` for a dragged row.
+- **Shadow rule.** There is exactly one shadow colour (`--cw-schatten`), used for the active area tile and floating surfaces including `0 8px 24px` for menus and popovers, `0 20px 48px` for dialogs, `0 2px 8px` for a dragged row.
 
-## Fields
+## Fields and actions
 
-Fields are **open** by default: no fill, no frame, a 1 px underline in `--cw-line-control`, and a label above.
+Group related fields and leave a larger gap before a new group. Keep labels above their controls and help text close to the field. Text, number and date fields, selects and text areas use a lightly tinted `--cw-field` surface with a rounded 1 px `--cw-line-control` border. Reserve room for native indicators and select arrows. On focus, use a 2 px petrol outline without moving neighbouring fields. Show a short error at the affected field after interaction or a submit attempt. Opening a blank form should leave it neutral.
 
-| State | Open field (default) | Boxed field |
-|---|---|---|
-| Rest | 1 px underline `--cw-line-control` | 1 px border `--cw-line-control`, 2 px radius |
-| Hover | Underline in text colour | Border in text colour |
-| Focus | Underline 2 px accent plus a soft 25 % accent line below | Border accent plus an inner accent ring |
-| Error | Underline in danger, message below in danger | Border and inner ring in danger |
-| Disabled | Dotted underline, text `--cw-text-disabled` | Dotted border |
+Give each action group one primary petrol button. Secondary buttons have quiet outlines and a tinted hover. Use text links for navigation, labelled icon buttons for familiar tools and danger styling for destructive actions. Keep the primary action at the end of dialog footers and group the alternative actions together. Preserve visible focus, keyboard order, and reduced motion. Menus and popovers may use a subtle translucent layer with a solid fallback. Keep the data and dialog surfaces opaque.
 
-Boxed fields are used where an open line is ambiguous: text areas (`mehrzeilig`), file inputs, fields inside tables, and anywhere inside `.cw-feld--kasten` or with `.cw-feld__eingabe--kasten`. Selects and date fields follow the same rules. The select arrow sits at the end of the line. Checkboxes and radios use the native control in the accent colour. The switch (`Schalter`) is a round track that fills with the accent when on.
+## Navigation and daily workflows
 
-Buttons: primary (inverted fill, petrol on hover), secondary (1 px text-colour border, inverts on hover), quiet (underlined text, no fill), icon (no border), destructive (danger).
+- Keep the same line breaks before, during and after selection. Reserve the marker space on every row and keep the label weight stable. Long labels may wrap. Counts and shortcuts must remain readable.
+- From 808 through 1100 px the context column starts collapsed. Its toggle is independent of the desktop preference. Below 808 px an object drawer offers a direct area switcher above the local navigation.
+- A task link opens its record at the relevant task and highlights the row. When a prerequisite blocks an action, name it and link to it. Avoid directions such as “below” that depend on the layout.
+- Label local selectors by their purpose, especially when the global fund and the target of an action can differ. Keep dates and the primary action together. Place secondary details below the title. Highlight one key value per metric row. Keep every stage of a quarterly workflow visible by wrapping the steps.
+- Put scoped search and filtering first. Group view selection, columns, grouping and export separately. Show applied filters with a count or active chips. Keep labels available for icon controls. On narrow screens preserve sorting in a single control above the cards. Indicate additional columns when horizontal scrolling is needed.
+- Use concise empty states with a reason and a useful next action where one is available. Preserve compact empty rows in tables.
 
 ## Page grid with a margin column
 
@@ -268,15 +268,17 @@ import { Abschnitt, Button, Randnotiz, Seitenraster } from "@carraway/ui";
 
 ## Shell
 
-- **Area bar and sidebar** as described under Levels. Mark and toggle on top of the sidebar, then the fund selector, then grouped navigation under plain group heads. The active entry has a fill and a 2 px accent stroke.
-- **Header** 48 px with breadcrumbs, search as an underline field (Ctrl+K or ⌘K opens the search dialog), and follow-ups.
+- **Area bar and sidebar** as described under Levels. Mark and toggle on top of the sidebar, then the fund selector, then grouped navigation under plain group heads. A translucent surface separates the fund selector from the navigation. Rounded rows with space between them distinguish individual links.
+- **Header** 48 px with breadcrumbs, search in a rounded field (Ctrl+K or ⌘K opens the search dialog), and follow-ups.
 - **Context header** (`Seitenkopf`): a Newsreader title at weight 400 with status and details, as-of menu, "⋯" and main action, always in this order with the single main action outermost (decision 551). Further actions go into "⋯". An optional `untertitel` states the purpose of the page in one line below the title; longer explanations go into the info button, not into a paragraph above the content. It is sticky with a hairline below and measures its own height (`--kontextkopf-h`), so sticky tabs and jump marks below line up.
-- **Metric row** (`KennzahlenReihe`) below the header: a framed area with thin dividers between cells; inside another area it sits between two hairlines. Values are large Newsreader figures and labels are small muted sans.
+- **Metric row** (`KennzahlenReihe`) below the header: a framed area with thin dividers between cells; inside another area it sits between two hairlines. Values are large Newsreader figures and labels are small muted sans. Use the available row width to split six metrics into 3 + 3 or 2 + 2 + 2 and four into 2 + 2. A footnote spans the whole row.
+- **Filter bars** align the bottom edges of inputs and selects within each line, including date ranges with a group label. Centre checkboxes against the controls. Keep the two dates together when the bar wraps.
+- **Dense tables** keep dates, monetary amounts, short headings and action labels intact. Break long headings between words. Give company names a single line and keep the full name available when shortened. Allow explanatory text to flow. Scroll wide tables inside their own focusable region. Reserve room for pinned actions and keep the journal amount visible on small screens.
 - **Tabs**: text tabs with 24 px gaps. The active tab has a 2 px underline in text colour. Counts are plain muted figures.
-- **Tables**: head in small muted sans on a tinted band (`--cw-table-head`) above a rule in text colour. Rows are separated by hairlines without zebra stripes. Numbers are right-aligned in `--font-zahl`. Line levels (decision 552): 1 px hairline between rows; a group row (`gruppen`) with a small muted title under a `--cw-line-strong` hairline; a subtotal tinted with `--cw-subtotal` under a `--cw-line-strong` hairline, in semibold; the result (`fusszeile`) under a 2 px rule in text colour, in semibold.
-- **Dialogs and side panels**: `--cw-raised` with a 3 px rule in text colour on top, the dialog shadow and a Newsreader title.
+- **Tables**: head in small muted sans on a tinted band (`--cw-table-head`) above a `--cw-line-strong` divider. Rows are separated by hairlines without zebra stripes. Numbers are right-aligned in `--font-zahl`. Line levels (decision 552): 1 px hairline between rows; a group row (`gruppen`) with a small muted title under a `--cw-line-strong` hairline; a subtotal tinted with `--cw-subtotal` under a `--cw-line-strong` hairline, in semibold; the result (`fusszeile`) under a 2 px rule in text colour, in semibold.
+- **Dialogs and side panels**: `--cw-raised` with a fine border, rounded corners, a shadow and a Newsreader title.
 
-The places, tabs and jump-mark patterns of the previous system stay unchanged. The sidebar holds places, tabs hold views of one area, and jump marks hold sections that are read together. Every tab and record is part of the address. Tables fit the width from 1280 px. Filters are chips (`FilterChips`, square, inverted when pressed).
+The places, tabs and jump-mark patterns of the previous system stay unchanged. The sidebar holds places, tabs hold views of one area, and jump marks hold sections that are read together. Every tab and record is part of the address. Tables fit the width from 1280 px. Filters are chips (`FilterChips`, rounded, petrol when pressed).
 
 ## Components
 
@@ -291,18 +293,18 @@ All classes live in `packages/ui/src/styles/komponenten.css` with the prefix `cw
 | Kennwerte | `cw-kennwerte` | Groups under a hairline, primary values in Newsreader. |
 | Herkunft | `cw-herkunft` | Rule on top, steps with hairlines, result under a rule. |
 | Hinweis | `cw-hinweis` | Accent stroke at the start, danger stroke for errors. No fill. |
-| Feld, Auswahl, Textbereich, Schalter | `cw-feld`, `cw-schalter` | Open underline fields; boxed variant; round accent switch. |
-| Button | `cw-button` | Primary inverted, secondary outlined, quiet underlined; 5 px radius. |
+| Feld, Auswahl, Textbereich, Schalter | `cw-feld`, `cw-schalter` | Lightly tinted fields with rounded borders and a round accent switch. |
+| Button | `cw-button` | Primary petrol, secondary outlined, quiet underlined; 5 px radius. |
 | Status | `cw-status` | Chip: dot plus label on the status tint (`--cw-*-tint`), radius `--r-s`. The word carries the meaning (decision 552). |
 | Tabelle | `cw-tabelle` | Rule under the head, hairline rows, accent-tint hover, totals under a rule. |
 | Tabs, UnterTabs | `cw-tabs`, `cw-untertabs` | Text-colour underline for the active tab. |
-| NavLeiste | `cw-nav` | Plain group heads, fill and accent stroke for the active entry; collapsed entries carry `data-hinweis` for the instant hint. |
-| Dialog, Seitenpanel | `cw-dialog` | Raised, 3 px rule on top, shadow. |
+| NavLeiste | `cw-nav` | Plain group heads, mint marker and tinted fill for the active sidebar entry; collapsed entries carry `data-hinweis` for the instant hint. |
+| Dialog, Seitenpanel | `cw-dialog` | Raised with rounded corners, border and shadow. |
 | Menue, Popover, Trefferliste | `cw-menue`, `cw-popover`, `cw-trefferliste` | Raised, strong border, shadow. |
-| FilterChips | `cw-filterchips` | Square, inverted when pressed. |
+| FilterChips | `cw-filterchips` | Rounded, petrol when pressed. |
 | Sprungmarken, SprungAbschnitt | `cw-sprungmarken` | Text marks; the current one is underlined. Sections open with a rule. |
 | Detailbereich | `cw-detailbereich` | Hairline on the left and rule on top instead of a box. |
-| Leer | `cw-leer` | One line under a hairline. |
+| Leer | `cw-leer` | Short explanation and next step, with a compact row variant. |
 | Etikett | `cw-etikett` | Small sans label. |
 
 ## Do and avoid
@@ -311,10 +313,10 @@ All classes live in `packages/ui/src/styles/komponenten.css` with the prefix `cw
 |---|---|
 | Put each block in an area; group inside it with hairlines | Loose text on the ground, a box inside a box |
 | Keep areas on `--cw-bg` and the shell on `--cw-ground` | Tinted cards, side panels in another tone |
-| Use the shadow only for dialogs, menus and popovers | Shadows on areas, buttons or rows |
+| Reserve depth for floating surfaces and the active area tile | Shadows on areas, buttons or rows |
 | Use Newsreader for titles and large figures | Newsreader for body text, controls or table figures |
 | Use `--font-zahl` with tabular figures for numbers | Monospace for figures |
-| Use sentence-case labels in sans | Uppercase or letter-spaced labels |
+| Use sentence case except for sidebar group headings | Uppercase body text |
 | Use the accent for one active or highlighted thing at a time | Accent fills on large areas, several highlighted values |
 | Give every status a dot, icon or word | Colour as the only signal |
 | Use yellow for warnings | Orange in any role |

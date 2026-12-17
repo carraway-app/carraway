@@ -2,7 +2,7 @@
 name: ${COMPOSE_PROJECT_NAME:-carraway}
 
 x-carraway: &carraway
-  image: ${CARRAWAY_IMAGE:-ghcr.io/carraway-app/carraway:0.14.0}
+  image: ${CARRAWAY_IMAGE:-ghcr.io/carraway-app/carraway:0.15.0}
   read_only: true
   tmpfs:
     - /tmp
@@ -12,6 +12,7 @@ x-carraway: &carraway
   init: true
 
 x-runtime: &runtime
+  APP_ORIGIN: ${APP_ORIGIN:?required}
   # Older Compose versions evaluate required expressions inside fallbacks eagerly.
   # The postgres and carraway-migrate commands check the resolved values at startup.
   CARRAWAY_UMGEBUNG: ${CARRAWAY_ENVIRONMENT:-${CARRAWAY_UMGEBUNG:-}}
@@ -151,7 +152,6 @@ services:
     environment:
       <<: *runtime
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?required}
-      APP_ORIGIN: ${APP_ORIGIN:?required}
       WEB_AUSLIEFERN: "1"
       API_STOPP_FRIST_MS: ${API_STOP_GRACE_MS:-${API_STOPP_FRIST_MS:-20000}}
       MCP_SCHREIBEN: ${MCP_SCHREIBEN:-0}

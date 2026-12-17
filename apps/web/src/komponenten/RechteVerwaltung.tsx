@@ -5,6 +5,8 @@ import { fondsListe } from "../api/abfragen";
 import {
   benutzerListe,
   rechteStand,
+  gruppenVorschau,
+  rollenVorschau,
   useFondsOffenSetzen,
   useGruppeLoeschen,
   useGruppeSpeichern,
@@ -18,6 +20,8 @@ import {
 } from "../api/verwaltung";
 import { aufzaehlung, useT } from "../i18n";
 import { ROLLEN, type FondsRolle } from "../lib/rechte";
+import { FondsRechtematrix, RechteRaster } from "./Rechtematrix";
+import { useRechteVorschau } from "./RechteVorschau";
 import { FehlerHinweis } from "./FehlerHinweis";
 
 /**
@@ -32,6 +36,10 @@ export default function RechteVerwaltung() {
   if (!data) return <div aria-busy="true" />;
   return (
     <>
+      <FondsRechtematrix daten={data}
+        rolleOeffnen={(id) => setRolle(data.rollen.find((r) => r.id === id) ?? null)}
+        gruppeOeffnen={(id) => setGruppe(data.gruppen.find((g) => g.id === id) ?? null)}
+      />
       <FondsZugriff stand={data} />
       <Rollen stand={data} onBearbeiten={setRolle} />
       <Gruppen stand={data} onBearbeiten={setGruppe} />
@@ -45,13 +53,17 @@ function FondsZugriff({ stand }: { stand: RechteStand }) {
   const t = useT();
   const v = t.verwaltung.rechte;
   const setzen = useFondsOffenSetzen();
+  const vorschau = useRechteVorschau(setzen.error, setzen.isPending);
   return (
     <Abschnitt titel={v.zugriffTitel}>
       <p className="app-leer-text">{v.einleitung}</p>
       <Segment
         aria-label={v.zugriffTitel}
         value={stand.fondsOffen ? "offen" : "zugewiesen"}
-        onChange={(w) => setzen.mutate(w === "offen")}
+        onChange={(w) => {
+          const offen = w === "offen";
+          if (offen !== stand.fondsOffen) vorschau.pruefen({ eingabe: { change: "settings", values: { fundsOpen: offen } }, hinweis: offen ? v.zugriff.offen : v.zugriff.zugewiesen, speichern: (fertig) => setzen.mutate(offen, { onSuccess: fertig }) });
+        }}
         options={[
           { wert: "offen", label: v.zugriff.offen },
           { wert: "zugewiesen", label: v.zugriff.zugewiesen },
@@ -59,6 +71,7 @@ function FondsZugriff({ stand }: { stand: RechteStand }) {
       />
       <p className="app-leer-text">{v.zugriffHilfe}</p>
       <FehlerHinweis fehler={setzen.error} />
+      {vorschau.element}
     </Abschnitt>
   );
 }
@@ -85,6 +98,7 @@ function Rollen({ stand, onBearbeiten }: { stand: RechteStand; onBearbeiten: (r:
   const t = useT();
   const v = t.verwaltung.rechte;
   const loeschen = useRechteRolleLoeschen();
+  const vorschau = useRechteVorschau(loeschen.error, loeschen.isPending);
   const spalten: TabelleSpalte<RechteRolle>[] = [
     { schluessel: "name", kopf: v.spalten.name, zelle: (r) => r.name },
     { schluessel: "bereiche", kopf: v.spalten.bereiche, zelle: (r) => bereicheMitGrenze(t, r) },
@@ -99,6 +113,7 @@ function Rollen({ stand, onBearbeiten }: { stand: RechteStand; onBearbeiten: (r:
       }
     >
       <FehlerHinweis fehler={loeschen.error} />
+      {vorschau.element}
       <Tabelle
         beschriftung={v.rollenTitel}
         spalten={spalten}
@@ -108,7 +123,7 @@ function Rollen({ stand, onBearbeiten }: { stand: RechteStand; onBearbeiten: (r:
         leer={<p className="app-leer-text">{v.keineRollen}</p>}
         aktionen={(r) => [
           { id: "bearbeiten", label: v.bearbeiten, onClick: () => onBearbeiten(r) },
-          { id: "loeschen", label: v.loeschen, gefahr: true, onClick: () => { if (window.confirm(v.loeschenFrage(r.name))) loeschen.mutate(r.id); } },
+          { id: "loeschen", label: v.loeschen, gefahr: true, onClick: () => vorschau.pruefen({ eingabe: { change: "deleteRole", id: r.id }, hinweis: v.loeschenFrage(r.name), speichern: (fertig) => loeschen.mutate(r.id, { onSuccess: fertig }), gefahr: true }) },
         ]}
       />
     </Abschnitt>
@@ -120,6 +135,7 @@ function Gruppen({ stand, onBearbeiten }: { stand: RechteStand; onBearbeiten: (g
   const v = t.verwaltung.rechte;
   const { data: fonds } = useQuery(fondsListe());
   const loeschen = useGruppeLoeschen();
+  const vorschau = useRechteVorschau(loeschen.error, loeschen.isPending);
   const fondsName = (id: string) => fonds?.find((f) => f.id === id)?.kurzname ?? "…";
   const rollenName = (id: string) => stand.rollen.find((r) => r.id === id)?.name ?? "…";
   const spalten: TabelleSpalte<RechteGruppe>[] = [
@@ -152,6 +168,7 @@ function Gruppen({ stand, onBearbeiten }: { stand: RechteStand; onBearbeiten: (g
       }
     >
       <FehlerHinweis fehler={loeschen.error} />
+      {vorschau.element}
       <Tabelle
         beschriftung={v.gruppenTitel}
         spalten={spalten}
@@ -161,7 +178,7 @@ function Gruppen({ stand, onBearbeiten }: { stand: RechteStand; onBearbeiten: (g
         leer={<p className="app-leer-text">{v.keineGruppen}</p>}
         aktionen={(g) => [
           { id: "bearbeiten", label: v.bearbeiten, onClick: () => onBearbeiten(g) },
-          { id: "loeschen", label: v.loeschen, gefahr: true, onClick: () => { if (window.confirm(v.loeschenFrage(g.name))) loeschen.mutate(g.id); } },
+          { id: "loeschen", label: v.loeschen, gefahr: true, onClick: () => vorschau.pruefen({ eingabe: { change: "deleteGroup", id: g.id }, hinweis: v.loeschenFrage(g.name), speichern: (fertig) => loeschen.mutate(g.id, { onSuccess: fertig }), gefahr: true }) },
         ]}
       />
     </Abschnitt>
@@ -189,13 +206,14 @@ function RolleFormular({ stand, rolle, onSchliessen }: { stand: RechteStand; rol
   const t = useT();
   const v = t.verwaltung.rechte;
   const speichern = useRolleSpeichern();
+  const vorschau = useRechteVorschau(speichern.error, speichern.isPending);
   const [name, setName] = useState(rolle?.name ?? "");
   const [beschreibung, setBeschreibung] = useState(rolle?.beschreibung ?? "");
   const [bereiche, setBereiche] = useState<string[]>(rolle?.bereiche ?? []);
   const [grenzen, setGrenzen] = useState<Partial<Record<string, FondsRolle>>>((rolle?.bereichStufen as Partial<Record<string, FondsRolle>> | undefined) ?? {});
   const titel = rolle ? rolle.name : v.rolleNeu;
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-rechteverwaltung-1" beschaeftigt={speichern.isPending} disabled={!name.trim()}>{v.speichern}</Button>}>
+    <Seitenpanel breit titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-rechteverwaltung-1" beschaeftigt={speichern.isPending} disabled={!name.trim()}>{t.verwaltung.wirksam.pruefen}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <form id="panel-rechteverwaltung-1"
         className="app-formular"
@@ -206,7 +224,11 @@ function RolleFormular({ stand, rolle, onSchliessen }: { stand: RechteStand; rol
           // Grenzen nur für gewählte Bereiche; die API verwirft andere ohnehin.
           const bereichStufen = Object.fromEntries(bereiche.flatMap((b) => (grenzen[b] ? [[b, grenzen[b]]] : []))) as RolleEingabe["bereichStufen"];
           const werte = { name: name.trim(), beschreibung: beschreibung.trim() || null, bereiche: bereiche as RolleEingabe["bereiche"], bereichStufen };
-          speichern.mutate({ ...(rolle ? { id: rolle.id } : {}), werte }, { onSuccess: onSchliessen });
+          vorschau.pruefen({
+            eingabe: rollenVorschau(rolle?.id, werte),
+            hinweis: werte.name,
+            speichern: (fertig) => speichern.mutate({ ...(rolle ? { id: rolle.id } : {}), werte }, { onSuccess: () => { fertig(); onSchliessen(); } }),
+          });
         }}
       >
         <FehlerHinweis fehler={speichern.error} bekannt={["name", "description", "areas", "areaLevels"]} />
@@ -214,27 +236,13 @@ function RolleFormular({ stand, rolle, onSchliessen }: { stand: RechteStand; rol
           <Feld label={v.name} value={name} required onChange={(e) => setName(e.target.value)} />
           <Feld label={v.beschreibung} value={beschreibung} breit onChange={(e) => setBeschreibung(e.target.value)} />
         </div>
-        <Haken legende={v.bereicheLegende} optionen={stand.bereiche.map((b) => ({ id: b, label: aufzaehlung(v.bereiche, b) }))} gewaehlt={bereiche} onChange={setBereiche} />
-        {bereiche.length ? (
-          <Formulargruppe className="app-gruppe">
-            <legend className="cw-feld__label">{v.grenze}</legend>
-            <p className="app-leer-text">{v.grenzeHilfe}</p>
-            <div className="cw-formularraster">
-              {stand.bereiche
-                .filter((b) => bereiche.includes(b))
-                .map((b) => (
-                  <Auswahl key={b} kompakt label={aufzaehlung(v.bereiche, b)} aria-label={`${v.grenze}: ${aufzaehlung(v.bereiche, b)}`} value={grenzen[b] ?? ""} onChange={(e) => setGrenzen({ ...grenzen, [b]: (e.target.value || undefined) as FondsRolle | undefined })}>
-                    <option value="">{v.ohneGrenze}</option>
-                    {ROLLEN.map((r) => (
-                      <option key={r} value={r}>
-                        {aufzaehlung(t.rolle, r)}
-                      </option>
-                    ))}
-                  </Auswahl>
-                ))}
-            </div>
-          </Formulargruppe>
-        ) : null}
+        <p className="app-leer-text">{v.grenzeHilfe} {t.verwaltung.wirksam.stufenHilfe}</p>
+        <RechteRaster titel={v.bereicheLegende} zeilen={stand.bereiche.map((id) => ({
+          id, name: aufzaehlung(v.bereiche, id), rang: bereiche.includes(id) ? ROLLEN.indexOf(grenzen[id] ?? "verwalter") + 1 : 0,
+        }))} aendern={(id, rang) => {
+          setBereiche(stand.bereiche.filter((b) => b === id ? rang > 0 : bereiche.includes(b)));
+          setGrenzen({ ...grenzen, [id]: rang === ROLLEN.length ? undefined : ROLLEN[rang - 1] });
+        }} />
         <div className="app-aktionen__knoepfe">
           
           <Button variante="ruhig" onClick={onSchliessen}>
@@ -242,6 +250,7 @@ function RolleFormular({ stand, rolle, onSchliessen }: { stand: RechteStand; rol
           </Button>
         </div>
       </form>
+      {vorschau.element}
     </Seitenpanel>
   );
 }
@@ -252,6 +261,7 @@ function GruppeFormular({ stand, gruppe, onSchliessen }: { stand: RechteStand; g
   const { data: fonds } = useQuery(fondsListe());
   const { data: personen } = useQuery(benutzerListe());
   const speichern = useGruppeSpeichern();
+  const vorschau = useRechteVorschau(speichern.error, speichern.isPending);
   const [name, setName] = useState(gruppe?.name ?? "");
   const [beschreibung, setBeschreibung] = useState(gruppe?.beschreibung ?? "");
   const [stufe, setStufe] = useState<FondsRolle>(gruppe?.stufe ?? "betrachter");
@@ -263,11 +273,12 @@ function GruppeFormular({ stand, gruppe, onSchliessen }: { stand: RechteStand; g
   const [mitglieder, setMitglieder] = useState<string[]>(gruppe?.mitglieder ?? []);
   const titel = gruppe ? gruppe.name : v.gruppeNeu;
   // Investor-Benutzer stehen nicht in der Benutzerliste; technische Benutzer (API-Schlüssel) gehören zu keiner Gruppe.
+  const [suche, setSuche] = useState("");
   const waehlbar = (personen ?? []).filter((p) => !p.technisch && !p.globalVerwalter);
   // Je Fonds wählbar sind die Bereiche der gewählten Rollen, in der festen Reihenfolge der Bereiche.
   const rollenBereiche = stand.bereiche.filter((b) => stand.rollen.some((r) => rollenIds.includes(r.id) && r.bereiche.includes(b)));
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-rechteverwaltung-2" beschaeftigt={speichern.isPending} disabled={!name.trim()}>{v.speichern}</Button>}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit hauptaktion={<Button type="submit" form="panel-rechteverwaltung-2" beschaeftigt={speichern.isPending} disabled={!name.trim()}>{t.verwaltung.wirksam.pruefen}</Button>}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <form id="panel-rechteverwaltung-2"
         className="app-formular"
@@ -278,7 +289,11 @@ function GruppeFormular({ stand, gruppe, onSchliessen }: { stand: RechteStand; g
           // Auswahl je Fonds nur mit dem Schalter und nur für gewählte Fonds; ohne Auswahl gelten alle Bereiche der Rollen.
           const auswahl = jeFonds ? Object.fromEntries(fondsIds.flatMap((f) => (fondsBereiche[f]?.length ? [[f, fondsBereiche[f]]] : []))) : {};
           const werte = { name: name.trim(), beschreibung: beschreibung.trim() || null, stufe, fondsBeschraenkt: beschraenkt, bereicheJeFonds: jeFonds, fondsIds, fondsBereiche: auswahl as GruppeEingabe["fondsBereiche"], rollenIds, mitglieder };
-          speichern.mutate({ ...(gruppe ? { id: gruppe.id } : {}), werte }, { onSuccess: onSchliessen });
+          vorschau.pruefen({
+            eingabe: gruppenVorschau(gruppe?.id, werte),
+            hinweis: werte.name,
+            speichern: (fertig) => speichern.mutate({ ...(gruppe ? { id: gruppe.id } : {}), werte }, { onSuccess: () => { fertig(); onSchliessen(); } }),
+          });
         }}
       >
         <FehlerHinweis fehler={speichern.error} bekannt={["name", "description", "level", "fundIds", "fundAreas", "roleIds", "memberIds"]} />
@@ -326,7 +341,8 @@ function GruppeFormular({ stand, gruppe, onSchliessen }: { stand: RechteStand; g
             </>
           )
         ) : null}
-        <Haken legende={v.mitgliederLegende} optionen={waehlbar.map((p) => ({ id: p.id, label: p.name }))} gewaehlt={mitglieder} onChange={setMitglieder} />
+        <Feld type="search" label={t.verwaltung.wirksam.suchen} value={suche} onChange={(e) => setSuche(e.target.value)} />
+        <Haken legende={v.mitgliederLegende} optionen={waehlbar.filter((p) => p.name.toLocaleLowerCase().includes(suche.trim().toLocaleLowerCase())).map((p) => ({ id: p.id, label: p.name }))} gewaehlt={mitglieder} onChange={setMitglieder} />
         <div className="app-aktionen__knoepfe">
           
           <Button variante="ruhig" onClick={onSchliessen}>
@@ -334,6 +350,7 @@ function GruppeFormular({ stand, gruppe, onSchliessen }: { stand: RechteStand; g
           </Button>
         </div>
       </form>
+      {vorschau.element}
     </Seitenpanel>
   );
 }

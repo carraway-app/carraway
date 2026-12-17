@@ -1,3 +1,4 @@
+import { ansichtsSpeicher } from "./abgetrennte-ansicht";
 /**
  * Tastenfolgen „g“ und ein Buchstabe (Entscheidung 530): Sprung zu einem Eintrag der Seitenleiste. Sie gelten nur für Einträge, die die Leiste der Person
  * gerade zeigt (Rechte und Zustand des Fonds-Umschalters sind damit berücksichtigt), nicht in Eingabefeldern, nicht mit Strg, Alt oder Cmd und nicht bei
@@ -35,7 +36,7 @@ const schluessel = (nutzerId: string) => `carraway.tastenfolgen.${nutzerId}`;
 export function tastenfolgenAn(nutzerId: string | undefined): boolean {
   if (!nutzerId) return false;
   try {
-    return localStorage.getItem(schluessel(nutzerId)) !== "aus";
+    return ansichtsSpeicher().getItem(schluessel(nutzerId)) !== "aus";
   } catch {
     return true;
   }
@@ -43,8 +44,8 @@ export function tastenfolgenAn(nutzerId: string | undefined): boolean {
 
 export function setzeTastenfolgen(nutzerId: string, an: boolean): void {
   try {
-    if (an) localStorage.removeItem(schluessel(nutzerId));
-    else localStorage.setItem(schluessel(nutzerId), "aus");
+    if (an) ansichtsSpeicher().removeItem(schluessel(nutzerId));
+    else ansichtsSpeicher().setItem(schluessel(nutzerId), "aus");
   } catch {
     // Speicher gesperrt: gilt nur bis zum Neuladen nicht.
   }

@@ -68,6 +68,22 @@ describe("Anmeldung", () => {
     expect(anmeldung.credentials).toBe("include");
   });
 
+  it("bietet die verlängerte Sitzung zur Auswahl an und sendet sie bei der Passwortanmeldung", async () => {
+    const api = spieleApi({ [ICH]: nichtAngemeldet, "POST /api/v1/auth/sign-in/email": { koerper: { twoFactorRedirect: true } } });
+    rendereApp("/sign-in");
+    const nutzer = userEvent.setup();
+    await nutzer.type(await screen.findByLabelText("E-Mail-Adresse"), "vera@beispiel.example");
+    await nutzer.click(screen.getByRole("button", { name: "Weiter" }));
+    const auswahl = await screen.findByRole<HTMLInputElement>("checkbox", { name: de.anmeldung.angemeldetBleiben, description: de.anmeldung.angemeldetBleibenHinweis });
+    expect(auswahl.checked).toBe(false);
+    await nutzer.click(auswahl);
+    await nutzer.type(screen.getByLabelText("Passwort"), "Demo-Passwort-123");
+    await nutzer.click(screen.getByRole("button", { name: "Anmelden" }));
+    expect(await screen.findByRole("heading", { name: "Code eingeben" })).toBeTruthy();
+    const [url, init] = api.mock.calls.find(([eingabe]) => String(eingabe).endsWith("/auth/sign-in/email"))!;
+    expect(new Request(url, init).headers.get("X-Carraway-Remember-Session")).toBe("true");
+  });
+
   it("setzt die SSO-Anmeldung beim zweiten Faktor fort", async () => {
     const s = mitSitzung();
     spieleApi({ [ICH]: s.ich, "POST /api/v1/auth/two-factor/verify-totp": () => {

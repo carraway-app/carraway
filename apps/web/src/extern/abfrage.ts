@@ -28,6 +28,9 @@ export interface ExterneKennzahl {
 export const bezeichnung = (k: ExterneKennzahl, sprache: ExterneSprache) => (sprache === "de" ? k.bezeichnungDe : k.bezeichnungEn);
 export const einheitAnzeige = (k: ExterneKennzahl) => (k.typ === "ja_nein" || k.typ === "text" ? "" : k.einheit);
 
+/** ESG-Angaben führen auch Schätzkennzeichen und Quelle. */
+export const istEsg = (k: ExterneKennzahl, a: Pick<ExterneAbfrage, "art">) => k.esg === true || a.art === "esg";
+
 export interface ExterneAbfrage {
   unternehmen: string;
   periodeBeginn: string;

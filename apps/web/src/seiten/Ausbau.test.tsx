@@ -524,6 +524,18 @@ describe("Beschlussvorlagen", () => {
     await nutzer.click(screen.getByRole("button", { name: "Neue Vorlage" }));
     const dialog = await screen.findByRole("dialog", { name: "Neue Vorlage" });
     expect(within(dialog).getByText(/\{\{organisation\}\} \{\{ticket\}\} \{\{fonds\}\}/)).toBeTruthy();
+    const name = within(dialog).getByLabelText("Name");
+    const text = within(dialog).getByLabelText("Text");
+    expect(name.getAttribute("aria-invalid")).toBeNull();
+    expect(text.getAttribute("aria-invalid")).toBeNull();
+    await nutzer.tab();
+    expect(document.activeElement).toBe(name);
+    await nutzer.tab();
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(text.getAttribute("aria-invalid")).toBeNull();
+    await nutzer.click(within(dialog).getByRole("button", { name: "Vorlage anlegen" }));
+    expect(text.getAttribute("aria-invalid")).toBe("true");
+    expect(api.anfragen("POST", "/api/v1/resolution-templates")).toHaveLength(0);
     await nutzer.type(within(dialog).getByLabelText("Name"), "Kurz");
     fireEvent.change(within(dialog).getByLabelText("Text"), { target: { value: "{{gewinn}}" } });
     await nutzer.click(within(dialog).getByRole("button", { name: "Vorlage anlegen" }));

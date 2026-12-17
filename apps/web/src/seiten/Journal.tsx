@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
@@ -166,6 +166,12 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
   const typName = (typ: string) => aufzaehlung(j.typen, typ);
   type Summenzeile = { typ: string; anzahl: number; summe: string | null; kasse: string | null };
   const geld = (w: string | null) => (w === null ? t.gemeinsam.keinWert : formatBetragCent(w, sprache, waehrung));
+  // Auch außerhalb des sichtbaren Ausschnitts bestimmen große Beträge die gemeinsame Spaltenbreite.
+  const stellen = zeilen.reduce((max, z) => Math.max(max, z.betrag?.length ?? 0, z.kassenwirkung?.length ?? 0), 0);
+  const spaltenbreiten = {
+    "--geld": `${(schmal ? 6 : 7.25) + Math.max(0, stellen - 11) * 0.75}rem`,
+    "--storno": zeilen.some((z) => z.verweis?.storniert) ? "10rem" : zeilen.some((z) => z.stornoVon || z.storniertDurch) ? "6rem" : "3.75rem",
+  } as CSSProperties;
   const summenSpalten: TabelleSpalte<Summenzeile>[] = [
     { schluessel: "typ", kopf: j.summen.typ, zelle: (x) => x.typ },
     { schluessel: "anzahl", kopf: j.summen.anzahl, zahl: true, zelle: (x) => x.anzahl },
@@ -176,9 +182,9 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
   function herkunft(z: JournalZeile) {
     const h = z.herkunft;
     const text = aufzaehlung(j.herkunft, h.art);
-    if (h.art === "zinslauf" && h.id) return <Link to="/interest-runs/$id" params={{ id: h.id }}>{text}</Link>;
-    if (h.art === "import" && h.id) return <Link to="/import/$id" params={{ id: h.id }}>{text}</Link>;
-    if ((h.art === "runde" || h.art === "wandlung" || h.art === "verkauf") && z.beteiligung) return <Link {...firmaZiel({ beteiligungId: z.beteiligung.id, organisationId: z.beteiligung.organisationId, fondsId }, detailSuche)}>{text}</Link>;
+    if (h.art === "zinslauf" && h.id) return <Link to="/interest-runs/$id" params={{ id: h.id }} title={text}>{text}</Link>;
+    if (h.art === "import" && h.id) return <Link to="/import/$id" params={{ id: h.id }} title={text}>{text}</Link>;
+    if ((h.art === "runde" || h.art === "wandlung" || h.art === "verkauf") && z.beteiligung) return <Link {...firmaZiel({ beteiligungId: z.beteiligung.id, organisationId: z.beteiligung.organisationId, fondsId }, detailSuche)} title={text}>{text}</Link>;
     return text;
   }
 
@@ -201,8 +207,8 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
       {suche.stand ? <Hinweis>{j.stand}</Hinweis> : null}
 
       <form className="app-filter app-filter--leiste app-journal-filter" aria-label={j.filter.beschriftung} onSubmit={(e) => e.preventDefault()}>
+        <span className="app-journal-filter__gruppe" aria-hidden="true">{j.spalten.valuta}</span>
         <div className="app-journal-filter__valuta" role="group" aria-label={j.spalten.valuta}>
-          <span className="app-journal-filter__gruppe" aria-hidden="true">{j.spalten.valuta}</span>
           <Feld kompakt label={j.filter.valutaVon} type="date" value={suche.von ?? ""} onChange={(e) => setze({ von: e.target.value })} />
           <Feld kompakt label={j.filter.valutaBis} type="date" fehler={zeitraumUngueltig ? j.filter.zeitraumUngueltig : undefined} value={suche.bis ?? ""} onChange={(e) => setze({ bis: e.target.value })} />
         </div>
@@ -248,7 +254,7 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
         ) : null}
         {zeilen.length > 0 ? (
           <>
-            <div ref={setFenster} role="table" aria-label={j.tabelle} aria-rowcount={zeilen.length + 1} className={schmal ? "app-journal app-journal--schmal" : "app-journal"} style={{ height: Math.min(FENSTERHOEHE, virtualisierer.getTotalSize()) + kopfHoehe }} tabIndex={0}>
+            <div ref={setFenster} role="table" aria-label={j.tabelle} aria-rowcount={zeilen.length + 1} className={schmal ? "app-journal app-journal--schmal" : "app-journal"} style={{ ...spaltenbreiten, height: Math.min(FENSTERHOEHE, virtualisierer.getTotalSize()) + kopfHoehe }} tabIndex={0}>
               <div ref={setKopf} role="row" className="app-journal__zeile app-journal__kopf">
                 {journalSpalten.map((k) => (
                   <div key={k} role="columnheader" className={k === "betrag" || k === "kasse" ? "app-zahl" : undefined}>
@@ -301,7 +307,7 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
                       ),
                       betrag: (
                         <div role="cell" className="app-zahl app-journal__betrag">
-                          {schmal ? betrag.replace(/\s/g, " ") : betrag}
+                          {betrag}
                         </div>
                       ),
                       kasse: (

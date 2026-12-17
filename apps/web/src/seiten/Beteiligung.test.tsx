@@ -288,7 +288,7 @@ describe("Beteiligung", () => {
     await waitFor(() => expect(aktiv()).toEqual(["Transaktionen"]));
 
     // Der Rechenweg bleibt als eigener Knopf in der Kachel erreichbar
-    await nutzer.click(kennzahlen.getByRole("button", { name: "Herkunft von Bewertung anzeigen" }));
+    await nutzer.click(kennzahlen.getByRole("button", { name: "Exakten Betrag und Rechenweg für Bewertung anzeigen" }));
     expect(await screen.findByRole("dialog", { name: "Herkunft von Bewertung" })).toBeTruthy();
     await nutzer.keyboard("{Escape}");
 
@@ -316,14 +316,29 @@ describe("Beteiligung", () => {
     expect(bericht.searchParams.get("format")).toBe("pdf");
   });
 
-  it("wechselt den Stichtag über die URL", async () => {
-    const api = spieleApi();
+  it("kennzeichnet aktuelle Beträge und Stichtagszahlen, auch nach Stichtagswechsel", async () => {
+    const pfad = `/api/v1/beteiligungen/${BET_ID}`;
+    const api = spieleApi({ [pfad]: ({ query }) => ({
+      koerper: {
+        ...beteiligungDaten,
+        stichtag: query.get("stichtag") ?? beteiligungDaten.stichtag,
+        kennzahlen: { ...beteiligungDaten.kennzahlen, bewertung: { ...beteiligungDaten.kennzahlen.bewertung, wert: "2345678.90" } },
+      },
+    }) });
     const { router } = rendereApp(url);
-    await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
+    expect(await screen.findByText("Kennzahlen zum 30.09.2026")).toBeTruthy();
+    expect(await screen.findByText("Aktuell · alle Vorgänge")).toBeTruthy();
+
     fireEvent.change(await feldImStichtagMenue(), { target: { value: "2026-06-30" } });
     expect(router.state.location.search).toEqual({ fonds: FONDS_ID, stichtag: "2026-06-30" });
-    await screen.findByRole("heading", { level: 1, name: "Alpha Energie" });
-    expect(api.anfragen("GET", `/api/v1/beteiligungen/${BET_ID}`).some((a) => a.query.get("stichtag") === "2026-06-30")).toBe(true);
+    expect(await screen.findByText("Kennzahlen zum 30.06.2026")).toBeTruthy();
+    expect(screen.getByText("Aktuell · alle Vorgänge")).toBeTruthy();
+    expect(api.anfragen("GET", pfad).some((a) => a.query.get("stichtag") === "2026-06-30")).toBe(true);
+    screen.getByRole("button", { name: "Exakten Betrag und Rechenweg für Bewertung anzeigen" }).focus();
+    await userEvent.setup().keyboard("{Enter}");
+    const dialog = within(await screen.findByRole("dialog", { name: "Herkunft von Bewertung" }));
+    expect(dialog.getByText("Exakter Betrag")).toBeTruthy();
+    expect(dialog.getByText(/2\.345\.678,90/)).toBeTruthy();
   });
 
   it("zeigt Seite, Reiter und Herkunft auf Englisch", async () => {
@@ -351,7 +366,7 @@ describe("Beteiligung", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Valuation history" })).toBeTruthy();
     expect(screen.getByRole("img", { name: /3 valuations, from €1,500,000 on 30\/09\/2024 to €2,000,000 on 30\/09\/2026/ })).toBeTruthy();
 
-    await nutzer.click(screen.getByRole("button", { name: "Show origin of Valuation" }));
+    await nutzer.click(screen.getByRole("button", { name: "Show the exact amount and calculation for Valuation" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("Latest valuation on 30/09/2026 (Last round)");
     expect(dialog.textContent).not.toContain("Letzte Bewertung");

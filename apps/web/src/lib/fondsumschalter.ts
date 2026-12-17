@@ -48,8 +48,8 @@ const DETAIL_ZU_LISTE: Readonly<Record<string, string>> = {
   "/funds/$fundId/capital-source/$metric/$movementId/$positionId": "/funds/$fundId/capital",
 };
 
-/** Seiten je Fonds, die unter dem Eintrag einer anderen Seite liegen (Reserven unter Planung, Zinsstand unter Zinsen). */
-const UNTER_EINTRAG: Readonly<Record<string, string>> = { reserves: "scenarios", interest: "interest-runs" };
+/** Seiten je Fonds, die unter dem Eintrag einer anderen Seite liegen (Bewertungsszenarien und Reserven unter Planung, Zinsstand unter Zinsen). */
+const UNTER_EINTRAG: Readonly<Record<string, string>> = { "valuation-scenarios": "scenarios", reserves: "scenarios", interest: "interest-runs" };
 
 /** Bereich, den eine Seite je Fonds zum Lesen braucht (Portfolio für die Seiten des Portfolios und der Erweiterungen). */
 function bereichDer(route: string): string {

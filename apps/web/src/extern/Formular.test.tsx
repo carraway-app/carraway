@@ -170,6 +170,37 @@ describe("Öffentliche Abfrageseite", () => {
     expect(a.aufrufe.some((x) => x.methode === "POST")).toBe(false);
   });
 
+  it("während der Anfrage behalten die Knöpfe den Fokus (aria-disabled und aria-busy statt disabled); Klick und Enter lösen nichts doppelt aus", async () => {
+    const nutzer = userEvent.setup();
+    let freigeben!: () => void;
+    const warten = new Promise<void>((r) => (freigeben = r));
+    const a = await oeffne(basis, { PUT: (() => warten.then(ok(basis))) as unknown as () => Response });
+    const umsatz = screen.getByLabelText(/Umsatz/);
+    await nutzer.type(umsatz, "100");
+    const speichern = screen.getByRole("button", { name: "Entwurf speichern" });
+    const einreichen = screen.getByRole("button", { name: "Einreichen" });
+    await nutzer.click(speichern);
+    await waitFor(() => expect(a.aufrufe.filter((x) => x.methode === "PUT")).toHaveLength(1));
+    for (const knopf of [speichern, einreichen]) {
+      expect(knopf.getAttribute("aria-disabled")).toBe("true");
+      expect(knopf.getAttribute("aria-busy")).toBe("true");
+      expect(knopf.hasAttribute("disabled")).toBe(false);
+    }
+    expect(document.activeElement).toBe(speichern);
+    // Zweiter Klick, Enter auf dem Knopf, Enter im Feld (Absenden des Formulars) und Klick auf Einreichen: keine weitere Anfrage.
+    await nutzer.click(speichern);
+    await nutzer.keyboard("{Enter}");
+    expect(document.activeElement).toBe(speichern);
+    await nutzer.click(umsatz);
+    await nutzer.keyboard("{Enter}");
+    await nutzer.click(einreichen);
+    expect(a.aufrufe.filter((x) => x.methode !== "GET")).toHaveLength(1);
+    freigeben();
+    expect(await screen.findByText(/Entwurf gespeichert/)).toBeTruthy();
+    expect(speichern.hasAttribute("aria-disabled")).toBe(false);
+    expect(a.aufrufe.filter((x) => x.methode !== "GET")).toHaveLength(1);
+  });
+
   it("ungültige Eingabe: Fehler am Feld (aria-invalid, beschrieben), Fokus auf das erste Feld, keine Anfrage", async () => {
     const nutzer = userEvent.setup();
     const a = await oeffne(basis, { PUT: ok(basis) });

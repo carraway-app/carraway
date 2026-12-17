@@ -81,7 +81,7 @@ export const arbeitBereichEn: typeof arbeitBereichDe = {
       alleErledigt: "All done",
       nichtsAngelegt: "Nothing created yet",
       keinBereich: "No access to this area",
-      zelleFuer: (stufe: string, fonds: string, erledigt: number, gesamt: number) => `${stufe}, ${fonds}: ${erledigt} of ${gesamt}`,
+      zelleFuer: (wert: string, stufe: string, fonds: string) => `${wert}: ${stufe}, ${fonds}`,
       sammelfreigabe: "Approve all",
       alleBestaetigen: "Confirm all submitted",
       laeuft: "Running …",

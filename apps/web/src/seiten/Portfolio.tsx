@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { getRouteApi, Link } from "@tanstack/react-router";
-import { Button, Leer, Status, Tabelle, formatBetrag, formatMultiple, type Sortierrichtung, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
+import { getRouteApi, Link, useRouterState } from "@tanstack/react-router";
+import { Button, Leer, Segment, Status, Tabelle, formatBetrag, formatMultiple, type Sortierrichtung, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
 import { fondsListe, fondsUebersicht, type BeteiligungZeile as Zeile } from "../api/abfragen";
 import { BeteiligungAnlegen } from "../komponenten/BeteiligungAnlegen";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
@@ -13,6 +13,7 @@ import { useQuartalsschritte, Zeilenstand } from "../komponenten/Quartalsschritt
 import { letztesQuartalsende, quartalsendeBis } from "../lib/kennzahlen";
 import { fondsWaehrungssicht } from "../api/waehrung";
 import { betragDerSicht, type WaehrungSuche } from "../lib/waehrung";
+import { PORTFOLIO_FILTER } from "../lib/portfolio-filter";
 import { firmaZiel } from "../lib/firma";
 
 const route = getRouteApi("/funds/$fundId/");
@@ -41,7 +42,8 @@ export function PortfolioSeite() {
   const sprache = useSprache();
   const { fundId: fondsId } = route.useParams();
   const suche = route.useSearch();
-  const { stichtag, stand, hervorgehoben } = suche;
+  const { stichtag, stand, hervorgehoben, positionsstatus = "alle" } = suche;
+  const herkunft = useRouterState({ select: (zustand) => zustand.location.href });
   const navigate = route.useNavigate();
   // Währungssicht (Etappe 21): Lokal | Fonds | Vergleich in der Adresse; die Kennzahlen des Fonds bleiben in Fondswährung.
   const sicht = suche.sicht ?? "fonds";
@@ -59,7 +61,23 @@ export function PortfolioSeite() {
   // Nächster Schritt im Quartal je Beteiligung (derselbe Ablauf wie im Bewertungsarbeitsraum); nicht beim Wissensstand eines früheren Zeitpunkts.
   const quartalsende = stichtag ? quartalsendeBis(stichtag) : letztesQuartalsende();
   const ablauf = useQuartalsschritte(fondsId, quartalsende, { aktiv: !stand });
-  const ablaufZeilen = new Map(ablauf.data?.zeilen.map((z) => [z.beteiligungId, z]));
+  const ablaufZeilen = new Map(stand ? [] : ablauf.data?.zeilen.map((z) => [z.beteiligungId, z]));
+  const meineSchritte = new Set(ablauf.data?.zeilen.filter((z) => !stand && ablauf.naechster(z)).map((z) => z.beteiligungId));
+  const gruppen = {
+    alle: u.beteiligungen,
+    aktiv: u.beteiligungen.filter((z) => z.status === "aktiv"),
+    exit: u.beteiligungen.filter((z) => z.status === "exit"),
+    insolvent: u.beteiligungen.filter((z) => z.status === "insolvent"),
+    "bei-mir": u.beteiligungen.filter((z) => meineSchritte.has(z.id)),
+  };
+  const filterLabel = {
+    alle: t.portfolio.filter.alle,
+    aktiv: t.beteiligungStatus.aktiv,
+    exit: t.beteiligungStatus.exit,
+    insolvent: t.beteiligungStatus.insolvent,
+    "bei-mir": t.portfolio.filter.beiMir,
+  };
+  const auswahl = gruppen[positionsstatus];
   // Die Spalte nennt eine Handlung; ein bloßer Status „Freigegeben“ ohne Schritt gehört nicht hinein.
   const mitSchrittInhalt = (a: NonNullable<ReturnType<typeof ablaufZeilen.get>>) => Boolean(ablauf.naechster(a)) || (a.aktiv && (!a.freigegeben || Boolean(a.entwurf)));
 
@@ -90,13 +108,13 @@ export function PortfolioSeite() {
 
   // Zeilen ohne Wert stehen unabhängig von der Sortierrichtung am Ende.
   const zeilen = aktiveSortierung
-    ? [...u.beteiligungen].sort((a, b) => {
+    ? [...auswahl].sort((a, b) => {
         const wa = sortWert(a, aktiveSortierung.schluessel);
         const wb = sortWert(b, aktiveSortierung.schluessel);
         if (wa === null || wb === null) return wa === wb ? 0 : wa === null ? 1 : -1;
         return aktiveSortierung.richtung === "auf" ? wa - wb : wb - wa;
       })
-    : u.beteiligungen;
+    : auswahl;
 
   function sortieren(schluessel: string) {
     setSortierung((alt) => (alt?.schluessel === schluessel ? { schluessel, richtung: alt.richtung === "ab" ? "auf" : "ab" } : { schluessel, richtung: "ab" }));
@@ -123,7 +141,7 @@ export function PortfolioSeite() {
       schluessel: "beteiligung",
       kopf: s.beteiligung,
       zelle: (z) => (
-        <Link {...firmaZiel({ beteiligungId: z.id, organisationId: z.organisation.id, fondsId }, { ...(stichtag ? { stichtag } : {}), ...(stand ? { stand } : {}) })} className="cw-tabelle__name">
+        <Link {...firmaZiel({ beteiligungId: z.id, organisationId: z.organisation.id, fondsId }, { ...(stichtag ? { stichtag } : {}), ...(stand ? { stand } : {}), herkunft })} className="cw-tabelle__name">
           {z.organisation.name}
         </Link>
       ),
@@ -207,6 +225,20 @@ export function PortfolioSeite() {
             <BeteiligungAnlegen fondsId={fondsId} />
           </div>
         </div>
+        <Segment
+          className="app-portfolio__statusfilter"
+          aria-label={t.portfolio.filter.beschriftung}
+          value={positionsstatus}
+          options={PORTFOLIO_FILTER.map((wert) => ({
+            wert,
+            label: t.portfolio.filter.mitAnzahl(filterLabel[wert], wert === "bei-mir" && !stand && !ablauf.data ? keinWert : gruppen[wert].length),
+          }))}
+          onChange={(wert) => void navigate({
+            search: (alt) => ({ ...alt, positionsstatus: wert === "alle" ? undefined : wert, hervorgehoben: undefined }),
+            replace: true,
+            resetScroll: false,
+          })}
+        />
         {sicht !== "fonds" && waehrung.isError ? (
           <div>
             <FehlerHinweis fehler={waehrung.error} />
@@ -214,8 +246,10 @@ export function PortfolioSeite() {
           </div>
         ) : null}
         {gemischteWaehrungen ? <p className="app-leer-text">{t.waehrung.sortierungGemischt}</p> : null}
-        {zeilen.length === 0 ? (
-          <Leer titel={t.portfolio.keineBeteiligungen} beschreibung={t.portfolio.keineBeteiligungenBeschreibung} />
+        {positionsstatus === "bei-mir" && !stand && !ablauf.data ? (
+          ablauf.isError ? <FehlerHinweis fehler={ablauf.error} /> : <p className="app-leer-text" role="status">{t.portfolio.filter.laedt}</p>
+        ) : zeilen.length === 0 ? (
+          <Leer titel={u.beteiligungen.length ? t.portfolio.filter.keineTreffer : t.portfolio.keineBeteiligungen} beschreibung={!u.beteiligungen.length ? t.portfolio.keineBeteiligungenBeschreibung : undefined} />
         ) : (
           <Tabelle dicht className="app-portfolio__tabelle" beschriftung={t.portfolio.beteiligungen} spalten={tabellenSpalten} zeilen={zeilen} zeilenSchluessel={(z) => z.id} ausgewaehlt={(z) => z.id === hervorgehoben} sortierung={aktiveSortierung} onSortieren={sortieren} />
         )}

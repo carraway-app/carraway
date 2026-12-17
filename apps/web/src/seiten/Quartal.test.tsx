@@ -25,10 +25,10 @@ describe("Quartal", () => {
     // Stufen ohne Bereich erscheinen nicht.
     expect(summe.queryByText("Berichte freigegeben")).toBeNull();
     const tabelle = within(screen.getByRole("table", { name: "Stand je Fonds und Stufe (erledigt von gesamt)" }));
-    const zelle = tabelle.getByRole("link", { name: "Bewertungen freigegeben, Beispielfonds I: 6 von 10" });
+    const zelle = tabelle.getByRole("link", { name: "6/10: Bewertungen freigegeben, Beispielfonds I" });
     expect(zelle.getAttribute("href")).toBe(`/funds/${FONDS_ID}/valuation-round?asOf=2026-06-30`);
     // Auch Kennzahlen übernehmen den Stichtag als Filter (Issue #647).
-    expect(tabelle.getByRole("link", { name: "Abfragen beantwortet, Beispielfonds I: 7 von 10" }).getAttribute("href")).toBe(`/funds/${FONDS_ID}/metrics?asOf=2026-06-30`);
+    expect(tabelle.getByRole("link", { name: "7/10: Abfragen beantwortet, Beispielfonds I" }).getAttribute("href")).toBe(`/funds/${FONDS_ID}/metrics?asOf=2026-06-30`);
     expect(tabelle.getAllByLabelText("Kein Zugriff auf diesen Bereich")).toHaveLength(2);
     expect(api.anfragen("GET", "/api/v1/quarter")[0]!.query.get("asOf")).toBe("2026-06-30");
   });
@@ -128,8 +128,11 @@ describe("Quartal", () => {
       spieleApi();
       rendereApp("/quarter?asOf=2026-06-30");
       expect(await screen.findByRole("heading", { level: 1, name: sprache === "de" ? "Quartal" : "Quarter" })).toBeTruthy();
-      await screen.findByRole("table");
-      const regeln = ["aria-allowed-attr", "aria-valid-attr-value", "duplicate-id-aria", "button-name", "link-name", "list", "listitem", "heading-order", "nested-interactive"];
+      const tabelle = within(await screen.findByRole("table"));
+      const stufe = sprache === "de" ? "Bewertungen freigegeben" : "Valuations approved";
+      const fortschritt = tabelle.getByRole("link", { name: `6/10: ${stufe}, Beispielfonds I` });
+      expect(fortschritt.textContent).toBe("6/10");
+      const regeln = ["aria-allowed-attr", "aria-valid-attr-value", "duplicate-id-aria", "button-name", "link-name", "label-content-name-mismatch", "list", "listitem", "heading-order", "nested-interactive"];
       const ergebnis = await axe.run(document.body, { runOnly: { type: "rule", values: regeln }, resultTypes: ["violations"] });
       expect(ergebnis.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
     });

@@ -14,7 +14,7 @@ export function OrganisationSeite() {
   const t = useT();
   const { id } = route.useParams();
   const suche = route.useSearch();
-  const { o, eintraege, attribute, aktionen, mehr, hinweise, dialoge, etikett, gepflegt } = useFirmenakte(id);
+  const { o, eintraege, attribute, aktionen, mehr, hinweise, dialoge, etikett, gepflegt } = useFirmenakte(id, suche.hervorgehoben);
   const aktiv = aktiverEintrag(suche, eintraege)?.id ?? "";
   const gruppenNamen: Record<string, string> = { unternehmen: t.crm.verzeichnisUnternehmen, engagement: t.crm.verzeichnisEngagement, kapital: t.crm.verzeichnisKapital, zusammenarbeit: t.crm.verzeichnisZusammenarbeit, ablage: t.crm.verzeichnisAblage };
   // Die Attribute sind ein Abschnitt des ersten Bereichs, keine dauerhafte dritte Spalte.

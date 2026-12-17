@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { like, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import * as s from "@carraway/db";
 import { DEMO_GRUPPEN, DEMO_ZUGAENGE, entferneDemoZugaenge, schreibeDemoZugaenge } from "@carraway/db/demo";
@@ -30,6 +30,7 @@ const gemischt = person("jefonds-gemischt");
 const vergleich = person("jefonds-vergleich");
 const dreifach = person("jefonds-dreifach", { rollen: { [F1]: "betrachter" } });
 const alle = [genau, mitAusnahme, gemischt, vergleich, dreifach];
+const synthetischeKonten = like(s.benutzer.email, "rechte-vorschau-synthetisch-%@example.test");
 
 const anfrage = (methode: string, pfad: string, als: Testperson | undefined, body?: unknown) =>
   t.request(pfad, { method: methode, ...(als ? { als } : {}), headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -63,6 +64,7 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await entferneDemoZugaenge(db);
+  await db.delete(s.benutzer).where(synthetischeKonten);
   await db.execute(sql`UPDATE rechte_einstellung SET fonds_offen = true`);
   await leeren(db);
   await pool.end();
@@ -370,5 +372,71 @@ describe("Bereiche je Fonds und Stufe je Bereich", () => {
     expect(gruppeStand).toMatchObject({ areasPerFund: false, fundAreas: {} });
     const protokoll = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM aenderung WHERE tabelle = 'nutzergruppe' AND datensatz_id = ${g}`);
     expect(protokoll.rows[0]!.n).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("Wirksame Rechte in der Verwaltung", () => {
+  it("vergleicht überlappende Gruppen und direkte Ausnahmen für viele Personen und rollt die Vorschau vollständig zurück", async () => {
+    await db.delete(s.benutzer).where(synthetischeKonten);
+    const personen = Array.from({ length: 120 }, (_, i) => ({ name: `Beispielkonto ${i}`, email: `rechte-vorschau-synthetisch-${i}@example.test` }));
+    const konten = await db.insert(s.benutzer).values(personen).returning({ id: s.benutzer.id });
+    const finanz = await rolle("Finanzen lesen", ["finance", "contacts"], { finance: "viewer" });
+    const a = await gruppe({
+      name: "Gruppe A", level: "editor", areasPerFund: true, fundsRestricted: true,
+      fundIds: [F1, F2], fundAreas: { [F1]: ["finance"], [F2]: ["contacts"] },
+      roleIds: [finanz], memberIds: konten.map((k) => k.id),
+    });
+    await gruppe({
+      name: "Gruppe B", level: "viewer", areasPerFund: true, fundsRestricted: true,
+      fundIds: [F1], roleIds: [finanz], memberIds: konten.map((k) => k.id),
+    });
+    const pruefling = konten[0]!.id;
+    const anzahlProtokoll = () => db.$count(s.aenderung);
+    const protokollVorher = await anzahlProtokoll();
+    const stand = await anfrage("GET", "/permissions/effective", undefined);
+    expect(stand.status).toBe(200);
+    const daten = await json(stand);
+    const matrix = daten.people.find((p: { id: string }) => p.id === pruefling);
+    const wirksam = await anfrage("GET", `/users/${pruefling}/permissions`, undefined);
+    expect(matrix.funds).toEqual((await json(wirksam)).areaLevelsPerFund);
+    expect(matrix.funds).toEqual({ [F1]: { finance: "viewer", contacts: "viewer" }, [F2]: { contacts: "editor" } });
+    expect(matrix.withoutFund.contacts).toBe("editor");
+    const aenderung = { change: "updateGroup", id: a, values: { memberIds: [] } };
+    expect((await anfrage("POST", "/permissions/preview", genau, aenderung)).status).toBe(403);
+    expect((await anfrage("GET", "/permissions/effective", genau)).status).toBe(403);
+    const vorschau = await anfrage("POST", "/permissions/preview", undefined, aenderung);
+    expect(vorschau.status).toBe(200);
+    const v = await json(vorschau);
+    expect(v).toMatchObject({ personCount: 120, fundCount: 2 });
+    expect(v.rows).toContainEqual(expect.objectContaining({
+      userId: pruefling, fundId: F1, area: "finance", before: "viewer", after: "viewer",
+      sources: expect.objectContaining({ direct: null, groups: [expect.objectContaining({ name: "Gruppe B" })] }),
+    }));
+    expect(v.rows).toContainEqual(expect.objectContaining({ userId: pruefling, fundId: F2, area: "contacts", before: "editor", after: null }));
+    expect(await anzahlProtokoll()).toBe(protokollVorher);
+    expect(await json(await anfrage("GET", "/permissions/effective", undefined))).toEqual(daten);
+    expect((await anfrage("PATCH", `/permissions/groups/${a}`, undefined, { memberIds: [] })).status).toBe(200);
+    const danach = await json(await anfrage("GET", "/permissions/effective", undefined));
+    const nachher = danach.people.find((p: { id: string }) => p.id === pruefling);
+    expect(nachher.funds).toEqual({ [F1]: { finance: "viewer", contacts: "viewer" } });
+  });
+
+  it("zeigt offene Fonds und die Wirkung direkter Zuweisungen", async () => {
+    const r = await rolle("Finanzen offen", ["finance"]);
+    await gruppe({ name: "Offene Gruppe", level: "editor", roleIds: [r], memberIds: [id(genau)] });
+    const vorschau = await anfrage("POST", "/permissions/preview", undefined, { change: "settings", values: { fundsOpen: false } });
+    expect(vorschau.status).toBe(200);
+    expect(await json(vorschau)).toMatchObject({ personCount: 1, fundCount: 2 });
+    const global = await anfrage("POST", "/permissions/preview", undefined, { change: "globalAdmin", userId: id(genau), enabled: true });
+    expect(global.status).toBe(200);
+    expect((await json(global)).rows).toContainEqual(expect.objectContaining({
+      userId: id(genau), fundId: null, area: "contacts", after: "admin", sources: expect.objectContaining({ global: true }),
+    }));
+    const direkt = await anfrage("POST", "/permissions/preview", undefined, { change: "setFundRole", fundId: F1, userId: id(genau), role: "viewer" });
+    expect(direkt.status).toBe(200);
+    expect((await json(direkt)).rows).toContainEqual(expect.objectContaining({
+      userId: id(genau), fundId: F1, area: "finance", before: "editor", after: "viewer",
+      sources: expect.objectContaining({ direct: "viewer", groups: [expect.objectContaining({ open: true })] }),
+    }));
   });
 });

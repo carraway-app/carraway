@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, CaretDownIcon, CaretRightIcon, Leer, type StatusVariante } from "@carraway/ui";
 import type { Deal } from "../api/abfragen";
-import { crmBoard, crmGruppen, type AbfrageEingabe } from "../api/crm";
+import { crmBoard, crmGruppen, type AbfrageEingabe, type DealKartenstand, type Zeile } from "../api/crm";
 import { useSprache, useT } from "../i18n";
 import { DEALTYPEN, dealtypName, type Dealtyp } from "../lib/dealtyp";
 import { Board, type BoardProps } from "./crm/Board";
@@ -17,7 +17,9 @@ interface ErgebnisProps {
   basis: AbfrageEingabe;
   gruppiert: boolean;
   bereit: boolean;
-  board: Omit<BoardProps, "spalten" | "bezuege" | "beschriftung" | "onNeu">;
+  board: Omit<BoardProps, "spalten" | "bezuege" | "beschriftung" | "onNeu" | "karte"> & {
+    karte: (z: Zeile, bezuege: Record<string, string | null>, stand: DealKartenstand | undefined) => React.ReactNode;
+  };
   onNeu?: (phase?: string, dealtyp?: PipelineDealtyp) => void;
   onListe: () => void;
 }
@@ -99,7 +101,8 @@ function DealPipelineBoard({ basis, label, gruppeName, board, onNeu, onListe }: 
   if (abfrage.isError) return <FehlerHinweis fehler={abfrage.error} />;
   if (!abfrage.data) return <PipelineLaden />;
 
-  const { spalten, bezuege } = abfrage.data;
+  const { spalten, bezuege, dealKartenstand } = abfrage.data;
+  const standJeDeal = new Map(dealKartenstand?.map((k) => [k.id, k]));
   const anzahl = spalten.reduce((summe, spalte) => summe + spalte.anzahl, 0);
   const ausserhalb = anzahl - spalten.reduce((summe, spalte) => summe + spalte.karten.length, 0);
   if (anzahl === 0 && !gruppeName) {
@@ -108,7 +111,7 @@ function DealPipelineBoard({ basis, label, gruppeName, board, onNeu, onListe }: 
   }
   return (
     <div className="app-pipeline-board">
-      <Board {...board} beschriftung={label} spaltenZusatz={gruppeName} spalten={spalten} bezuege={bezuege} onNeu={onNeu} />
+      <Board {...board} beschriftung={label} spaltenZusatz={gruppeName} spalten={spalten} bezuege={bezuege} onNeu={onNeu} karte={(z, bezuege) => board.karte(z, bezuege, standJeDeal.get(z.id))} />
       {ausserhalb > 0 ? <Button variante="ruhig" groesse="s" onClick={onListe}>{t.crm.pipelineKartenlimit(ausserhalb)}</Button> : null}
     </div>
   );

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useId, useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Kontrollfeld, Auswahl, Button, Dialog, Feld as Eingabe, Hinweis, Seitenpanel, Status, Tabelle, XIcon, formatDatum, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
 import { crmBeschaeftigungen, useBeschaeftigungAendern, useBeschaeftigungAnlegen, useBeschaeftigungLoeschen } from "../../api/crm";
@@ -10,7 +10,7 @@ import { PersonDialog } from "../PersonDialog";
 import { PersonSuchfeld } from "../NeuAnlegenFelder";
 import type { SuchfeldTreffer } from "../Suchfeld";
 import { KONTAKT_ROLLEN, type RollenZeile } from "../Rollen";
-import { baueVerbindungen, type AltePerson, type Verbindung } from "./verbindungenLogik";
+import { aktuelleUndEhemalige, baueVerbindungen, verbindungenStichtag, verbindungStand, zeitraeumeUeberschneiden, type AltePerson, type Verbindung } from "./verbindungenLogik";
 import { Datensatzlink } from "./Datensatzlink";
 import { Chip, schnellaktionenSpalte } from "./Zelle";
 
@@ -31,7 +31,8 @@ interface Props {
 export function useVerbindungen(seite: Props["seite"], id: string, rollen: RollenZeile[], altePersonen?: AltePerson[]) {
   const abfrage = useQuery(crmBeschaeftigungen(seite === "organisation" ? { organisationId: id } : { personId: id }));
   const zeilen = useMemo(() => baueVerbindungen(seite, abfrage.data ?? [], rollen, altePersonen), [seite, abfrage.data, rollen, altePersonen]);
-  return { abfrage, zeilen };
+  const stichtag = verbindungenStichtag();
+  return { abfrage, zeilen, stichtag, anzahl: aktuelleUndEhemalige(zeilen, stichtag) };
 }
 
 /**
@@ -41,12 +42,14 @@ export function useVerbindungen(seite: Props["seite"], id: string, rollen: Rolle
 export function Verbindungen({ seite, id, rollen, altePersonen, schreiben }: Props) {
   const t = useT();
   const sprache = useSprache();
-  const { abfrage, zeilen } = useVerbindungen(seite, id, rollen, altePersonen);
+  const { abfrage, zeilen, stichtag, anzahl } = useVerbindungen(seite, id, rollen, altePersonen);
   const entfernen = useRolleLoeschen();
   const [dialog, setDialog] = useState<Dialogzustand>(null);
   const zu = () => setDialog(null);
   const keinWert = t.gemeinsam.keinWert;
   const person = seite === "organisation";
+  const reihe = ["aktuell", "beendet", "geplant", "weitere"];
+  const gruppiert = person ? zeilen.toSorted((a, b) => reihe.indexOf(verbindungStand(a, stichtag)) - reihe.indexOf(verbindungStand(b, stichtag))) : zeilen;
 
   const spalten: TabelleSpalte<Verbindung>[] = [
     {
@@ -109,7 +112,7 @@ export function Verbindungen({ seite, id, rollen, altePersonen, schreiben }: Pro
     <div className="app-verbindungen app-karte">
       <div className="app-verbindungen__kopf">
         <span className="app-dubletten__info" role="status">
-          {abfrage.data ? t.crm.anzahlVerbindungen(zeilen.length) : t.gemeinsam.laedt}
+          {abfrage.data ? (person ? t.crm.ansprechpartnerAnzahl(anzahl.aktuell, anzahl.ehemalige) : t.crm.anzahlVerbindungen(zeilen.length)) : t.gemeinsam.laedt}
         </span>
         {schreiben ? (
           <span className="app-verbindungen__aktionen">
@@ -124,6 +127,7 @@ export function Verbindungen({ seite, id, rollen, altePersonen, schreiben }: Pro
           </span>
         ) : null}
       </div>
+      {person && abfrage.data && zeilen.length > 0 ? <p className="app-leer-text app-verbindungen__zaehlung">{t.crm.ansprechpartnerZaehlung}</p> : null}
       <FehlerHinweis fehler={abfrage.error ?? entfernen.error} />
       <Tabelle
         dicht
@@ -131,7 +135,8 @@ export function Verbindungen({ seite, id, rollen, altePersonen, schreiben }: Pro
         beschriftung={person ? t.crm.kontakteDesUnternehmens : t.crm.unternehmenDerPerson}
         festeSpalten={0}
         spalten={spalten}
-        zeilen={zeilen}
+        zeilen={gruppiert}
+        gruppen={person ? { schluessel: (z) => verbindungStand(z, stichtag), titel: (stand) => aufzaehlung(t.crm.verbindungsgruppen, stand) } : undefined}
         zeilenSchluessel={(z) => z.schluessel}
         aktionen={aktionen}
         laedt={abfrage.isPending}
@@ -156,6 +161,8 @@ function VerknuepfenDialog({ seite, id, bearbeiten, vorhanden = [], onOeffnen, o
   const rolleAnlegen = useRolleAnlegen();
   const [gewaehlt, setGewaehlt] = useState<SuchfeldTreffer | null>(null);
   const [ohneWahl, setOhneWahl] = useState(false);
+  const funktionId = useId();
+  const [weitererZeitraum, setWeitererZeitraum] = useState(false);
   const [funktion, setFunktion] = useState(bearbeiten?.funktion ?? "");
   const [von, setVon] = useState(bearbeiten?.von ?? "");
   const [bis, setBis] = useState(bearbeiten?.bis ?? "");
@@ -166,12 +173,24 @@ function VerknuepfenDialog({ seite, id, bearbeiten, vorhanden = [], onOeffnen, o
   const [angelegt, setAngelegt] = useState(false);
   const titel = bearbeiten ? t.crm.verbindungBearbeitenTitel(bearbeiten.name) : seite === "organisation" ? t.crm.kontaktVerknuepfen : t.crm.unternehmenVerknuepfen;
   const art = seite === "organisation" ? "person" : "organisation";
-  // Dieselbe Verbindung gibt es schon: Hinweis mit Weg zur bestehenden Zeile; ein weiterer Eintrag (z. B. anderer Zeitraum) bleibt erlaubt.
-  const doppelt = !bearbeiten && gewaehlt ? vorhanden.filter((z) => z.gegenId === gewaehlt.id && z.beschaeftigungId !== null) : [];
+  const heute = verbindungenStichtag();
+  const doppelt = !bearbeiten && !angelegt && gewaehlt
+    ? vorhanden.filter((z) => z.gegenId === gewaehlt.id && z.beschaeftigungId !== null)
+      .toSorted((a, b) => Number(verbindungStand(b, heute) === "aktuell") - Number(verbindungStand(a, heute) === "aktuell")
+        || (b.von ?? "").localeCompare(a.von ?? ""))
+    : [];
+  const bestehend = doppelt[0];
+  const erstOeffnen = !!bestehend && !weitererZeitraum;
+  const ueberschneidung = weitererZeitraum && doppelt.some((z) => zeitraeumeUeberschneiden(z, { von: von || null, bis: bis || null }));
+  const waehle = (treffer: SuchfeldTreffer | null) => {
+    setGewaehlt(treffer);
+    setWeitererZeitraum(false);
+  };
   const beschreibung = (z: Verbindung) => [z.funktion, z.von ? t.crm.seit(formatDatum(z.von, sprache)) : null, z.bis ? t.crm.bis(formatDatum(z.bis, sprache)) : null].filter(Boolean).join(" · ");
 
   async function senden(e: FormEvent) {
     e.preventDefault();
+    if (erstOeffnen || laeuft) return;
     setLaeuft(true);
     try {
       if (bearbeiten?.beschaeftigungId) {
@@ -197,16 +216,19 @@ function VerknuepfenDialog({ seite, id, bearbeiten, vorhanden = [], onOeffnen, o
     }
   }
 
+  const hauptaktion = erstOeffnen && bestehend && onOeffnen
+    ? <Button onClick={() => onOeffnen(bestehend)}>{t.crm.bestehendeOeffnen}</Button>
+    : <Button type="submit" form="panel-verbindungen-1" beschaeftigt={laeuft}>{bearbeiten ? t.crm.speichern : weitererZeitraum ? t.crm.zeitraumAnlegen : t.crm.verknuepfen}</Button>;
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={<Button type="submit" form="panel-verbindungen-1" beschaeftigt={laeuft}>{bearbeiten ? t.crm.speichern : t.crm.verknuepfen}</Button>}>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} hauptaktion={hauptaktion}>
       <h2 className="cw-t-untertitel">{titel}</h2>
       <form id="panel-verbindungen-1" className="app-formular" noValidate onSubmit={(e) => void senden(e)}>
         <FehlerHinweis fehler={anlegen.error ?? aendern.error ?? rolleAnlegen.error} />
         {bearbeiten ? null : (
           art === "person" ? (
-            <PersonSuchfeld label={t.crm.kontaktWaehlen} wert={gewaehlt} onWahl={setGewaehlt} fehler={ohneWahl && !gewaehlt ? t.auswahl.waehlen : undefined} />
+            <PersonSuchfeld label={t.crm.kontaktWaehlen} wert={gewaehlt} onWahl={waehle} fehler={ohneWahl && !gewaehlt ? t.auswahl.waehlen : undefined} />
           ) : (
-            <KontaktAuswahl art={art} label={t.crm.unternehmenWaehlen} gewaehlt={gewaehlt} onWaehlen={setGewaehlt} fehler={ohneWahl && !gewaehlt ? t.auswahl.waehlen : undefined} />
+            <KontaktAuswahl art={art} label={t.crm.unternehmenWaehlen} gewaehlt={gewaehlt} onWaehlen={waehle} fehler={ohneWahl && !gewaehlt ? t.auswahl.waehlen : undefined} />
           )
         )}
         {doppelt.length > 0 ? (
@@ -216,33 +238,40 @@ function VerknuepfenDialog({ seite, id, bearbeiten, vorhanden = [], onOeffnen, o
               {doppelt.map((z) => (
                 <li key={z.schluessel}>
                   <span>{beschreibung(z) || t.gemeinsam.keinWert}</span>
-                  {onOeffnen ? (
-                    <Button variante="sekundaer" onClick={() => onOeffnen(z)}>
+                  {onOeffnen && z !== bestehend && !weitererZeitraum ? (
+                    <Button variante="sekundaer" onClick={() => onOeffnen(z)} aria-label={t.crm.bestehendeOeffnenFuer(beschreibung(z) || z.name)}>
                       {t.crm.bestehendeOeffnen}
                     </Button>
                   ) : null}
                 </li>
               ))}
             </ul>
+            {erstOeffnen ? <div><Button variante="sekundaer" onClick={() => {
+              setWeitererZeitraum(true);
+              requestAnimationFrame(() => document.getElementById(funktionId)?.focus());
+            }}>{t.crm.weitererZeitraum}</Button></div> : null}
+            {ueberschneidung ? <Hinweis>{t.crm.zeitraumUeberschneidung}</Hinweis> : null}
           </div>
         ) : null}
-        <Eingabe label={t.crm.funktion} value={funktion} onChange={(e) => setFunktion(e.target.value)} />
-        <Eingabe label={t.crm.seitOptional} type="date" value={von} onChange={(e) => setVon(e.target.value)} />
-        <Eingabe label={t.crm.bisOptional} type="date" value={bis} onChange={(e) => setBis(e.target.value)} />
-        <label className="app-schalter">
-          <Kontrollfeld checked={haupt} onChange={(e) => setHaupt(e.target.checked)} />
-          {t.crm.alsHauptunternehmen}
-        </label>
-        {bearbeiten ? null : (
-          <Auswahl label={t.crm.rolleOptional} value={rolle} onChange={(e) => setRolle(e.target.value)}>
-            <option value="">{t.crm.ohneRolle}</option>
-            {KONTAKT_ROLLEN.map((r) => (
-              <option key={r} value={r}>
-                {t.kontaktRolle[r]}
-              </option>
-            ))}
-          </Auswahl>
-        )}
+        {erstOeffnen ? null : <>
+          <Eingabe id={funktionId} label={t.crm.funktion} value={funktion} onChange={(e) => setFunktion(e.target.value)} />
+          <Eingabe label={t.crm.seitOptional} type="date" value={von} onChange={(e) => setVon(e.target.value)} />
+          <Eingabe label={t.crm.bisOptional} type="date" value={bis} onChange={(e) => setBis(e.target.value)} />
+          <label className="app-schalter">
+            <Kontrollfeld checked={haupt} onChange={(e) => setHaupt(e.target.checked)} />
+            {t.crm.alsHauptunternehmen}
+          </label>
+          {bearbeiten ? null : (
+            <Auswahl label={t.crm.rolleOptional} value={rolle} onChange={(e) => setRolle(e.target.value)}>
+              <option value="">{t.crm.ohneRolle}</option>
+              {KONTAKT_ROLLEN.map((r) => (
+                <option key={r} value={r}>
+                  {t.kontaktRolle[r]}
+                </option>
+              ))}
+            </Auswahl>
+          )}
+        </>}
       </form>
     </Seitenpanel>
   );

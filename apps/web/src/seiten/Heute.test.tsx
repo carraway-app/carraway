@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import { FONDS_ID, alsRolle, rendereApp, spieleApi } from "../test/hilfen";
+import { DEAL_ID, FONDS_ID, alsRolle, rendereApp, spieleApi } from "../test/hilfen";
 
 /** Heute (Entscheidung 531): Quellen mit genau einer Aktion je Zeile, Zähler in der Kopfzeile, leerer Zustand mit Einstiegen. Alle Daten sind erfunden. */
 
@@ -24,6 +24,24 @@ describe("Heute", () => {
     await nutzer.click(within(bewertungen).getByRole("link", { name: "Zur Freigabe: Fonds I" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/funds/${FONDS_ID}/valuation-round`));
     expect(router.state.location.search).toMatchObject({ stichtag: "2026-06-30", freigabe: true });
+  });
+
+  it("öffnet die Aufgaben eines Deals und hebt die ausgewählte Zeile hervor", async () => {
+    const id = "00000000-0000-4000-8000-000000000077";
+    const aufgabe = { id, titel: "Unterlagen anfordern", notiz: null, faellig: null, erledigtAm: null, zustaendigId: null, zustaendigName: null, organisation: null, person: null, deal: { id: DEAL_ID, titel: "Alpha, Wachstum" } };
+    spieleApi({
+      "/api/v1/today": { koerper: { count: 1, sections: [{ source: "tasks", counted: true, truncated: false, rows: [
+        { id, title: aufgabe.titel, path: `/deals/${DEAL_ID}?tab=tasks&highlight=${id}` },
+      ] }] } },
+      "/api/v1/crm/tasks": { koerper: { daten: [{ ...aufgabe, id: "andere-aufgabe", titel: "Rückruf vereinbaren" }, aufgabe] } },
+    });
+    rendereApp("/today");
+    await userEvent.setup().click(await screen.findByRole("link", { name: "Öffnen: Unterlagen anfordern" }));
+    const aufgaben = await screen.findByRole("region", { name: "Aufgaben" });
+    const zielzeile = (await within(aufgaben).findByText(aufgabe.titel)).closest("li");
+    expect(zielzeile?.getAttribute("aria-current")).toBe("true");
+    expect(document.activeElement).toBe(zielzeile);
+    expect(within(aufgaben).getByText("Rückruf vereinbaren").closest("li")?.hasAttribute("aria-current")).toBe(false);
   });
 
   it("Fristen im Quartal: Schritt, Fälligkeit in Tagen und Link auf das Quartal (Rückmeldung aus dem Bewertungstest)", async () => {

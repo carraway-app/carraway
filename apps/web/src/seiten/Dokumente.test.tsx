@@ -198,8 +198,8 @@ describe("Herkunft mit Fundstelle", () => {
     expect(quelle.getAttribute("href")).toBe(`/documents/${DOK_ID}?page=2`);
     const nutzer = userEvent.setup();
     const kennzahlen = screen.getByRole("region", { name: "Kennzahlen" });
-    await nutzer.click(within(kennzahlen).getByRole("button", { name: "Herkunft von Bewertung anzeigen" }));
-    const dialog = await screen.findByRole("dialog");
+    await nutzer.click(within(kennzahlen).getByRole("button", { name: "Exakten Betrag und Rechenweg für Bewertung anzeigen" }));
+    const dialog = await screen.findByRole("dialog", { name: "Herkunft von Bewertung" });
     const link = within(dialog).getByRole("link", { name: "Aus Dokument vertrag.pdf, Seite 2" });
     expect(link.getAttribute("href")).toBe(`/documents/${DOK_ID}?page=2`);
   });

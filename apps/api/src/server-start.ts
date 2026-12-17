@@ -11,13 +11,13 @@ import { verlangeMigrationsstandBeimStart } from "./migrationsstand";
 import { geordneterStopp, stoppFrist } from "./beenden";
 
 /** Startet die API; Einstieg „Kern“ in `server.ts` (ohne Erweiterungen), „Voll“ in `ee/api/src/server.ts`. */
-export async function starteServer(erweiterungen: readonly ApiErweiterung[] = [], wartungsPfad?: string): Promise<void> {
+export async function starteServer(erweiterungen: readonly ApiErweiterung[] = [], wartungsPfad?: string, urspruenge?: string[]): Promise<void> {
   const logger = loggerAusUmgebung("api");
   const port = Number(process.env.PORT ?? 8787);
 
   const { db, pool } = erstelleDb(datenbankUrl());
   await verlangeMigrationsstandBeimStart(db, "api", logger);
-  const konfig = ladeKonfiguration();
+  const konfig = ladeKonfiguration(urspruenge ? { ...process.env, APP_ORIGIN: urspruenge.join(",") } : process.env);
   await initialisiereEinrichtung(db, process.env.SETUP_TOKEN, (zeile) => process.stdout.write(`${zeile}\n`));
   const sperrPool = wartungsPfad ? erstelleDb(datenbankUrl()) : undefined;
   const wartung = sperrPool && wartungsPfad ? { db: sperrPool.db, pfad: wartungsPfad } : undefined;

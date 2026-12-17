@@ -1,3 +1,4 @@
+import { abgetrennteAnsicht } from "../lib/abgetrennte-ansicht";
 import { lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
@@ -38,7 +39,8 @@ export function DokumentSeite() {
   useKruemel([...kontextKruemel, { label: t.nav.detail.dokument }], dokumenteDesZiels?.ziel ? { label: t.nav.zurueck, ziel: dokumenteDesZiels.ziel } : undefined);
   if (isPending) return <Skelettzeilen anzahl={4} />;
   if (error || !data) return <FehlerHinweis fehler={error ?? new Error("weg")} />;
-  const anzeigbar = data.mime === "application/pdf" || data.mime.startsWith("image/");
+  const getrennt = Boolean(abgetrennteAnsicht());
+  const anzeigbar = !getrennt && (data.mime === "application/pdf" || data.mime.startsWith("image/"));
   const rahmen = dokumentDateiUrl(id, { inline: true });
   const istPdf = data.mime === "application/pdf";
   return (
@@ -84,11 +86,11 @@ export function DokumentSeite() {
           </Hinweis>
         ) : null}
         {seite ? <p className="app-leer-text">{d.ansicht.anSeite(seite)}</p> : null}
-        <p>
+        {!getrennt && <p>
           <a href={dokumentDateiUrl(id)} download>
             {d.herunterladen}
           </a>
-        </p>
+        </p>}
         {!stand && !stichtag && data.status === "aktiv" && alle("dokumentAktion").map((Aktion, i) => <Aktion key={i} dokument={data} darfSchreiben={darf("bearbeiter", null, "dokumente")} />)}
       </Abschnitt>
       {anzeigbar ? (

@@ -94,6 +94,7 @@ import { erstelleRechtsverweise } from "./rechtsverweise";
 import { mailRouten } from "./routen/mail";
 import { onboardingRouten } from "./routen/einrichtung";
 import { einstellungenRouten } from "./routen/einstellungen";
+import { markenRouten } from "./routen/marke";
 import { themaRouten } from "./routen/thema";
 import { kalenderOeffentlichRouten } from "./routen/kalender";
 import { kontaktvorschlaegeRouten } from "./routen/kontaktvorschlaege";
@@ -220,12 +221,14 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
   app.notFound((c) => fehlerAntwort(c, 404, "not_found", "The requested resource does not exist."));
 
   app.onError((fehler, c) => behandleFehler(fehler, c, logger));
+  for (const e of erweiterungen) if (e.eingangsPruefung) app.use("*", e.eingangsPruefung({ konfig }));
 
   /** Stapel und Erweiterungen durchlaufen für jeden internen Aufruf die fertige App. */
   const apiAnfrage = (anfrage: Request) => internerAufruf.exit(() => app.fetch(anfrage));
   /** Aufrufe des MCP-Servers an die eigene App gelten als intern: Nur sie dürfen mit einem Token einer Erweiterung ihre Routen erreichen (`rechtePruefung`). */
   const interneAnfrage = (anfrage: Request, operation?: InterneOperation) => internerAufruf.run(operation ? { ...operation } : true, () => app.fetch(anfrage));
   const bearerPruefer = erweiterungen.flatMap((e) => (e.bearerPruefer ? [e.bearerPruefer({ db, konfig })] : []));
+  const zugaenge = erweiterungen.flatMap((e) => e.zugangsMiddleware ? [e.zugangsMiddleware({ db, konfig, regelwerk })] : []);
   const v1 = new Hono()
     .use("*", ursprungPruefung(konfig, new Set(erweiterungen.flatMap((e) => (e.browserPfade ?? []).map((p) => `/api/v1${p}`)))))
     .use("*", async (c, next) => {
@@ -238,7 +241,7 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
       c.set("mail", { konfig: konfig.mail, rueckfall: konfig.mailMandantRueckfall, ring: konfig.schluessel, appBasis: konfig.appOrigins[0]!, rechtlich: konfig.mailRechtliches });
       await next();
     })
-    .use("*", rechtePruefung(db, auth, konfig, regelwerk, bearerPruefer))
+    .use("*", ...zugaenge, rechtePruefung(db, auth, konfig, regelwerk, bearerPruefer))
     .use("*", async (c, next) => {
       const operation = internerAufruf.getStore();
       if (typeof operation === "object" && operation.nurRechte) return c.body(null, 204);
@@ -364,6 +367,7 @@ export function erstelleApp(db: Db, optionen: Partial<Konfiguration> & AppOption
     .route("/investments", kennzahlDokumentRouten(db))
     .route("/investments", budgetRouten(db, dateiSpeicher))
     .route("/external", externRouten(db, konfig, dateiSpeicher))
+    .route("/branding", markenRouten(db))
     .route("/onboarding", onboardingRouten(db, erweiterungen.flatMap(e => e.einrichtungsschritte ?? [])))
     .route("/mail", mailRouten(db, konfig.umgebung, konfig.mailLimitProStunde ?? 200))
     .route("/settings", einstellungenRouten(db))

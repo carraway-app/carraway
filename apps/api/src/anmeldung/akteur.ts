@@ -57,7 +57,7 @@ export interface Akteur {
   /** Investor-Organisationen, deren Konten, Berichte und Mitteilungen der Investor-Benutzer sieht; sonst leer (auch bei API-Schlüsseln). */
   investorOrganisationen: string[];
   /** `werteschluessel`: persönlicher Schlüssel `cww_…` (alt `fdw_…`), gilt nur für `/values/*` (die Rechtsprüfung lehnt jede andere Route ab). */
-  quelle: "sitzung" | "schluessel" | "werteschluessel" | "erweiterungstoken";
+  quelle: "sitzung" | "schluessel" | "werteschluessel" | "erweiterungstoken" | "delegation";
   schluesselId?: string;
   /** Verbindung, an die ein Token einer Erweiterung gebunden ist (`quelle: "erweiterungstoken"`, `anmeldung/erweiterungs-zugang.ts`). */
   verbindungId?: string;
@@ -69,6 +69,7 @@ export interface Akteur {
 declare module "hono" {
   interface ContextVariableMap {
     akteur?: Akteur;
+    delegation?: { ziel: Akteur; akteur: string; akteurName: string; sitzungId: string; lesend: boolean };
   }
 }
 
@@ -77,7 +78,7 @@ declare module "hono" {
  * Für Handler, die Freigaben und Prüfungen durch Menschen verlangen. Persönliche Schlüssel (Werteschlüssel) handeln wie bisher als ihre Person; ausgeschlossen
  * ist nur, was `technisch` ist oder über ein Token einer Erweiterung kommt, das sonst als die Person gälte.
  */
-export const handeltPerson = (akteur: Pick<Akteur, "technisch" | "quelle">): boolean => !akteur.technisch && akteur.quelle !== "erweiterungstoken";
+export const handeltPerson = (akteur: Pick<Akteur, "technisch" | "quelle">): boolean => !akteur.technisch && akteur.quelle !== "erweiterungstoken" && akteur.quelle !== "delegation";
 
 export function aktuellerAkteur(c: Context): Akteur {
   const akteur = c.get("akteur");

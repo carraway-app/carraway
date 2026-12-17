@@ -28,7 +28,7 @@ function VorlageDialog({ fondsId, vorlage, platzhalter, onSchliessen }: { fondsI
   const titel = vorlage ? f.titelBearbeiten : f.titelNeu;
   const unbekannt = aktion.error instanceof ApiFehler && aktion.error.code === "placeholder_unknown" && Array.isArray(aktion.error.zusatz.unbekannt) ? (aktion.error.zusatz.unbekannt as string[]) : null;
   return (
-    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit aktionen={<>
+    <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit anfangsfokus="dialog" aktionen={<>
       <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
       <Button type="submit" form="panel-seiten-beschlussvorlagen-1" beschaeftigt={aktion.isPending}>
             {vorlage ? f.speichern : f.anlegen}
@@ -101,7 +101,7 @@ function BeschlussvorlagenInhalt({ aktuell, fonds }: { aktuell: { id: string; na
         zeitbezug={
           fonds.length > 1 && aktuell ? (
             // Beschlussvorlagen gehören zum Dealflow (globale Leiste); der Fonds wird hier gewählt.
-            <Auswahl kompakt label={t.kopf.fonds} value={aktuell.id} onChange={(e) => void navigate({ search: { fondsId: e.target.value }, replace: true })}>
+            <Auswahl kompakt label={v.fonds} value={aktuell.id} onChange={(e) => void navigate({ search: { fondsId: e.target.value }, replace: true })}>
               {fonds.map((f) => (
                 <option key={f.id} value={f.id} lang={DATENSPRACHE}>
                   {f.name}

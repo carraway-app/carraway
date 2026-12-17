@@ -40,6 +40,9 @@ import { MailversandBereich } from "../komponenten/MailversandBereich";
 import { RichtlinienVerwaltung } from "../komponenten/Bewertungsrichtlinie";
 import { KennzahlenBereich } from "../komponenten/KennzahlKatalog";
 import { MeldewesenBereich } from "../komponenten/MeldeVerwaltung";
+import { PersonenRechtematrix } from "../komponenten/Rechtematrix";
+import { useRechteVorschau } from "../komponenten/RechteVorschau";
+import { stufeAnApi } from "../api/abbildung-verwaltung";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { useFormular } from "../komponenten/formular";
 import { feldText } from "../i18n/fehler";
@@ -56,8 +59,9 @@ const RechteVerwaltung = lazy(() => import("../komponenten/RechteVerwaltung"));
 
 const DataProviderSettings = lazy(() => import("../komponenten/DataProviderSettings"));
 const CrmIntegrationen = lazy(() => import("../komponenten/CrmIntegrationen"));
+const MarkenVerwaltung = lazy(() => import("../marke/MarkenVerwaltung"));
 
-export const BEREICHE = ["benutzer", "rollen", "rechte", "schluessel", "sperre", "kennzahlen", "meldewesen", "profil", "kurse", "kontaktabgleich", "integrationen", "datenanbieter", "daten", "betrieb", "mail"] as const;
+export const BEREICHE = ["benutzer", "rollen", "rechte", "schluessel", "sperre", "kennzahlen", "meldewesen", "profil", "kurse", "kontaktabgleich", "integrationen", "datenanbieter", "daten", "betrieb", "mail", "marke"] as const;
 export type Bereich = (typeof BEREICHE)[number];
 
 /** Jeder Ort öffnet seinen ersten verfügbaren Reiter. Die Adressen referenzieren weiterhin die einzelnen Bereiche. */
@@ -67,7 +71,7 @@ const ORTE: readonly { id: VerwaltungsOrt; icon: IconKomponente; bereiche: reado
   { id: "anmeldung", icon: EnvelopeSimpleIcon, bereiche: ["mail"] },
   { id: "kennzahlen", icon: ChartLineUpIcon, bereiche: ["kennzahlen", "meldewesen", "kurse"] },
   { id: "kontakte", icon: AddressBookIcon, bereiche: ["kontaktabgleich", "integrationen", "datenanbieter"] },
-  { id: "stammdaten", icon: BuildingsIcon, bereiche: ["profil"] },
+  { id: "stammdaten", icon: BuildingsIcon, bereiche: ["profil", "marke"] },
   { id: "betrieb", icon: GearIcon, bereiche: ["sperre", "daten", "betrieb"] },
 ];
 const BEREICH_ICON: Record<Bereich, IconKomponente> = {
@@ -75,7 +79,7 @@ const BEREICH_ICON: Record<Bereich, IconKomponente> = {
   mail: EnvelopeSimpleIcon, kennzahlen: ChartLineUpIcon, meldewesen: FileTextIcon,
   kurse: ArrowsClockwiseIcon, kontaktabgleich: AddressBookIcon, integrationen: LinkSimpleIcon,
   datenanbieter: GlobeSimpleIcon, profil: BuildingsIcon, sperre: LockIcon,
-  daten: DownloadSimpleIcon, betrieb: MonitorIcon,
+  daten: DownloadSimpleIcon, betrieb: MonitorIcon, marke: MonitorIcon,
 };
 const ORT_DER_GRUPPE: Record<VerwaltungBereich["gruppe"], VerwaltungsOrt> = {
   zugaenge: "zugangswege", vorgaben: "kontakte", betrieb: "betrieb",
@@ -122,6 +126,7 @@ export function VerwaltungSeite() {
     kennzahlen: () => <><KennzahlenBereich /><RichtlinienVerwaltung /></>,
     meldewesen: () => <MeldewesenBereich />,
     profil: () => <ManagerProfilBereich />,
+    marke: () => <Suspense fallback={<div aria-busy="true" />}><MarkenVerwaltung /></Suspense>,
     kurse: () => <Wechselkurse />,
     kontaktabgleich: () => <KontaktabgleichVerwaltung />,
     datenanbieter: () => <Suspense fallback={null}><DataProviderSettings /></Suspense>,
@@ -190,6 +195,7 @@ function BenutzerBereich({ selbstId }: { selbstId: string }) {
   const v = t.verwaltung.benutzer;
   const { data, isPending, error } = useQuery(benutzerListe());
   const aendern = useBenutzerAendern();
+  const vorschau = useRechteVorschau(aendern.error, aendern.isPending);
   const einladen = useEinladungSenden();
   const sprache = useSprache();
   const [neu, setNeu] = useState(false);
@@ -202,6 +208,7 @@ function BenutzerBereich({ selbstId }: { selbstId: string }) {
   const zeitpunkt = (iso: string) => new Date(iso).toLocaleString(sprache === "en" ? "en-GB" : "de-DE", { dateStyle: "short", timeStyle: "short" });
   // Technische Benutzer (je API-Schlüssel einer) gehören zur Schlüsselverwaltung.
   const personen = (data ?? []).filter((b) => !b.technisch);
+  const [rechtePerson, setRechtePerson] = useState<BenutzerZeile | null>(null);
 
   const spalten: TabelleSpalte<BenutzerZeile>[] = [
     { schluessel: "name", kopf: v.spalten.name, zelle: (b) => b.name },
@@ -238,8 +245,12 @@ function BenutzerBereich({ selbstId }: { selbstId: string }) {
             }),
           }]
         : []),
+      { id: "wirksame-rechte", label: t.verwaltung.wirksam.titel, onClick: () => setRechtePerson(b) },
       { id: "sperre", label: b.aktiv ? v.sperren : v.entsperren, deaktiviert: aendern.isPending || selbst, onClick: () => aendern.mutate({ id: b.id, json: { aktiv: !b.aktiv } }) },
-      { id: "verwalter", label: b.globalVerwalter ? v.verwaltungEntziehen : v.zumVerwalter, deaktiviert: aendern.isPending || selbst, onClick: () => aendern.mutate({ id: b.id, json: { globalVerwalter: !b.globalVerwalter } }) },
+      { id: "verwalter", label: b.globalVerwalter ? v.verwaltungEntziehen : v.zumVerwalter, deaktiviert: aendern.isPending || selbst, onClick: () => {
+        const enabled = !b.globalVerwalter;
+        vorschau.pruefen({ eingabe: { change: "globalAdmin", userId: b.id, enabled }, hinweis: `${b.name} · ${enabled ? v.zumVerwalter : v.verwaltungEntziehen}`, speichern: (fertig) => aendern.mutate({ id: b.id, json: { globalVerwalter: enabled } }, { onSuccess: fertig }) });
+      } },
     ];
   };
 
@@ -252,6 +263,8 @@ function BenutzerBereich({ selbstId }: { selbstId: string }) {
       {isPending ? <p className="app-leer-text">{t.gemeinsam.laedt}</p> : null}
       {data ? <Tabelle karten beschriftung={v.titel} spalten={spalten} zeilen={personen} zeilenSchluessel={(b) => b.id} aktionen={aktionen} aktionenName={(b) => v.aktionenFuer(b.name)} /> : null}
       <p className="app-leer-text">{v.selbstHinweis}</p>
+      {vorschau.element}
+      {rechtePerson ? <PersonenRechtematrix person={rechtePerson} schliessen={() => setRechtePerson(null)} /> : null}
       {/* Der Link steht nur in diesem Panel und verschwindet mit ihm; er wird nicht gespeichert. */}
       {neuerLink ? <Einladungslink link={neuerLink} onSchliessen={() => setNeuerLink("")} /> : null}
       {neu ? (
@@ -364,9 +377,15 @@ function RollenFuerFonds({ fondsId }: { fondsId: string }) {
   const { data: personen } = useQuery(benutzerListe());
   const setzen = useRolleSetzen(fondsId);
   const entziehen = useRolleEntziehen(fondsId);
+  const vorschau = useRechteVorschau(setzen.error ?? entziehen.error, setzen.isPending || entziehen.isPending);
   const [person, setPerson] = useState("");
   const [rolle, setRolle] = useState<(typeof ROLLEN)[number]>("betrachter");
   const waehlbar = (personen ?? []).filter((b) => !b.technisch && b.aktiv);
+
+  const pruefeZuweisung = (benutzerId: string, stufe: (typeof ROLLEN)[number], formular = false) => vorschau.pruefen({
+    eingabe: { change: "setFundRole", fundId: fondsId, userId: benutzerId, role: stufeAnApi(stufe) },
+    speichern: (fertig) => setzen.mutate({ benutzerId, rolle: stufe }, { onSuccess: () => { fertig(); if (formular) setPerson(""); } }),
+  });
 
   const spalten: TabelleSpalte<RollenZeile>[] = [
     { schluessel: "name", kopf: v.spalten.name, zelle: (r) => r.name },
@@ -379,7 +398,7 @@ function RollenFuerFonds({ fondsId }: { fondsId: string }) {
           label={v.rolleFuer(r.name)} labelVersteckt
           value={r.rolle}
           disabled={setzen.isPending}
-          onChange={(e) => setzen.mutate({ benutzerId: r.benutzerId, rolle: e.target.value as (typeof ROLLEN)[number] })}
+          onChange={(e) => pruefeZuweisung(r.benutzerId, e.target.value as (typeof ROLLEN)[number])}
         >
           {ROLLEN.map((x) => (
             <option key={x} value={x}>
@@ -393,7 +412,7 @@ function RollenFuerFonds({ fondsId }: { fondsId: string }) {
       schluessel: "aktion",
       kopf: <span className="cw-nur-lesen">{v.spalten.aktion}</span>,
       zelle: (r) => (
-        <Button variante="gefahr" beschaeftigt={entziehen.isPending} aria-label={v.entziehenFuer(r.name)} onClick={() => entziehen.mutate(r.benutzerId)}>
+        <Button variante="gefahr" beschaeftigt={entziehen.isPending} aria-label={v.entziehenFuer(r.name)} onClick={() => vorschau.pruefen({ eingabe: { change: "removeFundRole", fundId: fondsId, userId: r.benutzerId }, hinweis: v.entziehenFuer(r.name), speichern: (fertig) => entziehen.mutate(r.benutzerId, { onSuccess: fertig }), gefahr: true })}>
           {v.entziehen}
         </Button>
       ),
@@ -403,6 +422,7 @@ function RollenFuerFonds({ fondsId }: { fondsId: string }) {
   return (
     <>
       <FehlerHinweis fehler={error ?? setzen.error ?? entziehen.error} />
+      {vorschau.element}
       {isPending ? <p className="app-leer-text">{t.gemeinsam.laedt}</p> : null}
       {data && data.length === 0 ? <p className="app-leer-text">{v.keine}</p> : null}
       {data && data.length > 0 ? <Tabelle beschriftung={v.tabelle} spalten={spalten} zeilen={data} zeilenSchluessel={(r) => r.benutzerId} /> : null}
@@ -412,7 +432,7 @@ function RollenFuerFonds({ fondsId }: { fondsId: string }) {
         aria-label={v.zuweisen}
         onSubmit={(e) => {
           e.preventDefault();
-          if (person) setzen.mutate({ benutzerId: person, rolle }, { onSuccess: () => setPerson("") });
+          if (person) pruefeZuweisung(person, rolle, true);
         }}
       >
         <Auswahl label={v.person} value={person} onChange={(e) => setPerson(e.target.value)}>

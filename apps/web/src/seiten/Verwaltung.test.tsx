@@ -45,9 +45,29 @@ const schluesselZeile = (extra: Record<string, unknown> = {}) => ({
 });
 const sperre = (extra: Record<string, unknown> = {}) => ({ fondsId: FONDS_ID, gesperrtBis: "2026-06-30", gesetztVon: ICH_ID, gesetztVonName: "Vera Beispiel", gesetztAm: "2026-07-05T08:00:00.000Z", grund: "Quartal abgeschlossen", ...extra });
 
+const wirksameRechte = {
+  areas: ["finance", "contacts"],
+  funds: [{ id: FONDS_ID, name: "Beispielfonds I" }],
+  groups: [{
+    id: "g1", name: "Finanzkreis", level: "editor", open: true, areasPerFund: false, funds: {},
+    roles: [{ id: "r1", name: "Finanzsicht", areas: { finance: "viewer" } }],
+  }],
+  people: [{
+    id: BERTA, name: "Berta Beispiel", email: "berta@example.test", active: true, globalAdmin: false,
+    groupIds: ["g1"], direct: {}, funds: { [FONDS_ID]: { finance: "viewer" } }, withoutFund: { contacts: "editor" },
+  }],
+};
+
+const vorschauBestaetigen = async (nutzer: ReturnType<typeof userEvent.setup>) => {
+  const dialog = within(await screen.findByRole("dialog", { name: de.verwaltung.wirksam.vorschau }));
+  await nutzer.click(await dialog.findByRole("button", { name: /^(Änderung speichern|Endgültig löschen)$/ }));
+};
+
 const verwaltungApi = (extra: Parameters<typeof spieleApi>[0] = {}) =>
   spieleApi({
     "/api/v1/users": { koerper: benutzer },
+    "/api/v1/permissions/effective": { koerper: wirksameRechte },
+    "POST /api/v1/permissions/preview": { koerper: { personCount: 0, fundCount: 0, rows: [] } },
     [`/api/v1/fonds/${FONDS_ID}/roles`]: { koerper: { daten: [{ benutzerId: BERTA, name: "Berta Beispiel", email: "berta@beispiel.example", aktiv: true, rolle: "bearbeiter" }] } },
     "/api/v1/api-keys": { koerper: { daten: [schluesselZeile()] } },
     [`/api/v1/fonds/${FONDS_ID}/periodensperre`]: { koerper: sperre() },
@@ -207,13 +227,16 @@ describe("Verwaltung: Rollen", () => {
     await nutzer.selectOptions(bereich.getByRole("combobox", { name: "Person" }), ICH_ID);
     await nutzer.selectOptions(bereich.getByRole("combobox", { name: /^Rolle$/ }), "freigeber");
     await nutzer.click(bereich.getByRole("button", { name: "Rolle zuweisen" }));
+    await vorschauBestaetigen(nutzer);
     await waitFor(() => expect(api.anfragen("PUT", `/api/v1/fonds/${FONDS_ID}/roles/${ICH_ID}`)).toHaveLength(1));
     expect(api.anfragen("PUT", `/api/v1/fonds/${FONDS_ID}/roles/${ICH_ID}`)[0]!.koerper).toEqual({ role: "approver" });
 
     await nutzer.selectOptions(bereich.getByRole("combobox", { name: "Rolle von Berta Beispiel" }), "freigeber");
+    await vorschauBestaetigen(nutzer);
     await waitFor(() => expect(api.anfragen("PUT", `/api/v1/fonds/${FONDS_ID}/roles/${BERTA}`)).toHaveLength(1));
 
     await nutzer.click(bereich.getByRole("button", { name: "Berta Beispiel die Rolle an diesem Fonds entziehen" }));
+    await vorschauBestaetigen(nutzer);
     await waitFor(() => expect(api.anfragen("DELETE", `/api/v1/fonds/${FONDS_ID}/roles/${BERTA}`)).toHaveLength(1));
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -244,17 +267,71 @@ describe("Verwaltung: Rollen und Gruppen", () => {
     await nutzer.click(screen.getByRole("button", { name: de.verwaltung.rechte.rolleAnlegen }));
     const dialog = within(await screen.findByRole("dialog", { name: de.verwaltung.rechte.rolleNeu }));
     await nutzer.type(dialog.getByLabelText("Name"), "Controlling");
-    await nutzer.click(dialog.getByLabelText("Finanzen und Buchhaltung"));
-    await nutzer.click(dialog.getByLabelText("Berichte"));
-    // Höchste Stufe je Bereich: Finanzen nur lesen, Berichte ohne Grenze.
-    await nutzer.selectOptions(dialog.getByLabelText(`${de.verwaltung.rechte.grenze}: Finanzen und Buchhaltung`), "betrachter");
-    await nutzer.click(dialog.getByRole("button", { name: de.verwaltung.rechte.speichern }));
+    await nutzer.click(dialog.getByLabelText("Finanzen und Buchhaltung, Freigeben"));
+    expect(dialog.getByLabelText<HTMLInputElement>("Finanzen und Buchhaltung, Bearbeiten").checked).toBe(true);
+    await nutzer.click(dialog.getByLabelText("Finanzen und Buchhaltung, Bearbeiten"));
+    expect(dialog.getByLabelText<HTMLInputElement>("Finanzen und Buchhaltung, Freigeben").checked).toBe(false);
+    await nutzer.click(dialog.getByLabelText("Berichte, Verwalten"));
+    await nutzer.click(dialog.getByRole("button", { name: de.verwaltung.wirksam.pruefen }));
+    await vorschauBestaetigen(nutzer);
     await waitFor(() => expect(api.anfragen("POST", "/api/v1/permissions/roles")).toHaveLength(1));
     expect(api.anfragen("POST", "/api/v1/permissions/roles")[0]!.koerper).toEqual({ name: "Controlling", description: null, areas: ["finance", "reports"], areaLevels: { finance: "viewer" } });
 
     await nutzer.click(screen.getByRole("button", { name: de.verwaltung.rechte.zugriff.zugewiesen }));
+    await vorschauBestaetigen(nutzer);
     await waitFor(() => expect(api.anfragen("PUT", "/api/v1/permissions/settings")).toHaveLength(1));
     expect(api.anfragen("PUT", "/api/v1/permissions/settings")[0]!.koerper).toEqual({ fundsOpen: false });
+  });
+
+  it("filtert wirksame Rechte, erklärt Quellen mit Tastatur und verwirft die Vorschau ohne Speichern", async () => {
+    const api = verwaltungApi({
+      "/api/v1/permissions": { koerper: stand },
+      "POST /api/v1/permissions/preview": { koerper: {
+        personCount: 1, fundCount: 1, rows: [{
+          userId: BERTA, user: "Berta Beispiel", fundId: FONDS_ID, fund: "Beispielfonds I", area: "finance",
+          before: "viewer", after: "viewer", sources: { direct: null, groups: [{ name: "Zweite Gruppe", level: "viewer", grantsFund: true, limits: [] }] },
+        }, {
+          userId: BERTA, user: "Berta Beispiel", fundId: FONDS_ID, fund: "Beispielfonds I", area: "contacts",
+          before: "viewer", after: null, sources: { direct: null, groups: [{ name: "Ehemalige Quelle", level: "viewer", grantsFund: false, limits: [] }] },
+        }],
+      } },
+    });
+    rendereApp("/administration?section=permissions");
+    const nutzer = userEvent.setup();
+    const beitrag = within(await screen.findByRole("table", { name: de.verwaltung.wirksam.beitrag }));
+    expect(beitrag.getAllByRole("img", { name: "Ansehen" })).toHaveLength(1);
+    expect(beitrag.queryByRole("img", { name: "Bearbeiten" })).toBeNull();
+    await nutzer.click(screen.getByRole("button", { name: "Berta Beispiel" }));
+    const matrix = within(await screen.findByRole("table", { name: de.verwaltung.wirksam.titel }));
+    const zelle = matrix.getByRole("button", { name: /Berta Beispiel, Finanzen und Buchhaltung, Betrachter/ });
+    zelle.focus();
+    await nutzer.keyboard("{Enter}");
+    const quellen = within(await screen.findByRole("dialog", { name: /Berta Beispiel, Finanzen und Buchhaltung/ }));
+    expect(quellen.getByText("Finanzkreis")).toBeTruthy();
+    expect(quellen.getByText(de.verwaltung.wirksam.offen)).toBeTruthy();
+    await nutzer.keyboard("{Escape}");
+    expect(document.activeElement).toBe(zelle);
+    await nutzer.click(screen.getByRole("button", { name: "Personen" }));
+    await nutzer.selectOptions(screen.getByLabelText(de.verwaltung.wirksam.bereich), "contacts");
+    expect(screen.getByText(de.verwaltung.wirksam.keineErgebnisse)).toBeTruthy();
+    await nutzer.click(screen.getByRole("button", { name: de.verwaltung.rechte.zugriff.zugewiesen }));
+    const vorschau = within(await screen.findByRole("dialog", { name: de.verwaltung.wirksam.vorschau }));
+    expect(await vorschau.findByText(de.verwaltung.wirksam.bleibt)).toBeTruthy();
+    expect(vorschau.getByText(/Zweite Gruppe/)).toBeTruthy();
+    expect(vorschau.queryByText(/Ehemalige Quelle/)).toBeNull();
+    await nutzer.keyboard("{Escape}");
+    expect(api.anfragen("PUT", "/api/v1/permissions/settings")).toHaveLength(0);
+  });
+
+  it("öffnet die Personenansicht direkt aus der Benutzerverwaltung", async () => {
+    verwaltungApi();
+    rendereApp("/administration");
+    const nutzer = userEvent.setup();
+    await nutzer.click(await screen.findByRole("button", { name: de.verwaltung.benutzer.aktionenFuer("Berta Beispiel") }));
+    await nutzer.click(await screen.findByRole("menuitem", { name: de.verwaltung.wirksam.titel }));
+    const dialog = within(await screen.findByRole("dialog", { name: /Wirksame Rechte · Berta Beispiel/ }));
+    expect(await dialog.findByRole("table", { name: "Ohne Fondsbezug" })).toBeTruthy();
+    expect(dialog.getByRole("button", { name: "Ohne Fondsbezug, Kontakte, Bearbeiter" })).toBeTruthy();
   });
 
   it("Gruppe mit Bereichen je Fonds: Auswahl je Fonds aus den Bereichen ihrer Rollen", async () => {
@@ -274,7 +351,8 @@ describe("Verwaltung: Rollen und Gruppen", () => {
     await nutzer.click(dialog.getByLabelText(de.verwaltung.rechte.bereicheJeFonds));
     const jeFonds = within(dialog.getByRole("group", { name: de.verwaltung.rechte.bereicheJeFondsLegende("Beispielfonds I") }));
     await nutzer.click(jeFonds.getByLabelText("Kontakte"));
-    await nutzer.click(dialog.getByRole("button", { name: de.verwaltung.rechte.speichern }));
+    await nutzer.click(dialog.getByRole("button", { name: de.verwaltung.wirksam.pruefen }));
+    await vorschauBestaetigen(nutzer);
     await waitFor(() => expect(api.anfragen("PATCH", `/api/v1/permissions/groups/${GRUPPE_ID}`)).toHaveLength(1));
     expect(api.anfragen("PATCH", `/api/v1/permissions/groups/${GRUPPE_ID}`)[0]!.koerper).toMatchObject({ fundsRestricted: true, areasPerFund: true, fundIds: [FONDS_ID], fundAreas: { [FONDS_ID]: ["contacts"] } });
   });

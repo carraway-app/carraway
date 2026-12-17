@@ -6,6 +6,7 @@ export type ExterneSprache = "de" | "en";
 
 const de = {
   sprache: "Sprache",
+  logo: "Logo der Organisation",
   deutsch: "Deutsch",
   englisch: "English",
   laedt: "Die Seite wird geladen …",
@@ -57,6 +58,7 @@ const de = {
 
 const en: typeof de = {
   sprache: "Language",
+  logo: "Organisation logo",
   deutsch: "Deutsch",
   englisch: "English",
   laedt: "Loading the page …",

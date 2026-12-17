@@ -199,10 +199,24 @@ export const crmGruppen = (objekt: Objekt, eingabe: AbfrageEingabe, gruppe: stri
     placeholderData: keepPreviousData,
   });
 
+export interface DealKartenstand {
+  id: string;
+  fondsId: string | null;
+  investmentmanagerName: string | null;
+  projektleiterName: string | null;
+  phaseSeit: string;
+  aktivitaetSichtbar: boolean;
+  naechsteAktivitaet: string | null;
+  letzteAktivitaet: string | null;
+  ueberfaelligeWiedervorlage: string | null;
+}
+
+type BoardDaten = { spalten: BoardSpalte[]; bezuege: Record<string, string | null>; dealKartenstand?: DealKartenstand[] };
+
 export const crmBoard = (objekt: Objekt, eingabe: AbfrageEingabe, gruppe: string, summe: string | null) =>
   queryOptions({
     queryKey: [...crmSchluessel.board(objekt), eingabe, gruppe, summe],
-    queryFn: () => als<{ spalten: BoardSpalte[]; bezuege: Record<string, string | null> }>(ausCrm(api.api.v1.crm.objects[":object"].board.$post, { param: { objekt }, json: { ...aufbereiten(eingabe), gruppe, summe, kartenProSpalte: 50 } as never })),
+    queryFn: () => als<BoardDaten>(ausCrm(api.api.v1.crm.objects[":object"].board.$post, { param: { objekt }, json: { ...aufbereiten(eingabe), gruppe, summe, kartenProSpalte: 50 } as never })),
     placeholderData: keepPreviousData,
   });
 
@@ -487,7 +501,6 @@ export async function exportiereCsv(objekt: Objekt, eingabe: AbfrageEingabe): Pr
 
 // Dealflow ---------------------------------------------------------------------------------------------------------
 
-type BoardDaten = { spalten: BoardSpalte[]; bezuege: Record<string, string | null> };
 type Phase = "anfrage" | "erstgespraech" | "pruefung" | "due_diligence" | "investitionsausschuss" | "closing";
 
 const inCent = (betrag: string | null | undefined): bigint => {

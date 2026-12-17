@@ -95,10 +95,9 @@ export function KennzahlenabfragenSeite() {
     {
       schluessel: "unternehmen",
       kopf: f.spalten.unternehmen,
-      umbruch: "voll",
       zeilenkopf: true,
       zelle: (u) => (
-        <Link {...firmaZiel({ beteiligungId: u.beteiligungId, organisationId: u.organisationId, fondsId }, { tab: "kennzahlen" })}>
+        <Link className="app-tabellenfirma" title={u.organisation} {...firmaZiel({ beteiligungId: u.beteiligungId, organisationId: u.organisationId, fondsId }, { tab: "kennzahlen" })}>
           {u.organisation}
         </Link>
       ),
@@ -369,7 +368,7 @@ export function LinkDialog({ name, link, aufgenommen = [], onSchliessen }: { nam
   const sprache = useSprache();
   const l = t.kennzahlen.fonds.link;
   const [stand, setStand] = useState<"ok" | "fehler" | null>(null);
-  const url = `${window.location.origin}${link.pfad}`;
+  const url = link.url ?? `${window.location.origin}${link.pfad}`;
   async function kopieren() {
     try {
       await navigator.clipboard.writeText(url);

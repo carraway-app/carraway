@@ -49,7 +49,7 @@ export function Board({ optionen, spalten, bezuege, beschriftung, spaltenZusatz,
   const [aufgenommen, setAufgenommen] = useState<{ id: string; von: number; ziel: number; name: string } | null>(null);
   const [ziehend, setZiehend] = useState<{ id: string; von: string | null } | null>(null);
   const [darueber, setDarueber] = useState<string | null>(null);
-  const [fokusId, setFokusId] = useState<string | null>(null);
+  const [fokus, setFokus] = useState<{ id: string; links?: number; oben?: number } | null>(null);
   const wurzel = useRef<HTMLDivElement>(null);
 
   const reihe = optionen.map((o) => o.schluessel);
@@ -62,23 +62,28 @@ export function Board({ optionen, spalten, bezuege, beschriftung, spaltenZusatz,
 
   // Nach dem Ablegen steht die Karte in einer anderen Spalte; der Fokus kehrt auf ihren Griff zurück.
   useEffect(() => {
-    if (!fokusId) return;
-    const ziel = wurzel.current?.querySelector<HTMLElement>(`[data-griff="${fokusId}"]`);
-    if (ziel) {
-      ziel.focus();
-      setFokusId(null);
-    }
-  }, [fokusId, spalten]);
+    const board = wurzel.current;
+    if (!fokus || !board) return;
+    if (fokus.links !== undefined) board.scrollLeft = fokus.links;
+    if (fokus.oben !== undefined) board.scrollTop = fokus.oben;
+    const griff = [...board.querySelectorAll<HTMLElement>("[data-griff]")].find((g) => g.dataset.griff === fokus.id);
+    griff?.focus({ preventScroll: fokus.links !== undefined });
+    setFokus(null);
+  }, [fokus]);
 
   const spaltenName = (i: number) => optionen[i]?.label ?? "";
 
   async function lege(kartenZeile: Zeile, name: string, nachWert: string) {
     const label = optionen.find((o) => o.schluessel === nachWert)?.label ?? nachWert;
+    const links = wurzel.current?.scrollLeft ?? 0;
+    const oben = wurzel.current?.scrollTop ?? 0;
     try {
       await onVerschieben(kartenZeile, nachWert);
       setMeldung(t.crm.boardAbgelegt(name, label));
+      setFokus({ id: kartenZeile.id });
     } catch {
       setMeldung(t.crm.boardNichtVerschoben(name));
+      setFokus({ id: kartenZeile.id, links, oben });
     }
   }
 
@@ -103,10 +108,7 @@ export function Board({ optionen, spalten, bezuege, beschriftung, spaltenZusatz,
       const { ziel } = aufgenommen;
       setAufgenommen(null);
       if (ziel === von) setMeldung(t.crm.boardUnveraendert(name, spaltenName(von)));
-      else {
-        setFokusId(z.id);
-        void lege(z, name, reihe[ziel]!);
-      }
+      else void lege(z, name, reihe[ziel]!);
     } else if (e.key === "Escape") {
       e.preventDefault();
       setAufgenommen(null);
@@ -123,7 +125,6 @@ export function Board({ optionen, spalten, bezuege, beschriftung, spaltenZusatz,
     if (!quelle || !darfVerschieben(quelle) || wert === null) return;
     const von = spalten.find((s) => s.karten.some((k) => k.id === id))?.wert ?? null;
     if (von === wert) return;
-    setFokusId(quelle.id);
     void lege(quelle, kartenTitel(quelle, bezuege).text, wert);
   }
 

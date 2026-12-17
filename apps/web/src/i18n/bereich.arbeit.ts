@@ -80,7 +80,7 @@ export const arbeitBereichDe = {
       alleErledigt: "Alles erledigt",
       nichtsAngelegt: "Noch nichts angelegt",
       keinBereich: "Kein Zugriff auf diesen Bereich",
-      zelleFuer: (stufe: string, fonds: string, erledigt: number, gesamt: number) => `${stufe}, ${fonds}: ${erledigt} von ${gesamt}`,
+      zelleFuer: (wert: string, stufe: string, fonds: string) => `${wert}: ${stufe}, ${fonds}`,
       sammelfreigabe: "Sammelfreigabe",
       alleBestaetigen: "Alle eingereichten bestätigen",
       laeuft: "Läuft …",

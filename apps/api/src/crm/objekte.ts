@@ -55,9 +55,12 @@ const organisationFelder: Systemfeld[] = [
   { schluessel: "linkedin", name: "LinkedIn", typ: "url", ausdruck: sql`${organisation.linkedin}`, schreibbar: { spalte: "linkedin" } },
   {
     schluessel: "kontakte",
-    name: "Kontakte",
+    name: "Aktuelle Kontakte",
     typ: "zahl",
-    ausdruck: sql`(SELECT count(*) FROM ${beschaeftigung} b JOIN ${person} p ON p.id = b.person_id WHERE b.organisation_id = ${organisation.id} AND b.bis IS NULL AND p.zusammengefuehrt_in IS NULL AND p.archiviert_am IS NULL)`,
+    ausdruck: sql`(SELECT count(DISTINCT b.person_id) FROM ${beschaeftigung} b JOIN ${person} p ON p.id = b.person_id
+      WHERE b.organisation_id = ${organisation.id} AND p.zusammengefuehrt_in IS NULL AND p.archiviert_am IS NULL
+        AND (b.von IS NULL OR b.von <= (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Berlin')::date)
+        AND (b.bis IS NULL OR b.bis >= (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Berlin')::date))`,
   },
   { schluessel: "erstelltAm", name: "Angelegt", typ: "datum", ausdruck: sql`(${organisation.erstelltAm} AT TIME ZONE 'UTC')::date`, ausgabe: datumText(sql`(${organisation.erstelltAm} AT TIME ZONE 'UTC')::date`) },
 ];

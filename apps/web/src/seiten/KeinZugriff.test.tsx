@@ -8,6 +8,13 @@ const CONTROLLING = alsRolle("bearbeiter", { bereiche: ["portfolio", "finanzen",
 
 const TITEL = /^Kein Zugriff für Ihre Rolle$/;
 const angefragt = (api: ReturnType<typeof spieleApi>, teil: string) => api.aufrufe.some((a) => a.pfad.includes(teil));
+/**
+ * Wie `angefragt`, aber ohne die eigenen Kontaktlisten (`/crm/listen` ohne `objekt`): Die Suche lädt sie nach dem ersten Zeichnen vor
+ * (`waermeSuchdatenVor`), wenn die Rolle Kontakte lesen darf. Das gehört zum Bereich Kontakte, nicht zum gesperrten Bereich; ob die Anfrage vor oder
+ * nach der Ansicht kommt, hängt nur vom Zeitpunkt ab.
+ */
+const bereichAngefragt = (api: ReturnType<typeof spieleApi>, teil: string) =>
+  api.aufrufe.some((a) => a.pfad.includes(teil) && !(a.pfad === "/api/v1/crm/listen" && !a.query.has("objekt")));
 
 /** Gemeinsame Erwartungen an die Ansicht: Überschrift der Ebene 1, Erklärung, Wege weiter, keine rohe Fehlermeldung, kein Wiederholen. */
 async function erwarteKeinZugriff() {
@@ -29,7 +36,7 @@ describe("Ansicht „Kein Zugriff für Ihre Rolle“", () => {
     const api = spieleApi({ "/api/v1/me": NUR_KONTAKTE });
     rendereApp(pfad);
     await erwarteKeinZugriff();
-    expect(angefragt(api, anfrage)).toBe(false);
+    expect(bereichAngefragt(api, anfrage)).toBe(false);
   });
 
   it.each([

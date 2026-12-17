@@ -139,7 +139,7 @@ describe("Rahmen: Seitenleiste", () => {
       "/api/v1/resolution-templates": { koerper: { daten: [], platzhalter: [] } },
     });
     const { router } = rendereApp(`/decision-proposals?fundId=${FONDS_ID}`);
-    const auswahl = await within(await screen.findByRole("main")).findByRole<HTMLSelectElement>("combobox", { name: "Fonds" });
+    const auswahl = await within(await screen.findByRole("main")).findByRole<HTMLSelectElement>("combobox", { name: "Vorlage für" });
     expect(auswahl.value).toBe(FONDS_ID);
     await userEvent.selectOptions(auswahl, zweiter.id);
     await waitFor(() => expect(router.state.location.search).toEqual({ fondsId: zweiter.id }));
@@ -433,6 +433,18 @@ describe("Rahmen: Bereiche des Fonds in der Seitenleiste", () => {
 
 describe("Rahmen: schmale Fenster", () => {
   beforeEach(() => alsSchmalesFenster());
+
+  it("wechselt aus der Dealakte direkt zu einem anderen Bereich", async () => {
+    spieleApi();
+    const nutzer = userEvent.setup();
+    rendereApp(`/deals/${DEAL_ID}`);
+    await nutzer.click(await screen.findByRole("button", { name: "Menü öffnen" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Bereiche" }));
+    await nutzer.click(await screen.findByRole("menuitem", { name: "Portfolio" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Menü öffnen" }).getAttribute("aria-expanded")).toBe("false"));
+    expect(await screen.findByRole("link", { name: /^Übersicht/, current: "page" })).toBeTruthy();
+  });
+
   it("nennt nach dem Wechsel zu Investoren oder Buchhaltung den vollständigen Ort in der Kopfzeile", async () => {
     spieleApi();
     const nutzer = userEvent.setup();

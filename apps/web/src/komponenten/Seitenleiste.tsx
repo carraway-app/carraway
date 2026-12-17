@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, type MouseEvent, type RefObject } from "react";
 import { ArrowLeftIcon, CaretDownIcon, CaretUpDownIcon, Logo, Menue, NavLeiste, SidebarSimpleIcon, XIcon, type NavGruppe } from "@carraway/ui";
+import type { Gebiet } from "./Gebietsleiste";
 import { Kontomenue } from "./Kontomenue";
 import { Rechtsverweise } from "./Rechtsverweise";
 import { useRechte } from "../lib/rechte";
@@ -31,6 +32,7 @@ export interface FondsUmschalter {
 
 export interface SeitenleisteProps {
   gruppen: NavGruppe[];
+  mobilGebiete?: Gebiet[];
   schmal: boolean;
   onSchmal: (schmal: boolean) => void;
   /** Mit Bereichsleiste stehen Einrichtung, Konto und Rechtsverweise unten in der Bereichsleiste (`LeistenFuss`), nicht hier. */
@@ -53,7 +55,7 @@ export interface SeitenleisteProps {
  * Kopf des Objekts mit Umschalter. Unten das Konto, solange keine Bereichsleiste daneben steht. Auf schmalen Fenstern ist sie eine Schublade über dem
  * Inhalt mit der ganzen Navigation und dem Konto. Eingeklappt zeigt sie nur Zeichen; ihre Namen erscheinen sofort als Hinweis (`Hinweisgeber`).
  */
-export function Seitenleiste({ gruppen, schmal, onSchmal, fussInLeiste, kontextArt, kopf, fondsUmschalter, zurueck, mobilOffen, mobilAusloeser, onMobilSchliessen }: SeitenleisteProps) {
+export function Seitenleiste({ gruppen, mobilGebiete = [], schmal, onSchmal, fussInLeiste, kontextArt, kopf, fondsUmschalter, zurueck, mobilOffen, mobilAusloeser, onMobilSchliessen }: SeitenleisteProps) {
   const t = useT();
   const huelle = useRef<HTMLElement>(null);
   const schliessenKnopf = useRef<HTMLButtonElement>(null);
@@ -114,6 +116,17 @@ export function Seitenleiste({ gruppen, schmal, onSchmal, fussInLeiste, kontextA
           )}
         </div>
         <div className="app-seitenleiste__mitte">
+          {mobilOffen && mobilGebiete.length > 0 ? (
+            <Menue
+              className="app-kontext__umschalter app-kontext--fonds"
+              aria-label={t.nav.gebiete.leiste}
+              ausloeserKlasse="app-kontext__kopf"
+              ausloeser={<>{t.nav.gebiete.leiste}<CaretDownIcon /></>}
+              kante="links"
+              portal
+              eintraege={mobilGebiete.map((g) => ({ id: g.id, label: g.label, href: g.href, onClick: g.onClick as (e: MouseEvent<HTMLElement>) => void }))}
+            />
+          ) : null}
           {fondsUmschalter ? <Umschalter umschalter={fondsUmschalter} schmal={schmal} /> : null}
           {zurueck || kopf ? (
             <div className="app-kontext">

@@ -49,7 +49,7 @@ export function idempotenz(db: Db): MiddlewareHandler {
     const schluessel = c.req.header("Idempotency-Key");
     const pfad = relativerPfad(c);
     const akteur = c.get("akteur");
-    if (schluessel === undefined || c.req.method !== "POST" || !akteur || pfad.startsWith("/auth/") || pfad === "/setup") return next();
+    if (c.get("delegation") || schluessel === undefined || c.req.method !== "POST" || !akteur || pfad.startsWith("/auth/") || pfad === "/setup") return next();
     if (!SCHLUESSEL.test(schluessel)) {
       throw new Fachfehler(400, "idempotency_key_invalid", "The Idempotency-Key consists of 1 to 200 printable ASCII characters without spaces.");
     }

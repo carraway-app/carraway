@@ -23,15 +23,18 @@ describe("tokens.css", () => {
       const rolle = tokens.color.semantic.find((s) => s.name === name)!;
       return [primitive[rolle["hell"]!] ?? rolle["hell"], primitive[rolle["dunkel"]!] ?? rolle["dunkel"]];
     };
-    // Kontor: Bereiche weiß bzw. dunkles Petrolgrau auf einem getönten Grund; die früheren Aliase surface, field und primary-hover sind entfernt.
+    // Kontor: Bereiche weiß bzw. dunkles Petrolgrau auf einem getönten Grund.
     expect(farben("bg")).toEqual(["#FFFFFF", "#20282A"]);
     expect(farben("ground")).toEqual(["#ECF0F0", "#090C0D"]);
-    for (const alt of ["surface", "field", "primary-hover"]) expect(tokens.color.semantic.some((s) => s.name === alt), alt).toBe(false);
+    expect(tokens.color.semantic.some((s) => s.name === "surface")).toBe(false);
+    expect(farben("field")).toEqual(["#F7F9F9", "#1D2426"]);
     expect(farben("text")).toEqual(["#151515", "#EDEDED"]);
     expect(farben("rule")).toEqual(farben("text"));
     // Akzent Petrol (Blaugrün), passend zur Marke.
     expect(farben("accent")).toEqual(["#0B6670", "#70CCD2"]);
     expect(farben("focus")).toEqual(farben("accent"));
+    expect(farben("primary")).toEqual(farben("accent"));
+    expect(farben("primary-hover")).toEqual(["#08555E", "#96DBDF"]);
     expect(farben("chart-2")).toEqual(farben("accent"));
     expect(farben("chart-1")).toEqual(farben("text"));
     // Keine Hervorhebung in Gold oder Ocker: Kennzahlen heben sich über Schrift und Akzent ab.
@@ -55,8 +58,8 @@ describe("tokens.css", () => {
   });
 
   it("setzt beide Themen: Dunkel ohne Angabe, Hell über data-theme, System folgt dem Betriebssystem", () => {
-    expect(css).toContain(':root, :root[data-theme="dunkel"] {\n  color-scheme: dark;');
-    expect(css).toContain(':root[data-theme="hell"] {\n  color-scheme: light;');
+    expect(css).toContain(':root, :root[data-theme="dunkel"], [data-theme-preview="dunkel"] {\n  color-scheme: dark;');
+    expect(css).toContain(':root[data-theme="hell"], [data-theme-preview="hell"] {\n  color-scheme: light;');
     expect(css).toMatch(/@media \(prefers-color-scheme: light\) \{\n {2}:root\[data-theme="system"\] \{/);
     // Jedes semantische Token hat in beiden Themen einen Wert.
     for (const s of tokens.color.semantic) {
@@ -68,7 +71,7 @@ describe("tokens.css", () => {
   it("Flächen unter klebenden Zellen sind deckend (keine durchscheinenden Werte)", () => {
     const primitive = new Set(tokens.color.primitives.map((p) => p.name));
     const deckend = (wert: string) => primitive.has(wert) || /^#[0-9A-F]{6}$/i.test(wert);
-    for (const name of ["bg", "ground", "surface-2", "raised", "hover", "selected", "well", "area-head", "sidebar"]) {
+    for (const name of ["bg", "ground", "surface-2", "field", "raised", "hover", "selected", "well", "area-head", "sidebar"]) {
       const s = tokens.color.semantic.find((t) => t.name === name)!;
       expect(deckend(s["dunkel"]!) && deckend(s["hell"]!), name).toBe(true);
     }

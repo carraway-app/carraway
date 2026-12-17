@@ -92,6 +92,21 @@ describe("Unternehmensakte", () => {
   });
 
   describe("frühere Adressen (Weiterleitungstabelle)", () => {
+    it("öffnet bei einem Aufgabenlink die markierte Zeile in der Unternehmensakte", async () => {
+      const id = "00000000-0000-4000-8000-000000000077";
+      spieleApi({
+        [KOPF]: kopf(),
+        "/api/v1/crm/tasks": { koerper: { daten: [{
+          id, titel: "Unterlagen anfordern", notiz: null, faellig: null, erledigtAm: null, zustaendigId: null, zustaendigName: null,
+          organisation: { id: ORG_A, name: "Alpha Energie", art: "unternehmen" }, person: null, deal: null,
+        }] } },
+      });
+      const { router } = rendereApp(`/organizations/${ORG_A}?tab=tasks&highlight=${id}`);
+      expect((await screen.findByText("Unterlagen anfordern")).closest("li")?.getAttribute("aria-current")).toBe("true");
+      expect(router.state.location.pathname).toBe(`/companies/${ORG_A}`);
+      expect(router.state.location.search).toMatchObject({ tab: "kontakte", unter: "aufgaben", hervorgehoben: id });
+    });
+
     it("die Beteiligung öffnet die Akte im Fonds der Position, am selben Ort", async () => {
       spieleApi();
       const { router } = rendereApp(`/investments/${BET_ID}?tab=payments&subtab=interest&asOf=2026-06-30`);

@@ -39,8 +39,8 @@ export interface SeitenkopfProps extends Omit<HTMLAttributes<HTMLElement>, "titl
 
 /**
  * Kontextkopf: eine Zeile mit Titel, Status und kurzen Angaben links, rechts in fester Reihenfolge Stichtag-Menü, „⋯“ und die Hauptaktion ganz
- * außen. Ein `untertitel` steht als eigene Zeile unter dem Titel. Angaben, Links und das
- * Info-Symbol neben dem Titel stehen in kleinerer Schrift auf seiner Grundlinie. Mit `zweizeilig` stehen Status und Angaben in einer zweiten Zeile.
+ * außen. Ein `untertitel` steht als eigene Zeile unter dem Titel. Angaben und Links folgen unter dem Titel. Das
+ * Info-Symbol steht neben dem Titel. Mit `zweizeilig` stehen Status und Angaben in einer zweiten Zeile.
  * In der Anwendung bleibt er beim Scrollen unter der Kopfleiste stehen; Kennzahlen und Erklärungen darunter scrollen weg.
  */
 export function Seitenkopf({ meta, titel, untertitel, status, zeitbezug, aktionen, mehr, info, titelSprache, zusatz, zweizeilig, className, ...rest }: SeitenkopfProps) {

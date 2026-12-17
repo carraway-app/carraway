@@ -71,13 +71,13 @@ function ArbeitsraumTabelle({ fondsId, datum, freigabe }: { fondsId: string; dat
             onChange={(e) => setAuswahl((alt) => e.target.checked ? [...alt, z.beteiligungId] : alt.filter((id) => id !== z.beteiligungId))} />
         : null,
     }] : []),
-    { schluessel: "unternehmen", kopf: t.runde.spalten.unternehmen, umbruch: "voll", zeilenkopf: true, zelle: (z) =>
-      <Link {...firmaZiel({ beteiligungId: z.beteiligungId, organisationId: z.organisationId, fondsId }, { stichtag: datum })}>{z.organisation}</Link> },
+    { schluessel: "unternehmen", kopf: t.runde.spalten.unternehmen, zeilenkopf: true, zelle: (z) =>
+      <Link className="app-tabellenfirma" title={z.organisation} {...firmaZiel({ beteiligungId: z.beteiligungId, organisationId: z.organisationId, fondsId }, { stichtag: datum })}>{z.organisation}</Link> },
     { schluessel: "naechsterSchritt", kopf: w.naechsterSchritt, umbruch: "voll", className: "app-bewertungsraum-aktion",
       zelle: (z) => <NaechsterSchritt eintrag={eintraege(z)[0]} /> },
     { schluessel: "stand", kopf: w.stand, umbruch: "voll", zelle: (z) => <><Zeilenstand z={z} />
       {z.meldelaufId ? <div><Link to="/filings/$id" params={{ id: z.meldelaufId }}>{w.meldelaufOeffnen}</Link></div> : null}</> },
-    { schluessel: "wert", kopf: t.runde.spalten.wert, zahl: true, umbruch: "voll", zelle: (z) => {
+    { schluessel: "wert", kopf: t.runde.spalten.wert, zahl: true, zelle: (z) => {
       const wert = z.entwurf?.wert ?? z.freigegeben?.wert;
       return wert ? formatBetrag(wert, sprache, { waehrung: data?.waehrung ?? "EUR" }) : t.gemeinsam.keinWert;
     } },

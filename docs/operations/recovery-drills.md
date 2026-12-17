@@ -21,10 +21,14 @@ Use `Database backup started (UTC)` as the conservative snapshot timestamp. Reco
 | Date, quarter, operator, independent reviewer or verification sample | |
 | Variant, source and fresh target (provider, region, machine, image digest, PostgreSQL version) | |
 | Synthetic dataset size (database, tables, files and volume) | |
-| Separate backup storage (location, transfer completion, backup ID and ciphertext sizes) | |
+| Separate backup storage (provider, region, account or project, transfer completion, backup ID and ciphertext sizes) | |
+| Daily schedule, agreed retention, lifecycle and deletion evidence | |
+| Monitoring recipient, simulated failure and missed-heartbeat alerts, recovery confirmation | |
+| Secret versions and separate key custody verified, without recording secret values | |
 | TA, TB, T0, T1, recovery time and data-loss window | |
 | Decision (pass or fail), remaining work, owner and due date | |
 | Cleanup of target and temporary copies (date, verified by) | |
+| Managed instance technical acceptance (operator, date, next scheduled drill) | |
 
 | Operator checklist | Start, finish, duration | Result, error or evidence |
 |---|---|---|
@@ -34,6 +38,8 @@ Use `Database backup started (UTC)` as the conservative snapshot timestamp. Reco
 | Check the health endpoint, migrations, worker heartbeat and writable storage. Sign in with a second factor. | | |
 | Compare database rows and file SHA-256 values. Run `pnpm ops:dateien-pruefen` and open a sample document or report. Record T1 when the checks pass. | | |
 | Record any discrepancies, arrange the verification or review, and remove drill data from temporary storage. | | |
+
+For managed installation acceptance, also follow the [external backup runbook](external-backups.md#restore-and-accept-the-installation).
 
 See the [backup and recovery runbook](README.md#backup) for commands, and its [Compose verification section](README.md#backup-and-restore-verification-with-docker-compose) for the database and file comparisons.
 
@@ -99,3 +105,23 @@ Codex restored a synthetic dataset from a Full source to a fresh Core project wi
 The Core database retained all 197 tables and 5,361 rows from the source with matching checksums before rotating the authentication secret. SHA-256 matched for all seven files. The handover check matched eight fund overviews across two dates, ten cap table rows, the original document and the approved PDF. The PDF had identical extracted text. Nine stored second factors were re-encrypted. Password and TOTP sign-in passed on both installations. The destination reported a healthy database, current migrations, writable storage and a worker heartbeat.
 
 Extension records were checked through the database. Their application features require the Full image. An earlier run stopped at the sign-in check because the local test invocation passed an empty demo account field. The recorded run supplied the demo credentials and all checks passed. The isolated test projects, their volumes and temporary copies were removed on the day of the drill.
+
+
+## Local external backup record, 2026-12-16
+
+The direct-mode exercise used PostgreSQL 17 in a dedicated local UTF-8 test cluster with separate source and fresh target databases and file directories. AWS CLI v2 uploaded the age-encrypted bundle to a local Moto S3 emulator. The target retrieved its copy using the S3 interface and a separately generated test identity. All application data and configuration were synthetic.
+
+| Measurement | Result |
+|---|---|
+| Database snapshot start TB (UTC) | 07:26:15 |
+| Verified external completion (UTC) | 07:26:16 |
+| Simulated outage TA and decision T0 (UTC) | 07:26:18.346 |
+| Recovery time T1 − T0 | 1.62 s including retrieval, creation of the target database, restore and verification |
+| Data-loss window TA − TB | About 3.35 s with an outage simulated immediately after transfer |
+| Bundle and configuration | 923,483 B. SHA-256 verified on read-back and retrieval. The recovered configuration matched the fixture. |
+| Database and file comparisons | 208 tables and 4,126 rows with matching checksums, 75 triggers, 144 migrations. All eight file types matched their recorded SHA-256 values. |
+| Alarm exercise | A local HTTP receiver got a success signal and six failure signals covering a monthly, disabled, missing or unscheduled timer, a failed job and an overdue snapshot. The test simulated systemd responses. |
+| Retention exercise | The S3 emulator returned both lifecycle rules. An incorrect duration and enabled or suspended versioning failed verification. Explicit deletion of a synthetic object was confirmed by a subsequent 404. |
+| Result | The local transfer, recovery and disturbance checks passed. |
+
+The local timing covers an already running PostgreSQL server. Provider-driven lifecycle deletion, an actual host timer and delivery to the real alert recipient belong to each managed installation's acceptance. A separate application run can verify health, worker and sign-in as in the earlier Compose record.

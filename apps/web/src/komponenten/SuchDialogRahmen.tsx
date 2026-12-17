@@ -1,5 +1,5 @@
-import { lazy, Suspense, useId, useRef, useState, type KeyboardEvent } from "react";
-import type { QueryClient } from "@tanstack/react-query";
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Dialog, IconButton, MagnifyingGlassIcon, OHNE_PASSWORTMANAGER, XIcon, zeigeImScrollbereich } from "@carraway/ui";
 import { ichAbfrage } from "../api/anmeldung";
 import { useT } from "../i18n";
@@ -72,4 +72,54 @@ export function SuchDialogRahmen({ onSchliessen, orte }: { onSchliessen: () => v
       </Suspense>
     </Dialog>
   );
+}
+
+export function useKopfsuche(nutzerId: string, schliesseMobil?: () => void) {
+  const t = useT();
+  const [sucheOffen, setSucheOffen] = useState(false);
+  const queryClient = useQueryClient();
+
+  const bereiteSucheVor = useCallback(() => {
+    if (nutzerId) bereiteSuchDialogVor(queryClient, nutzerId);
+  }, [queryClient, nutzerId]);
+
+  useEffect(() => {
+    if (!nutzerId) return;
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(bereiteSucheVor, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(bereiteSucheVor, 250);
+    return () => window.clearTimeout(id);
+  }, [bereiteSucheVor, nutzerId]);
+
+  const schliesseSuche = useCallback(() => setSucheOffen(false), []);
+  // Tastenkürzel: Strg+K oder Cmd+K öffnet die Suche, von überall.
+  useEffect(() => {
+    const beiTaste = (e: globalThis.KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        schliesseMobil?.();
+        setSucheOffen(true);
+      }
+    };
+    document.addEventListener("keydown", beiTaste);
+    return () => document.removeEventListener("keydown", beiTaste);
+  }, [schliesseMobil]);
+
+  const suchknopf = <button
+    type="button"
+    className="app-kopfsuche"
+    aria-haspopup="dialog"
+    aria-expanded={sucheOffen}
+    aria-keyshortcuts="Control+K Meta+K"
+    onFocus={bereiteSucheVor}
+    onPointerEnter={bereiteSucheVor}
+    onClick={() => setSucheOffen(true)}
+  >
+    <MagnifyingGlassIcon />
+    <span>{t.suche.platzhalter}</span>
+    <kbd>{/Mac|iPhone|iPad/i.test(navigator.platform) ? "⌘ K" : t.suche.kuerzel}</kbd>
+  </button>;
+  return { suchknopf, sucheOffen, schliesseSuche };
 }

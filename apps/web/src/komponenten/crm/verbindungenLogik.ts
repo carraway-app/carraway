@@ -89,3 +89,26 @@ export function baueVerbindungen(seite: "organisation" | "person", beschaeftigun
   // Rollenzeilen haben den Namen der Gegenseite aus der Rolle; fehlende Kontaktwege ergänzt die ältere Liste.
   return zeilen.map((z) => (z.email === null && z.altePerson?.email ? { ...z, email: z.altePerson.email } : z));
 }
+
+/** Die absoluten Datumsgrenzen entsprechen der Spalte für aktuelle Kontakte im CRM. */
+export const verbindungenStichtag = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
+
+type Zeitraum = { von: string | null; bis: string | null };
+
+export function verbindungStand(z: Verbindung, stichtag: string) {
+  if (z.beschaeftigungId === null) return "weitere";
+  if (z.bis && z.bis < stichtag) return "beendet";
+  if (z.von && z.von > stichtag) return "geplant";
+  return "aktuell";
+}
+
+export function aktuelleUndEhemalige(zeilen: Verbindung[], stichtag: string) {
+  const aktuell = new Set(zeilen.filter((z) => verbindungStand(z, stichtag) === "aktuell").map((z) => z.gegenId));
+  const ehemalige = new Set(zeilen.filter((z) => verbindungStand(z, stichtag) === "beendet" && !aktuell.has(z.gegenId)).map((z) => z.gegenId));
+  return { aktuell: aktuell.size, ehemalige: ehemalige.size };
+}
+
+/** Fehlende Datumsgrenzen sind offen. Derselbe Kalendertag zählt zu beiden Zeiträumen. */
+export function zeitraeumeUeberschneiden(a: Zeitraum, b: Zeitraum): boolean {
+  return (!a.bis || !b.von || a.bis >= b.von) && (!b.bis || !a.von || b.bis >= a.von);
+}

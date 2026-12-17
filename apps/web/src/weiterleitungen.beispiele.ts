@@ -52,6 +52,11 @@ export const BEISPIELE: Readonly<Record<string, Beispiel>> = {
     eingabe: { params: { fundId: "f1" }, search: { tab: "abgrenzung", stichtag: "2026-06-30" }, zeit: { stichtag: "2026-06-30" } },
     ziel: { to: "/funds/$fundId/settings", params: { fundId: "f1" }, search: { tab: "abgrenzung", stichtag: "2026-06-30" } },
   },
+  "szenarien-reiter-bewertung": {
+    wenn: "tab=bewertung",
+    eingabe: { params: { fundId: "f1" }, search: { tab: "bewertung" }, zeit: ZEIT_LEER },
+    ziel: { to: "/funds/$fundId/valuation-scenarios", params: { fundId: "f1" }, search: {} },
+  },
   "verwaltung-kapital": {
     wenn: "fondsId und tab=kapital",
     eingabe: { params: {}, search: { fondsId: "f1", tab: "kapital", bewegungId: "b1", stand: "2026-07-01T10:00:00.000Z" }, zeit: { stand: "2026-07-01T10:00:00.000Z" } },

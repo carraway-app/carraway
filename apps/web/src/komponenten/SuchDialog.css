@@ -32,18 +32,17 @@
   align-items: center;
   gap: var(--s-1);
   margin: 0 var(--s-3);
-  padding-inline: 2px;
-  border: 0;
-  border-bottom: 1px solid var(--cw-line-control);
-  border-radius: 0;
-  background: transparent;
+  padding-inline: var(--s-1h);
+  border: 1px solid var(--cw-line-control);
+  border-radius: var(--r-s);
+  background: var(--cw-field);
   color: var(--cw-text-muted);
 }
 
-/* Suchfeld offen mit Unterstrich wie alle Felder; Fokus macht die Linie 2 px im Akzent. */
 .app-suchpalette__eingabe:focus-within {
-  border-bottom-color: var(--cw-focus);
-  box-shadow: 0 1px 0 0 var(--cw-focus);
+  border-color: var(--cw-focus);
+  outline: 2px solid var(--cw-focus);
+  outline-offset: 1px;
 }
 
 .app-suchpalette__eingabe input {

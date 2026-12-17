@@ -49,6 +49,8 @@ describe("Hauptnavigation nach Fachgebieten (Entscheidung 530)", () => {
     expect(aktiv("/portfolio")).toEqual(["uebersicht"]);
     expect(aktiv("/valuations")).toEqual(["bewertungen"]);
     expect(aktiv("/funds/f1/reserves")).toEqual(["planung"]);
+    expect(aktiv("/funds/f1/scenarios")).toEqual(["planung"]);
+    expect(aktiv("/funds/f1/valuation-scenarios")).toEqual(["planung"]);
     expect(aktiv("/funds/f1/capital")).toEqual(["kapitalkonten"]);
     expect(aktiv("/funds/f1/investors")).toEqual(["investoren"]);
     expect(aktiv("/funds")).toEqual(["fonds"]);
@@ -63,6 +65,9 @@ describe("Hauptnavigation nach Fachgebieten (Entscheidung 530)", () => {
     const kontext: Kontext = { art: "fonds", gruppen: hauptNavigation(de, als({ bereiche: null }), "f1"), pfad: [] };
     expect(brotkruemel(de, { pfad: "/vouchers/b1" }, kontext).map((k) => k.label)).toEqual(["Fonds und Investoren", "Finanzen", "Belege", "Beleg"]);
     expect(brotkruemel(de, { pfad: "/funds/f1/capital-source/called/m1/p1" }, kontext).map((k) => k.label)).toEqual(["Fonds und Investoren", "Kapitalkonten", "Herkunft"]);
+    expect(brotkruemel(de, { pfad: "/funds/f1/scenarios" }, kontext).map((k) => k.label)).toEqual(["Portfolio", "Planung"]);
+    expect(brotkruemel(de, { pfad: "/funds/f1/valuation-scenarios" }, kontext).map((k) => k.label)).toEqual(["Portfolio", "Planung", "Bewertungsszenarien"]);
+    expect(brotkruemel(de, { pfad: "/funds/f1/reserves" }, kontext).map((k) => k.label)).toEqual(["Portfolio", "Planung", "Reserven"]);
     const global: Kontext = { art: "global", gruppen: hauptNavigation(de, als({ bereiche: null }), null), pfad: [] };
     expect(brotkruemel(de, { pfad: "/deals/d1" }, global).map((k) => k.label)).toEqual(["Beziehungen", "Dealflow", "Deal"]);
     expect(brotkruemel(de, { pfad: "/metric-requests" }, global).map((k) => k.label)).toEqual(["Portfolio", "Kennzahlenabfragen"]);
@@ -102,6 +107,7 @@ describe("Fonds-Umschalter", () => {
     ["/reports/$id", "/reports", {}],
     ["/filings/$id", "/filings", {}],
     ["/funds/$fundId/reserves", "/funds", { seite: "planung" }],
+    ["/funds/$fundId/valuation-scenarios", "/funds", { seite: "planung" }],
     ["/funds/$fundId/interest", "/funds", { seite: "zinsen" }],
     ["/interest-runs/$id", "/funds", { seite: "zinsen" }],
     ["/funds/$fundId/settings", "/funds", { seite: "stammdaten" }],

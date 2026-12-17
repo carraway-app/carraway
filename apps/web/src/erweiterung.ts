@@ -152,6 +152,12 @@ export interface WebErweiterung {
   zinslaufHinweis?: ComponentType<{ laufId: string; fondsId: string }>;
   /** Zusätzliche Anmeldewege auf der Anmeldeseite (Single Sign-On). */
   anmeldung?: ComponentType<{ weiter: string | undefined; laeuft: boolean; ausfuehren: (schritt: () => Promise<void>) => Promise<void> }>;
+  /** Alternativer Arbeitsbereich mit eigener Hülle und Umschalter in der internen Kopfzeile. */
+  arbeitsbereich?: {
+    passt: (pfad: string) => boolean;
+    umschalter: ComponentType<{ fondsId: string | undefined }>;
+    startziel: () => Promise<string | undefined>;
+  };
   einstiege?: readonly Einstieg[];
 }
 

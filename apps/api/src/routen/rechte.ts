@@ -1,15 +1,20 @@
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { benutzer, fonds, investorBenutzer, type FondsRolle, nutzergruppe, nutzergruppeFonds, nutzergruppeMitglied, nutzergruppeRolle, rechteEinstellung, rechterolle, type Db } from "@carraway/db";
+import { aktuellerAkteur } from "../anmeldung/akteur";
 import { Fachfehler } from "../fehler";
 import { pruefe } from "../pruefung";
 import { BEREICHE, istBereich, type Bereich } from "../rechte/bereiche";
 import { BEREICHE_API, bereichAnApi, bereichAusApi, bereichEingabe, stufeAnApi, stufeEingabe, stufenJeBereichAnApi } from "../rechte/api-namen";
-import { idParam, mindestensEins, MINDESTENS_EIN_FELD, nurGesetzte, schreibe, textEingabe } from "../schreiben";
-import { lese, type Tx } from "../zeitlimit";
+import { idParam, mindestensEins, MINDESTENS_EIN_FELD, nurGesetzte, schreibe, textEingabe, type Protokollant } from "../schreiben";
+import { lese, stapelSpeicher, type Tx } from "../zeitlimit";
+
+import { aendereBenutzer, entzieheFondsrolle, setzeFondsrolle } from "./benutzer";
+import { ladeRechteUebersicht, rechteVergleich } from "../rechte/uebersicht";
 
 const ids = z.array(z.uuid()).max(500);
+const zugriffEingabe = z.object({ fundsOpen: z.boolean() });
 const beschreibung = z.string().trim().max(1000).nullable();
 
 /** Höchste Stufe je Bereich der Rolle; ein Bereich ohne Eintrag hat keine Grenze. Einträge zu Bereichen außerhalb der Rolle entfallen. */
@@ -162,12 +167,172 @@ const gruppeAuszug = (g: GruppeZeile) => ({
   createdAt: g.erstelltAm,
 });
 
+async function setzeZugriff(tx: Tx, protokoll: Protokollant, fondsOffen: boolean) {
+  const [vorher] = await tx.select().from(rechteEinstellung).where(eq(rechteEinstellung.id, 1)).for("update");
+  await tx
+    .insert(rechteEinstellung)
+    .values({ id: 1, fondsOffen })
+    .onConflictDoUpdate({ target: rechteEinstellung.id, set: { fondsOffen, geaendertAm: new Date() } });
+  await protokoll("aendern", "rechte_einstellung", "00000000-0000-0000-0000-000000000001", vorher ? { fondsOffen: vorher.fondsOffen } : null, { fondsOffen });
+}
+
+async function legeRolleAn(tx: Tx, protokoll: Protokollant, eingabe: z.output<typeof rolleEingabe>) {
+  const [zeile] = await tx
+    .insert(rechterolle)
+    .values({ name: eingabe.name, beschreibung: eingabe.description ?? null, ...normiereRolle(eingabe.areas, grenzenAusApi(eingabe.areaLevels)) })
+    .onConflictDoNothing({ target: rechterolle.name })
+    .returning();
+  if (!zeile) throw nameVergeben();
+  await protokoll("anlegen", "rechterolle", zeile.id, null, rolleProtokoll(zeile));
+  return zeile;
+}
+
+async function aendereRolle(tx: Tx, protokoll: Protokollant, id: string, eingabe: z.output<typeof rolleAenderung>) {
+  const [vorher] = await tx.select().from(rechterolle).where(eq(rechterolle.id, id)).for("update");
+  if (!vorher) throw nichtGefunden("ROLLE");
+  if (eingabe.name !== undefined) {
+    const [anders] = await tx.select({ id: rechterolle.id }).from(rechterolle).where(and(eq(rechterolle.name, eingabe.name), ne(rechterolle.id, id)));
+    if (anders) throw nameVergeben();
+  }
+  const [zeile] = await tx
+    .update(rechterolle)
+    .set({
+      ...(eingabe.name !== undefined ? { name: eingabe.name } : {}),
+      ...(eingabe.description !== undefined ? { beschreibung: eingabe.description } : {}),
+      ...(eingabe.areas !== undefined || eingabe.areaLevels !== undefined
+        ? normiereRolle(eingabe.areas ?? (vorher.bereiche.filter(istBereich)), grenzenAusApi(eingabe.areaLevels) ?? (vorher.bereichStufen as Partial<Record<Bereich, FondsRolle>>))
+        : {}),
+    })
+    .where(eq(rechterolle.id, id))
+    .returning();
+  await protokoll("aendern", "rechterolle", id, rolleProtokoll(vorher), rolleProtokoll(zeile!));
+  return zeile!;
+}
+
+async function loescheRolle(tx: Tx, protokoll: Protokollant, id: string) {
+  const [vorher] = await tx.delete(rechterolle).where(eq(rechterolle.id, id)).returning();
+  if (!vorher) throw nichtGefunden("ROLLE");
+  await protokoll("loeschen", "rechterolle", id, rolleProtokoll(vorher), null);
+}
+
+async function legeGruppeAn(tx: Tx, protokoll: Protokollant, eingabe: z.output<typeof gruppeEingabe>) {
+  const werte = { fondsIds: eingabe.fundIds, rollenIds: eingabe.roleIds, mitglieder: eingabe.memberIds };
+  await verlangeVorhanden(tx, fonds, werte.fondsIds, "fundIds");
+  await verlangeVorhanden(tx, rechterolle, werte.rollenIds, "roleIds");
+  await verlangeMitglieder(tx, werte.mitglieder);
+  const fondsBereiche = pruefeFondsBereiche(eingabe.areasPerFund, werte.fondsIds, eingabe.fundAreas);
+  const [zeile] = await tx
+    .insert(nutzergruppe)
+    .values({ name: eingabe.name, beschreibung: eingabe.description ?? null, stufe: eingabe.level, fondsBeschraenkt: eingabe.fundsRestricted, bereicheJeFonds: eingabe.areasPerFund })
+    .onConflictDoNothing({ target: nutzergruppe.name })
+    .returning();
+  if (!zeile) throw nameVergeben();
+  await ersetze(tx, zeile.id, { ...werte, fondsBereiche });
+  const geladen = (await ladeGruppe(tx, zeile.id))!;
+  await protokoll("anlegen", "nutzergruppe", zeile.id, null, gruppeProtokoll(geladen));
+  return gruppeAuszug(geladen);
+}
+
+async function aendereGruppe(tx: Tx, protokoll: Protokollant, id: string, eingabe: z.output<typeof gruppeAenderung>) {
+  const werte = nurGesetzte({ fondsIds: eingabe.fundIds, fondsBereiche: eingabe.fundAreas, rollenIds: eingabe.roleIds, mitglieder: eingabe.memberIds });
+  await tx.select({ id: nutzergruppe.id }).from(nutzergruppe).where(eq(nutzergruppe.id, id)).for("update");
+  const vorher = await ladeGruppe(tx, id);
+  if (!vorher) throw nichtGefunden("GRUPPE");
+  if (eingabe.name !== undefined) {
+    const [anders] = await tx.select({ id: nutzergruppe.id }).from(nutzergruppe).where(and(eq(nutzergruppe.name, eingabe.name), ne(nutzergruppe.id, id)));
+    if (anders) throw nameVergeben();
+  }
+  if (werte.fondsIds) await verlangeVorhanden(tx, fonds, werte.fondsIds, "fundIds");
+  if (werte.rollenIds) await verlangeVorhanden(tx, rechterolle, werte.rollenIds, "roleIds");
+  if (werte.mitglieder) await verlangeMitglieder(tx, werte.mitglieder);
+  // Fonds und ihre Bereiche werden zusammen geschrieben; fehlt eines davon, gilt der bisherige Stand.
+  const jeFonds = eingabe.areasPerFund ?? vorher.bereicheJeFonds;
+  const fondsIds = werte.fondsIds ?? vorher.fondsIds;
+  const bisherBereiche = jeFonds ? Object.fromEntries(Object.entries(vorher.fondsBereiche).filter(([f]) => fondsIds.includes(f))) : {};
+  const fondsBereiche = pruefeFondsBereiche(jeFonds, fondsIds, werte.fondsBereiche ?? bisherBereiche);
+  const fondsNeu = werte.fondsIds !== undefined || werte.fondsBereiche !== undefined || eingabe.areasPerFund !== undefined;
+  const kopf = {
+    ...(eingabe.name !== undefined ? { name: eingabe.name } : {}),
+    ...(eingabe.description !== undefined ? { beschreibung: eingabe.description } : {}),
+    ...(eingabe.level !== undefined ? { stufe: eingabe.level } : {}),
+    ...(eingabe.fundsRestricted !== undefined ? { fondsBeschraenkt: eingabe.fundsRestricted } : {}),
+    ...(eingabe.areasPerFund !== undefined ? { bereicheJeFonds: eingabe.areasPerFund } : {}),
+  };
+  if (Object.keys(kopf).length) await tx.update(nutzergruppe).set(kopf).where(eq(nutzergruppe.id, id));
+  await ersetze(tx, id, { ...werte, ...(fondsNeu ? { fondsIds, fondsBereiche } : {}) });
+  const geladen = (await ladeGruppe(tx, id))!;
+  await protokoll("aendern", "nutzergruppe", id, gruppeProtokoll(vorher), gruppeProtokoll(geladen));
+  return gruppeAuszug(geladen);
+}
+
+async function loescheGruppe(tx: Tx, protokoll: Protokollant, id: string) {
+  const vorher = await ladeGruppe(tx, id);
+  if (!vorher) throw nichtGefunden("GRUPPE");
+  await tx.delete(nutzergruppe).where(eq(nutzergruppe.id, id));
+  await protokoll("loeschen", "nutzergruppe", id, gruppeProtokoll(vorher), null);
+}
+
+const vorschauEingabe = z.discriminatedUnion("change", [
+  z.object({ change: z.literal("globalAdmin"), userId: z.uuid(), enabled: z.boolean() }),
+  z.object({ change: z.literal("setFundRole"), fundId: z.uuid(), userId: z.uuid(), role: stufeEingabe }),
+  z.object({ change: z.literal("removeFundRole"), fundId: z.uuid(), userId: z.uuid() }),
+  z.object({ change: z.literal("settings"), values: zugriffEingabe }),
+  z.object({ change: z.literal("createRole"), values: rolleEingabe }),
+  z.object({ change: z.literal("updateRole"), id: z.uuid(), values: rolleAenderung }),
+  z.object({ change: z.literal("deleteRole"), id: z.uuid() }),
+  z.object({ change: z.literal("createGroup"), values: gruppeEingabe }),
+  z.object({ change: z.literal("updateGroup"), id: z.uuid(), values: gruppeAenderung }),
+  z.object({ change: z.literal("deleteGroup"), id: z.uuid() }),
+]);
+
+async function pruefeAenderung(tx: Tx, protokoll: Protokollant, e: z.output<typeof vorschauEingabe>, akteurId: string) {
+  switch (e.change) {
+    case "globalAdmin": return aendereBenutzer(tx, protokoll, e.userId, { globalAdmin: e.enabled }, e.userId === akteurId);
+    case "setFundRole": return setzeFondsrolle(tx, protokoll, e.fundId, e.userId, e.role);
+    case "removeFundRole": return entzieheFondsrolle(tx, protokoll, e.fundId, e.userId);
+    case "settings": return setzeZugriff(tx, protokoll, e.values.fundsOpen);
+    case "createRole": return legeRolleAn(tx, protokoll, e.values);
+    case "updateRole": return aendereRolle(tx, protokoll, e.id, e.values);
+    case "deleteRole": return loescheRolle(tx, protokoll, e.id);
+    case "createGroup": return legeGruppeAn(tx, protokoll, e.values);
+    case "updateGroup": return aendereGruppe(tx, protokoll, e.id, e.values);
+    case "deleteGroup": return loescheGruppe(tx, protokoll, e.id);
+  }
+}
+
+class VorschauFertig extends Error {
+  constructor(readonly daten: ReturnType<typeof rechteVergleich>) { super("Permission preview complete"); }
+}
+
 /**
  * Rollen, Nutzergruppen und die zentrale Einstellung „Fonds offen“ (Rechtemodell, docs/permissions-model.md). Nur globale Verwalter
  * (Berechtigungstabelle). Jede Änderung steht im Änderungsprotokoll.
  */
 export function rechteRouten(db: Db) {
   return new Hono()
+    .get("/effective", async (c) => {
+      const stand = await lese(db, async (tx) => {
+        if (!stapelSpeicher.getStore()) await tx.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`);
+        return ladeRechteUebersicht(tx);
+      });
+      return c.json(stand, 200);
+    })
+    .post("/preview", pruefe("json", vorschauEingabe), async (c) => {
+      if (stapelSpeicher.getStore()) throw new Fachfehler(400, "invalid_input", "Use a standalone request for this preview.");
+      const eingabe = c.req.valid("json");
+      try {
+        await schreibe(db, c, async (tx, protokoll) => {
+          await tx.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`);
+          const vorher = await ladeRechteUebersicht(tx);
+          await pruefeAenderung(tx, protokoll, eingabe, aktuellerAkteur(c).id);
+          throw new VorschauFertig(rechteVergleich(vorher, await ladeRechteUebersicht(tx)));
+        });
+        throw new Error("Permission preview did not roll back");
+      } catch (fehler) {
+        if (fehler instanceof VorschauFertig) return c.json(fehler.daten, 200);
+        throw fehler;
+      }
+    })
     .get("/", async (c) => {
       const daten = await lese(db, async (tx) => {
         const [einstellung] = await tx.select().from(rechteEinstellung).where(eq(rechteEinstellung.id, 1));
@@ -179,132 +344,41 @@ export function rechteRouten(db: Db) {
       });
       return c.json(daten, 200);
     })
-    .put("/settings", pruefe("json", z.object({ fundsOpen: z.boolean() })), async (c) => {
+    .put("/settings", pruefe("json", zugriffEingabe), async (c) => {
       const { fundsOpen: fondsOffen } = c.req.valid("json");
-      await schreibe(db, c, async (tx, protokoll) => {
-        const [vorher] = await tx.select().from(rechteEinstellung).where(eq(rechteEinstellung.id, 1)).for("update");
-        await tx
-          .insert(rechteEinstellung)
-          .values({ id: 1, fondsOffen })
-          .onConflictDoUpdate({ target: rechteEinstellung.id, set: { fondsOffen, geaendertAm: new Date() } });
-        await protokoll("aendern", "rechte_einstellung", "00000000-0000-0000-0000-000000000001", vorher ? { fondsOffen: vorher.fondsOffen } : null, { fondsOffen });
-      });
+      await schreibe(db, c, (tx, protokoll) => setzeZugriff(tx, protokoll, fondsOffen));
       return c.json({ fundsOpen: fondsOffen }, 200);
     })
     .post("/roles", pruefe("json", rolleEingabe), async (c) => {
       const eingabe = c.req.valid("json");
-      const neu = await schreibe(db, c, async (tx, protokoll) => {
-        const [zeile] = await tx
-          .insert(rechterolle)
-          .values({ name: eingabe.name, beschreibung: eingabe.description ?? null, ...normiereRolle(eingabe.areas, grenzenAusApi(eingabe.areaLevels)) })
-          .onConflictDoNothing({ target: rechterolle.name })
-          .returning();
-        if (!zeile) throw nameVergeben();
-        await protokoll("anlegen", "rechterolle", zeile.id, null, rolleProtokoll(zeile));
-        return zeile;
-      });
+      const neu = await schreibe(db, c, (tx, protokoll) => legeRolleAn(tx, protokoll, eingabe));
       return c.json(rolleAuszug(neu), 201);
     })
     .patch("/roles/:id", pruefe("param", idParam), pruefe("json", rolleAenderung), async (c) => {
       const { id } = c.req.valid("param");
       const eingabe = c.req.valid("json");
-      const neu = await schreibe(db, c, async (tx, protokoll) => {
-        const [vorher] = await tx.select().from(rechterolle).where(eq(rechterolle.id, id)).for("update");
-        if (!vorher) throw nichtGefunden("ROLLE");
-        if (eingabe.name !== undefined) {
-          const [anders] = await tx.select({ id: rechterolle.id }).from(rechterolle).where(and(eq(rechterolle.name, eingabe.name), ne(rechterolle.id, id)));
-          if (anders) throw nameVergeben();
-        }
-        const [zeile] = await tx
-          .update(rechterolle)
-          .set({
-            ...(eingabe.name !== undefined ? { name: eingabe.name } : {}),
-            ...(eingabe.description !== undefined ? { beschreibung: eingabe.description } : {}),
-            ...(eingabe.areas !== undefined || eingabe.areaLevels !== undefined
-              ? normiereRolle(eingabe.areas ?? (vorher.bereiche.filter(istBereich)), grenzenAusApi(eingabe.areaLevels) ?? (vorher.bereichStufen as Partial<Record<Bereich, FondsRolle>>))
-              : {}),
-          })
-          .where(eq(rechterolle.id, id))
-          .returning();
-        await protokoll("aendern", "rechterolle", id, rolleProtokoll(vorher), rolleProtokoll(zeile!));
-        return zeile!;
-      });
+      const neu = await schreibe(db, c, (tx, protokoll) => aendereRolle(tx, protokoll, id, eingabe));
       return c.json(rolleAuszug(neu), 200);
     })
     .delete("/roles/:id", pruefe("param", idParam), async (c) => {
       const { id } = c.req.valid("param");
-      await schreibe(db, c, async (tx, protokoll) => {
-        const [vorher] = await tx.delete(rechterolle).where(eq(rechterolle.id, id)).returning();
-        if (!vorher) throw nichtGefunden("ROLLE");
-        await protokoll("loeschen", "rechterolle", id, rolleProtokoll(vorher), null);
-      });
+      await schreibe(db, c, (tx, protokoll) => loescheRolle(tx, protokoll, id));
       return c.body(null, 204);
     })
     .post("/groups", pruefe("json", gruppeEingabe), async (c) => {
       const eingabe = c.req.valid("json");
-      const werte = { fondsIds: eingabe.fundIds, rollenIds: eingabe.roleIds, mitglieder: eingabe.memberIds };
-      const neu = await schreibe(db, c, async (tx, protokoll) => {
-        await verlangeVorhanden(tx, fonds, werte.fondsIds, "fundIds");
-        await verlangeVorhanden(tx, rechterolle, werte.rollenIds, "roleIds");
-        await verlangeMitglieder(tx, werte.mitglieder);
-        const fondsBereiche = pruefeFondsBereiche(eingabe.areasPerFund, werte.fondsIds, eingabe.fundAreas);
-        const [zeile] = await tx
-          .insert(nutzergruppe)
-          .values({ name: eingabe.name, beschreibung: eingabe.description ?? null, stufe: eingabe.level, fondsBeschraenkt: eingabe.fundsRestricted, bereicheJeFonds: eingabe.areasPerFund })
-          .onConflictDoNothing({ target: nutzergruppe.name })
-          .returning();
-        if (!zeile) throw nameVergeben();
-        await ersetze(tx, zeile.id, { ...werte, fondsBereiche });
-        const geladen = (await ladeGruppe(tx, zeile.id))!;
-        await protokoll("anlegen", "nutzergruppe", zeile.id, null, gruppeProtokoll(geladen));
-        return gruppeAuszug(geladen);
-      });
+      const neu = await schreibe(db, c, (tx, protokoll) => legeGruppeAn(tx, protokoll, eingabe));
       return c.json(neu, 201);
     })
     .patch("/groups/:id", pruefe("param", idParam), pruefe("json", gruppeAenderung), async (c) => {
       const { id } = c.req.valid("param");
       const eingabe = c.req.valid("json");
-      const werte = nurGesetzte({ fondsIds: eingabe.fundIds, fondsBereiche: eingabe.fundAreas, rollenIds: eingabe.roleIds, mitglieder: eingabe.memberIds });
-      const neu = await schreibe(db, c, async (tx, protokoll) => {
-        await tx.select({ id: nutzergruppe.id }).from(nutzergruppe).where(eq(nutzergruppe.id, id)).for("update");
-        const vorher = await ladeGruppe(tx, id);
-        if (!vorher) throw nichtGefunden("GRUPPE");
-        if (eingabe.name !== undefined) {
-          const [anders] = await tx.select({ id: nutzergruppe.id }).from(nutzergruppe).where(and(eq(nutzergruppe.name, eingabe.name), ne(nutzergruppe.id, id)));
-          if (anders) throw nameVergeben();
-        }
-        if (werte.fondsIds) await verlangeVorhanden(tx, fonds, werte.fondsIds, "fundIds");
-        if (werte.rollenIds) await verlangeVorhanden(tx, rechterolle, werte.rollenIds, "roleIds");
-        if (werte.mitglieder) await verlangeMitglieder(tx, werte.mitglieder);
-        // Fonds und ihre Bereiche werden zusammen geschrieben; fehlt eines davon, gilt der bisherige Stand.
-        const jeFonds = eingabe.areasPerFund ?? vorher.bereicheJeFonds;
-        const fondsIds = werte.fondsIds ?? vorher.fondsIds;
-        const bisherBereiche = jeFonds ? Object.fromEntries(Object.entries(vorher.fondsBereiche).filter(([f]) => fondsIds.includes(f))) : {};
-        const fondsBereiche = pruefeFondsBereiche(jeFonds, fondsIds, werte.fondsBereiche ?? bisherBereiche);
-        const fondsNeu = werte.fondsIds !== undefined || werte.fondsBereiche !== undefined || eingabe.areasPerFund !== undefined;
-        const kopf = {
-          ...(eingabe.name !== undefined ? { name: eingabe.name } : {}),
-          ...(eingabe.description !== undefined ? { beschreibung: eingabe.description } : {}),
-          ...(eingabe.level !== undefined ? { stufe: eingabe.level } : {}),
-          ...(eingabe.fundsRestricted !== undefined ? { fondsBeschraenkt: eingabe.fundsRestricted } : {}),
-          ...(eingabe.areasPerFund !== undefined ? { bereicheJeFonds: eingabe.areasPerFund } : {}),
-        };
-        if (Object.keys(kopf).length) await tx.update(nutzergruppe).set(kopf).where(eq(nutzergruppe.id, id));
-        await ersetze(tx, id, { ...werte, ...(fondsNeu ? { fondsIds, fondsBereiche } : {}) });
-        const geladen = (await ladeGruppe(tx, id))!;
-        await protokoll("aendern", "nutzergruppe", id, gruppeProtokoll(vorher), gruppeProtokoll(geladen));
-        return gruppeAuszug(geladen);
-      });
+      const neu = await schreibe(db, c, (tx, protokoll) => aendereGruppe(tx, protokoll, id, eingabe));
       return c.json(neu, 200);
     })
     .delete("/groups/:id", pruefe("param", idParam), async (c) => {
       const { id } = c.req.valid("param");
-      await schreibe(db, c, async (tx, protokoll) => {
-        const vorher = await ladeGruppe(tx, id);
-        if (!vorher) throw nichtGefunden("GRUPPE");
-        await tx.delete(nutzergruppe).where(eq(nutzergruppe.id, id));
-        await protokoll("loeschen", "nutzergruppe", id, gruppeProtokoll(vorher), null);
-      });
+      await schreibe(db, c, (tx, protokoll) => loescheGruppe(tx, protokoll, id));
       return c.body(null, 204);
     });
 }

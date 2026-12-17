@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as s from "@carraway/db";
 import { erstelleTestApp, person } from "./hilfen-auth";
 import { json, leeren, oeffneTestdb } from "./hilfen";
+import { heute } from "../schreiben";
 
 const { db, pool } = oeffneTestdb();
 const t = erstelleTestApp(db);
@@ -55,6 +56,40 @@ beforeAll(async () => {
 afterAll(async () => {
   await leeren(db);
   await pool.end();
+});
+
+describe("Kontaktanzahl", () => {
+  it("zählt nur sichtbare Personen mit laufender Beschäftigung je Organisation genau einmal", async () => {
+    const tag = (tage: number) => new Date(Date.parse(heute()) + tage * 86_400_000).toISOString().slice(0, 10);
+    const [firma] = await db.insert(s.organisation).values({ name: "Zählprobe", art: "unternehmen" }).returning();
+    const [aktuell, heuteEnde, ehemals, geplant, archiviert] = await db.insert(s.person).values([
+      { vorname: "Ada", nachname: "Aktuell" },
+      { vorname: "Erik", nachname: "Ende" },
+      { vorname: "Eva", nachname: "Ehemals" },
+      { vorname: "Gerd", nachname: "Geplant" },
+      { vorname: "Alex", nachname: "Archiviert", archiviertAm: new Date() },
+    ]).returning();
+    const organisationId = firma!.id;
+    const anlegen = (personId: string, von: string | null, bis: string | null) => ({ personId, organisationId, von, bis });
+    await db.insert(s.beschaeftigung).values([
+      anlegen(aktuell!.id, tag(-20), null),
+      anlegen(aktuell!.id, tag(-1), tag(5)),
+      anlegen(aktuell!.id, tag(-40), tag(-30)),
+      anlegen(heuteEnde!.id, tag(-3), tag(0)),
+      anlegen(ehemals!.id, tag(-10), tag(-1)),
+      anlegen(geplant!.id, tag(1), null),
+      anlegen(archiviert!.id, tag(-10), null),
+    ]);
+    const antwort = await post("/objekte/organisation/abfrage", { suche: "Zählprobe", spalten: [{ feld: "name" }, { feld: "kontakte" }] });
+    expect(antwort.status).toBe(200);
+    expect((await json(antwort)).daten).toEqual([{ id: organisationId, name: "Zählprobe", kontakte: "2" }]);
+    const akte = await json(await get(`/beschaeftigungen?organisationId=${organisationId}`));
+    expect(akte.daten).toHaveLength(6);
+    expect(akte.daten).not.toContainEqual(expect.objectContaining({ person: expect.objectContaining({ id: archiviert!.id }) }));
+    await db.delete(s.beschaeftigung).where(eq(s.beschaeftigung.organisationId, organisationId));
+    await db.delete(s.organisation).where(eq(s.organisation.id, organisationId));
+    for (const kontakt of [aktuell!, heuteEnde!, ehemals!, geplant!, archiviert!]) await db.delete(s.person).where(eq(s.person.id, kontakt.id));
+  });
 });
 
 describe("Ansichten", () => {

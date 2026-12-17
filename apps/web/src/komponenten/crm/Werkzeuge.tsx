@@ -1,15 +1,41 @@
-import { useState, type ReactNode } from "react";
-import { Auswahl, Button, DownloadSimpleIcon, Feld, FunnelIcon, ListIcon, Popover, Seitenpanel, StackIcon } from "@carraway/ui";
+import { useId, useState, type ReactNode } from "react";
+import { Auswahl, Button, DownloadSimpleIcon, Feld, FunnelIcon, ListIcon, MagnifyingGlassIcon, Popover, Seitenpanel, StackIcon, XIcon } from "@carraway/ui";
 import { exportiereCsv, type Feld as CrmFeld, useAnsichtAendern, useAnsichtLoeschen, useAnsichtSpeichern, type AbfrageEingabe, type Objekt } from "../../api/crm";
 import { FehlerHinweis } from "../FehlerHinweis";
-import { useT } from "../../i18n";
+import { useT, type Texte } from "../../i18n";
 import { Ansichtenleiste, SpaltenDialog } from "./Ansichten";
 import { FilterEditor } from "./FilterEditor";
-import { feldName } from "./typen";
+import { useKarten } from "./kartenLayout";
+import { feldName, optionenVon } from "./typen";
 import type { AnsichtZustand } from "./zustand";
 import { istGruppe, type Bedingung, type Gruppe } from "../../api/crm";
 
 const zaehleBedingungen = (g: Gruppe | undefined): number => (g ? g.elemente.reduce((n, e) => n + (istGruppe(e) ? zaehleBedingungen(e) : 1), 0) : 0);
+
+function bedingungenMitPfad(gruppe: Gruppe, davor: number[] = []): { bedingung: Bedingung; pfad: number[] }[] {
+  return gruppe.elemente.flatMap((e, i) => {
+    const pfad = [...davor, i];
+    return istGruppe(e) ? bedingungenMitPfad(e, pfad) : [{ bedingung: e, pfad }];
+  });
+}
+
+function entferneBedingung(gruppe: Gruppe, pfad: number[]): Gruppe | undefined {
+  const [index, ...rest] = pfad;
+  const elemente = gruppe.elemente.flatMap((e, i) => {
+    if (i !== index) return [e];
+    const teil = istGruppe(e) && rest.length ? entferneBedingung(e, rest) : undefined;
+    return teil ? [teil] : [];
+  });
+  return elemente.length ? { ...gruppe, elemente } : undefined;
+}
+
+function bedingungText(t: Texte, b: Bedingung, feld: CrmFeld | undefined): string {
+  const optionen = feld ? optionenVon(feld, t) : [];
+  const werte = (Array.isArray(b.wert) ? b.wert : b.wert == null ? [] : [b.wert]).map((v) =>
+    optionen.find((o) => o.schluessel === v)?.label ?? String(v));
+  const operator = (t.crm.operatoren as Record<string, string>)[b.operator] ?? b.operator;
+  return [feld ? feldName(feld, t) : b.feld, operator, werte.join(", ")].filter(Boolean).join(" ");
+}
 
 /** Lädt Text als Datei herunter (jsdom kennt keine Objekt-URLs; dort bleibt es beim Aufruf der API). */
 function speichereDatei(name: string, inhalt: string) {
@@ -47,33 +73,47 @@ interface Props {
 /** Werkzeugzeile einer Ansicht: Suche, Filter (UND/ODER), Spalten, gespeicherte Ansichten und CSV-Export. */
 export function Werkzeuge({ z, objekt, listeId, suche, onSuche, onAnsicht, istVerwalter, mitSpalten, exportEingabe, vorne, listenwahl, hinten }: Props) {
   const t = useT();
+  const filterId = useId();
   const [offen, setOffen] = useState<null | "filter" | "spalten">(null);
   const [exportFehler, setExportFehler] = useState<unknown>(null);
   const speichern = useAnsichtSpeichern(objekt, listeId);
   const aendern = useAnsichtAendern(objekt, listeId);
   const loeschen = useAnsichtLoeschen(objekt, listeId);
   const bedingungen = zaehleBedingungen(z.konfig.filter);
+  const karten = useKarten();
+  const kompakt = karten && objekt !== "deal";
+  const filter = z.konfig.filter;
+  const chips = kompakt && filter ? bedingungenMitPfad(filter) : [];
 
-  return (
-    <div className="cw-crm-werkzeuge">
-      <FehlerHinweis fehler={(speichern.error ?? aendern.error ?? loeschen.error ?? exportFehler) as Error | null} />
-      <div className="cw-crm-werkzeuge__zeile">
-        <Feld type="search" label={t.crm.suche} placeholder={t.crm.suche} value={suche} onChange={(e) => onSuche(e.target.value)} className="cw-crm-werkzeuge__suche" />
-        <Button variante="sekundaer" groesse="s" icon={<FunnelIcon />} onClick={() => setOffen("filter")}>
-          {bedingungen ? t.crm.filterMitAnzahl(bedingungen) : t.crm.filter}
-        </Button>
-        {vorne}
-      </div>
-      <div className="cw-crm-werkzeuge__ansicht">
-        {listenwahl}
+  const ansicht = (
+    <div className="cw-crm-werkzeuge__ansicht">
+      {listenwahl}
+      <Ansichtenleiste
+        ansichten={z.ansichten}
+        aktuell={z.aktuell}
+        geaendert={z.geaendert}
+        istVerwalter={istVerwalter}
+        onWaehlen={(id) => {
+          z.verwerfen();
+          onAnsicht(id);
+        }}
+        onNeu={(name, geteilt) =>
+          speichern.mutateAsync({ objekt, ...(listeId ? { listeId } : {}), name, art: z.art, konfig: z.konfig, geteilt }).then((neu) => {
+            z.verwerfen();
+            onAnsicht(neu.id);
+          })
+        }
+        onSpeichern={() => aendern.mutateAsync({ id: z.aktuell!.id, konfig: z.konfig, art: z.art }).then(() => z.verwerfen())}
+        onLoeschen={() => loeschen.mutateAsync(z.aktuell!.id).then(() => onAnsicht(null))}
+        onTeilen={(geteilt) => aendern.mutateAsync({ id: z.aktuell!.id, geteilt })}
+        onStandard={(standard) => aendern.mutateAsync({ id: z.aktuell!.id, standard })}
+      />
+      <div className="cw-crm-werkzeuge__aktionen">
         {mitSpalten ? (
-          <Button variante="sekundaer" groesse="s" icon={<ListIcon />} className="cw-crm-werkzeuge__kompakt"
-            aria-label={t.crm.spalten} title={t.crm.spalten} onClick={() => setOffen("spalten")}>
-            <span>{t.crm.spalten}</span>
-          </Button>
+          <Button variante="sekundaer" groesse="s" icon={<ListIcon />} aria-label={t.crm.spalten} title={t.crm.spalten}
+            aria-haspopup="dialog" onClick={() => setOffen("spalten")} />
         ) : null}
         {mitSpalten ? <GruppierenWahl felder={z.felder} wert={z.konfig.gruppierung ?? null} board={z.art === "kanban"} onChange={(schluessel) => z.setzeKonfig({ gruppierung: schluessel })} /> : null}
-        {/* Nur Symbol (Name und Tooltip „Als CSV exportieren“), damit die Werkzeugleiste bei 1440 px in einer Zeile bleibt. */}
         <Button
           variante="sekundaer"
           groesse="s"
@@ -87,28 +127,48 @@ export function Werkzeuge({ z, objekt, listeId, suche, onSuche, onAnsicht, istVe
               .catch(setExportFehler);
           }}
         />
-        <Ansichtenleiste
-          ansichten={z.ansichten}
-          aktuell={z.aktuell}
-          geaendert={z.geaendert}
-          istVerwalter={istVerwalter}
-          onWaehlen={(id) => {
-            z.verwerfen();
-            onAnsicht(id);
-          }}
-          onNeu={(name, geteilt) =>
-            speichern.mutateAsync({ objekt, ...(listeId ? { listeId } : {}), name, art: z.art, konfig: z.konfig, geteilt }).then((neu) => {
-              z.verwerfen();
-              onAnsicht(neu.id);
-            })
-          }
-          onSpeichern={() => aendern.mutateAsync({ id: z.aktuell!.id, konfig: z.konfig, art: z.art }).then(() => z.verwerfen())}
-          onLoeschen={() => loeschen.mutateAsync(z.aktuell!.id).then(() => onAnsicht(null))}
-          onTeilen={(geteilt) => aendern.mutateAsync({ id: z.aktuell!.id, geteilt })}
-          onStandard={(standard) => aendern.mutateAsync({ id: z.aktuell!.id, standard })}
-        />
-        {hinten}
       </div>
+      {hinten}
+    </div>
+  );
+
+  return (
+    <div className="cw-crm-werkzeuge">
+      <FehlerHinweis fehler={(speichern.error ?? aendern.error ?? loeschen.error ?? exportFehler) as Error | null} />
+      <div className="cw-crm-werkzeuge__zeile">
+        <div className="cw-crm-werkzeuge__suche">
+          <MagnifyingGlassIcon size={16} aria-hidden />
+          <Feld type="search" label={kompakt ? t.crm.listenSuche[objekt] : t.crm.suche} labelVersteckt placeholder={kompakt ? t.crm.mobileSuche : t.crm.listenSuche[objekt]} value={suche} onChange={(e) => onSuche(e.target.value)} />
+        </div>
+        <Button id={filterId} variante="sekundaer" groesse="s" icon={<FunnelIcon />} data-aktiv={bedingungen > 0 || undefined} aria-haspopup="dialog" onClick={() => setOffen("filter")}>
+          {bedingungen ? t.crm.filterMitAnzahl(bedingungen) : t.crm.filter}
+        </Button>
+        {vorne}
+        {kompakt ? (
+          <Popover aria-label={t.gemeinsam.ansicht} ausloeser={t.gemeinsam.ansicht} className="cw-crm-werkzeuge__kompakt" fokusEinfangen>
+            {ansicht}
+          </Popover>
+        ) : null}
+      </div>
+      {kompakt ? null : ansicht}
+      {chips.length > 0 && filter ? (
+        <ul className="app-filterchips cw-crm-werkzeuge__filterchips" aria-label={t.crm.aktiveFilter}>
+          {chips.map(({ bedingung, pfad }) => {
+            const text = bedingungText(t, bedingung, z.felder.find((f) => f.schluessel === bedingung.feld));
+            return (
+              <li key={pfad.join("-")} className="app-filterchip">
+                <span>{text}</span>
+                <button className="app-filterchip__weg" type="button" aria-label={t.crm.filterDirektEntfernen(text)} onClick={() => {
+                  z.setzeKonfig({ filter: entferneBedingung(filter, pfad) });
+                  document.getElementById(filterId)?.focus({ preventScroll: true });
+                }}>
+                  <XIcon size={12} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
       {offen === "filter" ? (
         <Seitenpanel titel={t.crm.filterTitel} onSchliessen={() => setOffen(null)} breit>
           <h2 className="cw-t-untertitel">{t.crm.filterTitel}</h2>
@@ -140,15 +200,10 @@ function GruppierenWahl({ felder, wert, board, onChange }: { felder: CrmFeld[]; 
   const text = board ? (gewaehlt ? `${t.crm.spaltenNach}: ${feldName(gewaehlt, t)}` : t.crm.spaltenNach) : gewaehlt ? t.crm.gruppiertNach(feldName(gewaehlt, t)) : t.crm.gruppieren;
   return (
     <Popover
-      ausloeser={
-        <>
-          <StackIcon />
-          <span>{text}</span>
-        </>
-      }
+      ausloeser={<StackIcon />}
       aria-label={board ? t.crm.darstellungBoard : t.crm.gruppieren}
       ausloeserLabel={text}
-      ausloeserKlasse="cw-button cw-button--s cw-button--sekundaer cw-crm-werkzeuge__kompakt"
+      ausloeserKlasse="cw-button cw-button--s cw-button--sekundaer cw-button--icon"
       title={text}
       aktiv={Boolean(gewaehlt)}
       kante="links"

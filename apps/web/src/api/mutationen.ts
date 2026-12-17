@@ -140,7 +140,7 @@ export const useKontaktimport = () =>
 export const useWiedervorlageZurueckstellen = () =>
   useApiMutation({
     aufruf: ({ id, datum }: { id: string; datum: string }) => ausKontakten(api.api.v1.activities[":id"].reschedule.$post, { param: { id }, json: { datum } }),
-    invalidiert: () => [schluessel.wiedervorlagen, schluessel.heute, schluessel.aktivitaeten, [...schluessel.deals, "detail"]],
+    invalidiert: (neu) => [schluessel.wiedervorlagen, schluessel.heute, schluessel.aktivitaeten, [...schluessel.deals, "detail"], ...(neu.dealId ? [["crm", "board", "deal"]] : [])],
   });
 
 export const useVorlageAnlegen = () =>
@@ -164,7 +164,7 @@ export const useAktivitaetAnlegen = () =>
     aufruf: (json: NeueAktivitaet) => ausKontakten(api.api.v1.activities.$post, { json }),
     invalidiert: (_neu, eingabe) => [
       schluessel.aktivitaeten,
-      ...(eingabe.dealId ? [schluessel.dealDetail(eingabe.dealId)] : []),
+      ...(eingabe.dealId ? [schluessel.dealDetail(eingabe.dealId), ["crm", "board", "deal"]] : []),
       ...(eingabe.wiedervorlage ? [schluessel.wiedervorlagen] : []),
     ],
   });
@@ -172,7 +172,7 @@ export const useAktivitaetAnlegen = () =>
 export const useWiedervorlageErledigt = () =>
   useApiMutation({
     aufruf: (id: string) => ausKontakten(api.api.v1.activities[":id"].complete.$post, { param: { id } }),
-    invalidiert: () => [schluessel.wiedervorlagen, schluessel.heute, schluessel.aktivitaeten, [...schluessel.deals, "detail"]],
+    invalidiert: (neu) => [schluessel.wiedervorlagen, schluessel.heute, schluessel.aktivitaeten, [...schluessel.deals, "detail"], ...(neu.dealId ? [["crm", "board", "deal"]] : [])],
   });
 
 export const useDealAnlegen = () =>

@@ -13,16 +13,22 @@ interface PopupPosition {
   ankerbreite?: boolean;
 }
 
+// Die feste Navigation liegt über dem Seitenkopf. Auch portierte Listen richten sich nach dem Bereich des Auslösers.
+const popupBereich = (anker: HTMLElement) => anker.closest("[data-popup-bereich]");
+
 /** Begrenzt eine feste Fläche auf den sichtbaren Ausschnitt und wechselt bei Platzmangel die Seite. */
 export function positionierePopup(anker: HTMLElement, flaeche: HTMLElement, { kante = "links", nachOben = false, ankerbreite = false }: PopupPosition = {}) {
   const rand = 8;
   const abstand = 4;
   const ausschnitt = window.visualViewport;
-  const links = (ausschnitt?.offsetLeft ?? 0) + rand;
+  const sichtLinks = ausschnitt?.offsetLeft ?? 0;
+  const bereich = popupBereich(anker)?.getBoundingClientRect();
+  const links = Math.max(sichtLinks, bereich?.left ?? 0) + rand;
   const sichtOben = ausschnitt?.offsetTop ?? 0;
   const dialog = anker.closest(".cw-dialoghintergrund")?.getBoundingClientRect();
   const oben = Math.max(sichtOben, dialog?.top ?? 0) + rand;
-  const rechts = links + (ausschnitt?.width ?? (document.documentElement.clientWidth || window.innerWidth)) - 2 * rand;
+  const sichtRechts = sichtLinks + (ausschnitt?.width ?? (document.documentElement.clientWidth || window.innerWidth));
+  const rechts = Math.min(sichtRechts, bereich?.right ?? sichtRechts) - rand;
   const sichtUnten = sichtOben + (ausschnitt?.height ?? (document.documentElement.clientHeight || window.innerHeight));
   const unten = Math.min(sichtUnten, dialog?.bottom ?? sichtUnten) - rand;
   const r = anker.getBoundingClientRect();
@@ -49,6 +55,8 @@ export function beobachtePopup(anker: HTMLElement, flaeche: HTMLElement, positio
   const ausschnitt = window.visualViewport;
   const groesse = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(positionieren);
   positionieren();
+  const bereich = popupBereich(anker);
+  if (bereich) groesse?.observe(bereich);
   groesse?.observe(anker);
   groesse?.observe(flaeche);
   document.addEventListener("scroll", beiScroll, true);

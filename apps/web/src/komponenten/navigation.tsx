@@ -157,8 +157,12 @@ export function hauptNavigation(t: Texte, ich: Ich | undefined, fondsId: string 
         { id: "kennzahlen", label: t.fondsTabs.kennzahlen, icon: <ChartLineUpIcon />, bereich: "kennzahlen", gesamt: { to: "/metric-requests", search: {} }, jeFonds: (f) => unterFonds(f, "metrics"), aktiv: ({ pfad }) => pfad === "/metric-requests" || imFonds(pfad, "metrics") },
         ...erweiterung("portfolio"),
         {
-          id: "planung", label: t.nav.planung, icon: <ChartPieSliceIcon />, bereich: "portfolio", jeFonds: (f) => unterFonds(f, "scenarios"), aktiv: (ort) => imFonds(ort.pfad, "scenarios") || imFonds(ort.pfad, "reserves") || fondsWahl(ort, "planung"),
-          reiter: (ziel) => [{ id: "szenarien", label: t.fondsTabs.szenarien, ziel: ziel("scenarios") }, { id: "reserven", label: t.fondsTabs.reserven, ziel: ziel("reserves") }],
+          id: "planung", label: t.nav.planung, icon: <ChartPieSliceIcon />, bereich: "portfolio", jeFonds: (f) => unterFonds(f, "scenarios"), aktiv: (ort) => imFonds(ort.pfad, "scenarios") || imFonds(ort.pfad, "valuation-scenarios") || imFonds(ort.pfad, "reserves") || fondsWahl(ort, "planung"),
+          reiter: (ziel) => [
+            { id: "szenarien", label: t.fondsTabs.szenarien, ziel: ziel("scenarios") },
+            { id: "bewertungsszenarien", label: t.nav.detail.bewertungsszenarien, ziel: ziel("valuation-scenarios") },
+            { id: "reserven", label: t.fondsTabs.reserven, ziel: ziel("reserves") },
+          ],
         },
         { id: "zielfonds", label: t.fondsTabs.zielfonds, icon: <StackIcon />, bereich: "portfolio", jeFonds: (f) => unterFonds(f, "target-funds"), aktiv: (ort) => imFonds(ort.pfad, "target-funds") || fondsWahl(ort, "zielfonds") },
       ],
@@ -268,6 +272,7 @@ const DETAILS: [RegExp, keyof Texte["nav"]["detail"]][] = [
   [/^\/dealflow\/analytics/, "auswertung"],
   [/^\/decision-proposals/, "beschlussvorlagen"],
   [/^\/contacts\/import/, "kontaktImport"],
+  [/^\/funds\/[^/]+\/valuation-scenarios/, "bewertungsszenarien"],
   [/^\/funds\/[^/]+\/reserves/, "reserven"],
   [/^\/funds\/[^/]+\/interest(\/|$)/, "zinsen"],
 ];

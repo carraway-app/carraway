@@ -5,12 +5,16 @@ import { fondsStammdaten } from "../api/fonds-stammdaten";
 import { heuteIso } from "../api/datum";
 import { useSprache, useT } from "../i18n";
 import { periodeKurz, zeitraum } from "../lib/kennzahlen";
+import { useRechte } from "../lib/rechte";
 import { fristFuer, type FristSchritt } from "../lib/quartalsfrist";
 import { erreichteStufen, QUARTALSSTUFEN, type QuartalsSchritt } from "../lib/quartalsschritt";
-import { Zeilenstand, type Quartalsablauf } from "./Quartalsschritte";
+import { type Quartalsablauf } from "./Quartalsschritte";
 
 /** Frist je Stufe des Bandes: Werte vorhanden und bestätigt zählen zur Datenfrist. */
 const FRIST_JE_STUFE: readonly FristSchritt[] = ["daten", "daten", "bewertung", "freigabe", "meldung"];
+const ROLLE_JE_SCHRITT: Partial<Record<QuartalsSchritt, "bearbeiter" | "freigeber" | "verwalter">> = {
+  abfragePruefen: "bearbeiter", bogenPruefen: "freigeber", freigeben: "freigeber", memo: "bearbeiter", bewerten: "bearbeiter", planen: "verwalter",
+};
 
 /** Frist der aktuellen Stufe aus den Stammdaten des Fonds (Issue #683); ohne Frist oder ohne Zugriff auf die Stammdaten nichts. */
 function StufenFrist({ fondsId, datum, stufe }: { fondsId: string; datum: string; stufe: number }) {
@@ -39,13 +43,19 @@ export function Quartalsband({ ablauf, fondsId, beteiligungId, datum, umleiten =
 }) {
   const t = useT();
   const b = t.runde.arbeitsraum.band;
+  const { darf } = useRechte();
+  const mitMeldelauf = darf("betrachter", fondsId, "meldewesen");
   const z = ablauf.data?.zeilen.find((x) => x.beteiligungId === beteiligungId);
   // Ohne Zeile (Fehler, keine Rechte, nicht im Bestand zum Stichtag, ausgeschieden) zeigt die Beteiligung kein Band.
   if (!z) return null;
   const erreicht = erreichteStufen(z);
+  const stufen = mitMeldelauf ? QUARTALSSTUFEN : QUARTALSSTUFEN.slice(0, -1);
   const naechster = ablauf.naechster(z);
   const umleitung = naechster ? umleiten[naechster.schritt] : undefined;
   const eintrag = naechster ? (umleitung ? { ...naechster.eintrag, onClick: umleitung } : naechster.eintrag) : undefined;
+  const rolle = naechster && ROLLE_JE_SCHRITT[naechster.schritt];
+  const stand = !mitMeldelauf && erreicht >= stufen.length ? b.bewertungFreigegeben : b.stand[erreicht] ?? b.stand[0]!;
+  const satz = eintrag && rolle ? b.mitSchritt(stand, eintrag.label, t.rolle[rolle]!) : b.ohneSchritt(stand);
   const titelId = `quartalsband-${beteiligungId}`;
   const jahr = Number(datum.slice(0, 4));
   const quartal = zeitraum("quartal", jahr, Math.ceil(Number(datum.slice(5, 7)) / 3));
@@ -53,9 +63,8 @@ export function Quartalsband({ ablauf, fondsId, beteiligungId, datum, umleiten =
     <section className="app-quartalsband" aria-labelledby={titelId}>
       <h2 id={titelId} className="app-quartalsband__titel">{b.titel(periodeKurz(quartal.beginn, quartal.ende))}</h2>
       {z.aktiv ? (
-        // Die Stufen stehen in einer Zeile und scrollen bei schmaler Fläche waagerecht; der Fokus macht das auch mit der Tastatur möglich.
-        <ol className="app-quartalsband__stufen" aria-label={b.beschriftung} tabIndex={0}>
-          {QUARTALSSTUFEN.map((s, i) => (
+        <ol className="app-quartalsband__stufen" aria-label={b.beschriftung}>
+          {stufen.map((s, i) => (
             <li key={s} className={i < erreicht ? "app-quartalsband__stufe app-quartalsband__stufe--erledigt" : i === erreicht ? "app-quartalsband__stufe app-quartalsband__stufe--aktuell" : "app-quartalsband__stufe"}
               aria-current={i === erreicht ? "step" : undefined}>
               <span className="app-quartalsband__punkt" aria-hidden="true">{i < erreicht ? "✓" : i + 1}</span>
@@ -63,14 +72,11 @@ export function Quartalsband({ ablauf, fondsId, beteiligungId, datum, umleiten =
             </li>
           ))}
         </ol>
-      ) : <p className="app-leer-text">{b.ausgeschieden}</p>}
+      ) : null}
+      <p className="app-leer-text">{z.aktiv ? satz : b.ausgeschieden}</p>
       <div className="app-quartalsband__schritt">
-        <span className="app-quartalsband__stand">
-          {z.aktiv ? <span className="app-leer-text">{erreicht >= QUARTALSSTUFEN.length ? b.fertig : b.schritt(erreicht + 1, QUARTALSSTUFEN.length)}</span> : null}
-          {z.aktiv && erreicht < QUARTALSSTUFEN.length ? <StufenFrist fondsId={fondsId} datum={datum} stufe={erreicht} /> : null}
-          <Zeilenstand z={z} />
-        </span>
-        {eintrag ? <NaechsterSchritt eintrag={eintrag} /> : <span className="app-leer-text">{b.keinSchritt}</span>}
+        {z.aktiv && erreicht < stufen.length ? <StufenFrist fondsId={fondsId} datum={datum} stufe={erreicht} /> : null}
+        {eintrag ? <NaechsterSchritt eintrag={eintrag} /> : null}
         <Link to="/funds/$fundId/valuation-round" params={{ fundId: fondsId }} search={{ stichtag: datum }}>{b.imArbeitsraum}</Link>
       </div>
       {ablauf.dialogElement}

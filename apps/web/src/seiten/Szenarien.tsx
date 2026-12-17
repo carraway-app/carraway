@@ -2,7 +2,7 @@ import { Bereichskopf } from "../komponenten/Bereichskopf";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { Kontrollfeld, Button, DotsThreeIcon, formatDatum, Menue, ScalesIcon, StackIcon, Status, Tabelle, Tabs, type MenueEintrag, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Button, DotsThreeIcon, formatDatum, Menue, Status, Tabelle, type MenueEintrag, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
 import { useBerichtAnlegen } from "../api/mutationen";
 import { szenarienListe, szenarioBerichtUrl, szenarioDetail, szenarioVorlage, useSzenarioDuplizieren, useSzenarioFestschreiben, useSzenarioLoeschen, type SzenarioKopf } from "../api/szenarien";
 import { Seitenpanel } from "@carraway/ui";
@@ -10,8 +10,6 @@ import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { Skelettzeilen } from "../komponenten/Skelett";
 import { SzenarioEditor } from "../komponenten/SzenarioEditor";
 import { SzenarioVergleich } from "../komponenten/SzenarioVergleich";
-import { Bewertungsszenarien } from "../komponenten/Bewertungsszenarien";
-import { useTabs } from "../lib/tabs";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { useRechte } from "../lib/rechte";
 
@@ -24,7 +22,8 @@ type Offen = null | "neu" | { bearbeiten: string } | { festschreiben: SzenarioKo
 
 /**
  * Szenarien eines Fonds: Liste, Editor mit Annahmen je Beteiligung, Vergleich von bis zu drei Szenarien mit J-Kurve, Festschreiben und
- * Berichtsexport. Anlegen und Ändern darf ein Bearbeiter, Festschreiben ein Freigeber. Die Rechnung liegt auf dem Server.
+ * Berichtsexport. Anlegen und Ändern darf ein Bearbeiter, Festschreiben ein Freigeber. Die Rechnung liegt auf dem Server. Die Bewertungsfälle zu einem
+ * Szenario stehen auf der eigenen Seite der Planung (`/funds/$fundId/valuation-scenarios`, Entscheidung 576).
  */
 export function SzenarienSeite() {
   const t = useT();
@@ -42,8 +41,6 @@ export function SzenarienSeite() {
   const duplizieren = useSzenarioDuplizieren(fondsId);
   const berichtAnlegen = useBerichtAnlegen();
   const navigate = useNavigate();
-  const suche = route.useSearch();
-  const { tab, setzeTab } = useTabs(suche, route.useNavigate(), ["szenarien", "bewertung"] as const);
   const bearbeitenId = typeof offen === "object" && offen && "bearbeiten" in offen ? offen.bearbeiten : "";
   const detail = useQuery({ ...szenarioDetail(bearbeitenId), enabled: bearbeitenId !== "" });
   const schreiben = darf("bearbeiter", fondsId, "portfolio");
@@ -113,46 +110,28 @@ export function SzenarienSeite() {
         <SzenarioEditor fondsId={fondsId} vorlage={vorlage.data} vorhanden={{ id: detail.data.id, name: detail.data.name, basisStichtag: detail.data.basisStichtag, annahmen: detail.data.annahmen }} onFertig={schliessen} onAbbrechen={schliessen} />
       ) : null}
 
-      <Tabs
-        aria-label={t.tabs.bereiche}
-        aktiv={tab}
-        onWechsel={setzeTab}
-        tabs={[
-          {
-            id: "szenarien",
-            icon: StackIcon,
-            label: z.tabs.szenarien,
-            zaehler: liste?.length,
-            inhalt: () => (
-              <>
-                <section className="app-karte">
-                  {isPending ? (
-                    <Skelettzeilen anzahl={3} />
-                  ) : error ? (
-                    <FehlerHinweis fehler={error} />
-                  ) : liste.length === 0 ? (
-                    <p className="app-leer-text">{z.keine}</p>
-                  ) : (
-                    <>
-                      <Tabelle beschriftung={z.titel} spalten={spalten} zeilen={liste} zeilenSchluessel={(s) => s.id} festeSpalten={2} />
-                      {maximal ? <p className="app-leer-text">{z.auswahlMax}</p> : null}
-                      <div className="app-aktionen__knoepfe">
-                        <Button variante="sekundaer" disabled={auswahl.length === 0} onClick={() => setZeigeVergleich(true)}>
-                          {z.vergleichen}
-                        </Button>
-                        {auswahl.length === 0 ? <span className="app-leer-text">{z.vergleichHinweis}</span> : null}
-                      </div>
-                    </>
-                  )}
-                </section>
+      <section className="app-karte">
+        {isPending ? (
+          <Skelettzeilen anzahl={3} />
+        ) : error ? (
+          <FehlerHinweis fehler={error} />
+        ) : liste.length === 0 ? (
+          <p className="app-leer-text">{z.keine}</p>
+        ) : (
+          <>
+            <Tabelle beschriftung={z.titel} spalten={spalten} zeilen={liste} zeilenSchluessel={(s) => s.id} festeSpalten={2} />
+            {maximal ? <p className="app-leer-text">{z.auswahlMax}</p> : null}
+            <div className="app-aktionen__knoepfe">
+              <Button variante="sekundaer" disabled={auswahl.length === 0} onClick={() => setZeigeVergleich(true)}>
+                {z.vergleichen}
+              </Button>
+              {auswahl.length === 0 ? <span className="app-leer-text">{z.vergleichHinweis}</span> : null}
+            </div>
+          </>
+        )}
+      </section>
 
-                {zeigeVergleich && auswahl.length > 0 ? <SzenarioVergleich fondsId={fondsId} ids={auswahl} /> : null}
-              </>
-            ),
-          },
-          { id: "bewertung", icon: ScalesIcon, label: z.tabs.bewertung, inhalt: () => <Bewertungsszenarien fondsId={fondsId} liste={liste ?? []} schreiben={schreiben} /> },
-        ]}
-      />
+      {zeigeVergleich && auswahl.length > 0 ? <SzenarioVergleich fondsId={fondsId} ids={auswahl} /> : null}
 
       {typeof offen === "object" && offen && "festschreiben" in offen ? (
         <Seitenpanel titel={z.festschreiben} onSchliessen={schliessen}>

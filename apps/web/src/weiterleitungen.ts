@@ -133,6 +133,8 @@ export const WEITERLEITUNGEN: readonly Weiterleitung[] = [
   bereichImFonds("fonds-reiter-kapital", "/funds/$fundId/", ["kapital"], "/funds/$fundId/capital"),
   bereichImFonds("fonds-reiter-dokumente", "/funds/$fundId/", ["dokumente"], "/funds/$fundId/documents"),
   bereichImFonds("fonds-reiter-stammdaten", "/funds/$fundId/", ["abgrenzung", "felder"], "/funds/$fundId/settings", true),
+  // Bewertungsszenarien waren ein Reiter der Szenarien und sind eine eigene Seite der Planung (Entscheidung 576).
+  bereichImFonds("szenarien-reiter-bewertung", "/funds/$fundId/scenarios", ["bewertung"], "/funds/$fundId/valuation-scenarios"),
   // Die Fondsverwaltung lag mit dem Fonds in der Suche unter `/funds` (`?fundId=…&tab=…`); jetzt hat jeder Bereich eine Adresse im Fonds.
   {
     id: "verwaltung-kapital",

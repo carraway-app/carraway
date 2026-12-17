@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, like, sql } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import { Hono } from "hono";
 import { z } from "zod";
-import { aenderung, apiSchluessel, benutzer, fondsrolle, investorBenutzer, konto, nutzergruppeMitglied, sitzung, verifizierung, wirksameFondsrolle, type Db } from "@carraway/db";
+import { aenderung, apiSchluessel, benutzer, fondsrolle, investorBenutzer, konto, nutzergruppeMitglied, sitzung, verifizierung, wirksameFondsrolle, type FondsRolle, type Db } from "@carraway/db";
 import { entferneEinrichtungsToken, gueltigesEinrichtungsToken, sperreEinrichtung } from "../anmeldung/einrichtung";
 import { fehlversuche, merkeFehlversuch } from "../anmeldung/begrenzung";
 import { clientIp } from "../anmeldung/schutz";
@@ -16,7 +16,7 @@ import { eigenerKanal } from "../mail/kanaele";
 import { verlangeMail } from "../mail/auftraege";
 import { Fachfehler } from "../fehler";
 import { pruefe } from "../pruefung";
-import { idParam, ladeFonds, mindestensEins, MINDESTENS_EIN_FELD, nurGesetzte, schreibe, textEingabe } from "../schreiben";
+import { idParam, ladeFonds, mindestensEins, MINDESTENS_EIN_FELD, nurGesetzte, schreibe, textEingabe, type Protokollant } from "../schreiben";
 import { bereichAnApi, stufeAnApi, stufeAnApiOderNull, stufeEingabe } from "../rechte/api-namen";
 import { bereicheJeFondsAuszug, ladeRechte } from "../rechte/aufloesung";
 import { entferneOffeneVorschlaege } from "../postfach/kontakte";
@@ -256,41 +256,64 @@ export function benutzerRouten(db: Db) {
     .patch("/:id", pruefe("param", idParam), pruefe("json", aenderungBenutzer), async (c) => {
       const { id } = c.req.valid("param");
       const eingabe = c.req.valid("json");
-      const aenderungen = nurGesetzte({ name: eingabe.name, aktiv: eingabe.active, globalVerwalter: eingabe.globalAdmin });
-      const selbst = aktuellerAkteur(c).id === id;
-      const nachher = await schreibe(db, c, async (tx, protokoll) => {
-        // Alle aktiven globalen Verwalter in fester Reihenfolge sperren, bevor die Person selbst gesperrt wird:
-        // zwei gleichzeitige Änderungen können sich so weder verklemmen noch gemeinsam den letzten Verwalter entfernen.
-        const { rows: verwalter } = await tx.execute<{ id: string }>(
-          sql`SELECT id FROM benutzer WHERE global_verwalter AND aktiv AND NOT technisch ORDER BY id FOR UPDATE`,
-        );
-        const [vorher] = await tx.select().from(benutzer).where(eq(benutzer.id, id)).for("update");
-        if (!vorher) throw new Fachfehler(404, "user_not_found", "User not found.");
-        await verlangeKeinenInvestor(tx, id);
-        const verliertVerwaltung = (aenderungen.globalVerwalter === false || aenderungen.aktiv === false) && vorher.globalVerwalter && vorher.aktiv && !vorher.technisch;
-        if (verliertVerwaltung && verwalter.filter((v) => v.id !== id).length === 0) {
-          throw new Fachfehler(409, "last_admin", "The installation needs at least one active global admin.");
-        }
-        if (selbst && (aenderungen.aktiv === false || aenderungen.globalVerwalter === false)) {
-          throw new Fachfehler(403, "forbidden", "You cannot lock yourself or remove your own admin rights.");
-        }
-        if (vorher.technisch && aenderungen.globalVerwalter) {
-          throw new Fachfehler(403, "technical_user", "A technical user cannot be an admin.");
-        }
-        const [neu] = await tx.update(benutzer).set({ ...aenderungen, updatedAt: new Date() }).where(eq(benutzer.id, id)).returning();
-        // Wer gesperrt wird, verliert sofort alle Sitzungen.
-        if (aenderungen.aktiv === false) await tx.delete(sitzung).where(eq(sitzung.userId, id));
-        // Wer die Installation verlässt, nimmt seine offenen Kontaktvorschläge aus Postfach und Kalender mit; angelegte Kontakte bleiben.
-        if (aenderungen.aktiv === false) await entferneOffeneVorschlaege(tx, id);
-        const auszug = (b: typeof vorher) => ({ name: b.name, aktiv: b.aktiv, globalVerwalter: b.globalVerwalter });
-        await protokoll("aendern", "benutzer", id, auszug(vorher), auszug(neu!));
-        return neu!;
-      });
+      const nachher = await schreibe(db, c, (tx, protokoll) => aendereBenutzer(tx, protokoll, id, eingabe, aktuellerAkteur(c).id === id));
       return c.json({ id: nachher.id, name: nachher.name, email: nachher.email, active: nachher.aktiv, globalAdmin: nachher.globalVerwalter }, 200);
     });
 }
 
+export async function aendereBenutzer(tx: Tx, protokoll: Protokollant, id: string, eingabe: z.output<typeof aenderungBenutzer>, selbst: boolean) {
+  const aenderungen = nurGesetzte({ name: eingabe.name, aktiv: eingabe.active, globalVerwalter: eingabe.globalAdmin });
+  // Alle aktiven globalen Verwalter in fester Reihenfolge sperren, bevor die Person selbst gesperrt wird:
+  // zwei gleichzeitige Änderungen können sich so weder verklemmen noch gemeinsam den letzten Verwalter entfernen.
+  const { rows: verwalter } = await tx.execute<{ id: string }>(
+    sql`SELECT id FROM benutzer WHERE global_verwalter AND aktiv AND NOT technisch ORDER BY id FOR UPDATE`,
+  );
+  const [vorher] = await tx.select().from(benutzer).where(eq(benutzer.id, id)).for("update");
+  if (!vorher) throw new Fachfehler(404, "user_not_found", "User not found.");
+  await verlangeKeinenInvestor(tx, id);
+  const verliertVerwaltung = (aenderungen.globalVerwalter === false || aenderungen.aktiv === false) && vorher.globalVerwalter && vorher.aktiv && !vorher.technisch;
+  if (verliertVerwaltung && verwalter.filter((v) => v.id !== id).length === 0) {
+    throw new Fachfehler(409, "last_admin", "The installation needs at least one active global admin.");
+  }
+  if (selbst && (aenderungen.aktiv === false || aenderungen.globalVerwalter === false)) {
+    throw new Fachfehler(403, "forbidden", "You cannot lock yourself or remove your own admin rights.");
+  }
+  if (vorher.technisch && aenderungen.globalVerwalter) {
+    throw new Fachfehler(403, "technical_user", "A technical user cannot be an admin.");
+  }
+  const [neu] = await tx.update(benutzer).set({ ...aenderungen, updatedAt: new Date() }).where(eq(benutzer.id, id)).returning();
+  // Wer gesperrt wird, verliert sofort alle Sitzungen.
+  if (aenderungen.aktiv === false) await tx.delete(sitzung).where(eq(sitzung.userId, id));
+  // Wer die Installation verlässt, nimmt seine offenen Kontaktvorschläge aus Postfach und Kalender mit; angelegte Kontakte bleiben.
+  if (aenderungen.aktiv === false) await entferneOffeneVorschlaege(tx, id);
+  const auszug = (b: typeof vorher) => ({ name: b.name, aktiv: b.aktiv, globalVerwalter: b.globalVerwalter });
+  await protokoll("aendern", "benutzer", id, auszug(vorher), auszug(neu!));
+  return neu!;
+}
+
 const fondsUndBenutzer = z.object({ id: z.uuid(), userId: z.uuid() });
+
+export async function setzeFondsrolle(tx: Tx, protokoll: Protokollant, id: string, benutzerId: string, rolle: FondsRolle) {
+  await ladeFonds(tx, id);
+  const [person] = await tx.select().from(benutzer).where(eq(benutzer.id, benutzerId)).for("update");
+  if (!person) throw new Fachfehler(404, "user_not_found", "User not found.");
+  await verlangeKeinenInvestor(tx, benutzerId);
+  if (person.technisch) throw new Fachfehler(403, "technical_user", "Technical users receive their rights through the API key.");
+  const [bisher] = await tx.select().from(fondsrolle).where(and(eq(fondsrolle.benutzerId, benutzerId), eq(fondsrolle.fondsId, id)));
+  await tx
+    .insert(fondsrolle)
+    .values({ benutzerId, fondsId: id, rolle })
+    .onConflictDoUpdate({ target: [fondsrolle.benutzerId, fondsrolle.fondsId], set: { rolle } });
+  await protokoll("rolle_setzen", "fondsrolle", benutzerId, bisher ? { fondsId: id, rolle: bisher.rolle } : null, { fondsId: id, rolle });
+  return { userId: benutzerId, fundId: id, role: stufeAnApi(rolle) };
+}
+
+export async function entzieheFondsrolle(tx: Tx, protokoll: Protokollant, id: string, benutzerId: string) {
+  await ladeFonds(tx, id);
+  const [bisher] = await tx.delete(fondsrolle).where(and(eq(fondsrolle.benutzerId, benutzerId), eq(fondsrolle.fondsId, id))).returning();
+  if (!bisher) throw new Fachfehler(404, "user_not_found", "The user has no role in this fund.");
+  await protokoll("rolle_entziehen", "fondsrolle", benutzerId, { fondsId: id, rolle: bisher.rolle }, null);
+}
 
 /** Rollen am Fonds (Verwalter des Fonds): auflisten, setzen, entziehen. */
 export function rollenRouten(db: Db) {
@@ -311,30 +334,12 @@ export function rollenRouten(db: Db) {
     .put("/:userId", pruefe("param", fondsUndBenutzer), pruefe("json", rolleEingabe), async (c) => {
       const { id, userId: benutzerId } = c.req.valid("param");
       const { role: rolle } = c.req.valid("json");
-      const ergebnis = await schreibe(db, c, async (tx, protokoll) => {
-        await ladeFonds(tx, id);
-        const [person] = await tx.select().from(benutzer).where(eq(benutzer.id, benutzerId)).for("update");
-        if (!person) throw new Fachfehler(404, "user_not_found", "User not found.");
-        await verlangeKeinenInvestor(tx, benutzerId);
-        if (person.technisch) throw new Fachfehler(403, "technical_user", "Technical users receive their rights through the API key.");
-        const [bisher] = await tx.select().from(fondsrolle).where(and(eq(fondsrolle.benutzerId, benutzerId), eq(fondsrolle.fondsId, id)));
-        await tx
-          .insert(fondsrolle)
-          .values({ benutzerId, fondsId: id, rolle })
-          .onConflictDoUpdate({ target: [fondsrolle.benutzerId, fondsrolle.fondsId], set: { rolle } });
-        await protokoll("rolle_setzen", "fondsrolle", benutzerId, bisher ? { fondsId: id, rolle: bisher.rolle } : null, { fondsId: id, rolle });
-        return { userId: benutzerId, fundId: id, role: stufeAnApi(rolle) };
-      });
+      const ergebnis = await schreibe(db, c, (tx, protokoll) => setzeFondsrolle(tx, protokoll, id, benutzerId, rolle));
       return c.json(ergebnis, 200);
     })
     .delete("/:userId", pruefe("param", fondsUndBenutzer), async (c) => {
       const { id, userId: benutzerId } = c.req.valid("param");
-      await schreibe(db, c, async (tx, protokoll) => {
-        await ladeFonds(tx, id);
-        const [bisher] = await tx.delete(fondsrolle).where(and(eq(fondsrolle.benutzerId, benutzerId), eq(fondsrolle.fondsId, id))).returning();
-        if (!bisher) throw new Fachfehler(404, "user_not_found", "The user has no role in this fund.");
-        await protokoll("rolle_entziehen", "fondsrolle", benutzerId, { fondsId: id, rolle: bisher.rolle }, null);
-      });
+      await schreibe(db, c, (tx, protokoll) => entzieheFondsrolle(tx, protokoll, id, benutzerId));
       return c.body(null, 204);
     });
 }

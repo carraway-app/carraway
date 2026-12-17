@@ -61,7 +61,7 @@ export function PersonSeite() {
       ),
     },
     { id: "termine", tab: "aktivitaet", unter: "termine", icon: <CalendarCheckIcon />, label: t.tabs.termine, inhalt: () => <NaechsteTermine filter={{ personId: p.id }} /> },
-    { id: "aufgaben", tab: "aufgaben", icon: <ListChecksIcon />, label: t.crm.tabAufgaben, inhalt: () => <AufgabenAbschnitt bezug={{ personId: id }} /> },
+    { id: "aufgaben", tab: "aufgaben", icon: <ListChecksIcon />, label: t.crm.tabAufgaben, inhalt: () => <AufgabenAbschnitt bezug={{ personId: id }} hervorgehoben={suche.hervorgehoben} /> },
     { id: "verknuepft", tab: "verknuepft", icon: <LinkSimpleIcon />, label: t.crm.tabVerknuepft, inhalt: () => <VerknuepftAbschnitt objekt="person" id={id} /> },
   ];
   const aktiv = aktiverEintrag(suche, eintraege)?.id ?? "";

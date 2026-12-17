@@ -33,9 +33,8 @@ export function FondsZinsenSeite() {
     {
       schluessel: "unternehmen",
       kopf: z.spalten.unternehmen,
-      umbruch: "voll",
       zelle: (r) => (
-        <Link {...firmaZiel({ beteiligungId: r.beteiligungId, organisationId: r.organisation.id, fondsId }, { tab: "zahlungen", unter: "zinsen", ...(data ? { stichtag: data.stichtag } : {}) })} aria-label={z.zurBeteiligung(r.organisation.name)}>
+        <Link className="app-tabellenfirma" title={r.organisation.name} {...firmaZiel({ beteiligungId: r.beteiligungId, organisationId: r.organisation.id, fondsId }, { tab: "zahlungen", unter: "zinsen", ...(data ? { stichtag: data.stichtag } : {}) })} aria-label={z.zurBeteiligung(r.organisation.name)}>
           {r.organisation.name}
         </Link>
       ),

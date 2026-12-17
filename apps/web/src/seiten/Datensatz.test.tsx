@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
-import { ORG_A, ORG_B, aktivitaetDaten, crmFelderDaten, crmZeilenDaten, organisationDaten, rendereApp, spieleApi } from "../test/hilfen";
+import { describe, expect, it, vi } from "vitest";
+import { alsSchmalesFenster, ORG_A, ORG_B, aktivitaetDaten, crmFelderDaten, crmZeilenDaten, organisationDaten, rendereApp, spieleApi } from "../test/hilfen";
 
 const person = { id: "p1", vorname: "Anna", nachname: "Berger", email: "anna@alpha.example", funktion: "CFO", organisationId: ORG_A, organisation: { id: ORG_A, name: "Alpha Energie" }, zusammengefuehrtIn: null, rollen: [], letzteAktivitaet: null };
 const eigenesFeld = { schluessel: "f-temp", definitionId: "f-temp", name: "Temperatur", typ: "auswahl", system: false, schreibbar: true, optionen: { optionen: [{ schluessel: "heiss", label: "Heiß", farbe: "rose" }, { schluessel: "kalt", label: "Kalt", farbe: "blau" }] }, operatoren: ["ist"], sortierbar: true };
@@ -80,6 +80,64 @@ describe("Datensatzseiten (CRM)", () => {
     await nutzer.click(within(bereich).getByRole("button", { name: "Aufgabe anlegen" }));
     await waitFor(() => expect(api.anfragen("POST", "/api/v1/crm/aufgaben")).toHaveLength(2));
     expect(api.anfragen("POST", "/api/v1/crm/aufgaben")[1]!.koerper).toEqual({ titel: "Ohne Zuständige", zustaendigId: null, organisationId: ORG_A });
+  });
+
+  it("setzt lokale Fälligkeiten per Tastatur über Monats- und Jahresgrenzen", async () => {
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 45));
+    try {
+      const pfad = "/api/v1/crm/aufgaben";
+      const api = spieleApi({ [`POST ${pfad}`]: { status: 201, koerper: { id: "t2" } } });
+      rendereApp(`/companies/${ORG_A}?subtab=tasks`);
+      const nutzer = userEvent.setup();
+      const f = within(await screen.findByRole("form", { name: "Neue Aufgabe" }));
+      const datum = f.getByLabelText<HTMLInputElement>("Fällig am");
+      const morgen = f.getByRole("button", { name: "Morgen" });
+      morgen.focus();
+      await nutzer.keyboard("{Enter}");
+      expect(datum.value).toBe("2027-01-01");
+      await nutzer.tab();
+      expect(document.activeElement).toBe(f.getByRole("button", { name: "In 7 Tagen" }));
+      await nutzer.keyboard(" ");
+      expect(datum.value).toBe("2027-01-07");
+      await nutzer.tab();
+      await nutzer.keyboard("{Enter}");
+      expect(datum.value).toBe("2027-01-14");
+      expect(f.getByRole("status").textContent).toBe("14.01.2027");
+      expect(api.anfragen("POST", pfad)).toHaveLength(0);
+
+      await nutzer.type(f.getByLabelText("Aufgabe"), "Unterlagen prüfen");
+      await nutzer.click(f.getByRole("button", { name: "Aufgabe anlegen" }));
+      await waitFor(() => expect(api.anfragen("POST", pfad)[0]?.koerper).toMatchObject({ titel: "Unterlagen prüfen", faellig: "2027-01-14" }));
+      await waitFor(() => expect(datum.value).toBe(""));
+
+      await nutzer.click(f.getByRole("button", { name: "In 7 Tagen" }));
+      await nutzer.click(f.getByRole("button", { name: "Datum auswählen" }));
+      expect(document.activeElement).toBe(datum);
+      fireEvent.change(datum, { target: { value: "2027-02-01" } });
+      expect(f.getByRole("status").textContent).toBe("01.02.2027");
+      await nutzer.click(f.getByRole("button", { name: "Fälligkeit entfernen" }));
+      expect(datum.value).toBe("");
+      expect(document.activeElement).toBe(datum);
+      await nutzer.type(f.getByLabelText("Aufgabe"), "Offene Frage klären");
+      await nutzer.click(f.getByRole("button", { name: "Aufgabe anlegen" }));
+      await waitFor(() => expect(api.anfragen("POST", pfad)[1]?.koerper).toEqual({ titel: "Offene Frage klären", organisationId: ORG_A }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("springt auf einem schmalen Bildschirm direkt zu offenen Aufgaben", async () => {
+    alsSchmalesFenster();
+    const aufgabe = { id: "t1", titel: "Unterlagen anfordern", notiz: null, faellig: null, erledigtAm: null, zustaendigId: null, zustaendigName: null, organisation: null, person: null, deal: null };
+    const api = spieleApi({ "/api/v1/crm/aufgaben": { koerper: { daten: [aufgabe] } } });
+    rendereApp(`/companies/${ORG_A}`);
+    const link = await screen.findByRole("link", { name: "Offene Aufgaben" });
+    expect(link.getAttribute("href")).toContain("subtab=tasks");
+    expect(api.anfragen("GET", "/api/v1/crm/aufgaben")[0]?.query.get("status")).toBe("offen");
+    link.focus();
+    await userEvent.setup().keyboard("{Enter}");
+    expect(await screen.findByText("Unterlagen anfordern")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Offene Aufgaben" })).toBeNull();
   });
 
   it("weist eine Aufgabe über die durchsuchbare Personenauswahl neu zu und filtert „Meine“ und „Alle“", async () => {

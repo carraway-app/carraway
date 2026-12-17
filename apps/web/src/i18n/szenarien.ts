@@ -23,7 +23,6 @@ export const szenarienDe = {
   titel: "Szenarien",
   beschreibung: "Was-wäre-wenn für Ausstiege, Folgeinvestitionen und Gebühren auf Basis des gebuchten Stands. Das Ergebnis ist eine Prognose, keine Zusage.",
   navigation: "Szenarien",
-  tabs: { szenarien: "Fondsszenarien", bewertung: "Bewertungsszenarien" },
   bewertung: {
     titel: "Bewertungsszenarien",
     beschreibung: "Je Beteiligung mehrere Fälle (Basis, Bär, Bulle oder eigene) mit Wahrscheinlichkeit und Bewertungsmethode, daraus Erwartungswert und Wirkung auf NAV, TVPI, DPI und die Carry-Vorschau des Fonds. Beträge in Fondswährung. Eine Prognose, keine Zusage.",

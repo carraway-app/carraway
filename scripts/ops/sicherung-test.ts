@@ -4,10 +4,11 @@
  * Prüft die Rücksicherung eines verschlüsselten sowie eines alten unverschlüsselten Stands.
  * Die Test-Datenbank bleibt unberührt. Der Test legt zwei eigene Datenbanken neben ihr an
  * und löscht sie wieder. PG_DUMP und PG_RESTORE können den Client aus dem PATH ersetzen.
+ * BACKUP_TEST_S3_ENDPOINT ergänzt einen Restore über einen lokalen S3-Emulator (siehe Betriebsanleitung).
  */
 import { execFile } from "node:child_process";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -123,8 +124,52 @@ try {
   const alt = (await readdir(backupDir)).find((ordner) => !verschluesselt.includes(ordner));
   assert.ok(alt, "Unverschlüsselte Sicherung fehlt");
 
-  for (const ordner of [verschluesselt[0]!, alt]) {
+  let extern: { ordner: string; start: number; stoerung: Date; stand: string } | undefined;
+  if (process.env.BACKUP_TEST_S3_ENDPOINT) {
+    const endpoint = new URL(process.env.BACKUP_TEST_S3_ENDPOINT);
+    if (endpoint.hostname !== "127.0.0.1" || !["http:", "https:"].includes(endpoint.protocol)) {
+      throw new Error("BACKUP_TEST_S3_ENDPOINT muss auf einen lokalen S3-Emulator unter 127.0.0.1 zeigen.");
+    }
+    const konfiguration = join(arbeitsverzeichnis, "probe.env");
+    const configTar = join(arbeitsverzeichnis, "probe.tar");
+    const probeConfig = "APP_VARIANT=synthetisch\n";
+    await writeFile(konfiguration, probeConfig);
+    await ausfuehren("tar", ["-cf", configTar, "-C", arbeitsverzeichnis, "probe.env"]);
+    const externEnv = {
+      ...sicherungsUmgebung,
+      BACKUP_AGE_RECIPIENT: empfaenger.trim(),
+      BACKUP_CONFIG_FILE: configTar,
+      BACKUP_S3_ENDPOINT: endpoint.href,
+      BACKUP_S3_REGION: "us-east-1",
+      BACKUP_S3_BUCKET: "carraway-synthetic-backup-probe",
+      BACKUP_S3_PREFIX: `probe-${randomUUID()}`,
+      AWS_ACCESS_KEY_ID: "synthetic-access",
+      AWS_SECRET_ACCESS_KEY: "synthetic-secret",
+      AWS_SESSION_TOKEN: undefined,
+      AWS_PROFILE: undefined,
+      AWS_DEFAULT_PROFILE: undefined,
+      AWS_CONFIG_FILE: "/dev/null",
+      AWS_SHARED_CREDENTIALS_FILE: "/dev/null",
+    };
+    const externAusfuehren = (args: string[], zusatz: Record<string, string> = {}) =>
+      ausfuehren("python3", [join(deploy, "externe-sicherung.py"), ...args], { env: { ...externEnv, ...zusatz } });
+    await assert.rejects(externAusfuehren(["stand"]), { stderr: /No successful external backup/ });
+    const { stdout: gesichert } = await externAusfuehren(["sichern", "--direkt"]);
+    const stand = JSON.parse(gesichert) as { backup_id: string; snapshot_utc: string };
+    assert.deepEqual(JSON.parse((await externAusfuehren(["stand"])).stdout), stand);
     const start = performance.now();
+    const stoerung = new Date();
+    const ordner = "extern-zurueck";
+    const ablage = join(backupDir, ordner);
+    await externAusfuehren(["holen", stand.backup_id, ablage], { BACKUP_AGE_IDENTITY: schluessel });
+    const { stdout: entpackt } = await ausfuehren("tar", ["-xOf", join(ablage, "konfiguration.tar"), "probe.env"]);
+    assert.equal(entpackt, probeConfig);
+    extern = { ordner, start, stoerung, stand: gesichert.trim() };
+  }
+
+  for (const ordner of [...(extern ? [extern.ordner] : []), verschluesselt[0]!, alt]) {
+    const externeProbe = extern && extern.ordner === ordner ? extern : undefined;
+    const start = externeProbe?.start ?? performance.now();
     await datenbankNeu(admin, zielName);
     const zielUrl = urlFuer(testUrl, zielName);
     const wiederherstellung = await ausfuehren("bash", [join(deploy, "wiederherstellung.sh"), join(backupDir, ordner), "--direkt", "--yes"], {
@@ -137,7 +182,7 @@ try {
       },
     });
     if (ordner === alt) assert.match(wiederherstellung.stderr, /WARNING.*unencrypted/);
-    console.log(`Leere Zieldatenbank und Wiederherstellung (${ordner === alt ? "Altformat" : "age"}): ${((performance.now() - start) / 1000).toFixed(2)} s`);
+    console.log(`Leere Zieldatenbank und Wiederherstellung (${ordner === alt ? "Altformat" : externeProbe ? "extern" : "age"}): ${((performance.now() - start) / 1000).toFixed(2)} s`);
 
     console.log("Vergleich ...");
     const [vorher, nachher] = await Promise.all([abbilden(quelleUrl), abbilden(urlFuer(testUrl, zielName))]);
@@ -185,6 +230,11 @@ try {
     console.log(`  ${vorher.tabellen.size} Tabellen, ${gesamt} Zeilen, ${vorher.trigger} Trigger, ${vorher.migrationen} Migrationen (${wichtig})`);
     if (probleme.length > 0) throw new Error(`Wiederherstellungstest fehlgeschlagen:\n- ${probleme.join("\n- ")}`);
     console.log("Wiederherstellungstest bestanden: Zeilenzahlen und Prüfsummen aller Tabellen und die Dateien aller Dateiarten der Dateiablage stimmen überein.");
+    if (externeProbe) {
+      console.log(`Externer Stand: ${externeProbe.stand}`);
+      console.log(`Simulierte Störung und Start (UTC): ${externeProbe.stoerung.toISOString()}`);
+      console.log(`Externe Wiederherstellung einschließlich Prüfungen: ${((performance.now() - start) / 1000).toFixed(2)} s`);
+    }
   }
 } catch (e) {
   fehler = e;

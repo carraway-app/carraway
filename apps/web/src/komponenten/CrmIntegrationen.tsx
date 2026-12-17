@@ -83,7 +83,7 @@ function Connection({ provider, settings }: { provider: BeschriebeneIntegration;
     <form onSubmit={e => { e.preventDefault(); action.mutate({ path: provider, method: "PUT", body: { credential: credential || undefined, mapping: { ...mapping, lists: listText.split(",").map(s => s.trim()).filter(Boolean), stages: Object.fromEntries(stageRows) } } }); }}>
       <Formulargruppe rahmen><legend>{t.mapping}</legend>
         <div className="cw-formularstapel">
-          <div className="cw-formularzeile">
+          <div className="cw-formularraster cw-formularraster--ausgerichtet app-integrationsfelder">
             <Integrationsschluessel anbieter={provider} name={anbieterName(provider)} label={t.token} disabled={gesperrt} required={!conn} value={credential} onChange={e => token(e.target.value)} />
             <Feld label={t.lists} disabled={gesperrt} value={listText} onChange={e => setLists(e.target.value)} />
           </div>

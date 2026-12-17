@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { initialisiereEinrichtung } from "../anmeldung/einrichtung";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { istZweiFaktorOffen } from "../anmeldung/akteur";
 import { KonfigurationsFehler, ladeKonfiguration } from "../konfiguration";
 import { json, leeren, oeffneTestdb } from "./hilfen";
@@ -187,7 +187,7 @@ describe("Registrierung, Anmeldung und Abmeldung", () => {
     const sicher = erstelleTestApp(db, { appOrigins: ["https://fonds.beispiel.example"] });
     const antwort = await sicher.app.request("/api/v1/auth/sign-in/email", {
       method: "POST",
-      headers: jsonKopf(undefined, "https://fonds.beispiel.example"),
+      headers: { ...jsonKopf(undefined, "https://fonds.beispiel.example"), "X-Carraway-Remember-Session": "true" },
       body: JSON.stringify({ email: p.email, password: TESTPASSWORT }),
     });
     const cookieSicher = antwort.headers.getSetCookie().find((c) => c.includes("session_token"))!;
@@ -195,6 +195,97 @@ describe("Registrierung, Anmeldung und Abmeldung", () => {
     expect(cookieSicher).toMatch(/SameSite=Lax/i);
     expect(cookieSicher).toMatch(/Secure/i);
     expect(cookieSicher).toMatch(/^__Secure-/);
+    expect(cookieSicher).toContain("Max-Age=2592000;");
+  });
+});
+
+describe("Angemeldet bleiben", () => {
+  const kopf = { "X-Carraway-Remember-Session": "true" };
+  const maxAlter = (antwort: Response, sekunden: number) => {
+    const cookie = antwort.headers.getSetCookie().find(c => c.includes("session_token=") && !c.includes("Max-Age=0"));
+    expect(cookie).toContain(`Max-Age=${sekunden};`);
+    return cookie!;
+  };
+  const stunde = 60 * 60 * 1000;
+  const tage30 = 30 * 24 * stunde;
+
+  it.each([false, true])("speichert die gewählte Laufzeit und bleibt nach Browser-Neustart nutzbar (verlängert: %s)", async lang => {
+    const t = erstelleTestApp(db);
+    const p = person("anna", { zweiFaktor: false });
+    await legePersonAn(db, p);
+    const start = new Date();
+    vi.setSystemTime(start);
+    try {
+      const antwort = await melden(t, p.email, TESTPASSWORT, lang ? kopf : undefined);
+      expect(antwort.status).toBe(200);
+      const laufzeit = lang ? tage30 : 12 * stunde;
+      const persistent = maxAlter(antwort, laufzeit / 1000);
+      expect(persistent).toContain("HttpOnly");
+      expect(persistent).toContain("SameSite=Lax");
+      // Beim Neustart stehen nur persistente Cookies zur Verfügung.
+      const cookie = cookieKopf([persistent]);
+      const neuerBrowser = erstelleTestApp(db);
+      const sitzung = () => roh(neuerBrowser, "/auth/get-session", { cookie });
+      const ablauf = async () => (await json(await sitzung())).session.expiresAt;
+      expect(await ablauf()).toBe(new Date(start.getTime() + laufzeit).toISOString());
+
+      vi.setSystemTime(start.getTime() + (lang ? tage30 - stunde : stunde));
+      expect(await ablauf()).toBe(new Date(start.getTime() + laufzeit + (lang ? 0 : stunde)).toISOString());
+      if (lang) {
+        expect((await roh(t, "/me", { cookie })).status).toBe(200);
+        expect(await ablauf()).toBe(new Date(start.getTime() + tage30).toISOString());
+        maxAlter(await melden(t, p.email), 12 * stunde / 1000);
+        vi.setSystemTime(start.getTime() + tage30 + 1);
+        expect((await roh(neuerBrowser, "/me", { cookie })).status).toBe(401);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["verify-totp", "verify-backup-code"])("übernimmt die Laufzeit erst nach erfolgreichem zweiten Faktor (%s)", async faktor => {
+    const t = erstelleTestApp(db);
+    const p = person("anna", { globalVerwalter: true });
+    const id = await legePersonAn(db, p);
+    const passwort = await melden(t, p.email, TESTPASSWORT, kopf);
+    const zwischen = cookieKopf(passwort.headers.getSetCookie());
+    expect(await json(passwort)).toMatchObject({ twoFactorRedirect: true });
+    expect((await roh(t, "/me", { cookie: zwischen })).status).toBe(401);
+    const code = faktor === "verify-totp" ? totpCode(TESTGEHEIMNIS) : `ersatz-${id.slice(0, 8)}`;
+    const antwort = await roh(t, `/auth/two-factor/${faktor}`, { body: { code, trustDevice: true }, cookie: zwischen });
+    expect(antwort.status).toBe(200);
+    expect(antwort.headers.getSetCookie().some(c => c.includes("trust_device="))).toBe(false);
+    const cookie = cookieKopf([maxAlter(antwort, tage30 / 1000)]);
+    expect((await roh(t, "/me", { cookie })).status).toBe(200);
+    expect(await json(await melden(t, p.email, TESTPASSWORT, kopf))).toMatchObject({ twoFactorRedirect: true });
+  });
+
+  it("wendet eine Vormerkung nur auf den zugehörigen Zwei-Faktor-Vorgang an", async () => {
+    const t = erstelleTestApp(db);
+    const p = person("anna");
+    await legePersonAn(db, p);
+    const lang = await melden(t, p.email, TESTPASSWORT, kopf);
+    const normal = await melden(t, p.email);
+    const vormerkung = lang.headers.getSetCookie().find(c => c.includes("remember_session="))!;
+    const cookie = cookieKopf([...normal.headers.getSetCookie(), vormerkung]);
+    const bestaetigung = await roh(t, "/auth/two-factor/verify-totp", { body: { code: totpCode(TESTGEHEIMNIS) }, cookie });
+    expect(bestaetigung.status).toBe(200);
+    maxAlter(bestaetigung, 12 * stunde / 1000);
+  });
+
+  it("beendet lange Sitzungen durch Widerruf und Abmeldung sofort", async () => {
+    const t = erstelleTestApp(db);
+    const p = person("anna", { zweiFaktor: false });
+    await legePersonAn(db, p);
+    const anmelden = async () => cookieKopf([maxAlter(await melden(t, p.email, TESTPASSWORT, kopf), tage30 / 1000)]);
+    const cookie = await anmelden();
+    const andere = await anmelden();
+    expect((await roh(t, "/me", { cookie: andere })).status).toBe(200);
+    expect((await roh(t, "/auth/revoke-other-sessions", { body: {}, cookie })).status).toBe(200);
+    expect((await roh(t, "/me", { cookie: andere })).status).toBe(401);
+    expect((await roh(t, "/me", { cookie })).status).toBe(200);
+    expect((await roh(t, "/auth/sign-out", { body: {}, cookie })).status).toBe(200);
+    expect((await roh(t, "/me", { cookie })).status).toBe(401);
   });
 });
 
@@ -549,6 +640,7 @@ describe("Umgebung", () => {
     expect(antwort.status).toBe(200);
     expect(await json(antwort)).toEqual({
       environment: "test",
+      primaryOrigin: TESTORIGIN,
       modules: [],
       setupOpen: expect.any(Boolean),
       pseudonymized: false,

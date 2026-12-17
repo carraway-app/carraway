@@ -6,14 +6,19 @@ import { gespeicherteSprache, ladeTexte } from "./i18n";
 import { erstelleQueryClient, erstelleRouter } from "./router";
 
 /** Startet die Anwendung mit Anmeldung, Router und allen Seiten. */
-export async function starteAnwendung(wurzel: HTMLElement) {
+export async function starteAnwendung(wurzel: HTMLElement, basis?: string) {
   // Das Wörterbuch der gewählten Sprache steht vor dem ersten Zeichnen bereit.
   await ladeTexte(gespeicherteSprache());
   const queryClient = erstelleQueryClient();
-  const router = erstelleRouter(queryClient);
-  createRoot(wurzel).render(
+  const router = erstelleRouter(queryClient, undefined, basis);
+  const root = createRoot(wurzel);
+  root.render(
     <StrictMode>
       <Anwendung queryClient={queryClient} router={router} />
     </StrictMode>,
   );
+  return () => {
+    root.unmount();
+    queryClient.clear();
+  };
 }

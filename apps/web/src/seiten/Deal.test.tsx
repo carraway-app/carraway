@@ -30,7 +30,7 @@ describe("Dealflow: Phase ändern", () => {
 
     antworte(fehler(409, "resolution_missing"));
     const meldung = await screen.findByRole("alert");
-    expect(meldung.textContent).toContain("zustimmender Beschluss");
+    expect(meldung.textContent).toContain("Der jüngste Beschluss muss zustimmen.");
     expect(within(screen.getByRole("region", { name: /^Anfrage/ })).getByText("Alpha, Wachstum")).toBeTruthy();
     expect(within(screen.getByRole("region", { name: /^Prüfung/ })).queryByText("Alpha, Wachstum")).toBeNull();
   });
@@ -284,6 +284,8 @@ describe("Deal", () => {
     expect(document.getElementById(knopf.getAttribute("aria-describedby") ?? "")?.contains(grund)).toBe(true);
     // auch Closing ist in der Phasenauswahl gesperrt
     expect((screen.getByRole("option", { name: "Closing (Beschluss fehlt)" }) as HTMLOptionElement).disabled).toBe(true);
+    await userEvent.setup().click(screen.getByRole("link", { name: "Zu den Beschlüssen" }));
+    expect(await screen.findByRole("button", { name: "Beschluss erfassen" })).toBeTruthy();
   });
 
   it("sperrt die Übernahme auch, wenn der jüngste Beschluss ablehnt", async () => {

@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { alsRolle, BET_ID, ORG_A, ORG_B, mitarbeiterpoolDaten, beteiligungDaten, fehler, FONDS_ID, kapitalDaten, KLASSE_ID, klasseDaten, rendereApp, spieleApi, wasserfallDaten, wasserfallGewandeltDaten, letzteRegion, type OffeneWandlungDaten, zeilenAktion } from "../test/hilfen";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
@@ -636,6 +636,54 @@ describe("Diagramm des Rückflusses", () => {
     expect(punkte.getAllByRole("row")).toHaveLength(6);
     await nutzer.click(kurve.getByRole("button", { name: "Diagramm" }));
     expect(await screen.findByRole("img", { name: /Liniendiagramm/ })).toBeTruthy();
+  });
+
+  it("liest beim Zeigen abseits der Linie interpolierte Beträge und den exakten Knick ab", async () => {
+    const api = spieleApi();
+    rendereApp(wasserfallUrl);
+    const diagramm = await screen.findByRole("img", { name: /Liniendiagramm/ });
+    const flaeche = diagramm.parentElement!;
+    using _rechteck = vi.spyOn(flaeche, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 640, 280));
+    const regler = screen.getByRole("slider", { name: "Exitwert auf der Kurve ablesen" });
+
+    fireEvent.pointerMove(diagramm, { pointerType: "mouse", isPrimary: true, clientX: 172.34, clientY: 115 });
+    expect(schmal(regler.getAttribute("aria-valuetext"))).toBe("Exitwert 750.000 €, Rückfluss des Fonds 500.000 €");
+    expect(flaeche.querySelectorAll(".app-kurve__vorschau line")).toHaveLength(2);
+
+    fireEvent.pointerMove(diagramm, { pointerType: "mouse", isPrimary: true, clientX: 181, clientY: 365 });
+    expect(schmal(regler.getAttribute("aria-valuetext"))).toBe("Exitwert 1.500.000 €, Rückfluss des Fonds 1.000.000 €");
+    expect(schmal(flaeche.querySelector(".app-kurve__werte")?.textContent ?? null)).toContain("1.500.000 €");
+    fireEvent.pointerLeave(flaeche, { pointerType: "mouse", relatedTarget: document.body });
+    expect(flaeche.querySelector(".app-kurve__werte")).toBeNull();
+
+    act(() => regler.focus());
+    fireEvent.keyDown(regler, { key: "Escape" });
+    expect(document.activeElement).toBe(regler);
+    fireEvent.pointerDown(diagramm, { pointerType: "touch", isPrimary: true, clientX: 739, clientY: 225 });
+    fireEvent.pointerUp(diagramm, { pointerType: "touch", isPrimary: true });
+    expect(document.activeElement).not.toBe(regler);
+    expect(schmal(regler.getAttribute("aria-valuetext"))).toBe("Exitwert 50.000.000 €, Rückfluss des Fonds 4.050.000 €");
+    fireEvent.pointerDown(document.body, { pointerType: "touch", isPrimary: true });
+    expect(flaeche.querySelector(".app-kurve__werte")).toBeNull();
+    expect(api.anfragen("POST", WASSERFALL)).toHaveLength(0);
+  });
+
+  it("erreicht beide Endpunkte und die Knicke über die Tastatur mit englischen Beträgen", async () => {
+    localStorage.setItem("carraway.sprache", "en");
+    spieleApi();
+    rendereApp(wasserfallUrl);
+    const regler = await screen.findByRole("slider", { name: "Explore exit values on the curve" });
+    fireEvent.focus(regler);
+    fireEvent.keyDown(regler, { key: "End" });
+    expect(regler.getAttribute("aria-valuetext")).toBe("Exit value €50,000,000, Fund proceeds €4,050,000");
+    fireEvent.keyDown(regler, { key: "Home" });
+    expect(regler.getAttribute("aria-valuetext")).toBe("Exit value €0, Fund proceeds €0");
+    fireEvent.keyDown(regler, { key: "PageUp" });
+    expect(regler.getAttribute("aria-valuetext")).toBe("Exit value €1,500,000, Fund proceeds €1,000,000");
+    fireEvent.keyDown(regler, { key: "ArrowRight" });
+    expect(regler.getAttribute("aria-valuetext")).toBe("Exit value €2,000,000, Fund proceeds €1,000,000");
+    fireEvent.keyDown(regler, { key: "Escape" });
+    expect(regler.parentElement!.querySelector(".app-kurve__werte")).toBeNull();
   });
 
   it("zeigt Fehler der Kurve", async () => {

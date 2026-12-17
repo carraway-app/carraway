@@ -1,3 +1,4 @@
+import { portfolioFilter, type PortfolioFilter } from "./lib/portfolio-filter";
 import { Suspense } from "react";
 import { parseSearch, stringifySearch } from "./lib/url-suche";
 import { tabSuche, type TabSuche } from "./lib/tabs";
@@ -31,6 +32,7 @@ import { letzterFonds } from "./zustand";
 import { startseite } from "./lib/startseite";
 import { alle, erweiterungen } from "./erweiterung";
 import type { Eingabe } from "./weiterleitungen";
+import { abgetrennteAnsicht } from "./lib/abgetrennte-ansicht";
 import { kannWeiterleiten, suchAlias } from "./weiterleitungen.sofort";
 
 const rechte = () => import("./lib/rechte");
@@ -88,6 +90,9 @@ const wurzel = createRootRouteWithContext<RouterKontext>()({
   beforeLoad: async ({ context, location, matches }) => {
     const qc = context.queryClient;
     const pfad = location.pathname.replace(/\/$/, "") || "/";
+    if (abgetrennteAnsicht() && (AUTH_SEITEN.includes(pfad) || /^\/(settings|administration)(\/|$)/.test(pfad))) {
+      throw redirect({ to: "/", replace: true });
+    }
     const ruecksprung = Object.hasOwn(location.search, "token") ? pfad : location.href;
     // Auch ohne Erweiterung führen gültige Portaladressen nach der Anmeldung zum Portalhinweis.
     const portalAdresse = /^\/portal(?:\/documents|\/funds\/[^/]+)?\/?$/.test(pfad);
@@ -199,6 +204,8 @@ const start = createRoute({
   beforeLoad: async ({ context }) => {
     const { darf, hatBereich } = await rechte();
     const ich = await context.queryClient.fetchQuery(ichAbfrage());
+    const arbeitsbereich = !abgetrennteAnsicht() && await alle("arbeitsbereich")[0]?.startziel().catch(() => undefined);
+    if (arbeitsbereich) throw redirect({ to: arbeitsbereich as never, replace: true });
     const wahl = startseite(ich.id);
     if (wahl === "portfolio" && hatBereich(ich, "portfolio")) throw redirect({ to: "/portfolio", search: {}, replace: true });
     if (wahl === "fonds") {
@@ -272,12 +279,16 @@ const portfolio = createRoute({
   path: "/",
   // `hervorgehoben` ist die Id einer Beteiligung, die nach dem Übergang aus dem Dealflow markiert wird.
   // `stand` ist der Wissensstand als Zeitstempel in UTC (siehe `lib/zeit.ts`). Diese Angaben gelten nur für die Übersicht.
-  validateSearch: (suche: Record<string, unknown>): { stichtag?: string; stand?: string; hervorgehoben?: string } & TabSuche & WaehrungSuche => ({
-    ...stichtagUndStand(suche),
-    ...tabSuche(suche),
-    ...waehrungSuche(suche),
-    ...(typeof suche.hervorgehoben === "string" && suche.hervorgehoben !== "" ? { hervorgehoben: suche.hervorgehoben } : {}),
-  }),
+  validateSearch: (suche: Record<string, unknown>): { stichtag?: string; stand?: string; hervorgehoben?: string; positionsstatus?: PortfolioFilter } & TabSuche & WaehrungSuche => {
+    const positionsstatus = portfolioFilter(suche.positionsstatus);
+    return {
+      ...stichtagUndStand(suche),
+      ...tabSuche(suche),
+      ...waehrungSuche(suche),
+      ...(positionsstatus ? { positionsstatus } : {}),
+      ...(typeof suche.hervorgehoben === "string" && suche.hervorgehoben !== "" ? { hervorgehoben: suche.hervorgehoben } : {}),
+    };
+  },
   beforeLoad: ({ params, search }) => leiteWeiter("/funds/$fundId/", params, search),
   component: lazyRouteComponent(() => import("./seiten/Portfolio"), "PortfolioSeite"),
 });
@@ -319,12 +330,24 @@ const meldelauf = createRoute({
 const szenarien = createRoute({
   getParentRoute: () => fondsRahmen,
   path: "scenarios",
+  // Nur noch für die frühere Adresse `?tab=bewertung` (Bewertungsszenarien haben eine eigene Seite, Entscheidung 576).
   validateSearch: (suche: Record<string, unknown>): TabSuche => tabSuche(suche),
+  beforeLoad: ({ params, search }) => leiteWeiter("/funds/$fundId/scenarios", params, search),
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(fondsListe());
   },
   pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Szenarien"), "SzenarienSeite"),
+});
+
+const bewertungsszenarien = createRoute({
+  getParentRoute: () => fondsRahmen,
+  path: "valuation-scenarios",
+  loader: async ({ context }) => {
+    await context.queryClient.ensureQueryData(fondsListe());
+  },
+  pendingComponent: ListenSkelett,
+  component: lazyRouteComponent(() => import("./seiten/Bewertungsszenarien"), "BewertungsszenarienSeite"),
 });
 
 const reserven = createRoute({
@@ -481,6 +504,11 @@ const dealflow = createRoute({
   component: lazyRouteComponent(() => import("./seiten/Dealflow"), "DealflowSeite"),
 });
 
+const aufgabenSuche = (suche: Record<string, unknown>): TabSuche & { hervorgehoben?: string } => ({
+  ...tabSuche(suche),
+  ...(typeof suche.hervorgehoben === "string" && UUID_ID.test(suche.hervorgehoben) ? { hervorgehoben: suche.hervorgehoben } : {}),
+});
+
 const organisation = createRoute({
   getParentRoute: () => wurzel,
   path: "/organizations/$id",
@@ -491,7 +519,7 @@ const organisation = createRoute({
     await Promise.all([context.queryClient.ensureQueryData(organisationDetail(params.id)), context.queryClient.ensureQueryData(organisationAktivitaeten(params.id))]);
   },
   pendingComponent: DetailSkelett,
-  validateSearch: (suche: Record<string, unknown>): TabSuche => tabSuche(suche),
+  validateSearch: aufgabenSuche,
   component: lazyRouteComponent(() => import("./seiten/Organisation"), "OrganisationSeite"),
 });
 
@@ -503,7 +531,7 @@ const deal = createRoute({
     await Promise.all([context.queryClient.ensureQueryData(dealDetail(params.id)), context.queryClient.ensureQueryData(fondsListe())]);
   },
   pendingComponent: Seitenskelett,
-  validateSearch: (suche: Record<string, unknown>): TabSuche => tabSuche(suche),
+  validateSearch: aufgabenSuche,
   component: lazyRouteComponent(() => import("./seiten/Deal"), "DealSeite"),
 });
 
@@ -561,7 +589,7 @@ const kontakte = createRoute({
 const person = createRoute({
   getParentRoute: () => wurzel,
   path: "/people/$id",
-  validateSearch: (suche: Record<string, unknown>): TabSuche => tabSuche(suche),
+  validateSearch: aufgabenSuche,
   loader: async ({ context, params }) => {
     const { personAktivitaeten, personDetail } = await abfragen();
     void context.queryClient.prefetchQuery(personAktivitaeten(params.id));
@@ -666,11 +694,12 @@ const unternehmensakte = createRoute({
   getParentRoute: () => wurzel,
   path: "/companies/$organisationId",
   // Wie die Akte der Beteiligung, dazu der Fonds der Position; ohne Fonds gilt die erste Position.
-  validateSearch: (suche: Record<string, unknown>): { fonds?: string } & PositionsSuche & TabSuche => ({
+  validateSearch: (suche: Record<string, unknown>): { fonds?: string; herkunft?: string } & PositionsSuche & ReturnType<typeof aufgabenSuche> => ({
     // Gewählter Fonds der Position (`?fonds=…`, öffentlich `fund`).
     ...(typeof suche.fonds === "string" && UUID_ID.test(suche.fonds) ? { fonds: suche.fonds } : {}),
+    ...(sicheresZiel(suche.herkunft) ? { herkunft: suche.herkunft as string } : {}),
     ...positionsSuche(suche),
-    ...tabSuche(suche),
+    ...aufgabenSuche(suche),
   }),
   loaderDeps: ({ search }) => ({ ...stichtagUndStand(search), fonds: search.fonds }),
   // Lädt nur, was die Rechte erlauben: die Position mit Portfolio am Fonds, die Organisation mit dem Bereich Kontakte (siehe Kopf der Akte).
@@ -1055,7 +1084,7 @@ const verwaltung = createRoute({
   component: lazyRouteComponent(() => import("./seiten/Verwaltung"), "VerwaltungSeite"),
 });
 
-const fondsKinder = [portfolio, kennzahlenabfragen, szenarien, reserven, fondsZinsenRoute, bewertungsrunde, zielfondsRoute, belege, zinslaeufe, buchhaltung, berichte, vorlagen, fondsEinstellungen, fondsKapital, fondsInvestoren, fondsDokumente, journalRoute, meldungen, kapitalQuelle];
+const fondsKinder = [portfolio, kennzahlenabfragen, szenarien, bewertungsszenarien, reserven, fondsZinsenRoute, bewertungsrunde, zielfondsRoute, belege, zinslaeufe, buchhaltung, berichte, vorlagen, fondsEinstellungen, fondsKapital, fondsInvestoren, fondsDokumente, journalRoute, meldungen, kapitalQuelle];
 const unbekannt = createRoute({ getParentRoute: () => wurzel, path: "$", component: NichtGefunden });
 const wurzelKinder = [unbekannt, start, heuteRoute, quartalRoute, fondsVerwaltung, portfolioDashboardRoute, fondsRahmen.addChildren(fondsKinder), meldelauf, dealflow, auswertung, deal, organisation, person, beteiligung, unternehmenListe, unternehmensakte, dokumenteUebergreifend, dokumentRoute, kontakte, kontaktImport, kontaktVorschlaege, registerUebersicht, wiedervorlagen, beschlussvorlagen, berichteUebergreifend, meldungenUebergreifend, bewertungenUebergreifend, abfragenUebergreifend, vorlagenAlt, bericht, zinslaeufeAlt, zinslauf, belegeAlt, beleg, buchhaltungAlt, datenuebernahme, datenuebernahmeLauf, hilfe, hilfeEinrichtungsliste, portalHinweis, anmelden, einrichtung, passwortVergessen, passwortSetzen, passwortAendern, zweiFaktor, verwaltung, einstellungenPostfach, einstellungenBenachrichtigungen, einstellungenKalender, einstellungenDarstellung, einstellungenSicherheit, mailversand];
 /** Der Baum des Kerns (Typ aller Adressen der Anwendung). */
@@ -1074,13 +1103,14 @@ function baumMitErweiterungen(): ReturnType<typeof kernBaum> {
   return wurzel.addChildren([...wurzelKinder, ...anDerWurzel] as unknown as typeof wurzelKinder);
 }
 
-export function erstelleRouter(queryClient: QueryClient, history?: RouterHistory) {
+export function erstelleRouter(queryClient: QueryClient, history?: RouterHistory, basepath?: string) {
   const router = createRouter({
     parseSearch,
     stringifySearch,
     routeTree: baumMitErweiterungen(),
     context: { queryClient },
     ...(history ? { history } : {}),
+    ...(basepath ? { basepath } : {}),
     // Die Daten liegen im Query-Cache; der Router lädt nur vor und fragt bei „intent“ den Cache.
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
@@ -1088,12 +1118,14 @@ export function erstelleRouter(queryClient: QueryClient, history?: RouterHistory
     defaultPendingMs: 150,
     defaultPendingMinMs: 0,
     scrollRestoration: true,
+    // Die Liste ist auch über den Rückweg in der Akte erreichbar, der einen neuen Verlaufseintrag anlegt.
+    getScrollRestorationKey: (ort) => FONDS_UEBERSICHT_PFAD.test(ort.pathname) ? ort.href : ort.state.__TSR_key ?? ort.href,
   });
 
   let laeuft = false;
   setzeSitzungsHandler((ereignis) => {
     const ort = router.state.location;
-    if (laeuft || AUTH_SEITEN.includes(ort.pathname)) return;
+    if (abgetrennteAnsicht() || laeuft || AUTH_SEITEN.includes(ort.pathname)) return;
     laeuft = true;
     void (async () => {
       try {

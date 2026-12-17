@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { benutzer, deal, dealPhasenwechsel } from "@carraway/db";
+import { aktivitaet, benutzer, deal, dealPhasenwechsel } from "@carraway/db";
 import { erstelleTestApp, legeInvestorAn, legePersonAn, person, STANDARD, type Testperson } from "./hilfen-auth";
 import { grundbestand, ID, protokollZeilen } from "./hilfen-instrumente";
 import { json, leeren, oeffneTestdb } from "./hilfen";
+import { heute } from "../schreiben";
 
 const { db, pool } = oeffneTestdb();
 const t = erstelleTestApp(db);
@@ -76,6 +77,26 @@ describe("Deal-Eingang", () => {
     expect(spalten.flatMap((s: { karten: unknown[] }) => s.karten)).toContainEqual(expect.objectContaining({
       id: neu.id, eingangsdatum: "2025-03-04", herkunft: "sourcing", investmentmanager: bearbeiter.name, projektleiter: projektleitung.name,
     }));
+  });
+
+  it("liefert für die sichtbaren Karten den Phaseneintritt und den Aktivitätsstand", async () => {
+    const datum = (tage: number) => new Date(Date.parse(heute()) + tage * 86_400_000).toISOString().slice(0, 10);
+    const neu = await legeDealAn({ eingangsdatum: datum(-50), selbstUebernehmen: true });
+    const wechsel = await anfrage("POST", `/deals/${neu.id}/phase`, bearbeiter, { nachPhase: "erstgespraech", am: datum(-20) });
+    expect(wechsel.status).toBe(200);
+    await db.insert(aktivitaet).values([
+      { art: "notiz", datum: datum(-4), titel: "Rückruf", dealId: neu.id, wiedervorlage: datum(-1), zustaendig: ids.bearbeiten },
+      { art: "termin", datum: datum(3), titel: "Gespräch", dealId: neu.id },
+      { art: "notiz", datum: datum(-6), titel: "Erledigter Rückruf", dealId: neu.id, wiedervorlage: datum(-5), wiedervorlageErledigtAm: new Date(), zustaendig: ids.bearbeiten },
+      { art: "notiz", datum: datum(-7), titel: "Geplanter Rückruf", dealId: neu.id, wiedervorlage: datum(2), zustaendig: ids.bearbeiten },
+    ]);
+    const antwort = await anfrage("POST", "/crm/objekte/deal/board", betrachter, { gruppe: "phase", spalten: [{ feld: "titel" }] });
+    expect(antwort.status).toBe(200);
+    const { dealKartenstand } = await json(antwort);
+    expect(dealKartenstand).toEqual([expect.objectContaining({
+      id: neu.id, phaseSeit: datum(-20), investmentmanagerName: bearbeiter.name,
+      aktivitaetSichtbar: true, letzteAktivitaet: datum(-4), naechsteAktivitaet: datum(2), ueberfaelligeWiedervorlage: datum(-1),
+    })]);
   });
 
   it("legt den Dealtyp an, liefert ihn in den Ansichten und speichert Änderungen sowie ein explizites Leeren", async () => {

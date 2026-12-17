@@ -28,6 +28,7 @@ export function kontoRouten(konfig: Konfiguration, db: Db, anbieter: readonly st
           /** `true` in einer pseudonymisierten Kopie (Zeile in `pseudonymisierung`): Die Oberfläche zeigt es im Band der Umgebung, auch auf der Anmeldeseite. */
           pseudonymized: await pseudonymisiert(),
           setupOpen: (rows[0]?.n ?? 0) === 0,
+          primaryOrigin: konfig.appOrigins[0]!,
           /** Aktive Module dieser Installation (Hosting); im Kern leer. Die Oberfläche zeigt nur Menüs und Aktionen aktiver Module. */
           modules: [...module],
           /** Verweise auf Impressum, Datenschutzerklärung und Nutzungsbedingungen (https) für Anmeldeseiten und Fußleiste; `null`, wenn nicht hinterlegt. Nur diese drei Werte. */

@@ -40,7 +40,7 @@ function ProviderSettings({ row }: { row: Row }) {
     {hatSchluesselbeschreibung(row.id) ? <form onSubmit={e => { e.preventDefault(); mutation.mutate("save"); }}>
       <Formulargruppe rahmen disabled={mutation.isPending}><legend>{de ? "Zugang" : "Access"}</legend>
         <div className="cw-formularstapel">
-          <div className="cw-formularzeile">
+          <div className="cw-formularraster cw-formularraster--ausgerichtet app-integrationsfelder">
             <Integrationsschluessel anbieter={row.id} name={row.label} label={de ? "API-Schlüssel" : "API key"} required={!row.configured} value={key} onChange={e => setKey(e.target.value)} />
             <Feld label={de ? "Monatslimit (optional)" : "Monthly cap (optional)"} type="number" min="1" max="10000000" value={limit} onChange={e => setLimit(e.target.value)} />
           </div>

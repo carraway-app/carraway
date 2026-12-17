@@ -8,7 +8,6 @@ import {
   importBefunde,
   importLauf,
   laufErgebnis,
-  laufFonds,
   protokollUrl,
   useLaufPruefen,
   useLaufUebernehmen,
@@ -24,7 +23,8 @@ import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { Skelettzeilen } from "../komponenten/Skelett";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { befundMeldung, befundTitel } from "../i18n/befunde";
-import { hatIrgendwoRolle, hatRolle, useRechte } from "../lib/rechte";
+import { uebernahmeSperrgrund } from "../lib/import-freigabe";
+import { useRechte } from "../lib/rechte";
 import { formatBetragCent } from "../lib/zahl";
 import { formatZeitpunkt } from "../lib/zeit";
 import { LAUF_VARIANTE, laufStatusSchluessel, laufStatusText } from "./Import";
@@ -133,12 +133,13 @@ function Zaehlertabelle({ zaehler, beschriftung }: { zaehler: Partial<Record<(ty
 function Pruefen({ lauf }: { lauf: Importlauf }) {
   const t = useT();
   const d = t.datenuebernahme;
-  const { darf } = useRechte();
+  const { darf, ich } = useRechte();
   const pruefen = useLaufPruefen(lauf.id);
   const uebernommen = lauf.status === "uebernommen";
   const geprueft = lauf.geprueftAm !== null;
   const fehler = lauf.fehlerAnzahl;
   const warnungen = lauf.warnungAnzahl ?? 0;
+  const warnung = ich && geprueft && lauf.status === "geprueft" && uebernahmeSperrgrund(t, lauf, ich) === null;
 
   return (
     <section className="app-karte" aria-labelledby="lauf-pruefen">
@@ -150,7 +151,8 @@ function Pruefen({ lauf }: { lauf: Importlauf }) {
       {uebernommen ? <p className="app-leer-text">{d.pruefen.bereitsUebernommen}</p> : null}
       {!uebernommen && darf("bearbeiter") ? (
         <div>
-          <Button onClick={() => pruefen.mutate()} beschaeftigt={pruefen.isPending}>
+          {warnung ? <p id="erneut-pruefen-hinweis" className="app-leer-text">{d.pruefen.erneutHinweis}</p> : null}
+          <Button onClick={() => pruefen.mutate()} beschaeftigt={pruefen.isPending} aria-describedby={warnung ? "erneut-pruefen-hinweis" : undefined}>
             {pruefen.isPending ? d.pruefen.laeuft : geprueft ? d.pruefen.erneut : d.pruefen.knopf}
           </Button>
         </div>
@@ -258,26 +260,13 @@ function Befunde({ lauf }: { lauf: Importlauf }) {
 
 // Übernehmen -------------------------------------------------------------------------------------------------------
 
-/** Warum die Person nicht übernehmen kann (Text), oder `null`. Die API entscheidet endgültig; hier wird nur nichts angeboten, was sie ablehnt. */
-function sperrgrund(t: ReturnType<typeof useT>, lauf: Importlauf, ich: NonNullable<ReturnType<typeof useRechte>["ich"]>): string | null {
-  const d = t.datenuebernahme.uebernehmen;
-  if (ich.technisch) return d.nurMensch;
-  if (lauf.hochgeladenVon === ich.id) return `${d.selbstHochgeladen} ${d.anAndere}`;
-  if (lauf.geprueftVon === ich.id) return `${d.selbstGeprueft} ${d.anAndere}`;
-  const fonds = laufFonds(lauf);
-  const neueFonds = (fonds?.neu.length ?? 0) > 0;
-  const hatRolleAnFonds = fonds && fonds.ids.length > 0 ? fonds.ids.every((id) => hatRolle(ich, id, "freigeber")) : hatIrgendwoRolle(ich, "freigeber");
-  if (!hatRolleAnFonds || (neueFonds && !ich.globalVerwalter)) return d.keineRolle;
-  if (lauf.status !== "geprueft") return d.nichtGeprueft;
-  return null;
-}
-
 function Uebernehmen({ lauf }: { lauf: Importlauf }) {
   const t = useT();
   const d = t.datenuebernahme.uebernehmen;
   const sprache = useSprache();
   const { ich } = useRechte();
   const uebernehmen = useLaufUebernehmen(lauf.id);
+  const navigate = route.useNavigate();
   const [offen, setOffen] = useState(false);
   if (!ich) return null;
 
@@ -296,7 +285,7 @@ function Uebernehmen({ lauf }: { lauf: Importlauf }) {
     );
   }
 
-  const grund = sperrgrund(t, lauf, ich);
+  const grund = uebernahmeSperrgrund(t, lauf, ich);
   return (
     <section className="app-karte" aria-labelledby="lauf-uebernehmen">
       <h2 id="lauf-uebernehmen" className="cw-t-untertitel app-karte__titel">
@@ -323,7 +312,11 @@ function Uebernehmen({ lauf }: { lauf: Importlauf }) {
             <div className="app-knoepfe">
               <Button
                 beschaeftigt={uebernehmen.isPending}
-                onClick={() => uebernehmen.mutate(undefined, { onSettled: () => setOffen(false) })}
+                disabled={grund !== null}
+                onClick={() => uebernehmen.mutate(undefined, {
+                  onSuccess: () => void navigate({ search: (alt) => ({ ...alt, tab: undefined }), replace: true }),
+                  onSettled: () => setOffen(false),
+                })}
               >
                 {uebernehmen.isPending ? d.laeuft : d.knopf}
               </Button>

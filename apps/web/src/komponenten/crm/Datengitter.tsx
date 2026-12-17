@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { defaultKeyExtractor, measureElement, observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
-import { Kontrollfeld, CaretDownIcon, CaretUpIcon } from "@carraway/ui";
+import { Auswahl, Kontrollfeld, CaretDownIcon, CaretUpIcon } from "@carraway/ui";
 import type { Feld, Konfig, Objekt, Zeile } from "../../api/crm";
 import { useSprache, useT } from "../../i18n";
 import { Anzeige, Editor, Schnellaktionen, istInlineBearbeitbar } from "./Zelle";
+import { useKarten } from "./kartenLayout";
 import { ZellenAuswahl } from "./ZellenAuswahl";
 import { NAMENSFELD, feldName, schnellName, schnellWerte, zeilenName, zellText } from "./typen";
 
@@ -12,32 +13,20 @@ export interface GitterSpalte {
   breite: number;
 }
 
-export const ZEILENHOEHE = 40;
+export const ZEILENHOEHE = 48;
 /** Höhe der Kopfzeile; sie klebt oben im selben Scrollbereich wie die Zeilen und verschiebt deren Anfang. */
 export const KOPFHOEHE = ZEILENHOEHE;
 const FENSTERHOEHE = 560;
 const AUSWAHL_BREITE = 40;
 /** Eine Spalte darf auf diesen Anteil ihrer Breite schrumpfen, bevor die Tabelle waagerecht scrollt (nie unter 88 px). */
 const MIN_ANTEIL = 0.62;
-const minBreite = (breite: number) => Math.min(breite, Math.max(88, Math.round(breite * MIN_ANTEIL)));
-/** Schmale Fenster zeigen die Zeilen als Karten (Entscheidungen 573 und 574), dieselbe Grenze wie `karten` an der Tabelle aus `@carraway/ui`. */
-const KARTEN = "(max-width: 599px)";
+function minBreite({ breite, feld }: GitterSpalte): number {
+  if (feld.system && (feld.schluessel === "titel" || feld.schluessel === "name")) return Math.min(breite, 208);
+  const inhaltsBreite = feld.system && (feld.schluessel === "phase" || feld.schluessel === "status") ? 156 : feld.typ === "betrag" ? 128 : 88;
+  return Math.min(breite, Math.max(inhaltsBreite, Math.round(breite * MIN_ANTEIL)));
+}
 /** Geschätzte Höhe einer Karte: Titelzeile und je Feld eine Zeile; gemessen wird die tatsächliche Höhe. */
 const kartenHoehe = (felder: number) => 20 + Math.max(1, felder) * 24;
-
-/** `true`, solange das Fenster schmal ist und die Zeilen als Karten erscheinen. */
-function useKarten(): boolean {
-  const [karten, setKarten] = useState(() => typeof window.matchMedia === "function" && window.matchMedia(KARTEN).matches);
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const m = window.matchMedia(KARTEN);
-    const aendern = () => setKarten(m.matches);
-    aendern();
-    m.addEventListener("change", aendern);
-    return () => m.removeEventListener("change", aendern);
-  }, []);
-  return karten;
-}
 
 interface Props {
   objekt: Objekt;
@@ -46,7 +35,7 @@ interface Props {
   gesamt: number;
   bezuege: Record<string, string | null>;
   sortierung: Konfig["sortierung"];
-  onSortieren: (feld: string) => void;
+  onSortieren: (feld: string, richtung?: "auf" | "ab" | null) => void;
   onBreite: (feld: string, breite: number) => void;
   /** Verschiebt eine Spalte per Ziehen im Kopf oder Alt+Pfeiltaste; `nach` ist die Position in der neuen Reihenfolge. Die erste Spalte bleibt vorn. Ohne diese Funktion lassen sich die Köpfe nicht ziehen. */
   onVerschieben?: (feld: string, nach: number) => void;
@@ -127,10 +116,10 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
   const eintraege = virtuell.getVirtualItems();
 
   const spaltenAnzahl = spalten.length;
-  const vorlage = useMemo(() => `${AUSWAHL_BREITE}px ${spalten.map((s) => `minmax(${minBreite(s.breite)}px, ${s.breite}px)`).join(" ")} var(--app-gitter-aktion)`, [spalten]);
+  const vorlage = useMemo(() => `${AUSWAHL_BREITE}px ${spalten.map((s) => `minmax(${minBreite(s)}px, ${s.breite}px)`).join(" ")} var(--app-gitter-aktion)`, [spalten]);
   // Mindestbreite der Tabelle: schmale Fenster (1440 px mit Seitenleiste) quetschen die Spalten bis zur Mindestbreite, erst darunter scrollt die Tabelle,
   // damit die Spalte der Schnellaktionen am rechten Rand nicht abgeschnitten wird.
-  const gesamtBreite = `calc(${AUSWAHL_BREITE + spalten.reduce((n, s) => n + minBreite(s.breite), 0)}px + var(--app-gitter-aktion))`;
+  const gesamtBreite = `calc(${AUSWAHL_BREITE + spalten.reduce((n, s) => n + minBreite(s), 0)}px + var(--app-gitter-aktion))`;
 
   useEffect(() => {
     messeKanten();
@@ -303,6 +292,8 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
 
   const alleGewaehlt = zeilen.length > 0 && zeilen.every((z) => auswahl.has(z.id));
   const sortRichtung = (schluessel: string) => sortierung.find((s) => s.feld === schluessel)?.richtung;
+  const sortierbareSpalten = karten ? spalten.filter(({ feld }) => feld.sortierbar) : [];
+  const kartenSortierung = sortierung.find((s) => sortierbareSpalten.some(({ feld }) => feld.schluessel === s.feld));
 
   return (
     <div className="app-gitter-aussen">
@@ -325,7 +316,7 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
     >
       <div className="app-gitter__scroll" style={karten ? undefined : { minWidth: gesamtBreite }}>
         <div role="row" aria-rowindex={1} className="app-gitter__zeile app-gitter__kopf" style={karten ? { height: KOPFHOEHE } : { gridTemplateColumns: vorlage, height: KOPFHOEHE }}>
-          <div role="columnheader" className="app-gitter__auswahl app-gitter__links">
+          <div role={karten ? "gridcell" : "columnheader"} className="app-gitter__auswahl app-gitter__links">
             <Kontrollfeld
               aria-label={t.crm.alleWaehlen}
               checked={alleGewaehlt}
@@ -340,9 +331,28 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
               }}
             />
           </div>
-          {spalten.map((s, c) => {
+          {karten ? (
+            <div role="gridcell" className="app-gitter__kartensortierung">
+              {sortierbareSpalten.length > 0 ? (
+                <Auswahl kompakt label={t.crm.sortierenNach} value={kartenSortierung ? `${kartenSortierung.richtung}:${kartenSortierung.feld}` : ""}
+                  onChange={(e) => {
+                    const wert = e.currentTarget.value;
+                    const feld = wert.slice(wert.indexOf(":") + 1);
+                    onSortieren(feld, wert === "" ? null : wert.startsWith("auf:") ? "auf" : "ab");
+                  }}>
+                  <option value="">{t.crm.sortierungStandard}</option>
+                  {sortierbareSpalten.map(({ feld }) => (
+                    <optgroup key={feld.schluessel} label={feldName(feld, t)}>
+                      <option value={`auf:${feld.schluessel}`}>{t.crm.sortierungAuf(feldName(feld, t))}</option>
+                      <option value={`ab:${feld.schluessel}`}>{t.crm.sortierungAb(feldName(feld, t))}</option>
+                    </optgroup>
+                  ))}
+                </Auswahl>
+              ) : null}
+            </div>
+          ) : spalten.map((s, c) => {
             const richtung = sortRichtung(s.feld.schluessel);
-            const ziehbar = Boolean(onVerschieben) && c > 0 && !karten;
+            const ziehbar = Boolean(onVerschieben) && c > 0;
             const vonIndex = kopfZiehend ? spalten.findIndex((x) => x.feld.schluessel === kopfZiehend) : -1;
             // Einfügemarke nur, wenn sich die Reihenfolge dadurch ändern würde.
             const aendert = kopfZiel !== null && vonIndex > 0 && kopfZiel !== vonIndex && kopfZiel !== vonIndex + 1;
@@ -399,9 +409,9 @@ export function Datengitter({ objekt, spalten, zeilen, gesamt, bezuege, sortieru
               </div>
             );
           })}
-          <div role="columnheader" className="app-gitter__rechts">
+          {karten ? null : <div role="columnheader" className="app-gitter__rechts">
             <span className="cw-nur-lesen">{t.crm.aktionen}</span>
-          </div>
+          </div>}
         </div>
 
         <div style={{ height: virtuell.getTotalSize(), position: "relative" }} role="rowgroup">

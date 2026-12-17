@@ -22,7 +22,7 @@ describe("Wissensstand nach Rechten (Stichtag-Menü)", () => {
 });
 
 describe("Fondsrahmen", () => {
-  it.each(["metrics", "scenarios", "reserves", "interest", "valuation-round"])("zeigt auf %s Fondsname und Kennzahlen; die Bereiche stehen in der Seitenleiste, keine zweite Spalte", async (bereich) => {
+  it.each(["metrics", "scenarios", "valuation-scenarios", "reserves", "interest", "valuation-round"])("zeigt auf %s Fondsname und Kennzahlen; die Bereiche stehen in der Seitenleiste, keine zweite Spalte", async (bereich) => {
     spieleApi();
     rendereApp(`/funds/${FONDS_ID}/${bereich}`);
     const haupt = await screen.findByRole("main");

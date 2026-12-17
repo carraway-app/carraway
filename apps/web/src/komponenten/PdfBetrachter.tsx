@@ -1,3 +1,4 @@
+import { ladeMitSitzung } from "../api/client";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@carraway/ui";
 import { useT } from "../i18n";
@@ -28,7 +29,7 @@ export default function PdfBetrachter({ url, seite, titel, klasse }: { url: stri
       try {
         const [pdfjs, worker] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url")]);
         pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-        const antwort = await fetch(url, { credentials: "include" });
+        const antwort = await ladeMitSitzung(url);
         if (!antwort.ok) throw new Error(String(antwort.status));
         const daten = new Uint8Array(await antwort.arrayBuffer());
         geladen = await pdfjs.getDocument({ data: daten, isEvalSupported: false, enableXfa: false }).promise;

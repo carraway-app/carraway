@@ -261,9 +261,10 @@ export function QuartalSeite() {
       zelle: (f) => {
         const s = stand(f.stages, stufe);
         if (!s || !stichtag) return <span aria-label={q.keinBereich}>{t.gemeinsam.keinWert}</span>;
+        const wert = `${s.erledigt}/${s.gesamt}`;
         return (
-          <FondsLink stufe={stufe} fundId={f.fundId} stichtag={stichtag} label={q.zelleFuer(q.stufen[stufe]!, f.fundName, s.erledigt, s.gesamt)}>
-            {s.erledigt}/{s.gesamt}
+          <FondsLink stufe={stufe} fundId={f.fundId} stichtag={stichtag} label={q.zelleFuer(wert, q.stufen[stufe]!, f.fundName)}>
+            {wert}
           </FondsLink>
         );
       },

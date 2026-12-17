@@ -73,7 +73,7 @@ export interface Firmenakte {
   weg: boolean;
 }
 
-export function useFirmenakte(id: string): Firmenakte {
+export function useFirmenakte(id: string, hervorgehoben?: string): Firmenakte {
   const t = useT();
   const sprache = useSprache();
   const { data: o } = useSuspenseQuery(organisationDetail(id));
@@ -89,7 +89,7 @@ export function useFirmenakte(id: string): Firmenakte {
   const schliessen = () => setOffen(null);
   const keinWert = t.gemeinsam.keinWert;
   const s = t.organisation.spalten;
-  const { zeilen: verbindungen } = useVerbindungen("organisation", o.id, o.rollen, o.personen);
+  const { abfrage: kontaktabfrage, anzahl } = useVerbindungen("organisation", o.id, o.rollen, o.personen);
 
   const deals: TabelleSpalte<OrgDeal>[] = [
     {
@@ -138,7 +138,7 @@ export function useFirmenakte(id: string): Firmenakte {
   ];
 
   const alle: FirmenEintrag[] = [
-    { gruppe: "unternehmen", id: "kontakte", tab: "uebersicht", icon: <UsersIcon />, label: t.crm.tabKontakte, zaehler: verbindungen.length, inhalt: () => <Verbindungen seite="organisation" id={o.id} rollen={o.rollen} altePersonen={o.personen} schreiben={schreiben} /> },
+    { gruppe: "unternehmen", id: "kontakte", tab: "uebersicht", icon: <UsersIcon />, label: t.crm.tabKontakte, zaehler: kontaktabfrage.data ? anzahl.aktuell : undefined, inhalt: () => <Verbindungen seite="organisation" id={o.id} rollen={o.rollen} altePersonen={o.personen} schreiben={schreiben} /> },
     { gruppe: "unternehmen", id: "beziehungen", tab: "uebersicht", unter: "beziehungen", icon: <HandshakeIcon />, label: t.crm.tabBeziehungen, zaehler: o.beziehungen.length, inhalt: () => <BeziehungenAbschnitt organisationId={o.id} zeilen={o.beziehungen} /> },
     {
       gruppe: "engagement",
@@ -196,7 +196,7 @@ export function useFirmenakte(id: string): Firmenakte {
       ),
     },
     { gruppe: "zusammenarbeit", id: "termine", tab: "aktivitaet", unter: "termine", icon: <CalendarCheckIcon />, label: t.tabs.termine, inhalt: () => <NaechsteTermine filter={{ organisationId: o.id }} /> },
-    { gruppe: "zusammenarbeit", id: "aufgaben", tab: "aufgaben", icon: <ListChecksIcon />, label: t.crm.tabAufgaben, inhalt: () => <AufgabenAbschnitt bezug={{ organisationId: o.id }} /> },
+    { gruppe: "zusammenarbeit", id: "aufgaben", tab: "aufgaben", icon: <ListChecksIcon />, label: t.crm.tabAufgaben, inhalt: () => <AufgabenAbschnitt bezug={{ organisationId: o.id }} hervorgehoben={hervorgehoben} /> },
     { gruppe: "ablage", id: "dokumente", tab: "dokumente", icon: <FileTextIcon />, label: t.tabs.dokumente, inhalt: () => <DokumenteAbschnitt zielTyp="organisation" zielId={o.id} fondsId={null} /> },
     ...(archiviert ? [] : [{ gruppe: "ablage", id: "verknuepft", tab: "verknuepft", icon: <LinkSimpleIcon />, label: t.crm.tabVerknuepft, inhalt: () => <VerknuepftAbschnitt objekt="organisation" id={o.id} /> }]),
   ];
@@ -296,6 +296,6 @@ function Abschnitt({
 }
 
 /** Lädt die Abschnitte der Organisation und gibt sie an `children` (für Seiten, die sie nur bei Bedarf und erst nachgeladen zeigen). */
-export function FirmaLaden({ id, children }: { id: string; children: (f: Firmenakte) => ReactNode }) {
-  return <>{children(useFirmenakte(id))}</>;
+export function FirmaLaden({ id, hervorgehoben, children }: { id: string; hervorgehoben?: string | undefined; children: (f: Firmenakte) => ReactNode }) {
+  return <>{children(useFirmenakte(id, hervorgehoben))}</>;
 }

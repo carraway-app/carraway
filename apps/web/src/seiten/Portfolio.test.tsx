@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { alsRolle, BET_ID, bewertungZeile, FONDS_ID, fehler, feldImStichtagMenue, fondsDaten, ORG_A, rendereApp, spieleApi, uebersichtDaten } from "../test/hilfen";
 
 const url = `/funds/${FONDS_ID}`;
@@ -23,7 +23,7 @@ describe("Portfolio", () => {
     const tabelle = screen.getAllByRole("table")[0]!;
     const zeilen = within(tabelle).getAllByRole("row");
     expect(zeilen).toHaveLength(4); // Kopf plus drei Beteiligungen
-    expect(within(tabelle).getByRole("link", { name: "Alpha Energie" }).getAttribute("href")).toBe(`/companies/${ORG_A}?fund=${FONDS_ID}`);
+    expect(within(tabelle).getByRole("link", { name: "Alpha Energie" }).getAttribute("href")).toBe(`/companies/${ORG_A}?fund=${FONDS_ID}&back=${encodeURIComponent(url)}`);
     expect(ohneGeschuetztesLeerzeichen(zeilen[1]!.textContent)).toContain("2.000.000 €");
     expect(zeilen[1]!.textContent).toContain("Wandeldarlehen");
     expect(zeilen[1]!.textContent).toContain("2,00x");
@@ -35,6 +35,44 @@ describe("Portfolio", () => {
     expect(await screen.findByText("Beispielfonds I", { selector: ".app-kontext__titel" })).toBeTruthy();
     // Fondsliste und Übersicht werden je einmal geholt, nicht mehrfach
     expect(fetch.mock.calls.filter(([u]) => String(u).includes("/overview"))).toHaveLength(1);
+  });
+
+  it("filtert nach Status und stellt beim Rückweg die Auswahl und Scrollposition wieder her", async () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    vi.stubGlobal("scrollY", 700);
+    spieleApi({
+      [`/api/v1/fonds/${FONDS_ID}/uebersicht`]: { koerper: {
+        ...uebersichtDaten,
+        beteiligungen: uebersichtDaten.beteiligungen.map((z) => z.id === "b2" ? { ...z, status: "exit" } : z),
+      } },
+    });
+    const { router } = rendereApp(url);
+    const nutzer = userEvent.setup();
+    const filter = within(await screen.findByRole("group", { name: "Beteiligungen nach Status filtern" }));
+    expect(filter.getByRole("button", { name: "Alle (3)", pressed: true })).toBeTruthy();
+    await nutzer.click(filter.getByRole("button", { name: "Exit (1)" }));
+    expect(await screen.findByRole("link", { name: "Beta Medizin" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Alpha Energie" })).toBeNull();
+    await nutzer.click(filter.getByRole("button", { name: "Insolvent (1)" }));
+    expect(await screen.findByRole("link", { name: "Gamma Logistik" })).toBeTruthy();
+
+    await nutzer.click(filter.getByRole("button", { name: "Aktiv (1)" }));
+    const firma = await screen.findByRole("link", { name: "Alpha Energie" });
+    expect(screen.queryByRole("link", { name: "Gamma Logistik" })).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Fondskennzahlen" })).getByText("Gesamter Fonds zum 30.09.2026")).toBeTruthy();
+    const origin = router.state.location.href;
+    expect(router.state.location.search).toMatchObject({ positionsstatus: "aktiv" });
+    fireEvent.scroll(document);
+    await nutzer.click(firma);
+    const zurueck = await screen.findByRole("link", { name: "Zurück" });
+    expect(zurueck.getAttribute("href")).toBe(origin);
+    scrollTo.mockClear();
+    await nutzer.click(zurueck);
+
+    expect(await screen.findByRole("button", { name: "Aktiv (1)", pressed: true })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Beta Medizin" })).toBeNull();
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 700 })));
   });
 
   it("legt mit Portfolio-Rechten eine Beteiligung an und springt zum wirksamen Stichtag", async () => {

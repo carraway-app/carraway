@@ -3659,6 +3659,28 @@ export const mandantMailRechtliches = pgTable("mandant_mail_rechtliches", {
   check("mandant_mail_rechtliches_datenschutz", sql`${t.datenschutzUrl} IS NULL OR ${t.datenschutzUrl} LIKE 'https://%'`),
 ]);
 
+/** Öffentliche Gestaltung aus der eigenen Installationsdatenbank. Logo immer als neu kodiertes PNG. */
+export const mandantMarke = pgTable("mandant_marke", {
+  id: integer("id").primaryKey().default(1),
+  akzent: text("akzent"),
+  logo: text("logo"),
+}, (t) => [
+  check("mandant_marke_installation", sql`${t.id} = 1`),
+  check("mandant_marke_akzent", sql`${t.akzent} ~ '^#[0-9a-f]{6}$'`),
+  check("mandant_marke_logo", sql`length(${t.logo}) <= 699052`),
+]);
+
+/** Eigener Zugang zur integrierten KI der Installation. */
+export const mandantKi = pgTable("mandant_ki", {
+  id: integer("id").primaryKey().default(1),
+  anbieter: text("anbieter").notNull(),
+  region: text("region").notNull(),
+  modell: text("modell").notNull(),
+  schluesselVerschluesselt: text("schluessel_verschluesselt").notNull(),
+}, (t) => [
+  check("mandant_ki_installation", sql`${t.id} = 1`),
+]);
+
 export const mailStatus = pgEnum("mail_status", ["wartend", "gesendet", "fehlgeschlagen"]);
 
 /**

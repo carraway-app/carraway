@@ -119,8 +119,7 @@ describe("Tabelle der Datensätze: ein Scrollbereich mit klebenden Rändern", ()
     expect(regel(".app-gitter__zeile")).toMatch(/border-bottom:\s*1px solid var\(--cw-line\)/);
     expect(regel(".app-gitter__zeile[data-letzte-zeile]")).toMatch(/border-bottom-color:\s*transparent/);
     expect(regel(".app-gitter__fuss")).toMatch(/border-top:\s*1px solid var\(--cw-rule\)/);
-    // Der Hover bleibt deckend (die klebenden Zellen erben ihn): Akzent im Grund, nicht als durchscheinende Fläche.
-    expect(regel(".app-gitter__zeile:not(.app-gitter__kopf):hover")).toMatch(/background:\s*color-mix\(in srgb, var\(--cw-accent\) \d+%, var\(--cw-bg\)\)/);
+    expect(regel(".app-gitter__zeile:not(.app-gitter__kopf, [data-gewaehlt]):is(:hover, :focus-within)")).toMatch(/background:\s*var\(--cw-hover\)/);
     // Kantenschatten nur mit Marke, keine dauerhafte Linie.
     expect(regel(".app-gitter__erste")).not.toMatch(/box-shadow/);
     expect(regel(".app-gitter__rechts")).not.toMatch(/box-shadow/);

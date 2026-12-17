@@ -55,7 +55,7 @@ export function useQuartalsschritte(fondsId: string, datum: string, { aktiv = tr
     bewerten: w.bewerten, freierWert: t.bewertungen.richtlinie.freierWert, bogenLesen: t.bewertungen.richtlinie.bogenKurz, aendern: t.runde.aendern,
     verwerfen: t.bewertungen.verwerfen, korrigierenBogen: t.bewertungen.korrigieren, korrigierenWert: t.bewertungen.korrigieren, planen: t.kennzahlen.fonds.plan.aktion,
   };
-  const eintrag = (z: ArbeitsraumZeile, s: QuartalsSchritt): MenueEintrag => {
+  const eintrag = (z: ArbeitsraumZeile, s: QuartalsSchritt): MenueEintrag & { label: string } => {
     const ziel = DIALOG[s];
     if (ziel) return { id: s, label: LABEL[s], onClick: () => oeffnen(z, ziel) };
     const id = z.entwurf?.id ?? "";

@@ -35,10 +35,10 @@ const antworten = (status: "entwurf" | "festgeschrieben") => ({
   [`PATCH /api/v1/szenarien/${S1}`]: { koerper: kopf(status) },
 });
 
-describe("Bewertungsszenarien im Bereich Szenarien", () => {
+describe("Bewertungsszenarien als Seite der Planung", () => {
   it("zeigt Fälle, Lücke statt Zahl, Erwartungswert und Fondswirkung; der Entwurf nennt das Wasserzeichen", async () => {
     spieleApi(antworten("entwurf"));
-    rendereApp(`/funds/${FONDS_ID}/scenarios?tab=valuation`);
+    rendereApp(`/funds/${FONDS_ID}/valuation-scenarios`);
     const fall = await screen.findByText(/Basis \(50 %\): 1\.800\.000/, {}, { timeout: 5000 });
     const tabelle = fall.closest("table")!;
     expect(within(tabelle).getAllByText("Lücke").length).toBeGreaterThan(0);
@@ -48,9 +48,20 @@ describe("Bewertungsszenarien im Bereich Szenarien", () => {
     expect(screen.getByText(/Für den Fall bull fehlt der bestätigte Wert der Kennzahl umsatz/)).toBeTruthy();
   });
 
+  it("die frühere Adresse mit Reiter führt auf die eigene Seite; die Planung zeigt drei Reiter, Bewertungsszenarien ist markiert (Entscheidung 576)", async () => {
+    spieleApi(antworten("entwurf"));
+    const { router } = rendereApp(`/funds/${FONDS_ID}/scenarios?tab=valuation`);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/funds/${FONDS_ID}/valuation-scenarios`));
+    expect(router.state.location.search).toEqual({});
+    const reiter = await screen.findByRole("tablist", { name: "Planung" });
+    expect(within(reiter).getAllByRole("tab").map((r) => r.textContent)).toEqual(["Szenarien", "Bewertungsszenarien", "Reserven"]);
+    expect(within(reiter).getByRole("tab", { selected: true }).textContent).toBe("Bewertungsszenarien");
+    expect(await screen.findByRole("heading", { level: 2, name: "Bewertungsszenarien" })).toBeTruthy();
+  });
+
   it("der Editor verlangt genau 100 % und schickt die Fälle als Brüche; festgeschrieben gibt es keine Bearbeitung", async () => {
     const api = spieleApi(antworten("entwurf"));
-    rendereApp(`/funds/${FONDS_ID}/scenarios?tab=valuation`);
+    rendereApp(`/funds/${FONDS_ID}/valuation-scenarios`);
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Fälle bearbeiten: Alpha Energie" }));
     const speichern = screen.getByRole("button", { name: "Fälle speichern" });
@@ -75,7 +86,7 @@ describe("Bewertungsszenarien im Bereich Szenarien", () => {
 
   it("festgeschrieben: keine Bearbeitung, Hinweis mit Prüfsumme", async () => {
     spieleApi(antworten("festgeschrieben"));
-    rendereApp(`/funds/${FONDS_ID}/scenarios?tab=valuation`);
+    rendereApp(`/funds/${FONDS_ID}/valuation-scenarios`);
     expect(await screen.findByText(/Eingaben und Ergebnis sind eingefroren/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Fälle bearbeiten/ })).toBeNull();
   });
@@ -90,7 +101,7 @@ describe("Bewertungsszenarien: Erlös laut Wasserfall und Kennzahl in Fremdwähr
     ];
     const mit = { ...d, ergebnis: { ...d.ergebnis, bewertungsszenario: { ...d.ergebnis.bewertungsszenario, beteiligungen: [{ ...d.ergebnis.bewertungsszenario.beteiligungen[0]!, faelle, erwartetErloes: null }] } } };
     spieleApi({ ...antworten("entwurf"), [`/api/v1/szenarien/${S1}`]: { koerper: mit } });
-    rendereApp(`/funds/${FONDS_ID}/scenarios?tab=valuation`);
+    rendereApp(`/funds/${FONDS_ID}/valuation-scenarios`);
     expect(await screen.findByText(/Basis: 1\.500\.000/, {}, { timeout: 5000 })).toBeTruthy();
     expect(screen.getByText(/Bulle: keine Captable|bull: keine Captable/)).toBeTruthy();
     expect(screen.getByText(/Kennzahl in USD, Kurs 0\.92165899 vom 20\.11\.2026/)).toBeTruthy();

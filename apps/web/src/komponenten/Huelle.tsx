@@ -25,7 +25,7 @@ export function Huelle() {
   const ohneHuelle = useRouterState({
     select: (s) => s.matches.some((match) => match.routeId === "/$") && !s.matches[0]?.context.mitHuelle,
   });
-  if (ohneHuelle) return <Outlet />;
+  if (ohneHuelle || alle("arbeitsbereich").some(b => b.passt(pfad))) return <Outlet />;
   const Anwendung = anwendungsHuelle;
   // Die Weiche ins Portal braucht keinen Rahmen der Anwendung (der würde Fonds laden, die ein Investor-Benutzer nicht sehen darf).
   return AUTH_SEITEN.includes(pfad) || alle("einstiege").some((e) => e.passt(pfad)) ? <AuthHuelle /> : Anwendung ? <Anwendung /> : null;

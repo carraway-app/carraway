@@ -27,6 +27,8 @@ export const kontoBereichEn: typeof kontoBereichDe = {
     mitAnbieter: (name: string) => `Sign in with ${name}`,
     anbieter: { microsoft: "Microsoft", google: "Google" } as Record<string, string>,
     eingerichtet: "The installation is set up. Please sign in now.",
+    angemeldetBleiben: "Stay signed in (30 days)",
+    angemeldetBleibenHinweis: "Use only on personal devices.",
     passwortVergessen: "Forgot your password?",
     vergessen: {
       titel: "Reset your password",

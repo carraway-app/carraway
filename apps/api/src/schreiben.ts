@@ -13,8 +13,8 @@ import { stapelSpeicher, type Tx } from "./zeitlimit";
  * selbst setzt) gilt dort ein gesendeter `X-Akteur` (höchstens 200 Zeichen); sonst bleibt er unbeachtet.
  */
 export function akteurAus(c: Context): string {
-  const akteur = c.get("akteur");
-  if (akteur) return akteur.id;
+  const akteur = c.get("delegation") ?? c.get("akteur");
+  if (akteur) return "ziel" in akteur ? akteur.akteur : akteur.id;
   const wert = c.req.header("X-Akteur")?.trim();
   if (wert && process.env.AKTEUR_HEADER_VERTRAUEN === "1") return wert.slice(0, 200);
   return "system";
@@ -22,7 +22,7 @@ export function akteurAus(c: Context): string {
 
 /** Anzeigename des Akteurs zum Zeitpunkt der Änderung (wird im Protokoll mitgeschrieben). */
 export function akteurNameAus(c: Context): string | null {
-  return c.get("akteur")?.name ?? null;
+  return c.get("delegation")?.akteurName ?? c.get("akteur")?.name ?? null;
 }
 
 /** Heutiges Datum in Berliner Ortszeit als `YYYY-MM-DD`. */
@@ -37,13 +37,13 @@ export type Protokollant = ((aktion: string, tabelle: string, datensatzId: strin
   readonly mehrere: (zeilen: { aktion: string; tabelle: string; datensatzId: string; vorher?: unknown; nachher?: unknown }[]) => Promise<void>;
 };
 
-function protokollant(tx: Tx, akteur: string, akteurName: string | null): Protokollant {
+function protokollant(tx: Tx, akteur: string, akteurName: string | null, metadaten?: { targetUserId: string; delegatedSessionId: string }): Protokollant {
   const schreibeZeile = async (aktion: string, tabelle: string, datensatzId: string, vorher: unknown, nachher: unknown) => {
-    await tx.insert(aenderung).values({ akteur, akteurName, aktion, tabelle, datensatzId, vorher: vorher ?? null, nachher: nachher ?? null });
+    await tx.insert(aenderung).values({ akteur, akteurName, aktion, tabelle, datensatzId, vorher: metadaten ? null : vorher ?? null, nachher: metadaten ?? nachher ?? null });
   };
   const mehrere = async (zeilen: { aktion: string; tabelle: string; datensatzId: string; vorher?: unknown; nachher?: unknown }[]) => {
     for (let i = 0; i < zeilen.length; i += 1000) {
-      await tx.insert(aenderung).values(zeilen.slice(i, i + 1000).map((z) => ({ akteur, akteurName, aktion: z.aktion, tabelle: z.tabelle, datensatzId: z.datensatzId, vorher: z.vorher ?? null, nachher: z.nachher ?? null })));
+      await tx.insert(aenderung).values(zeilen.slice(i, i + 1000).map((z) => ({ akteur, akteurName, aktion: z.aktion, tabelle: z.tabelle, datensatzId: z.datensatzId, vorher: metadaten ? null : z.vorher ?? null, nachher: metadaten ?? z.nachher ?? null })));
     }
   };
   return Object.assign(schreibeZeile, { akteur, mehrere });
@@ -60,6 +60,8 @@ export const SCHREIB_LOCK_TIMEOUT_MS = 2000;
  * Kontexts den Akteur, z. B. `system`.
  */
 export function schreibe<T>(db: Pick<Db, "transaction">, quelle: Context | string, fn: (tx: Tx, protokoll: Protokollant) => Promise<T>): Promise<T> {
+  const delegation = typeof quelle === "string" ? undefined : quelle.get("delegation");
+  if (delegation?.lesend) throw new Fachfehler(403, "forbidden", "This delegated access is read-only.");
   const akteur = typeof quelle === "string" ? quelle : akteurAus(quelle);
   const akteurName = typeof quelle === "string" ? null : akteurNameAus(quelle);
   const stapel = stapelSpeicher.getStore();
@@ -68,7 +70,7 @@ export function schreibe<T>(db: Pick<Db, "transaction">, quelle: Context | strin
   return transaktion(async (tx) => {
     await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${SCHREIB_STATEMENT_TIMEOUT_MS}`));
     await tx.execute(sql.raw(`SET LOCAL lock_timeout = ${SCHREIB_LOCK_TIMEOUT_MS}`));
-    const protokoll = protokollant(tx, akteur, akteurName);
+    const protokoll = protokollant(tx, akteur, akteurName, delegation && { targetUserId: delegation.ziel.id, delegatedSessionId: delegation.sitzungId });
     const ergebnis = await fn(tx, protokoll);
     const intern = internerAufruf.getStore();
     // Probelauf einer MCP-Vorschau: Ein Schreibweg ohne Zustandsprüfung (`pruefeMcpStand`) endet hier, die Transaktion rollt zurück.

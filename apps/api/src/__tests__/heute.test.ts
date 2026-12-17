@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as s from "@carraway/db";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { json, leeren, oeffneTestdb } from "./hilfen";
 import { erstelleTestApp, legeInvestorAn, legePersonAn, person, type Testperson } from "./hilfen-auth";
 import { heute } from "../schreiben";
@@ -121,6 +121,25 @@ describe("GET /today: Rechte-Matrix", () => {
     expect(h.count).toBe(1);
     const zaehler = await json(await holen("/today/count", nurKontakte));
     expect(zaehler).toEqual({ count: 1, overdue: 1 });
+  });
+
+  it("liefert für eine Aufgabe den Aufgabenbereich und die Kennung der Zielzeile", async () => {
+    const [organisation] = await db.select({ id: s.organisation.id }).from(s.organisation);
+    const [aufgabe] = await db.insert(s.aufgabe).values({
+      titel: "Unterlagen anfordern",
+      organisationId: organisation!.id,
+      zustaendig: kontakteId,
+      erstelltVon: kontakteId,
+    }).returning({ id: s.aufgabe.id });
+    try {
+      const h = await heuteVon(nurKontakte);
+      expect(h.quelle("tasks")).toEqual([expect.objectContaining({
+        id: aufgabe!.id,
+        path: `/organizations/${organisation!.id}?tab=tasks&highlight=${aufgabe!.id}`,
+      })]);
+    } finally {
+      await db.delete(s.aufgabe).where(eq(s.aufgabe.id, aufgabe!.id));
+    }
   });
 
   it("Investor-Benutzer erhalten 403", async () => {

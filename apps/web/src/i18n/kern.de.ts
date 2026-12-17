@@ -53,7 +53,7 @@ export const kernDe = {
     gebiete: { leiste: "Bereiche", arbeit: "Arbeit" },
     gruppen: { portfolio: "Portfolio", fonds: "Fonds und Investoren", finanzen: "Finanzen", beziehungen: "Beziehungen", daten: "Daten" },
     // Seiten unterhalb eines Bereichs, für den Pfad in der Kopfzeile.
-    detail: { beteiligung: "Beteiligung", organisation: "Organisation", deal: "Deal", person: "Person", bericht: "Bericht", beleg: "Beleg", zinslauf: "Zinslauf", meldelauf: "Meldelauf", herkunft: "Herkunft", uebernahme: "Übernahme", dokument: "Dokument", auswertung: "Auswertung", vorlagen: "Vorlagen", wiedervorlagen: "Wiedervorlagen", beschlussvorlagen: "Beschlussvorlagen", kennzahlen: "Kennzahlenabfragen", szenarien: "Szenarien", reserven: "Reserven", zinsen: "Zinsen", bewertungsrunde: "Bewertungen", kontaktImport: "Kontaktimport", zielfonds: "Zielfonds" },
+    detail: { beteiligung: "Beteiligung", organisation: "Organisation", deal: "Deal", person: "Person", bericht: "Bericht", beleg: "Beleg", zinslauf: "Zinslauf", meldelauf: "Meldelauf", herkunft: "Herkunft", uebernahme: "Übernahme", dokument: "Dokument", auswertung: "Auswertung", vorlagen: "Vorlagen", wiedervorlagen: "Wiedervorlagen", beschlussvorlagen: "Beschlussvorlagen", kennzahlen: "Kennzahlenabfragen", szenarien: "Szenarien", bewertungsszenarien: "Bewertungsszenarien", reserven: "Reserven", zinsen: "Zinsen", bewertungsrunde: "Bewertungen", kontaktImport: "Kontaktimport", zielfonds: "Zielfonds" },
     pfad: "Pfad",
   },
   kopf: {

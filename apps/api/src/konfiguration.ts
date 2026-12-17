@@ -81,6 +81,27 @@ export function datenbankUrl(env: Umgebungsvariablen = process.env): string {
   return "postgres://carraway:carraway@localhost:5432/carraway_dev";
 }
 
+/** Dieselbe geprüfte Basis für die API und Worker-Prozesse ohne Anmeldegeheimnis. */
+export function appUrspruenge(env: Umgebungsvariablen = process.env): string[] {
+  const roh = env.APP_ORIGIN;
+  if (!roh && (env.NODE_ENV === "production" || env.CARRAWAY_UMGEBUNG === "echt")) throw new KonfigurationsFehler("APP_ORIGIN is required.");
+  const ungueltig = () => new KonfigurationsFehler("APP_ORIGIN must contain one or more addresses such as https://carraway.example.org (without a path).");
+  const urspruenge = (roh ?? "http://localhost:5173").split(",").map(o => o.trim()).filter(Boolean).map(o => {
+    try {
+      if (!/^https?:\/\/[^/?#\\\s]+\/?$/.test(o)) throw ungueltig();
+      const url = new URL(o);
+      if (url.username || url.password) throw ungueltig();
+      return url.origin;
+    } catch {
+      throw ungueltig();
+    }
+  });
+  if (urspruenge.length === 0) throw ungueltig();
+  if (env.CARRAWAY_UMGEBUNG === "echt" && !urspruenge.every(o => o.startsWith("https://")))
+    throw new KonfigurationsFehler("For a production installation (CARRAWAY_UMGEBUNG=echt), APP_ORIGIN must start with https://.");
+  return [...new Set(urspruenge)];
+}
+
 export function ladeKonfiguration(env: Umgebungsvariablen = process.env): Konfiguration {
   const roh = env.CARRAWAY_UMGEBUNG;
   if (roh === undefined && env.NODE_ENV === "production") {
@@ -89,18 +110,11 @@ export function ladeKonfiguration(env: Umgebungsvariablen = process.env): Konfig
   const umgebung = (roh ?? "demo") as Umgebung;
   if (!UMGEBUNGEN.includes(umgebung)) throw new KonfigurationsFehler(`CARRAWAY_UMGEBUNG "${roh}" is invalid (use demo, test or echt).`);
 
-  const appOrigins = (env.APP_ORIGIN ?? "http://localhost:5173")
-    .split(",")
-    .map((o) => o.trim().replace(/\/$/, ""))
-    .filter(Boolean);
-  if (appOrigins.length === 0 || appOrigins.some((o) => !/^https?:\/\/[^/]+$/.test(o))) {
-    throw new KonfigurationsFehler("APP_ORIGIN must contain one or more addresses such as https://carraway.example.org (without a path).");
-  }
+  const appOrigins = appUrspruenge(env);
 
   let geheimnis = env.BETTER_AUTH_SECRET;
   if (umgebung === "echt") {
     if (!geheimnis || geheimnis.length < 32) throw new KonfigurationsFehler("BETTER_AUTH_SECRET (at least 32 characters) is required for a production installation (CARRAWAY_UMGEBUNG=echt).");
-    if (!appOrigins.every((o) => o.startsWith("https://"))) throw new KonfigurationsFehler("For a production installation (CARRAWAY_UMGEBUNG=echt), APP_ORIGIN must start with https://.");
   }
   // Das öffentliche Entwicklungsgeheimnis ist nur für Rechner gedacht, auf denen die Oberfläche unter localhost läuft.
   const lokal = appOrigins.every((o) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o));

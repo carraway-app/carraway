@@ -36,6 +36,7 @@ export type NeueAbfrage = PortfolioEingabe<(typeof api.api.v1.investments)[":id"
 export type NeuerWert = PortfolioEingabe<(typeof api.api.v1.investments)[":id"]["metrics"]["values"]["$post"]>["json"];
 /** Link, der nur beim Anlegen oder bei einem neuen Link ausgegeben wird (die Datenbank kennt nur den Hash). */
 export interface Link {
+  url?: string;
   token: string;
   pfad: string;
   ablauf: string;

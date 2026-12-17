@@ -141,21 +141,24 @@ export function usePositionsakte({ id, suche, aendern, springe }: { id: string; 
   const b = t.beteiligung;
 
   const k = d.kennzahlen;
-  const werte: Record<KennzahlName, string> = {
-    investiert: formatBetrag(k.investiert.wert ?? "0", sprache, { kompakt: true }),
-    rueckfluesse: formatBetrag(k.rueckfluesse.wert ?? "0", sprache, { kompakt: true }),
-    bewertung: formatBetrag(k.bewertung.wert ?? "0", sprache, { kompakt: true }),
+  const werte = {
     multiple: k.multiple.wert === null ? keinWert : formatMultiple(k.multiple.wert, sprache),
     // Die API liefert den IRR als Bruch ("0.12"), die Anzeige in Prozent.
     irr: k.irr.wert === null ? keinWert : formatProzent(Number(k.irr.wert) * 100, sprache),
   };
   const offen = herkunft ? k[herkunft] : null;
-  // Beträge der gewählten Sicht; eine Lücke (Kurs fehlt) bleibt eine Lücke und wird nie durch eine Zahl ersetzt.
   const betragName = (name: KennzahlName): name is "investiert" | "rueckfluesse" | "bewertung" => name === "investiert" || name === "rueckfluesse" || name === "bewertung";
-  const inSicht = (name: KennzahlName, fonds: string) => {
-    const bt = ws && sicht !== "fonds" && betragName(name) ? ws.kennzahlen[name] : null;
-    if (!ws || !bt) return fonds;
-    const x = betragDerSicht(bt, sicht, ws.waehrungen);
+  // Die gewählte Währung gilt für die Kachel und den exakten Betrag im Rechenweg.
+  const kennzahlBetrag = (name: "investiert" | "rueckfluesse" | "bewertung") => {
+    const betraege = ws?.kennzahlen[name];
+    return ws && betraege && sicht !== "fonds"
+      ? betragDerSicht(betraege, sicht, ws.waehrungen)
+      : { wert: k[name].wert ?? "0", waehrung: d.fonds.waehrung };
+  };
+  const exakterBetrag = herkunft && betragName(herkunft) ? kennzahlBetrag(herkunft) : null;
+  const kennzahlWert = (name: KennzahlName) => {
+    if (!betragName(name)) return werte[name];
+    const x = kennzahlBetrag(name);
     return x.wert === null ? t.waehrung.luecke : formatBetrag(x.wert, sprache, { kompakt: true, waehrung: x.waehrung });
   };
   const titelInSicht = (name: KennzahlName) => (ws && sicht !== "fonds" && betragName(name) ? t.waehrung.kennzahlIn(b[name], betragDerSicht({ fonds: "0", lokal: "0", vergleich: "0" }, sicht, ws.waehrungen).waehrung) : b[name]);
@@ -442,9 +445,9 @@ export function usePositionsakte({ id, suche, aendern, springe }: { id: string; 
     <>
       {stand ? <Hinweis>{t.wissensstand.ansichtMit(formatWissensstand(stand, sprache))}</Hinweis> : null}
       <RegisterHinweise beteiligungId={d.beteiligung.id} organisationId={d.organisation.id} />
-      <KennzahlenReihe aria-label={b.kennzahlen}>
+      <KennzahlenReihe aria-label={b.kennzahlen} fussnote={b.kennzahlenStichtag(formatDatum(d.stichtag, sprache))}>
         {REIHENFOLGE.map((name) => (
-          <Kennzahl key={name} titel={titelInSicht(name)} wert={inSicht(name, werte[name])} hervorgehoben={name === "multiple"} onZiel={KENNZAHL_ZIEL[name] && hatOrt(KENNZAHL_ZIEL[name]![0]) ? () => springe(KENNZAHL_ZIEL[name]![0], KENNZAHL_ZIEL[name]![1], KENNZAHL_FILTER[name]) : undefined} onHerkunft={() => setHerkunft(name)} />
+          <Kennzahl key={name} titel={titelInSicht(name)} wert={kennzahlWert(name)} herkunftLabel={betragName(name) ? b.exaktAnzeigen(titelInSicht(name)) : undefined} hervorgehoben={name === "multiple"} onZiel={KENNZAHL_ZIEL[name] && hatOrt(KENNZAHL_ZIEL[name]![0]) ? () => springe(KENNZAHL_ZIEL[name]![0], KENNZAHL_ZIEL[name]![1], KENNZAHL_FILTER[name]) : undefined} onHerkunft={() => setHerkunft(name)} />
         ))}
       </KennzahlenReihe>
       {/* Quartalsband nur in der aktuellen Sicht, nicht beim Wissensstand eines früheren Zeitpunkts. */}
@@ -487,7 +490,9 @@ export function usePositionsakte({ id, suche, aendern, springe }: { id: string; 
           <Zusatzfelder objekt={felderPanel.objekt} id={felderPanel.id} fondsId={d.fonds.id} stand={stand} ohneKopf />
         </Seitenpanel>
       ) : null}
-      {offen && herkunft ? <HerkunftDialog titel={b[herkunft]} stichtag={d.stichtag} schritte={offen.schritte} quellen={herkunft === "bewertung" ? fundstellenLinks(d.fundstellen, "bewertung", t.dokumente.fundstelle.aus) : []} onSchliessen={() => setHerkunft(null)} /> : null}
+      {offen && herkunft ? <HerkunftDialog titel={b[herkunft]} stichtag={d.stichtag} schritte={offen.schritte}
+        hinweis={exakterBetrag?.wert != null ? <Fakten eintraege={[{ label: b.exakterBetrag, wert: formatBetragMitCent(exakterBetrag.wert, sprache, exakterBetrag.waehrung) }]} /> : undefined}
+        quellen={herkunft === "bewertung" ? fundstellenLinks(d.fundstellen, "bewertung", t.dokumente.fundstelle.aus) : []} onSchliessen={() => setHerkunft(null)} /> : null}
     </>
   );
 

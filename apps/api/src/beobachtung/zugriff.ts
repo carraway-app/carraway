@@ -50,13 +50,14 @@ export function zugriffsbeobachtung(optionen: { logger?: Logger; metriken?: Metr
       optionen.metriken?.anfrage(c.req.method, route, c.res.status, dauerMs / 1000);
       // Der Health-Check des Containers fragt alle 30 Sekunden; erfolgreiche Abfragen davon kommen nur bei LOG_STUFE=debug.
       const stufe = c.res.status >= 500 ? "error" : route === "/api/v1/health" && c.res.status < 400 ? "debug" : "info";
+      const delegation = c.get("delegation");
       optionen.logger?.(stufe, "anfrage", {
         anfrageId,
         methode: c.req.method,
         route,
         status: c.res.status,
         dauerMs: Math.round(dauerMs * 10) / 10,
-        benutzerId: c.get("akteur")?.id,
+        ...(delegation ? { akteur: delegation.akteur, zielBenutzerId: delegation.ziel.id, sitzungId: delegation.sitzungId } : { benutzerId: c.get("akteur")?.id }),
         // Nur die Kennung des Schlüssels, nie der Schlüssel selbst.
         schluesselId: c.get("akteur")?.schluesselId,
       });

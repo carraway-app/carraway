@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { axePruefen, meldeAn, uebersetzungsFunde } from "./browser-hilfen.mjs";
 import { pruefeBewertungstabelle } from "./bewertungstabelle.mjs";
+import { pruefeTabellenlayout } from "./tabellenlayout.mjs";
 
 export async function pruefeBrowser(basis, ausgabe, pruefeErweiterungen) {
   const variante = pruefeErweiterungen ? "voll" : "kern";
@@ -77,6 +78,7 @@ export async function pruefeBrowser(basis, ausgabe, pruefeErweiterungen) {
   }
 
   async function pruefeKern(page, fonds) {
+    await pruefeTabellenlayout(page, fonds.id, oeffne);
     const region = (name) => page.getByRole("region", { name, exact: true });
     await oeffne(page, "/portfolio", "portfolio-dashboard");
     const tabelle = region("Kennzahlen je Fonds");

@@ -8,6 +8,7 @@ import { usePhaseAendern, type DealPhase } from "../api/mutationen";
 import { PHASEN } from "./crm/typen";
 import { STATUS_VARIANTE } from "./DealPipelineErgebnisse";
 import { Schnellaktionen } from "./crm/Zelle";
+import { DealPhasenfehler } from "./DealPhasenfehler";
 import { DealZuordnungDialog } from "./DealZuordnungDialog";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { aufzaehlung, useSprache, useT } from "../i18n";
@@ -60,7 +61,9 @@ export function DealDetail({ id, arbeitsdeal, darfZuordnen, onSchliessen }: { id
           </>
         }
       >
-        <FehlerHinweis fehler={phaseAendern.error} />
+        {phaseAendern.error && phaseAendern.variables ? (
+          <DealPhasenfehler fehler={phaseAendern.error} id={d.id} titel={d.titel} fondsId={d.fondsId} nach={phaseAendern.variables.nachPhase} />
+        ) : null}
         {schreiben ? (
           <Auswahl kompakt label={t.deal.phaseAendern} value={d.phase} onChange={(e) => phaseAendern.mutate({ id: d.id, nachPhase: e.target.value as DealPhase })}>
             {PHASEN.map((p) => (

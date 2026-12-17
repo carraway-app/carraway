@@ -356,8 +356,13 @@ describe("Quartalsabfrage für den Runway", () => {
     expect((await oeffentlich(pfad, "PUT", { werte: [{ schluessel: "liquiditaet", wert: "600" }] })).status).toBe(200);
     expect(await stand()).toMatchObject({ pflicht: true, erlaeuterungDe: expect.stringContaining("Pflichtangabe wegen der finanziellen Reichweite nach Ihren Angaben."), erlaeuterungEn: expect.stringContaining("Required because of the cash runway based on your figures.") });
     // Nach außen weder Runway noch Warnschwelle des Fonds (Einstellung des Fonds).
-    const sichtbar = JSON.stringify(await json(await oeffentlich(pfad)));
-    expect(sichtbar).not.toMatch(/12 Monat|12 month|6[.,]0/);
+    const ablaufzeit = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1, 13, 44, 36, 76));
+    await db.update(s.kennzahlAbfrage).set({ tokenAblauf: ablaufzeit }).where(eq(s.kennzahlAbfrage.id, a.abfrage.id));
+    const { ablauf, ...sichtbar } = await json(await oeffentlich(pfad));
+    expect(ablauf).toBe(ablaufzeit.toISOString());
+    const oeffentlicheFelder = JSON.stringify(sichtbar);
+    expect(oeffentlicheFelder).not.toMatch(/\b(?:6|12)(?:[.,]0+)?\s*(?:Monat|month)|\b(?:6|12)[.,]0+/i);
+    expect(oeffentlicheFelder).not.toMatch(/"(?:runway(?:Schwellen|Vorquartal)?|warnungMonate|kritischMonate|warningMonths|criticalMonths|bedingtePflicht|conditionalRequirement)"\s*:/i);
     const fehlt = await oeffentlich(`${pfad}/einreichen`, "POST", {});
     expect(fehlt.status).toBe(400);
     expect((await json(fehlt)).error.fehlend).toEqual(["finanzierungsstand"]);

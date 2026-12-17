@@ -4,6 +4,7 @@ import {
   formatDatum,
   bezeichnung,
   einheitAnzeige,
+  istEsg,
   ladeAbfrage,
   reicheEin,
   speichereEntwurf,
@@ -15,7 +16,7 @@ import {
   type ExterneKennzahl,
   type ExternerFehler,
 } from "./abfrage";
-import type { parseWert, WertFehler } from "./wert-eingabe";
+import type { pruefeKennzahlen, WertFehler } from "./wert-eingabe";
 import { EXTERN_TEXTE, type ExterneSprache } from "./texte";
 
 /**
@@ -39,11 +40,10 @@ function navigatorSprache(): ExterneSprache {
 }
 
 const erlaeuterung = (k: ExterneKennzahl, sprache: ExterneSprache) => (sprache === "de" ? k.erlaeuterungDe : k.erlaeuterungEn) ?? null;
-/** Zu ESG-Datenpunkten gehören Erläuterung, Schätzkennzeichen und Quelle; im ESG-Fragebogen gilt das für jede Angabe (auch den Umsatz). */
-const istEsg = (k: ExterneKennzahl, a: Pick<ExterneAbfrage, "art">) => k.esg === true || a.art === "esg";
 
 const DateiUpload = lazy(() => import("./DateiUpload"));
 const Lesen = lazy(() => import("./EingereichteWerte"));
+const ExternLogo = lazy(() => import("../marke/ExternLogo"));
 
 const standardAbrufer: Abrufer = (...a) => fetch(...a);
 
@@ -102,17 +102,8 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
     }
     setArbeitet(true);
     try {
-      const { parseWert } = await import("./wert-eingabe");
-      setWerte((alt) =>
-        Object.fromEntries(
-          abfrage.kennzahlen.map((k) => {
-            const roh = alt[k.schluessel] ?? "";
-            if (roh.trim() === "") return [k.schluessel, roh];
-            const geparst = parseWert(k.typ, roh, sprache);
-            return [k.schluessel, "wert" in geparst ? wertFuerFeld(k.typ, geparst.wert, neu) : roh];
-          }),
-        ),
-      );
+      const { formatiereWerte } = await import("./wert-eingabe");
+      setWerte(alt => formatiereWerte(abfrage.kennzahlen, alt, sprache, neu));
       setFehler({});
       setSprache(neu);
     } catch {
@@ -122,32 +113,9 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
     }
   }
 
-  /** Prüft alle Felder; gibt die Werte für die API zurück oder `null` bei Fehlern (Fokus auf das erste). */
-  function pruefe(pflichtVerlangen: boolean, parse: typeof parseWert): EntwurfsWert[] | null {
+  function pruefe(pflichtVerlangen: boolean, parse: typeof pruefeKennzahlen): EntwurfsWert[] | null {
     if (!abfrage) return null;
-    const neu: Record<string, WertFehler | "pflicht"> = {};
-    const aus: EntwurfsWert[] = [];
-    for (const k of abfrage.kennzahlen) {
-      const roh = (werte[k.schluessel] ?? "").trim();
-      const anmerkung = (anmerkungen[k.schluessel] ?? "").trim();
-      if (roh === "") {
-        if (pflichtVerlangen && k.pflicht) neu[k.schluessel] = "pflicht";
-        aus.push({ schluessel: k.schluessel, wert: null, kommentar: null });
-        continue;
-      }
-      const g = parse(k.typ, roh, sprache);
-      if ("fehler" in g) neu[k.schluessel] = g.fehler;
-      else {
-        const quelle = (quellen[k.schluessel] ?? "").trim();
-        aus.push({
-          schluessel: k.schluessel,
-          typ: k.typ,
-          wert: g.wert,
-          kommentar: anmerkung === "" ? null : anmerkung.slice(0, 1000),
-          ...(istEsg(k, abfrage) ? { geschaetzt: geschaetzt[k.schluessel] === true, quellenangabe: quelle === "" ? null : quelle.slice(0, 500) } : {}),
-        });
-      }
-    }
+    const { eintraege, fehler: neu } = parse(abfrage, { werte, anmerkungen, quellen, geschaetzt }, sprache, pflichtVerlangen);
     setFehler(neu);
     const erstes = abfrage.kennzahlen.find((k) => neu[k.schluessel]);
     if (erstes) {
@@ -156,16 +124,18 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
       queueMicrotask(() => formular.current?.querySelector<HTMLElement>(`[data-kennzahl="${erstes.schluessel}"] input, [data-kennzahl="${erstes.schluessel}"] textarea`)?.focus());
       return null;
     }
-    return aus;
+    return eintraege;
   }
 
   async function aktion(einreichen: boolean) {
+    // Während einer Anfrage oder eines Uploads lösen Klick und Enter nichts aus; die Knöpfe bleiben fokussierbar (aria-disabled statt disabled).
+    if (arbeitet) return;
     setMeldung(null);
     setArbeitet(true);
     let gespeichert: ExterneAbfrage | null = null;
     try {
-      const { parseWert } = await import("./wert-eingabe");
-      const eintraege = pruefe(einreichen, parseWert);
+      const { pruefeKennzahlen } = await import("./wert-eingabe");
+      const eintraege = pruefe(einreichen, pruefeKennzahlen);
       if (!eintraege) return;
       let a = await speichereEntwurf(abrufer, token, eintraege);
       gespeichert = a;
@@ -191,6 +161,8 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
     }
   }
 
+  const sperre = arbeitet ? { "aria-disabled": true, "aria-busy": true } : {};
+
   const absenden = (e: FormEvent) => {
     e.preventDefault();
     void aktion(true);
@@ -199,7 +171,7 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
   return (
     <div className="extern" lang={sprache}>
       <header className="extern__kopf">
-        <Logo />
+        <Suspense fallback={<Logo />}><ExternLogo alt={t.logo} /></Suspense>
         <div role="group" aria-label={t.sprache} className="extern__sprache">
           {(["de", "en"] as const).map((s) => (
             <button key={s} type="button" className="extern__sprache-knopf" aria-pressed={sprache === s} lang={s} disabled={arbeitet} onClick={() => void wechsleSprache(s)}>
@@ -262,10 +234,10 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
                   anzahl={abfrage.uploadedDocumentCount ?? 0} arbeitet={arbeitet} onArbeitet={setArbeitet}
                   onAnzahl={(uploadedDocumentCount) => setAbfrage((a) => a ? { ...a, uploadedDocumentCount } : a)} /></Suspense> : null}
                 <div className="extern__aktionen">
-                  <button type="button" className="cw-button cw-button--sekundaer cw-button--l" disabled={arbeitet} onClick={() => void aktion(false)}>
+                  <button type="button" className="cw-button cw-button--sekundaer cw-button--l" {...sperre} onClick={() => void aktion(false)}>
                     {t.entwurfSpeichern}
                   </button>
-                  <button type="submit" className="cw-button cw-button--l" disabled={arbeitet}>
+                  <button type="submit" className="cw-button cw-button--l" {...sperre}>
                     {t.einreichen}
                   </button>
                 </div>
@@ -282,29 +254,11 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
 }
 
 function meldungFuer(art: ExternerFehler, t: (typeof EXTERN_TEXTE)["de"]): string {
-  switch (art) {
-    case "zuViele":
-      return t.fehlerZuViele;
-    case "eingereicht":
-      return t.fehlerEingereicht;
-    case "ungueltig":
-      return t.fehlerPruefen;
-    default:
-      return t.fehlerAllgemein;
-  }
+  return ({ zuViele: t.fehlerZuViele, eingereicht: t.fehlerEingereicht, ungueltig: t.fehlerPruefen } as Partial<Record<ExternerFehler, string>>)[art] ?? t.fehlerAllgemein;
 }
 
 function ladefehlerText(art: ExternerFehler, t: (typeof EXTERN_TEXTE)["de"]): string {
-  switch (art) {
-    case "link":
-      return t.fehlerLink;
-    case "widerrufen":
-      return t.fehlerWiderrufen;
-    case "abgelaufen":
-      return t.fehlerAbgelaufen;
-    default:
-      return meldungFuer(art, t);
-  }
+  return ({ link: t.fehlerLink, widerrufen: t.fehlerWiderrufen, abgelaufen: t.fehlerAbgelaufen } as Partial<Record<ExternerFehler, string>>)[art] ?? meldungFuer(art, t);
 }
 
 function fehlerText(f: WertFehler | "pflicht", t: (typeof EXTERN_TEXTE)["de"]): string {

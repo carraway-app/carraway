@@ -63,20 +63,13 @@
   display: none;
 }
 
+.app-portfolio__statusfilter { justify-self: start; max-inline-size: 100%; flex-wrap: wrap; }
+
 .app-portfolio__tabelle .cw-tabelle__name {
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--cw-text-muted) 45%, transparent);
   text-underline-offset: 3px;
   font-weight: 600;
-}
-
-@media (max-width: 807px) {
-  .app-portfolio .cw-kennzahlen { --kennzahl-spalten-schmal: 3; }
-  .app-portfolio .cw-kennzahl__wert {
-    font-size: 18px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
 }
 
 @media (width < 600px) {

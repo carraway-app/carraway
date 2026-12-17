@@ -196,7 +196,7 @@ export function organisationRouten(db: Db) {
         const personen = await tx
           .select({ id: person.id, vorname: person.vorname, nachname: person.nachname, email: person.email, funktion: person.funktion })
           .from(person)
-          .where(and(eq(person.organisationId, id), isNull(person.zusammengefuehrtIn)))
+          .where(and(eq(person.organisationId, id), isNull(person.zusammengefuehrtIn), isNull(person.archiviertAm)))
           .orderBy(asc(person.nachname), asc(person.vorname), asc(person.id));
         const deals = await tx
           .select({ id: deal.id, titel: deal.titel, phase: deal.phase, status: deal.status, ticket: deal.ticket, aktualisiertAm: deal.aktualisiertAm })
@@ -225,7 +225,7 @@ export function organisationRouten(db: Db) {
           })
           .from(kontaktrolle)
           .innerJoin(person, eq(person.id, kontaktrolle.personId))
-          .where(and(eq(kontaktrolle.organisationId, id), isNull(person.zusammengefuehrtIn)))
+          .where(and(eq(kontaktrolle.organisationId, id), isNull(person.zusammengefuehrtIn), isNull(person.archiviertAm)))
           .orderBy(asc(person.nachname), asc(person.vorname), asc(kontaktrolle.rolle), asc(kontaktrolle.id));
         const beziehungen = await ladeBeziehungen(tx, c, id);
         // Anzahl der Vehikel: Die Seite zeigt den Abschnitt „Vehikel“ bei Investoren und bei jeder Organisation, die schon Vehikel hat.

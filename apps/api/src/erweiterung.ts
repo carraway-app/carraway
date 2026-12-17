@@ -1,4 +1,4 @@
-import type { Hono } from "hono";
+import type { Hono, MiddlewareHandler } from "hono";
 import type { PgBoss } from "pg-boss";
 import type { Db } from "@carraway/db";
 import type { Auth } from "./anmeldung/auth";
@@ -10,7 +10,7 @@ import type { Konfiguration } from "./konfiguration";
 import type { AnhangDienst } from "./routen/anhaenge";
 import type { NachNeuenMails } from "./postfach/typen";
 import type { OpenApiDokument } from "./openapi";
-import type { Regel } from "./rechte/tabelle";
+import type { Regel, Regelwerk } from "./rechte/tabelle";
 
 /**
  * Erweiterungspunkte der API (Open Core, docs/open-core.md). Der Kern importiert nie aus `ee/`; eine Erweiterung meldet sich an, indem der
@@ -60,6 +60,7 @@ export interface WorkerKontext {
   db: Db;
   boss: PgBoss;
   logger: Logger;
+  appBasis: string;
 }
 
 /** Anbieter für die Anmeldung über Better Auth (`socialProviders`) und die, deren Konten per Adresse verknüpft werden dürfen. */
@@ -85,6 +86,8 @@ export interface ApiErweiterung {
   vorsysteme?: readonly import("@carraway/import/vorsystem").VorsystemAdapter[];
   /** Zusätzliche Routen, unter `/api/v1` eingehängt (nach den Routen des Kerns). Jede braucht eine Regel in `regeln`. */
   routen?: (k: ErweiterungsKontext) => Hono<any, any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- jede Hono-Unter-App
+  /** Prüfung am HTTP-Eingang vor Authentifizierung und statischer Oberfläche. */
+  eingangsPruefung?: (k: Pick<ErweiterungsKontext, "konfig">) => MiddlewareHandler;
   /**
    * Routen am Wurzelverzeichnis des Servers statt unter `/api/v1` (zum Beispiel `/.well-known/…` für die Erkennung der Anmeldung von Clients). Sie laufen
    * ohne die Rechteprüfung der API und müssen Zugriff, Eingaben und Begrenzung selbst prüfen; sie stehen vor der ausgelieferten Oberfläche.
@@ -102,6 +105,8 @@ export interface ApiErweiterung {
    * unter `/account/*` und `/auth/*`). Eine Erweiterung beendet damit Zugänge, die an die Anmeldung der Person gebunden sind.
    */
   nachAnmeldedatenAenderung?: (k: Pick<ErweiterungsKontext, "db" | "konfig">) => NachAnmeldedatenAenderung;
+  /** Prüft eigene Zugangsdaten vor der normalen Rechteprüfung. Die Fachrouten prüfen auch delegierte Identitäten gegen das Regelwerk. */
+  zugangsMiddleware?: (k: Pick<ErweiterungsKontext, "db" | "konfig"> & { regelwerk: Regelwerk }) => MiddlewareHandler;
   /** Einträge der Berechtigungstabelle für die Routen der Erweiterung (Bausteine aus `rechte/tabelle.ts`, Bereich am besten in der Zeile). */
   regeln?: readonly Regel[];
   /** Anmeldeanbieter (Single Sign-On); mehrere Erweiterungen werden zusammengeführt. */

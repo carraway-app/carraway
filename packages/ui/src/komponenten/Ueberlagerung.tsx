@@ -24,8 +24,9 @@ function fokussiereDialog(dialog: HTMLElement) {
  * Gemeinsames Verhalten von Seitenpanel und Dialog: Fokus wandert hinein und bleibt beim Tabulator drin,
  * Escape und Klick auf den Hintergrund schließen, der Fokus kehrt zum Auslöser zurück.
  */
-function useUeberlagerung(onSchliessen: () => void) {
+function useUeberlagerung(onSchliessen: () => void, anfangsfokus: SeitenpanelProps["anfangsfokus"]) {
   const panel = useRef<HTMLDivElement>(null);
+  const fokusBeimOeffnen = useRef(anfangsfokus);
   const schliessen = useRef(onSchliessen);
   schliessen.current = onSchliessen;
 
@@ -36,7 +37,8 @@ function useUeberlagerung(onSchliessen: () => void) {
     const ebene = { dialog, ausloeser };
     const bisher = stapel.at(-1);
     stapel.push(ebene);
-    fokussiereDialog(dialog);
+    if (fokusBeimOeffnen.current === "dialog") dialog.focus({ preventScroll: true });
+    else fokussiereDialog(dialog);
     if (bisher) bisher.dialog.inert = true;
     const beiTaste = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || stapel.at(-1) !== ebene) return;
@@ -84,6 +86,8 @@ export interface SeitenpanelProps {
   titel: string;
   onSchliessen: () => void;
   breit?: boolean;
+  /** Fokus beim Öffnen auf den Dialog setzen, bevor ein Formularfeld betreten wird. */
+  anfangsfokus?: "dialog";
   /** Schaltflächen im Fuß; ohne Angabe nur „Schließen“. */
   aktionen?: ReactNode;
   /** Hauptaktion rechts neben „Schließen“ im Fuß (zum Beispiel „Speichern“ mit `form=` auf das Formular im Inhalt). Gilt nicht zusammen mit `aktionen`. */
@@ -105,9 +109,9 @@ export function Dialog(props: DialogProps) {
   return <Dialogfenster {...props} />;
 }
 
-function Dialogfenster({ titel, onSchliessen, breit, aktionen, hauptaktion, scrollbarerInhalt, children, titelImInhalt }: DialogProps & { titelImInhalt?: boolean }) {
+function Dialogfenster({ titel, onSchliessen, breit, aktionen, hauptaktion, scrollbarerInhalt, anfangsfokus, children, titelImInhalt }: DialogProps & { titelImInhalt?: boolean }) {
   const t = useUiTexte();
-  const { panel, haltFokus } = useUeberlagerung(onSchliessen);
+  const { panel, haltFokus } = useUeberlagerung(onSchliessen, anfangsfokus);
   const titelId = useId();
   return createPortal(
     <div

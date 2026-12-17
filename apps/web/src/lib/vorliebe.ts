@@ -1,3 +1,4 @@
+import { ansichtsSpeicher } from "./abgetrennte-ansicht";
 import { useCallback, useState } from "react";
 import { useRechte } from "./rechte";
 
@@ -10,7 +11,7 @@ const schluessel = (nutzerId: string, name: string) => `carraway.vorliebe.${nutz
 export function ladeVorliebe<T extends string>(nutzerId: string, name: string, erlaubt: readonly T[], standard: T): T {
   if (!nutzerId) return standard;
   try {
-    const wert = localStorage.getItem(schluessel(nutzerId, name));
+    const wert = ansichtsSpeicher().getItem(schluessel(nutzerId, name));
     return erlaubt.includes(wert as T) ? (wert as T) : standard;
   } catch {
     return standard;
@@ -20,7 +21,7 @@ export function ladeVorliebe<T extends string>(nutzerId: string, name: string, e
 export function speichereVorliebe(nutzerId: string, name: string, wert: string): void {
   if (!nutzerId) return;
   try {
-    localStorage.setItem(schluessel(nutzerId, name), wert);
+    ansichtsSpeicher().setItem(schluessel(nutzerId, name), wert);
   } catch {
     // Speicher gesperrt: wird nur nicht gemerkt
   }

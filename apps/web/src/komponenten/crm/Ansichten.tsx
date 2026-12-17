@@ -105,7 +105,7 @@ export function Ansichtenleiste({ ansichten, aktuell, geaendert, istVerwalter, o
 
   return (
     <div className="cw-crm-ansichten" role="group" aria-label={t.crm.ansichten}>
-      <Auswahl label={t.crm.ansicht} className="cw-crm-ansichten__wahl" value={aktuell?.id ?? ""} onChange={(e) => onWaehlen(e.target.value || null)}>
+      <Auswahl kompakt labelVersteckt label={t.crm.ansicht} className="cw-crm-ansichten__wahl" value={aktuell?.id ?? ""} onChange={(e) => onWaehlen(e.target.value || null)}>
         <option value="">{t.crm.standardAnsicht}</option>
         {ansichten.map((a) => (
           <option key={a.id} value={a.id}>
@@ -119,10 +119,8 @@ export function Ansichtenleiste({ ansichten, aktuell, geaendert, istVerwalter, o
           {t.crm.ansichtAktualisieren}
         </Button>
       ) : null}
-      <Button variante="sekundaer" groesse="s" className="cw-crm-werkzeuge__kompakt"
-        icon={<PlusIcon />} aria-label={t.crm.ansichtSpeichern} title={t.crm.ansichtSpeichern} onClick={() => setDialog("neu")}>
-        <span>{t.crm.ansichtSpeichern}</span>
-      </Button>
+      <Button variante="sekundaer" groesse="s" icon={<PlusIcon />} aria-label={t.crm.ansichtSpeichern}
+        title={t.crm.ansichtSpeichern} aria-haspopup="dialog" onClick={() => setDialog("neu")} />
       {aktuell?.bearbeitbar ? (
         <>
           <Button variante="ruhig" groesse="s" onClick={() => void onTeilen(!aktuell.geteilt)}>

@@ -139,7 +139,7 @@ CRM field definitions apply to **funds, financing rounds, instruments, investmen
 
 ## 3. Valuation scenarios
 
-On Scenarios → Valuation scenarios, each active investment has 2 to 6 cases (base, bear, bull or custom identifiers) with probabilities and methods. These form the optional `bewertung` section of the scenario assumptions. Omitting it preserves the previous calculation, result and checksum.
+On Planning → Valuation scenarios (`/funds/$fundId/valuation-scenarios`, next to Scenarios and Reserves), each active investment has 2 to 6 cases (base, bear, bull or custom identifiers) with probabilities and methods. These form the optional `bewertung` section of the scenario assumptions. Omitting it preserves the previous calculation, result and checksum.
 
 | Method | Case value |
 |---|---|

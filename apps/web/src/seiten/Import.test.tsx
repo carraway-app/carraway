@@ -97,6 +97,103 @@ describe("Datenübernahme: Vorlage, Hochladen, Läufe", () => {
     expect(within(tabelle).getByText("3 Fehler, 1 Warnung")).toBeTruthy();
   });
 
+  it("führt vom Upload-Konto über die erneute Prüfung zur bestätigten Freigabe mit dem zweiten Konto", async () => {
+    const d = de.datenuebernahme;
+    let konto = ANDERE_ID;
+    let aktuellerLauf = { ...geprueft(), geprueftVon: ANDERE_ID, geprueftVonName: "Berta Beispiel" };
+    const api = importApi({
+      "/api/v1/me": () => alsRolle("freigeber", { id: konto }),
+      "/api/v1/import/runs": () => ({ koerper: { daten: [aktuellerLauf] } }),
+      [pfad]: () => ({ koerper: aktuellerLauf }),
+      [`POST ${pfad}/validate`]: () => {
+        aktuellerLauf = { ...aktuellerLauf, geprueftVon: konto };
+        return { koerper: aktuellerLauf };
+      },
+      [`POST ${pfad}/apply`]: () => {
+        aktuellerLauf = { ...aktuellerLauf, status: "uebernommen" };
+        return { koerper: aktuellerLauf };
+      },
+    });
+    const nutzer = userEvent.setup();
+    const uploader = rendereApp("/import");
+    expect(await screen.findByText(`${d.uebernehmen.selbstHochgeladen} ${d.uebernehmen.anAndere}`)).toBeTruthy();
+    expect(screen.getByRole("link", { name: d.laeufe.oeffnenFuer(aktuellerLauf.dateiname) })).toBeTruthy();
+    uploader.unmount();
+
+    konto = ICH_ID;
+    const freigeber = rendereApp("/import");
+    const link = await screen.findByRole("link", { name: d.laeufe.freigabeFuer(aktuellerLauf.dateiname) });
+    expect(link.getAttribute("href")).toBe(`/import/${LAUF_ID}?tab=apply`);
+    await nutzer.click(link);
+    expect(await screen.findByRole("tab", { name: d.uebernehmen.titel, selected: true })).toBeTruthy();
+    expect(api.anfragen("POST", `${pfad}/apply`)).toHaveLength(0);
+    await nutzer.click(screen.getByRole("tab", { name: d.pruefen.titel }));
+    const erneut = await screen.findByRole("button", { name: d.pruefen.erneut, description: d.pruefen.erneutHinweis });
+    await nutzer.click(erneut);
+    await waitFor(() => expect(api.anfragen("POST", `${pfad}/validate`)).toHaveLength(1));
+    await nutzer.click(screen.getByRole("tab", { name: d.uebernehmen.titel }));
+    await screen.findByText(`${d.uebernehmen.selbstGeprueft} ${d.uebernehmen.erneutDurchUpload}`);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: d.uebernehmen.knopf }).disabled).toBe(true);
+    freigeber.unmount();
+
+    konto = ANDERE_ID;
+    const uploaderErneut = rendereApp(`/import/${LAUF_ID}?tab=validate`);
+    await nutzer.click(await screen.findByRole("button", { name: d.pruefen.erneut }));
+    await waitFor(() => expect(api.anfragen("POST", `${pfad}/validate`)).toHaveLength(2));
+    uploaderErneut.unmount();
+
+    konto = ICH_ID;
+    rendereApp("/import");
+    await nutzer.click(await screen.findByRole("link", { name: d.laeufe.freigabeFuer(aktuellerLauf.dateiname) }));
+    await nutzer.click(await screen.findByRole("button", { name: d.uebernehmen.knopf }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(api.anfragen("POST", `${pfad}/apply`)).toHaveLength(0);
+    await nutzer.click(dialog.getByRole("button", { name: d.uebernehmen.knopf }));
+    await screen.findByRole("heading", { name: d.ergebnis.titel });
+    expect(api.anfragen("POST", `${pfad}/apply`)).toHaveLength(1);
+  });
+
+  it("lässt Details ohne Freigeberrolle zugänglich und zeigt keine Freigabe für andere Laufstände", async () => {
+    const d = de.datenuebernahme;
+    const daten = [
+      geprueft(),
+      lauf({ id: "offen", dateiname: "offen.csv" }),
+      geprueft({ id: "fehler", dateiname: "fehler.csv", fehlerAnzahl: 1, status: "hochgeladen" }),
+      geprueft({ id: "fertig", dateiname: "fertig.csv", status: "uebernommen" }),
+    ];
+    importApi({ "/api/v1/me": alsRolle("bearbeiter"), "/api/v1/import/runs": { koerper: { daten } }, [pfad]: { koerper: geprueft() } });
+    rendereApp("/import");
+    const tabelle = await screen.findByRole("region", { name: d.laeufe.tabelle });
+    expect(within(tabelle).getByText(d.uebernehmen.keineRolle)).toBeTruthy();
+    for (const l of daten) {
+      expect(within(tabelle).queryByRole("link", { name: d.laeufe.freigabeFuer(l.dateiname) })).toBeNull();
+      expect(within(tabelle).getByRole("link", { name: d.laeufe.oeffnenFuer(l.dateiname) })).toBeTruthy();
+    }
+    await userEvent.setup().click(within(tabelle).getByRole("link", { name: d.laeufe.oeffnenFuer(daten[0]!.dateiname) }));
+    expect(await screen.findByRole("heading", { name: daten[0]!.dateiname })).toBeTruthy();
+    expect(await screen.findByText(d.uebernehmen.keineRolle)).toBeTruthy();
+  });
+
+  it.each([
+    { zaehler: { kennzahlen: zaehler(1, 1) }, neu: [] },
+    { zaehler: { mitarbeiterzuteilungen: zaehler(1, 1) }, neu: [] },
+    { zaehler: {}, neu: ["Beispielfonds II"] },
+  ])("berücksichtigt zusätzliche Bereiche aus der Vorschau (%o)", async ({ zaehler, neu }) => {
+    const d = de.datenuebernahme;
+    const dateilauf = geprueft({ vorschau: { zaehler }, fonds: { ids: [FONDS_ID], neu } });
+    importApi({
+      "/api/v1/me": alsRolle("freigeber", { globalVerwalter: neu.length > 0, bereiche: ["daten", "kontakte", "portfolio", "finanzen"] }),
+      "/api/v1/import/runs": { koerper: { daten: [dateilauf] } },
+      [pfad]: { koerper: dateilauf },
+    });
+    rendereApp("/import");
+    expect(await screen.findByText(d.uebernehmen.fehlendeBereiche)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: d.laeufe.freigabeFuer(dateilauf.dateiname) })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("link", { name: d.laeufe.oeffnenFuer(dateilauf.dateiname) }));
+    expect((await screen.findByRole<HTMLButtonElement>("button", { name: d.uebernehmen.knopf })).disabled).toBe(true);
+    expect(screen.getByText(d.uebernehmen.fehlendeBereiche)).toBeTruthy();
+  });
+
   it("lädt eine Datei als Formularfeld „datei“ hoch und öffnet den Lauf", async () => {
     const api = importApi({ "/api/v1/me": alsRolle("bearbeiter"), "POST /api/v1/import/runs": { status: 201, koerper: lauf() } });
     const { router } = rendereApp("/import");

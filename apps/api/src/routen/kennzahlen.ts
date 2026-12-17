@@ -229,8 +229,11 @@ async function pruefePflichtBedingungEingabe(tx: Tx, schluessel: string, pflicht
 
 const istOffen = (w: { status: string; verworfenAm: Date | null }) => w.status !== "bestaetigt" && w.verworfenAm === null;
 
-/** Gibt Link-Token und Pfad der Formularseite einmalig aus; in der Datenbank steht nur der Hash. */
-export const linkAntwort = (token: string, ablauf: Date) => ({ token, pfad: `/external/requests/${token}`, ablauf: ablauf.toISOString() });
+/** Gibt Link-Token und Adresse der Formularseite einmalig aus; in der Datenbank steht nur der Hash. */
+export function linkAntwort(token: string, ablauf: Date, basis?: string) {
+  const pfad = `/external/requests/${token}`;
+  return { token, pfad, ablauf: ablauf.toISOString(), ...(basis ? { url: basis + pfad } : {}) };
+}
 
 // Katalog, Werte und Anfragen unter /kennzahlen ---------------------------------------------------------------------------
 
@@ -430,7 +433,7 @@ export function kennzahlRouten(db: Db) {
         return zeile!;
       });
       einmaligeAntwort(c);
-      return c.json(portfolioAnApi({ abfrage: ohneToken(nachher), link: linkAntwort(token, ablauf) }), 200);
+      return c.json(portfolioAnApi({ abfrage: ohneToken(nachher), link: linkAntwort(token, ablauf, c.get("mail")?.appBasis) }), 200);
     })
     /**
      * Link per Mail senden (Etappe 17). Das Token ist nach dem Anlegen nicht mehr lesbar (nur der Hash steht in der Datenbank); darum erzeugt
@@ -453,7 +456,7 @@ export function kennzahlRouten(db: Db) {
         return zeile!;
       });
       einmaligeAntwort(c);
-      return c.json(portfolioAnApi({ abfrage: ohneToken(nachher), link: linkAntwort(token, ablauf) }), 200);
+      return c.json(portfolioAnApi({ abfrage: ohneToken(nachher), link: linkAntwort(token, ablauf, c.get("mail")?.appBasis) }), 200);
     })
     /** Bestätigt alle eingereichten Werte der Anfrage. */
     .post("/metric-requests/:id/confirm", pruefePortfolio("param", idParam), async (c) => {
@@ -752,7 +755,7 @@ export function beteiligungKennzahlRouten(db: Db) {
         return legeKennzahlAbfrageAn(tx, protokoll, id, e, token, ablauf, c.get("mail"));
       });
       einmaligeAntwort(c);
-      return c.json(portfolioAnApi({ abfrage: ohneToken(ergebnis), link: linkAntwort(token, ablauf) }), 201);
+      return c.json(portfolioAnApi({ abfrage: ohneToken(ergebnis), link: linkAntwort(token, ablauf, c.get("mail")?.appBasis) }), 201);
     });
 }
 

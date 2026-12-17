@@ -1,6 +1,6 @@
 import { createEvent, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ANDERE_ID, DEAL_ID, FONDS_ID, ICH_ID, ORG_A, alsRolle, arbeitsdealDaten, crmDealAntworten, crmZeilenDaten, dealDetailDaten, fehler, rendereApp, spieleApi, dealflowAuswahl } from "../test/hilfen";
 
 const spalte = (name: RegExp) => screen.getByRole("region", { name });
@@ -24,6 +24,56 @@ describe("Dealflow", () => {
     expect(await within(await screen.findByRole("region", { name: /^Due Diligence/ })).findByText("Beta, Serie A")).toBeTruthy();
     expect(within(spalte(/^Closing/)).getByText("Keine Deals")).toBeTruthy();
     expect(within(spalte(/^Closing/)).getByLabelText("0 Deals in dieser Spalte")).toBeTruthy();
+  });
+
+  it("zeigt Personen, unzugeordnete Karten und voneinander getrennte Aktivitäts- und Phasenzeiten", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 17, 10));
+    try {
+      const zeilen = [
+        { ...crmZeilenDaten.deal[0]!, titel: "Alpha mit Termin" },
+        { ...crmZeilenDaten.deal[0]!, id: "d2", titel: "Beta ohne Termin" },
+        { ...crmZeilenDaten.deal[0]!, id: "d3", titel: "Gamma ohne Aktivität" },
+      ];
+      const basis = { fondsId: FONDS_ID, phaseSeit: "2026-12-10", aktivitaetSichtbar: true, naechsteAktivitaet: null, letzteAktivitaet: null, ueberfaelligeWiedervorlage: null, investmentmanagerName: null, projektleiterName: null };
+      spieleApi({
+        "/api/v1/dealflow/kartenfelder": { koerper: { felder: ["quelle"] } },
+        "POST /api/v1/crm/objekte/deal/board": { koerper: {
+          bezuege: {},
+          spalten: [{ wert: "anfrage", anzahl: zeilen.length, summe: "0", karten: zeilen }],
+          dealKartenstand: [
+            { ...basis, id: "d1", investmentmanagerName: "Alex Beispiel", naechsteAktivitaet: "2026-12-19", ueberfaelligeWiedervorlage: "2026-12-15" },
+            { ...basis, id: "d2", letzteAktivitaet: "2026-12-13" },
+            { ...basis, id: "d3" },
+          ],
+        } },
+        "/api/v1/dealflow/arbeitsliste": { koerper: { benutzerId: ICH_ID, deals: [
+          { ...arbeitsdealDaten, titel: "Alpha mit Termin", investmentmanagerId: ICH_ID, investmentmanagerName: "Alex Beispiel" },
+          { ...arbeitsdealDaten, id: "d2", titel: "Beta ohne Termin" },
+        ] } },
+      });
+      rendereApp("/dealflow");
+      const alpha = within((await screen.findByRole("link", { name: "Alpha mit Termin" })).closest("article")!);
+      expect(alpha.getByText("Zuständig · Alex Beispiel")).toBeTruthy();
+      expect(alpha.getByRole("button", { name: "Zuordnung bearbeiten: Alpha mit Termin" })).toBeTruthy();
+      expect(alpha.getByText("Nächste Aktivität")).toBeTruthy();
+      expect(alpha.getByText("19.12.2026")).toBeTruthy();
+      expect(alpha.getByText("Überfällig seit 15.12.2026")).toBeTruthy();
+      expect(alpha.getByText("In Phase seit 7 Tagen")).toBeTruthy();
+      expect(alpha.getByText("Empfehlung")).toBeTruthy();
+
+      const beta = within(screen.getByRole("link", { name: "Beta ohne Termin" }).closest("article")!);
+      expect(beta.getByText("Nicht zugewiesen")).toBeTruthy();
+      expect(beta.getByRole("button", { name: "Zuweisen: Beta ohne Termin" })).toBeTruthy();
+      expect(beta.getByText("Letzte Aktivität")).toBeTruthy();
+      expect(beta.getByText("vor 4 Tagen")).toBeTruthy();
+      expect(beta.getByText("In Phase seit 7 Tagen")).toBeTruthy();
+
+      const gamma = within(screen.getByRole("link", { name: "Gamma ohne Aktivität" }).closest("article")!);
+      expect(gamma.getByText("Keine Aktivität erfasst")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("behält den Statusfilter beim Wechsel zur Liste innerhalb der Pipeline", async () => {
@@ -99,16 +149,33 @@ describe("Dealflow", () => {
     await waitFor(() => expect(ansage().textContent).toBe("Alpha, Wachstum nach Erstgespräch verschoben"));
   });
 
-  it("meldet die Regel „Closing nur mit Beschluss“ und lässt die Karte stehen", async () => {
-    spieleApi({ "POST /api/v1/deals/d1/phase": () => fehler(409, "resolution_missing") });
+  it.each(["bearbeiter", "freigeber"] as const)("erklärt blockiertes Closing und wahrt Boardposition und Fokus (%s)", async (rolle) => {
+    spieleApi({ "/api/v1/me": alsRolle(rolle), "POST /api/v1/deals/d1/phase": () => fehler(409, "resolution_missing") });
     rendereApp("/dealflow");
     const nutzer = userEvent.setup();
-    const griff = await screen.findByRole("button", { name: "Verschieben: Alpha, Wachstum" });
+    const board = await screen.findByRole("region", { name: "Deals nach Phase" });
+    const griff = await within(board).findByRole("button", { name: "Verschieben: Alpha, Wachstum" });
+    board.scrollLeft = 160;
     griff.focus();
     await nutzer.keyboard(" {ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{Enter}");
-    expect((await screen.findByRole("alert")).textContent).toContain("zustimmender Beschluss");
-    await waitFor(() => expect(within(spalte(/^Anfrage/)).getByText("Alpha, Wachstum")).toBeTruthy());
+    const hinweis = await screen.findByRole("alert");
+    expect(hinweis.textContent).toContain("Alpha, Wachstum konnte nicht nach Closing wechseln");
+    expect(hinweis.textContent).toContain("Der jüngste Beschluss muss zustimmen.");
+    if (rolle === "freigeber") {
+      const beschluss = within(hinweis).getByRole("link");
+      const ziel = new URL(beschluss.getAttribute("href")!, "http://x");
+      expect(ziel.pathname).toBe("/deals/d1");
+      expect(ziel.searchParams.get("tab")).toBe("decision");
+      expect(ziel.hash).toBe("#decisions");
+    } else {
+      expect(hinweis.textContent).toContain("Bitten Sie eine freigabeberechtigte Person");
+      expect(within(hinweis).queryByRole("link")).toBeNull();
+    }
+    const ursprung = within(spalte(/^Anfrage/));
+    expect(ursprung.getByText("Alpha, Wachstum")).toBeTruthy();
     expect(within(spalte(/^Closing/)).queryByText("Alpha, Wachstum")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(ursprung.getByRole("button", { name: "Verschieben: Alpha, Wachstum" })));
+    expect(board.scrollLeft).toBe(160);
     expect(screen.getAllByRole("status").find((e) => e.getAttribute("aria-live") === "assertive")!.textContent).toBe("Alpha, Wachstum konnte nicht verschoben werden");
   });
 

@@ -1,6 +1,6 @@
 /*
  * Layout der internen Anwendung. Die semantischen Farben kommen aus @carraway/ui.
- * Rahmen nach „Kontor“ (design/README.md): links die Bereichsleiste nahe Tinte und die Seitenleiste in tiefem Petrol, rechts Kopfzeile und Seitenkopf
+ * Rahmen nach „Kontor“ (design/README.md): links Bereichs- und Seitenleiste in abgestuftem Petrol, rechts Kopfzeile und Seitenkopf
  * auf dem getönten Grund (`--cw-ground`), darauf die Bereiche als gerahmte Flächen.
  */
 
@@ -11,22 +11,31 @@ a:focus-visible, main:focus-visible { outline: 2px solid var(--cw-focus); outlin
 main:focus-visible { outline: none; }
 
 /* Rahmen: Seitenleiste klebt links über die volle Höhe, rechts Kopfzeile und Inhalt. --umgebung-h setzt das Umgebungsband (0 im Echtbestand). */
-/* Feste Ebenen von oben: Umgebungsband, Kopfleiste, Kontextkopf, Reiter. Die Versätze stehen in Variablen, damit nichts überlappt. */
-.app { --kopf-h: var(--h-l); --kontextkopf-h: 56px; --fest-oben: calc(var(--umgebung-h, 0px) + var(--kopf-h)); min-height: calc(100vh - var(--umgebung-h, 0px)); display: flex; align-items: flex-start; }
-.app-haupt { flex: 1 1 0; min-width: 0; min-height: calc(100vh - var(--umgebung-h, 0px)); display: flex; flex-direction: column; }
+/* Feste Ebenen von oben: zusätzlicher Kopf, Umgebungsband, Kopfleiste, Kontextkopf, Reiter. */
+:root { --app-oben: calc(var(--umgebung-h, 0px) + var(--app-zusatzkopf-h, 0px)); }
+.app { --kopf-h: var(--h-l); --kontextkopf-h: 56px; --fest-oben: calc(var(--app-oben) + var(--kopf-h)); min-height: calc(100vh - var(--app-oben)); display: flex; align-items: flex-start; }
+.app-haupt { flex: 1 1 0; min-width: 0; min-height: calc(100vh - var(--app-oben)); display: flex; flex-direction: column; }
 .app-sprung { position: absolute; left: var(--s-1); top: -64px; z-index: 60; padding: var(--s-1) var(--s-2); border-radius: var(--r-s); background: var(--cw-primary); color: var(--cw-on-primary); box-shadow: inset 0 -2px 0 var(--cw-accent); }
 .app-sprung:focus { top: var(--s-1); }
 
 /* Seitenleiste */
-.app-seitenleiste { position: sticky; top: var(--umgebung-h, 0px); flex: none; width: var(--leiste); height: calc(100vh - var(--umgebung-h, 0px)); display: flex; flex-direction: column; background: var(--cw-sidebar); border-right: 1px solid transparent; z-index: 30; color-scheme: dark;
+.app-seitenleiste { position: sticky; top: var(--app-oben); flex: none; width: var(--leiste); height: calc(100vh - var(--app-oben)); display: flex; flex-direction: column; background: linear-gradient(165deg, var(--cw-sidebar-start), var(--cw-sidebar) 65%); border-inline-end: 1px solid var(--cw-sidebar-line); z-index: 30; color-scheme: dark;
   --cw-text: var(--cw-sidebar-text); --cw-text-muted: var(--cw-sidebar-text-muted); --cw-text-subtle: var(--cw-sidebar-text-muted);
   --cw-line: var(--cw-sidebar-line); --cw-hover: var(--cw-sidebar-hover); --cw-selected: var(--cw-sidebar-selected); --cw-accent: var(--cw-sidebar-accent); --cw-focus: var(--cw-sidebar-accent);
 }
 .app-seitenleiste[data-schmal] { width: var(--leiste-schmal); }
-.app-seitenleiste__kopf { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s-1); min-height: var(--kopf-h, var(--h-l)); padding: var(--s-1) var(--s-1h); }
+.app-seitenleiste__kopf { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s-1); min-height: max(var(--s-7), var(--kopf-h)); padding: var(--s-1) var(--s-2); }
 .app-seitenleiste[data-schmal] .app-seitenleiste__kopf { flex-direction: column; padding: var(--s-1h) var(--s-1) var(--s-1); }
-.app-seitenleiste__mitte { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-2) var(--s-1); }
-.app-seitenleiste[data-schmal] .app-seitenleiste__mitte { align-items: center; }
+.app-seitenleiste__mitte { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-0) var(--s-1h); }
+.app-seitenleiste[data-schmal] .app-seitenleiste__mitte { align-items: center; padding-inline: var(--s-0); }
+.app-seitenleiste .cw-nav__gruppenkopf { font-size: 11px; font-weight: 650; letter-spacing: 0.095em; text-transform: uppercase; }
+.app-seitenleiste .cw-nav__liste { gap: 3px; }
+.app-seitenleiste .cw-nav__eintrag { font-weight: 500; height: auto; min-height: 37px; border-radius: var(--r-l); }
+.app-seitenleiste .cw-nav:not(.cw-nav--schmal) .cw-nav__eintrag { padding-block: var(--s-0); }
+.app-seitenleiste .cw-nav__eintrag:hover { background: var(--cw-sidebar-hover); }
+.app-seitenleiste .cw-nav__eintrag[aria-current="page"] { background: var(--cw-sidebar-selected); color: var(--cw-sidebar-accent); font-weight: 500; box-shadow: none; }
+.app-seitenleiste .cw-nav:not(.cw-nav--schmal) .cw-nav__eintrag[aria-current="page"]::after { content: ""; position: absolute; inset-inline-end: var(--s-1); width: 6px; height: 6px; border-radius: var(--r-voll); background: currentColor; }
+.app-seitenleiste .cw-nav__eintrag:has(.cw-nav__taste):is(:hover, :focus-visible)::after { visibility: hidden; }
 .app-seitenleiste__fuss { flex: none; padding: var(--s-1h) var(--s-1); border-top: 1px solid var(--cw-line); }
 .app-leiste-umschalter { display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--h-s); height: var(--h-s); padding: 0; border: 0; border-radius: var(--r-s); background: transparent; color: var(--cw-text-muted); cursor: pointer; }
 .app-leiste-umschalter:hover { background: var(--cw-hover); color: var(--cw-text); }
@@ -46,8 +55,16 @@ main:focus-visible { outline: none; }
 .app-kontext__zurueck:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: -2px; }
 .app-kontext__zurueck svg { flex: none; width: 16px; height: 16px; }
 .app-kontext__umschalter { display: flex; }
-/* Kontext (Fonds, Objekt): Name und Zugehörigkeit ohne Kasten; der Umschalter zeigt sein Zeichen und unterstreicht beim Überfahren. */
+/* Kontext (Fonds, Objekt): Name und Zugehörigkeit, mit Glasfläche für den Fondswechsel. */
 .app-kontext__kopf { display: flex; align-items: center; gap: var(--s-1); width: 100%; min-width: 0; padding: var(--s-0) var(--s-1h); border: 0; border-radius: 0; background: transparent; color: var(--cw-text); font: inherit; text-align: left; }
+.app-kontext--fonds :is(.app-kontext__kopf, .app-leiste-umschalter) {
+  min-height: var(--h-m);
+  border: 1px solid var(--cw-sidebar-line);
+  border-radius: var(--r-l);
+  background: linear-gradient(155deg, var(--cw-sidebar-tile), transparent), var(--cw-sidebar-tile);
+}
+.app-kontext--fonds .app-leiste-umschalter { width: var(--h-m); }
+.app-kontext--fonds :is(.app-kontext__kopf, .app-leiste-umschalter):is(:hover, [aria-expanded="true"]) { background-color: var(--cw-sidebar-hover); }
 button.app-kontext__kopf { cursor: pointer; }
 button.app-kontext__kopf:hover .app-kontext__titel { text-decoration: underline; text-decoration-color: var(--cw-line-control); text-underline-offset: 4px; }
 button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 2px; }
@@ -92,12 +109,11 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 .app-avatar::after { content: attr(data-initialen); }
 
 /* Kopfzeile mit Pfad, Suchfeld und Heute im internen Arbeitsbereich */
-.app-kopf { position: sticky; top: var(--umgebung-h, 0px); z-index: 20; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--s-2); height: var(--kopf-h); padding: 0 var(--seitenrand); background: var(--cw-bg); border-bottom: 1px solid var(--cw-line); }
+.app-kopf { position: sticky; top: var(--app-oben); z-index: 20; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--s-2); height: var(--kopf-h); padding: 0 var(--seitenrand); background: var(--cw-bg); border-bottom: 1px solid var(--cw-line); }
 .app-kopf__gruppe { display: flex; align-items: center; gap: var(--s-1); min-width: 0; }
 .app-kopf--mit-suche {
   display: grid;
-  /* Der Pfad bekommt doppelt so viel Platz wie die rechte Spalte (mindestens ihr Inhalt), damit er nicht gekürzt wird, solange Platz ist. */
-  grid-template-columns: minmax(0, 2fr) clamp(8rem, 28%, 22rem) minmax(max-content, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(8rem, 28%, 22rem) minmax(max-content, 1fr);
   container: kopf / inline-size;
 }
 .app-kopf--mit-suche > :last-child { justify-content: flex-end; }
@@ -107,12 +123,11 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
   align-items: center;
   gap: var(--s-1);
   min-width: 0;
-  height: var(--h-s);
-  padding: 0 2px;
-  border: 0;
-  border-bottom: 1px solid var(--cw-line-control);
-  border-radius: 0;
-  background: transparent;
+  height: 34px;
+  padding: 0 var(--s-1h);
+  border: 1px solid var(--cw-line);
+  border-radius: var(--r-l);
+  background: color-mix(in srgb, var(--cw-bg) 75%, var(--cw-ground));
   color: var(--cw-text-muted);
   font: inherit;
   font-size: var(--fs-klein);
@@ -123,6 +138,10 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 .app-kopfsuche svg { flex: none; width: 16px; height: 16px; }
 .app-kopfsuche kbd { margin-left: auto; padding: 0 var(--s-0); border: 1px solid var(--cw-line); border-radius: var(--r-s); color: var(--cw-text-subtle); font: var(--fs-beschriftung) var(--font-mono); white-space: nowrap; }
 @container kopf (max-width: 940px) { .app-kopf__text { display: none; } }
+@container kopf (max-width: 330px) {
+  .app-kopfsuche span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .app-kopfsuche { justify-content: center; }
+}
 @container kopf (max-width: 560px) { .app-kopfsuche kbd { display: none; } }
 .app-kopf__beschriftung { font-family: var(--font-sans); font-size: var(--fs-klein); font-weight: 400; color: var(--cw-text-muted); }
 .app-menueknopf { display: none; align-items: center; justify-content: center; flex: none; width: var(--h-s); height: var(--h-s); padding: 0; border: 0; border-radius: var(--r-s); background: transparent; color: var(--cw-text); cursor: pointer; }
@@ -137,15 +156,14 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
   .app-seitenleiste { display: none; }
   .app-seitenleiste[data-mobil-offen] {
     position: fixed;
-    inset: var(--umgebung-h, 0px) auto 0 0;
+    inset: var(--app-oben) auto 0 0;
     display: flex;
     width: min(320px, calc(100% - var(--s-6)));
     height: auto;
-    border-right: 1px solid var(--cw-line-strong);
   }
   .app-seitenleiste[data-mobil-offen] .app-seitenleiste__mitte { flex: 0 1 auto; overscroll-behavior: contain; }
-  .app-leiste-umschalter { display: none; }
-  .app-leiste-hintergrund { display: block; position: fixed; inset: var(--umgebung-h, 0px) 0 0; z-index: 25; }
+  .app-seitenleiste__kopf .app-leiste-umschalter { display: none; }
+  .app-leiste-hintergrund { display: block; position: fixed; inset: var(--app-oben) 0 0; z-index: 25; }
   .app { --seitenrand: var(--seitenrand-mobil); --kopf-h: calc(var(--h-l) + env(safe-area-inset-top, 0px)); }
   .app-menueknopf { display: inline-flex; width: 44px; height: 44px; }
   .app-kopf { gap: var(--s-1); }
@@ -197,7 +215,7 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 .app-zahl { font-family: var(--font-zahl); font-variant-numeric: tabular-nums; }
 
 /* Dealflow-Board */
-.app-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(248px, 1fr); gap: var(--s-1); overflow-x: auto; align-items: stretch; height: calc(100vh - var(--umgebung-h, 0px) - 156px); min-height: 360px; }
+.app-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(248px, 1fr); gap: var(--s-1); overflow-x: auto; align-items: stretch; height: calc(100vh - var(--app-oben) - 156px); min-height: 360px; }
 .app-board:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 2px; }
 .app-board__spalte { display: flex; flex-direction: column; gap: var(--s-1); min-height: 0; padding: var(--s-1); border-radius: var(--r-s); background: var(--cw-well); min-width: 0; }
 .app-board__titel { display: flex; align-items: center; justify-content: space-between; gap: var(--s-1); margin: 0; font-family: var(--font-sans); font-size: var(--fs-beschriftung); font-weight: 500; color: var(--cw-text-muted); }
@@ -240,7 +258,7 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 /* Kacheln mit Kopfzeile, Filter, Listen */
 .app-karte__kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); margin-bottom: var(--s-2); }
 .app-karte__kopf .app-karte__titel { margin: 0; }
-.app-filter { display: flex; flex-wrap: wrap; align-items: start; gap: var(--s-2); margin-bottom: var(--s-2); }
+.app-filter { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s-2); margin-bottom: var(--s-2); }
 .app-filter .cw-feld { min-width: 240px; flex: 1 1 240px; max-width: 480px; }
 .app-filter__gruppe { display: flex; flex-direction: column; gap: var(--s-1); }
 .app-ergebnisse { min-height: calc(var(--h-l) * 3); }
@@ -261,17 +279,11 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 .app-bogen-schalter .cw-schalter__zustand { margin-inline-start: var(--s-1); }
 .app-arbeitsraum-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); }
 .app-arbeitsraum-kopf p { margin-block: var(--s-0) 0; }
-.cw-tabelle.app-bewertungsraum-tabelle, .cw-tabelle.app-kennzahlen-uebersicht { width: 100%; table-layout: fixed; }
-.cw-tabelle.app-bewertungsraum-tabelle { min-width: max(100%, 34rem); }
-.cw-tabelle.app-kennzahlen-uebersicht { min-width: max(100%, 42rem); }
-:is(.app-bewertungsraum-tabelle, .app-kennzahlen-uebersicht) :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
-:is(.app-bewertungsraum-tabelle, .app-kennzahlen-uebersicht) :is(th, td).cw-tabelle__umbruch { min-width: 0; }
-:is(.app-bewertungsraum-tabelle, .app-kennzahlen-uebersicht) .cw-button { max-inline-size: 100%; white-space: normal; overflow-wrap: normal; }
-.app-bewertungsraum-tabelle .cw-status { white-space: normal; }
+/* Die Tabellenhülle scrollt. Zahlen, Aktionen und kurze Spaltenköpfe bestimmen ihre Breite selbst. */
+:is(.app-bewertungsraum-tabelle, .app-kennzahlen-uebersicht) thead th { white-space: normal; hyphens: none; overflow-wrap: normal; }
+:is(.app-bewertungsraum-tabelle, .app-kennzahlen-uebersicht) .cw-tabelle__inhalt { hyphens: none; }
 .app-bewertungsraum-tabelle .app-bewertungsraum-auswahl { width: 3rem; }
-.app-bewertungsraum-tabelle .app-bewertungsraum-aktion { width: 24%; }
-.app-bewertungsraum-tabelle .cw-zahl { width: 14%; }
-.app-kennzahlen-uebersicht .cw-zahl { width: 10%; }
+.cw-tabelle .app-tabellenfirma { display: block; max-width: 16rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app-bogen .app-kz-einheit { display: block; }
 .app-bogen__kriterium { display: flex; flex-direction: column; gap: var(--s-1); }
 .app-bogen :is(h3, h4) { margin: 0; }
@@ -392,12 +404,12 @@ button.app-kontext__kopf:focus-visible { outline: 2px solid var(--cw-focus); out
 .app-pruefung__kopf { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); }
 
 /* Umgebungsband, Anmelde- und Einrichtungsseiten, Kontomenü */
-body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
-.app-umgebung { position: sticky; top: 0; z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-0) var(--s-2); padding: var(--s-0) var(--s-2); background: var(--cw-bg); border-bottom: 1px solid var(--cw-line-strong); font-size: var(--fs-klein); }
+body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--app-oben); }
+.app-umgebung { position: sticky; top: var(--app-zusatzkopf-h, 0px); z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-0) var(--s-2); padding: var(--s-0) var(--s-2); background: var(--cw-bg); border-bottom: 1px solid var(--cw-line-strong); font-size: var(--fs-klein); }
 .app-umgebung__teil { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-0) var(--s-2); }
 .app-umgebung__teil + .app-umgebung__teil { padding-left: var(--s-2); border-left: 1px solid var(--cw-line-strong); }
 .app-umgebung__titel { font-family: var(--font-sans); font-size: var(--fs-beschriftung); font-weight: 600; }
-.app-auth { min-height: calc(100dvh - var(--umgebung-h, 0px)); display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-3); }
+.app-auth { min-height: calc(100dvh - var(--app-oben)); display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-3); }
 .app-auth__kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
 @media (max-width: 807px) {
   .app-auth {
@@ -492,9 +504,11 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-diagramm__text { fill: var(--cw-text-muted); font-family: var(--font-zahl); font-size: var(--fs-beschriftung); }
 .app-diagramm__achse { stroke: var(--cw-line-strong); stroke-width: 1; }
 /* Exit-Wasserfall: Liniendiagramm als SVG, Farben und Linien nur aus Tokens */
-.app-kurve { overflow-x: auto; }
+.app-kurve { position: relative; width: 100%; max-width: 640px; align-self: center; touch-action: pan-y pinch-zoom; cursor: crosshair; }
 .cw-portfolio-verlauf:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 2px; }
-.app-kurve__svg { display: block; width: 100%; min-width: 360px; height: auto; max-height: calc(var(--s-8) * 4); }
+.app-kurve__svg { display: block; width: 100%; height: auto; }
+.app-kurve__regler { position: absolute; inset: 0; pointer-events: none; border-radius: var(--r-s); }
+.app-kurve__regler:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 2px; }
 .app-kurve__raster { stroke: var(--cw-line); stroke-width: 1; }
 .app-kurve__achse { stroke: var(--cw-line-strong); stroke-width: 1; }
 .app-kurve__text { fill: var(--cw-text-muted); font-family: var(--font-zahl); font-size: var(--fs-beschriftung); font-variant-numeric: tabular-nums; }
@@ -502,6 +516,12 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-kurve__knick { fill: var(--cw-bg); stroke: var(--cw-chart-1); stroke-width: 1.5; }
 .app-kurve__szenario { stroke: var(--cw-chart-2); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .app-kurve__szenario-punkt { fill: var(--cw-chart-2); stroke: var(--cw-bg); stroke-width: 1.5; }
+.app-kurve__vorschau, .app-kurve__werte { pointer-events: none; }
+.app-kurve__vorschau line { stroke: var(--cw-line-strong); stroke-width: 1; stroke-dasharray: 2 3; }
+.app-kurve__vorschau circle { fill: var(--cw-bg); stroke: var(--cw-chart-1); stroke-width: 2; }
+.app-kurve__werte { position: absolute; z-index: 1; display: grid; gap: var(--s-0); max-width: calc(50% - 10px); margin: 0; padding: var(--s-0) var(--s-1); border: 1px solid var(--cw-line-strong); border-radius: var(--r-s); background: var(--cw-raised); color: var(--cw-text); box-shadow: 0 2px 8px var(--cw-schatten); font-size: var(--fs-beschriftung); }
+.app-kurve__werte dt { color: var(--cw-text-muted); }
+.app-kurve__werte dd { margin: 0; font-family: var(--font-zahl); font-size: var(--fs-klein); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 /* Szenarien und Reserven (Etappe 18): Serien der J-Kurve unterscheiden sich durch Farbe und Strichart */
 .app-jkurve__serie { stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; fill: none; }
@@ -645,6 +665,7 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-seite > .cw-hinweis--fehler { border-inline-start-color: var(--cw-danger); }
 /* Karte nur mit Tabelle: gerahmter Bereich ohne Innenabstand; die Tabelle füllt ihn bis an den Rahmen. */
 .app-karte--tabelle { padding: 0; overflow: clip; --tabelle-grund: var(--cw-bg); }
+.app-karte.app-karte--tabelle > :is(.cw-leer, p.app-leer-text) { padding: var(--s-1h) var(--s-2) var(--s-2); overflow-wrap: anywhere; }
 
 /* Karten ordnen ihren Inhalt selbst: gleiche Lücke zwischen Titel, Text, Feldern und Tabellen (kein Außenabstand der Kinder nötig) */
 .app-karte { display: flex; flex-direction: column; gap: var(--s-1h); }
@@ -661,15 +682,15 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-karte > .cw-button, .app-karte > a.cw-button { align-self: flex-start; }
 
 /* Dichte Werkzeugleisten für Listen */
-.app-filter--leiste { align-items: start; gap: var(--s-1); }
+.app-filter--leiste { gap: var(--s-1); }
 .app-filter--leiste .cw-feld { min-width: 150px; flex: 0 1 180px; max-width: 220px; }
-.app-filter--leiste .app-haken { align-self: center; }
 .app-filter--leiste .app-aktionen { margin-left: auto; flex-wrap: nowrap; gap: var(--s-1); }
-.app-journal-filter.app-filter--leiste { gap: var(--s-1h); }
-.app-journal-filter .app-haken { align-self: end; align-items: center; min-height: var(--h-xs); overflow-wrap: anywhere; }
+/* Die Gruppenüberschrift hat eine eigene Zeile. Damit verschiebt auch ein Datumsfehler die Nachbarfelder nicht. */
+.app-journal-filter.app-filter--leiste { align-items: start; gap: var(--s-1) var(--s-1h); }
+.app-filter.app-journal-filter > label.app-haken { min-height: var(--h-xs); overflow-wrap: anywhere; }
 .app-journal-filter .app-haken input { margin-top: 0; }
 .app-journal-filter__valuta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-0) var(--s-1); flex: 0 1 19rem; min-width: 0; }
-.app-journal-filter__gruppe { grid-column: 1 / -1; color: var(--cw-text-muted); font-size: var(--fs-klein); font-weight: 500; }
+.app-journal-filter__gruppe { flex-basis: 100%; line-height: var(--lh-klein); color: var(--cw-text-muted); font-size: var(--fs-klein); font-weight: 500; }
 .app-journal-filter__valuta .cw-feld, .app-journal-filter__valuta .cw-feld__eingabe { min-width: 0; }
 .app-journal-filter__valuta .cw-feld__eingabe { width: 100%; }
 /* Fondsbereiche (Berichtsarbeit, Morgenliste): gestapelte Bereiche mit gleichem Abstand. */
@@ -682,12 +703,12 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-journal-buchungen__kopf h2 { font: var(--fw-untertitel) var(--fs-untertitel)/var(--lh-untertitel) var(--font-display); }
 .app-journal-buchungen__kopf .app-aktionen { gap: var(--s-1); }
 
-.cw-tabelle.app-tabelle-passend { width: 100%; table-layout: fixed; min-width: 46rem; }
+.cw-tabelle.app-tabelle-passend { width: 100%; min-width: 46rem; }
 .cw-tabelle.app-tabelle-passend--definitionen { min-width: 36rem; }
-.cw-tabelle.app-tabelle-passend :is(th, td):not(.cw-tabelle__aktion) {
+.cw-tabelle.app-tabelle-passend :is(th, td):not(.cw-tabelle__aktion, .cw-zahl) {
   padding-block: var(--s-0);
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
 }
 .app-tabelle-passend__hauptspalte { width: 18%; }
 .app-tabelle-passend__betrag { width: 14%; }
@@ -696,8 +717,9 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 
 /* Ein Scroll-Fenster für beide Achsen; Kopf und Aktionsspalte bleiben sichtbar. */
 .app-journal {
-  --journal-spalten: 5.5rem 5.5rem 7.5rem minmax(8.5rem, 1fr) 7.5rem 7.25rem 10.5rem 4rem 4.25rem 3.25rem;
-  --journal-mindestbreite: 69.75rem;
+  --journal-spalten: 5rem 5rem 6.75rem minmax(10.25rem, 1fr) 6.75rem var(--geld) var(--geld) var(--storno) 8.75rem 2.75rem;
+  /* Feste Spalten, neun Abstände und beide Innenränder, für Kopf und virtualisierte Zeilen gemeinsam. */
+  --journal-mindestbreite: calc(51.25rem + 2 * var(--geld) + var(--storno));
   border-block: 1px solid var(--cw-line);
   overflow: auto;
   scroll-padding-block-start: 40px;
@@ -714,7 +736,8 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-journal [role="cell"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-journal [role="cell"]:focus-within { outline: 2px solid var(--cw-focus); outline-offset: -2px; }
 .app-journal .app-journal__unternehmen, .app-journal .app-journal__typ { line-height: 1.3; }
-.app-journal__unternehmen a, .app-journal .app-journal__typ {
+.app-journal__unternehmen a { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-journal .app-journal__typ {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -724,8 +747,8 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 }
 .app-journal .app-journal__instrument-knopf { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 0.15em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .app-journal__instrument-text { overflow-wrap: anywhere; }
-.app-journal .app-journal__kasse { white-space: normal; line-height: 1.25; }
-.app-journal__kasse span { display: inline-block; white-space: nowrap; }
+.app-journal .app-journal__kasse { line-height: 1.25; }
+.app-journal__kasse span { display: block; white-space: nowrap; }
 .app-journal__richtung { color: var(--cw-text-muted); font-family: var(--font-sans); font-size: var(--fs-klein); }
 .app-journal__menueknopf { color: var(--cw-text); }
 .app-journal__menueknopf svg { width: 24px; height: 24px; }
@@ -734,24 +757,28 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 
 @media (max-width: 40rem) {
   .app-journal-filter__valuta { flex-basis: 100%; }
+  .app-filter.app-journal-filter > label.app-haken { margin-top: 0; }
   .app-journal-filter > .cw-feld { min-width: min(100%, 8rem); max-width: none; flex: 1 1 8rem; }
 }
 .app-journal--schmal {
-  --journal-spalten: 4.6rem clamp(3.55rem, 15.5vw, 5.75rem) clamp(5.55rem, calc(35vw - 1.45rem), 8rem) minmax(10rem, 1fr) 8rem 6rem 12rem 6rem 8rem 2.75rem;
-  --journal-mindestbreite: 74rem;
+  /* Zwischen Datum und Betrag die sichtbare Breite nutzen. Erst nach dem Scrollen folgt der Firmenname. */
+  container-type: inline-size;
+  --typ: clamp(4rem, 100cqw - 8.25rem - var(--geld), 9rem);
+  --journal-spalten: 4.5rem var(--typ) var(--geld) minmax(10.25rem, 1fr) 8rem 5rem var(--geld) var(--storno) 9rem 2.75rem;
+  --journal-mindestbreite: calc(42.25rem + var(--typ) + 2 * var(--geld) + var(--storno));
   scroll-padding-inline-end: 2.75rem;
   font-size: var(--fs-klein);
 }
 .app-journal--schmal .app-journal__zeile { gap: var(--s-0); padding-inline: var(--s-0); }
 .app-journal--schmal .app-journal__typ { font-size: 0.75rem; hyphens: auto; }
-.app-journal--schmal .app-journal__betrag { font-size: 0.75rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
+.app-journal--schmal :is(.app-journal__betrag, .app-journal__kasse) { font-size: 0.75rem; line-height: 1.25; }
 @media (pointer: coarse) {
-  .app-journal-filter .cw-feld__eingabe, .app-journal-filter .app-haken,
+  .app-journal-filter .cw-feld__eingabe, .app-filter.app-journal-filter > label.app-haken,
   .app-journal-buchungen__kopf .cw-button { min-height: 44px; }
   .app-journal .app-journal__menueknopf { width: 44px; height: 44px; }
 }
-.app-journal__herkunft { display: flex; align-items: center; gap: var(--s-1); }
-.app-journal__herkunft > * { flex: none; }
+.app-journal__herkunft { font-size: var(--fs-klein); display: flex; align-items: center; gap: var(--s-1); }
+.app-journal__herkunft > a { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .app-journal__herkunft .app-dubletten__info { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* Formulare, die in einer Karte stehen (außerhalb von Dialogen), laufen als Raster aus zwei bis vier Spalten statt als lange Spalte */
@@ -781,6 +808,8 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 
 /* Datenanbieter: Schriftgröße und Abstände der bisherigen Überschriften. */
 .app-datenanbieter__titel { font-size: 1.17em; margin-block: 1em; }
+.cw-formularraster.app-integrationsfelder { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.cw-formularraster--ausgerichtet.app-integrationsfelder > .cw-feld > :first-child { align-self: center; }
 .app-integrationsschluessel .cw-feld__kopfzeile { justify-content: flex-start; gap: var(--s-0); }
 .app-schluesselbeschreibung { display: grid; gap: var(--s-1); overflow-wrap: anywhere; }
 .app-schluesselbeschreibung dt { font-weight: 600; }
@@ -952,7 +981,7 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 /* Suchfeld mit Vorschlägen (Verknüpfungen und Wertfelder): Liste unter dem Feld. */
 .app-suchfeld { display: grid; gap: var(--s-0); }
 
-.app-kz-filter { display: flex; flex-wrap: wrap; align-items: start; gap: var(--s-2); margin-block: var(--s-2); }
+.app-kz-filter { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s-2); margin-block: var(--s-2); }
 .app-kz-filter .app-kz-schalter { align-self: flex-end; }
 /* Namensspalte der Kennzahlentabelle: eine feste Breite, unabhängig von Szenario und Spaltenzahl. */
 .app-kz-zeilenkopf { width: clamp(7rem, 34vw, 16rem); min-width: clamp(7rem, 34vw, 16rem); max-width: clamp(7rem, 34vw, 16rem); }
@@ -987,19 +1016,24 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 
 /* Quartalsband der Beteiligung: fünf Stufen, Stand und genau ein nächster Schritt. */
 /* Quartalsband als Bereich mit Kopfleiste (Titel des Quartals). */
-.app-quartalsband { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1h) var(--s-3); align-items: center; padding: 0 var(--s-2) var(--s-2); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); }
+.app-quartalsband { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1h) var(--s-3); align-items: center; padding: 0 var(--s-2) var(--s-2); border: 1px solid var(--cw-area-line); border-radius: var(--r-l); background: var(--cw-bg); }
 .app-quartalsband__titel { grid-column: 1 / -1; margin: 0 calc(-1 * var(--s-2)); padding: var(--s-1) var(--s-2); border-bottom: 1px solid var(--cw-area-line); border-radius: var(--r-l) var(--r-l) 0 0; background: var(--cw-area-head); font-family: var(--font-display); font-size: var(--fs-untertitel); font-weight: var(--fw-untertitel); line-height: var(--lh-untertitel); }
-.app-quartalsband__stufen { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--s-1) var(--s-2); margin: 0; padding: 0; list-style: none; }
-.app-quartalsband__stufen:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 2px; }
+.app-quartalsband__stufen { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); margin: 0; padding: 0; list-style: none; }
+
 .app-quartalsband__stufe { display: inline-flex; flex: none; align-items: center; gap: var(--s-1); white-space: nowrap; font-size: var(--fs-klein); color: var(--cw-text-muted); }
 .app-quartalsband__stufe + .app-quartalsband__stufe::before { content: ""; width: var(--s-3); border-top: 1px solid var(--cw-line-strong); margin-inline-end: var(--s-1); }
+@container (max-width: 48rem) {
+  .app-quartalsband__stufen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+  .app-quartalsband__stufe + .app-quartalsband__stufe::before { content: none; }
+  .app-quartalsband__stufe { white-space: normal; }
+  .app-quartalsband__punkt { flex: none; }
+}
 .app-quartalsband__stufe--erledigt { color: var(--cw-text); }
 .app-quartalsband__stufe--aktuell { color: var(--cw-text); font-weight: 600; }
 .app-quartalsband__punkt { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--r-voll); border: 1px solid var(--cw-line-strong); font-family: var(--font-zahl); font-size: 11px; font-variant-numeric: tabular-nums; }
 .app-quartalsband__stufe--erledigt .app-quartalsband__punkt { border-color: var(--cw-primary); background: var(--cw-primary); color: var(--cw-on-primary); }
 .app-quartalsband__stufe--aktuell .app-quartalsband__punkt { border: 2px solid var(--cw-accent); color: var(--cw-text); }
 .app-quartalsband__schritt { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1h) var(--s-2); justify-content: flex-start; }
-.app-quartalsband__stand { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
 
 /* Anteile je Runde: ein gestapelter Balken pro Runde, dieser Fonds in der Akzentfarbe der Diagramme. */
 .app-anteilsbalken__liste { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: var(--s-1h); }
@@ -1044,7 +1078,7 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 .app-ausgangswert .cw-button--ruhig { padding-inline: 0; }
 .app-ausgangswert .cw-button--ruhig:hover { background: transparent; }
 
-/* Feldzeilen der Anwendung folgen der Regel des gemeinsamen Bausteins (`cw-formularzeile`, packages/ui): oben bündig, Hilfetexte verschieben
+/* Filter richten die Eingaben unten aus. Die übrigen Feldzeilen folgen der Regel des gemeinsamen Bausteins (`cw-formularzeile`, packages/ui): oben bündig, Hilfetexte verschieben
    die Nachbarn nicht, Knöpfe und Felder ohne sichtbare Beschriftung rücken auf die Linie der Eingaben. */
 :is(.app-szenario-zeile, .app-zielfonds__formular, .app-karte .app-formular--zeile, .app-kz-filter, .app-filter, .app-optionszeile, .cw-aufgabenformular, .app-crm__listenzeile) > .cw-feld > .cw-feld__label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 :is(.app-szenario-zeile, .app-zielfonds__formular, .app-karte .app-formular--zeile, .app-kz-filter, .app-filter, .app-optionszeile, .cw-aufgabenformular, .app-crm__listenzeile) > :is(.cw-button, a.cw-button, label, .cw-segment, .app-knoepfe), :is(.app-szenario-zeile, .app-zielfonds__formular, .app-karte .app-formular--zeile, .app-kz-filter, .app-filter, .app-optionszeile, .cw-aufgabenformular, .app-crm__listenzeile) > .cw-feld:has(> .cw-feld__label.cw-nur-lesen) { margin-top: var(--cw-beschriftung-versatz); }
@@ -1066,12 +1100,10 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
 
 /* Kopfzeile, Seitenkopf und feste Reiter liegen auf dem Grund. */
 :is(.app-kopf, .app #inhalt > .app-seite > .cw-seitenkopf, .app #inhalt .cw-tabs--fest > .cw-tabs__leiste, .app #inhalt .cw-sprungmarken--fest) { background: var(--cw-ground); }
-.app-seitenleiste .cw-nav__eintrag[aria-current="page"] { background: var(--cw-sidebar-selected); }
-.app-seitenleiste .cw-nav__eintrag:hover { background: var(--cw-sidebar-hover); }
-/* Lange Namen brechen um statt abgeschnitten zu werden (auch fett im markierten Eintrag). */
+/* Der Punkt hat immer Platz. Beim Seitenwechsel bleiben Schriftgewicht und Zeilenumbrüche gleich. */
 .app-seitenleiste .cw-nav:not(.cw-nav--schmal) .cw-nav__text { overflow: visible; white-space: normal; overflow-wrap: break-word; }
 /* Der Tastenhinweis (erst bei Zeiger oder Fokus sichtbar) liegt über dem Zeilenende und nimmt dem Namen keinen Platz. */
-.app-seitenleiste .cw-nav:not(.cw-nav--schmal) .cw-nav__eintrag { position: relative; }
+.app-seitenleiste .cw-nav:not(.cw-nav--schmal) .cw-nav__eintrag { position: relative; gap: var(--s-1); padding-inline-end: 18px; letter-spacing: -0.01em; }
 .app-seitenleiste .cw-nav:not(.cw-nav--schmal) .cw-nav__taste { position: absolute; inset-inline-end: var(--s-1); top: 50%; transform: translateY(-50%); padding: 0 var(--s-0); border-radius: var(--r-s); background: var(--cw-sidebar-hover); }
 /* Menüs und Popover, die in der Seitenleiste oder der Bereichsleiste aufgehen, behalten die Farben der Seite. */
 :is(.app-seitenleiste, .app-gebiete) :is(.cw-menue__liste, .cw-popover) {
@@ -1083,26 +1115,27 @@ body > .cw-ueberlagerung { --cw-ueberlagerung-oben: var(--umgebung-h, 0px); }
   :root[data-theme="system"] :is(.app-seitenleiste, .app-gebiete) :is(.cw-menue__liste, .cw-popover) { color-scheme: light; }
 }
 
-/* Bereichsleiste (Entscheidung 554): schmale Spalte nahe Tinte vor der Seitenleiste, ein Zeichen je Fachgebiet. */
-.app-gebiete { position: sticky; top: var(--umgebung-h, 0px); z-index: 31; flex: none; display: flex; flex-direction: column; width: 56px; height: calc(100vh - var(--umgebung-h, 0px)); background: var(--cw-areabar); color-scheme: dark;
+/* Bereichsleiste (Entscheidung 554): schmale Spalte vor der Seitenleiste, ein Zeichen je Fachgebiet. */
+.app-gebiete { position: sticky; top: var(--app-oben); z-index: 31; flex: none; display: flex; flex-direction: column; width: 56px; height: calc(100vh - var(--app-oben)); background: var(--cw-areabar); border-inline-end: 1px solid var(--cw-areabar-line); color-scheme: dark;
   --cw-text: var(--cw-sidebar-text); --cw-text-muted: var(--cw-areabar-icon); --cw-line: var(--cw-areabar-hover); --cw-focus: var(--cw-areabar-mark); --cw-accent: var(--cw-areabar-mark); }
 /* Die Zeichen scrollen bei niedriger Fensterhöhe für sich; der Fuß bleibt unten und wird nie überdeckt. */
-.app-gebiete__nav { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: var(--s-1) 0; }
+.app-gebiete__nav { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: var(--s-1h) 0 var(--s-1); }
 .app-gebiete__fuss { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--s-1); padding: var(--s-1) 0 var(--s-1h); border-top: 1px solid var(--cw-areabar-hover); }
 .app-gebiete__fuss :is(.app-menue, .cw-menue) { display: flex; }
 .app-gebiete__fuss .app-einrichtung { padding: 0; }
 .app-gebiete__fuss .app-einrichtung__knopf { flex-direction: column; justify-content: center; gap: 2px; width: 40px; height: auto; min-height: 40px; padding: var(--s-0) 0; border-radius: var(--r-s); color: var(--cw-areabar-icon); }
-.app-gebiete__fuss .app-einrichtung__knopf:hover { background: var(--cw-areabar-hover); color: var(--cw-areabar-icon-active); }
+.app-gebiete__fuss .app-einrichtung__knopf:hover { background: var(--cw-areabar-hover); color: var(--cw-text); }
 .app-einrichtung__knopf[data-zaehler]::after { content: attr(data-zaehler); font-family: var(--font-zahl); font-size: var(--fs-beschriftung); line-height: 1; font-variant-numeric: tabular-nums; }
 .app-gebiete__fuss .app-konto__knopf { justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: var(--r-s); }
 .app-gebiete__fuss .app-konto__knopf:hover { background: var(--cw-areabar-hover); }
 .app-gebiete__fuss .app-avatar { width: var(--h-s); height: var(--h-s); }
-.app-gebiete ul { display: flex; flex-direction: column; align-items: center; gap: var(--s-0); margin: 0; padding: 0; list-style: none; }
-.app-gebiete__eintrag { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-s); color: var(--cw-areabar-icon); }
+.app-gebiete__nav > ul { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); margin: 0; padding: 0; list-style: none; }
+.app-gebiete__eintrag { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-l); color: var(--cw-areabar-icon); }
 .app-gebiete__eintrag svg { width: 22px; height: 22px; }
-.app-gebiete__eintrag:hover { background: var(--cw-areabar-hover); color: var(--cw-areabar-icon-active); }
-.app-gebiete__eintrag[aria-current="true"] { background: var(--cw-areabar-active); color: var(--cw-areabar-icon-active); box-shadow: inset 2px 0 0 var(--cw-areabar-mark); }
+.app-gebiete__eintrag:hover { background: var(--cw-areabar-hover); color: var(--cw-text); }
+.app-gebiete__eintrag[aria-current="true"] { background: var(--cw-areabar-active); color: var(--cw-areabar-icon-active); box-shadow: 0 2px 6px var(--cw-schatten); }
 .app-gebiete__eintrag:focus-visible { outline: 2px solid var(--cw-areabar-mark); outline-offset: -2px; }
+.app-gebiete__eintrag[aria-current="true"]:focus-visible { outline-color: var(--cw-areabar-icon-active); }
 /* Sofortiger Hinweis für Zeichen der Bereichsleiste und der eingeklappten Seitenleiste (Hinweisgeber): fest über der Seite, nie abgeschnitten. */
 .app-hinweis { position: fixed; z-index: 80; padding: var(--s-0) var(--s-1); border-radius: var(--r-s); background: var(--cw-inverse); color: var(--cw-on-inverse); font-size: var(--fs-klein); line-height: var(--lh-klein); white-space: nowrap; pointer-events: none; transform: translateY(-50%); box-shadow: 0 2px 8px var(--cw-schatten); }
 /* Farbe des Fachgebiets nur als kleine Marke vor dem Titel im Seitenkopf. */

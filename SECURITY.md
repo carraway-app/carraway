@@ -30,4 +30,4 @@ The dependency audit checks the workspace and packaged runtime lockfiles against
 
 The CI scans the files of every push and pull request for leaked credentials with `gitleaks`. A finding fails the run, and a release is not tagged while it fails. Confirmed false positives are listed with a reason in [`.github/gitleaks.toml`](.github/gitleaks.toml).
 
-Semgrep scans JavaScript and TypeScript on `main` and release branches. Its findings appear under **Security → Code scanning** and in the workflow's SARIF artifact. Findings are advisory and reviewed before tagging the release. A finding confirmed as exploitable is fixed according to the timelines above. [Evidence for the OpenSSF Best Practices criteria](docs/security/openssf-evidence.md) lists what the repository shows and where it falls short.
+Semgrep scans JavaScript and TypeScript on `main` and release branches. Its findings appear under **Security → Code scanning** and in the workflow's SARIF artifact. Findings are advisory and reviewed before tagging the release. A finding confirmed as exploitable is fixed according to the timelines above.

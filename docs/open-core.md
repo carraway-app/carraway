@@ -71,9 +71,11 @@ Im Vollbuild lädt der Betreiber unter **Betreiberportal → Zugang und Mandant*
 
 ### Tenant-authorized support access
 
-A tenant administrator selects read, write, or both under **Administration → Support-Zugriff**. The default is off. The grant stays in effect until changed locally. The administration page shows the active scope and identifies any current support session. This setting controls support access through the application. Server access, database access, and backups remain subject to deployment controls.
+A tenant administrator grants access under **Administration → Support-Zugriff**. The default is off. Read access lets support see the business data available to a selected account in the regular application. Combined access also permits updates to existing people, organizations, and deals. A write-only grant cannot open a user view. The administration page shows the current grant and the target account, scope, and expiration of any active session. Changes to the grant end the session.
 
-Under `/operator`, the authenticated operator can see the installation's grant and start a support session for a tenant user ID. The support workspace can list, retrieve, create, and update funds, people, organizations, and deals within that user's permissions and the session scope. Write-only sessions return a confirmation. Each session has a common identifier in the tenant and operator logs. Changing the grant, replacing the session, or ending the operator login invalidates the support credential.
+In **Operator → Support**, an authenticated operator searches by name or email, selects an eligible account, and confirms the session scope. Read is the default. Combined access requires both the tenant grant and an explicit choice. The application opens under `/support-view` with a persistent banner that identifies the installation, target, scope, and remaining time. Ending support returns to the operator portal, where a new operator sign-in is required.
+
+The support credential is stored as a hash on the installation and belongs to the current operator login. The browser keeps it in the tab's session storage for reloads and sends it only in the authorization header. Support requests use today's fund and group permissions of the target account. The application blocks account and permission changes, approvals, exports, downloads, and external messages. Changing the grant, locking the target, replacing the session, or ending the operator login invalidates access. The tenant change log identifies the operator and target separately and records session events and allowed routes without credentials or record contents. Session start and end also appear in the operator log.
 
 
 ## Repository layout

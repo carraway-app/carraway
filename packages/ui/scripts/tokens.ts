@@ -42,7 +42,10 @@ export function erzeugeTokensCss(tokens: Tokens): string {
 
   // Primitive: die Palette. Nur die semantischen Tokens unten lesen sie, Komponenten nie.
   const primitive = new Set(tokens.color.primitives.map((p) => p.name));
+  const farbwert = (wert: string) => primitive.has(wert) ? `var(--p-${wert})` : wert;
   for (const p of tokens.color.primitives) variable(`p-${p.name}`, p.value);
+  const akzent = tokens.color.semantic.find(s => s.name === "accent")!;
+  for (const thema of tokens.color.themes) variable(`cw-default-accent-${thema.colorScheme}`, farbwert(akzent[thema.id]!));
   for (const [name, wert] of Object.entries(tokens.type.families)) variable(`font-${name}`, wert);
   for (const t of tokens.spacing.tokens) variable(t.name, t.value);
   for (const t of tokens.radius.tokens) variable(t.name, t.value);
@@ -76,14 +79,14 @@ export function erzeugeTokensCss(tokens: Tokens): string {
     ...tokens.color.semantic.map((s) => {
       const wert = s[thema.id];
       if (wert === undefined) throw new Error(`Token ${s.name} hat keinen Wert für das Thema ${thema.id}`);
-      return `${einzug}--cw-${s.name}: ${primitive.has(wert) ? `var(--p-${wert})` : wert};`;
+      return `${einzug}--cw-${s.name}: ${farbwert(wert)};`;
     }),
   ];
   const standard = tokens.color.themes.find((t) => t.standard) ?? tokens.color.themes[0]!;
   const themen: string[] = [];
   for (const thema of tokens.color.themes) {
     const selektor = thema === standard ? `:root, :root[data-theme="${thema.id}"]` : `:root[data-theme="${thema.id}"]`;
-    themen.push(`${selektor} {`, ...semantik(thema, "  "), "}", "");
+    themen.push(`${selektor}, [data-theme-preview="${thema.id}"] {`, ...semantik(thema, "  "), "}", "");
   }
   const gegenstueck = tokens.color.themes.find((t) => t !== standard);
   if (gegenstueck) {

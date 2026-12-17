@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { Button, Hinweis, Kennzahl, KennzahlenReihe, Seitenkopf, formatBetrag, formatMultiple, formatProzent } from "@carraway/ui";
+import { Button, Hinweis, Kennzahl, KennzahlenReihe, Seitenkopf, formatBetrag, formatDatum, formatMultiple, formatProzent } from "@carraway/ui";
 import { fondsListe, fondsUebersicht } from "../api/abfragen";
 import { useNeuberechnen } from "../api/mutationen";
 import { fondsWaehrungssicht } from "../api/waehrung";
@@ -37,6 +37,7 @@ const TAB_DER_ROUTE: Record<string, FondsTab> = {
   "/funds/$fundId/": "uebersicht",
   "/funds/$fundId/metrics": "kennzahlen",
   "/funds/$fundId/scenarios": "szenarien",
+  "/funds/$fundId/valuation-scenarios": "bewertungsszenarien",
   "/funds/$fundId/reserves": "reserven",
   "/funds/$fundId/interest": "zinsen",
   "/funds/$fundId/valuation-round": "bewertungsrunde",
@@ -176,7 +177,7 @@ function FondsrahmenMitKopf() {
         ) : null}
       </section>
 
-      <KennzahlenReihe aria-label={t.portfolio.kennzahlen}>
+      <KennzahlenReihe aria-label={t.portfolio.kennzahlen} fussnote={t.portfolio.gesamtsicht(formatDatum(u.stichtag, sprache))}>
         <Kennzahl titel={t.portfolio.portfoliowert} wert={formatBetrag(u.portfoliowert, sprache, { kompakt: true, waehrung: fonds?.waehrung })} />
         {REIHENFOLGE.map((name) => (
           <Kennzahl key={name} titel={name === "nav" && summeVergleich && navSicht ? t.waehrung.kennzahlIn(titel(name), navSicht.waehrung) : titel(name)} wert={name === "nav" && navSicht ? navImVergleich : werte[name]} hervorgehoben={name === "tvpi" && k.tvpi.wert !== null} hinweis={name === "nav" && k.nav.wert === null ? t.portfolio.navLuecke : undefined} onHerkunft={() => setHerkunft(name)} />

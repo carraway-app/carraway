@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { betterAuth } from "better-auth";
-import { APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx } from "better-auth/api";
+import { APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx, setShouldSkipSessionRefresh } from "better-auth/api";
+import { parseSetCookieHeader } from "better-auth/cookies";
 import { symmetricDecrypt } from "better-auth/crypto";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { twoFactor } from "better-auth/plugins/two-factor";
@@ -22,6 +23,13 @@ export const MINDESTLAENGE_PASSWORT = 12;
  */
 export const RESET_KENNUNG_PRAEFIX = "pw1:";
 const hashResetKennung = async (kennung: string) => `${RESET_KENNUNG_PRAEFIX}${createHash("sha256").update(kennung).digest("base64url")}`;
+
+const SITZUNG_LANG_SEKUNDEN = 30 * 24 * 60 * 60;
+// Das Präfix unterscheidet feste Laufzeiten in signierten Sitzungscookies ohne weitere Datenbankabfrage.
+const SITZUNG_LANG_PRAEFIX = "30d_";
+const SITZUNG_LANG_KOPF = "X-Carraway-Remember-Session";
+const SITZUNG_LANG_VORMERKUNG = "remember_session";
+const ZWEITER_FAKTOR_COOKIE = "two_factor";
 
 const ZWEITER_FAKTOR_PFADE = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
 
@@ -126,6 +134,8 @@ export function erstelleAuth(db: Db, konfig: Konfiguration, oidc: Anmeldeanbiete
     // normalisierten Pfad, und gilt damit für jede Schreibweise, die den Handler erreicht.
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        const token = await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
+        if (token && token.startsWith(SITZUNG_LANG_PRAEFIX)) await setShouldSkipSessionRefresh(true);
         // Sitzungslöschung und Ablaufgrenze müssen auch bei einem Fehler des Erweiterungshakens gemeinsam gelten.
         if (ctx.path === "/revoke-sessions" || ctx.path === "/revoke-other-sessions") {
           const daten = await getAuthoritativeSessionFromCtx(ctx);
@@ -176,8 +186,18 @@ export function erstelleAuth(db: Db, konfig: Konfiguration, oidc: Anmeldeanbiete
         }
         // Kein "Gerät merken" (Entscheidung 87): Jede Anmeldung verlangt den Code. Ein mitgesendetes `trustDevice` wird
         // entfernt, damit Better Auth weder Cookie noch Vertrauenseintrag anlegt.
-        if (ZWEITER_FAKTOR_PFADE.includes(ctx.path) && (ctx.body as { trustDevice?: unknown } | undefined)?.trustDevice !== undefined) {
-          return { context: { ...ctx, body: { ...(ctx.body as object), trustDevice: false } } };
+        const prueftFaktor = ZWEITER_FAKTOR_PFADE.includes(ctx.path);
+        const langeAnmeldung = ctx.path === "/sign-in/email" && ctx.headers?.get(SITZUNG_LANG_KOPF) === "true";
+        let langeFaktorSitzung = false;
+        if (prueftFaktor && !token) {
+          const vormerkung = await ctx.getSignedCookie(ctx.context.createAuthCookie(SITZUNG_LANG_VORMERKUNG).name, ctx.context.secret);
+          langeFaktorSitzung = Boolean(vormerkung && vormerkung === ctx.getCookie(ctx.context.createAuthCookie(ZWEITER_FAKTOR_COOKIE).name));
+        }
+        if (langeAnmeldung || langeFaktorSitzung || prueftFaktor) {
+          return { context: {
+            ...(langeAnmeldung || langeFaktorSitzung ? { context: { sessionConfig: { ...ctx.context.sessionConfig, expiresIn: SITZUNG_LANG_SEKUNDEN } } } : {}),
+            ...(prueftFaktor ? { body: { ...(ctx.body as object), trustDevice: false } } : {}),
+          } };
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
@@ -209,6 +229,21 @@ export function erstelleAuth(db: Db, konfig: Konfiguration, oidc: Anmeldeanbiete
       // OIDC-Konten ohne Passwort dürfen den zweiten Faktor ohne Passwortabfrage einrichten.
       faktorMitSso,
       {
+        id: "sitzungsdauer",
+        hooks: { after: [{
+          matcher: ctx => ctx.path === "/sign-in/email" && ctx.context.sessionConfig.expiresIn === SITZUNG_LANG_SEKUNDEN,
+          handler: createAuthMiddleware(async ctx => {
+            if (!(ctx.context.returned as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) return;
+            // Die signierte Vormerkung gehört genau zu dem Cookie, das Better Auth für diesen Vorgang ausstellt.
+            const name = ctx.context.createAuthCookie(ZWEITER_FAKTOR_COOKIE).name;
+            const vorgang = parseSetCookieHeader(ctx.context.responseHeaders?.get("set-cookie") ?? "").get(name);
+            if (!vorgang?.value) return;
+            const cookie = ctx.context.createAuthCookie(SITZUNG_LANG_VORMERKUNG, { maxAge: vorgang["max-age"] });
+            await ctx.setSignedCookie(cookie.name, vorgang.value, ctx.context.secret, cookie.attributes);
+          }),
+        }] },
+      },
+      {
         id: "sso-zweiter-faktor",
         hooks: { after: [{
           matcher: ctx => ctx.path === "/callback/:id",
@@ -224,9 +259,14 @@ export function erstelleAuth(db: Db, konfig: Konfiguration, oidc: Anmeldeanbiete
       },
     ],
     databaseHooks: {
-      session: { create: { before: async (session, ctx) => ({
-        data: { ...session, faktorEinrichtung: ctx?.path === "/two-factor/verify-totp" && Boolean(ctx.context.session) },
-      }) } },
+      session: { create: { before: async (session, ctx) => {
+        const langeSitzung = ctx?.context.sessionConfig.expiresIn === SITZUNG_LANG_SEKUNDEN;
+        return { data: {
+          ...session,
+          ...(langeSitzung ? { token: SITZUNG_LANG_PRAEFIX + session.token, expiresAt: new Date(session.createdAt.getTime() + SITZUNG_LANG_SEKUNDEN * 1000) } : {}),
+          faktorEinrichtung: ctx?.path === "/two-factor/verify-totp" && Boolean(ctx.context.session),
+        } };
+      } } },
       // Ändert jemand das Passwort (Better Auth: change-password, reset), ist das Startpasswort erledigt.
       account: {
         create: { after: async k => {

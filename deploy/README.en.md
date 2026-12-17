@@ -114,7 +114,8 @@ Put the API behind a reverse proxy (Caddy, nginx, Traefik or your hosting provid
 
 - `APP_ORIGIN` is the public address with `https://`, without a path (several separated by commas). It determines cookies
   (`Secure`), the company sign-in callback and the allowed origins: state-changing requests with a foreign `Origin` are rejected.
-  For `https://` addresses the API sends `Strict-Transport-Security`.
+  For `https://` addresses the API sends `Strict-Transport-Security`. In the full build, the first address remains available as a fallback.
+  To switch, see [Custom domain in the operator portal](../docs/operations/custom-domain.md).
 - Set `TRUST_PROXY=1` only if the proxy sets or appends `X-Forwarded-For` itself. The API takes the **last** entry as the
   client address (failed-attempt limit per address). The proxy must append the address rather than pass a client-supplied header
   through unchanged (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`). Without a proxy keep `0`, otherwise
@@ -244,6 +245,8 @@ the database has exactly the migrations the code knows and exit with a clear log
 against a newer database). Procedure and rollback rule: [docs/operations/README.md](../docs/operations/README.md).
 
 ## Backup and restore
+
+For managed installations, follow the [external backup runbook](../docs/operations/external-backups.md) for S3 storage, monitoring and technical acceptance.
 
 ```bash
 export BACKUP_AGE_RECIPIENT="<public age recipient>"

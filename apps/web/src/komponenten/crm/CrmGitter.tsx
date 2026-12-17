@@ -114,9 +114,10 @@ export function CrmGitter({ objekt, z, vorfilter = [], suche, listeId, listen, d
     const feld = felderNachSchluessel.get(s.feld);
     return feld ? [{ feld, breite: Math.max(80, Math.min(800, s.breite ?? (feld.schluessel === "name" || feld.schluessel === "titel" ? NAMEN_BREITE : STANDARD_BREITE))) }] : [];
   });
-  const sortiere = (feld: string) => {
+  const sortiere = (feld: string, richtung?: "auf" | "ab" | null) => {
     const aktuell = z.konfig.sortierung.find((s) => s.feld === feld);
-    z.setzeKonfig({ sortierung: !aktuell ? [{ feld, richtung: "auf" }] : aktuell.richtung === "auf" ? [{ feld, richtung: "ab" }] : [] });
+    const naechste = richtung === undefined ? (!aktuell ? "auf" : aktuell.richtung === "auf" ? "ab" : null) : richtung;
+    z.setzeKonfig({ sortierung: naechste ? [{ feld, richtung: naechste }] : [] });
   };
   const breite = (feld: string, neu: number) => z.setzeKonfig({ spalten: spaltenKonfig.map((s) => (s.feld === feld ? { ...s, breite: Math.max(80, Math.min(800, Math.round(neu))) } : s)) });
   // Spalte im Tabellenkopf verschoben: `nach` zählt in den angezeigten Spalten; Einträge zu unbekannten Feldern bleiben hinten.

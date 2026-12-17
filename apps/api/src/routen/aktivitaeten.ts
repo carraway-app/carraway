@@ -12,7 +12,7 @@ import { protokollSicht } from "../postfach/sync";
 import { hatBereich } from "../rechte/bereiche";
 import { fristAktivitaetSichtbar } from "../rechte/fristen-sicht";
 import { dealSichtbar } from "../rechte/sichtbarkeit";
-import { heute, idParam, ladeDeal, ladePerson, optionalerText, schreibe, textEingabe, ladeOrganisationZumSchreiben } from "../schreiben";
+import { heute, idParam, ladeDeal, ladePerson, optionalerText, schreibe, textEingabe, ladeOrganisationZumSchreiben, type Protokollant } from "../schreiben";
 import { lese, type Tx } from "../zeitlimit";
 
 const neueAktivitaet = z
@@ -33,6 +33,32 @@ const neueAktivitaet = z
     path: ["organisationId"],
   })
   .refine((w) => w.zustaendigId === undefined || w.wiedervorlage !== undefined, { message: "assigneeId requires followUp", path: ["zustaendigId"] });
+
+export async function legeAktivitaetAn(tx: Tx, protokoll: Protokollant, akteurId: string, eingabe: z.infer<typeof neueAktivitaet>) {
+  const { zustaendigId, ...werte } = eingabe;
+  if (werte.organisationId) await ladeOrganisationZumSchreiben(tx, werte.organisationId);
+  if (werte.personId) await ladePerson(tx, werte.personId);
+  if (werte.dealId) await ladeDeal(tx, werte.dealId);
+  let zustaendig: string | null = null;
+  if (werte.wiedervorlage) {
+    zustaendig = zustaendigId ?? akteurId;
+    if (zustaendigId) {
+      const [b] = await tx.select({ aktiv: benutzer.aktiv, technisch: benutzer.technisch }).from(benutzer).where(eq(benutzer.id, zustaendigId));
+      if (!b || !b.aktiv || b.technisch) throw new Fachfehler(400, "assignee_invalid", "Only an active signed-in person can be the assignee.");
+    }
+  }
+  const [zeile] = await tx.insert(aktivitaet).values({ ...werte, zustaendig }).returning();
+  if (!zeile) throw new Error("Aktivität nicht angelegt");
+  await protokoll("anlegen", "aktivitaet", zeile.id, null, zeile);
+  // @-Erwähnungen in der Notiz werden zu Verknüpfungen (Rückverweise am erwähnten Datensatz).
+  const von = [
+    ...(werte.organisationId ? [{ typ: "organisation" as const, id: werte.organisationId }] : []),
+    ...(werte.personId ? [{ typ: "person" as const, id: werte.personId }] : []),
+    ...(werte.dealId ? [{ typ: "deal" as const, id: werte.dealId }] : []),
+  ];
+  await schreibeErwaehnungen(tx, zeile.id, von, werte.notiz);
+  return zeile;
+}
 
 export function aktivitaetRouten(db: Db) {
   return new Hono()
@@ -64,32 +90,7 @@ export function aktivitaetRouten(db: Db) {
       },
     )
     .post("/", pruefeKontakt("json", neueAktivitaet), async (c) => {
-      const { zustaendigId, ...werte } = c.req.valid("json");
-      const akteur = aktuellerAkteur(c);
-      const neu = await schreibe(db, c, async (tx, protokoll) => {
-        if (werte.organisationId) await ladeOrganisationZumSchreiben(tx, werte.organisationId);
-        if (werte.personId) await ladePerson(tx, werte.personId);
-        if (werte.dealId) await ladeDeal(tx, werte.dealId);
-        let zustaendig: string | null = null;
-        if (werte.wiedervorlage) {
-          zustaendig = zustaendigId ?? akteur.id;
-          if (zustaendigId) {
-            const [b] = await tx.select({ aktiv: benutzer.aktiv, technisch: benutzer.technisch }).from(benutzer).where(eq(benutzer.id, zustaendigId));
-            if (!b || !b.aktiv || b.technisch) throw new Fachfehler(400, "assignee_invalid", "Only an active signed-in person can be the assignee.");
-          }
-        }
-        const [zeile] = await tx.insert(aktivitaet).values({ ...werte, zustaendig }).returning();
-        if (!zeile) throw new Error("Aktivität nicht angelegt");
-        await protokoll("anlegen", "aktivitaet", zeile.id, null, zeile);
-        // @-Erwähnungen in der Notiz werden zu Verknüpfungen (Rückverweise am erwähnten Datensatz).
-        const von = [
-          ...(werte.organisationId ? [{ typ: "organisation" as const, id: werte.organisationId }] : []),
-          ...(werte.personId ? [{ typ: "person" as const, id: werte.personId }] : []),
-          ...(werte.dealId ? [{ typ: "deal" as const, id: werte.dealId }] : []),
-        ];
-        await schreibeErwaehnungen(tx, zeile.id, von, werte.notiz);
-        return zeile;
-      });
+      const neu = await schreibe(db, c, (tx, protokoll) => legeAktivitaetAn(tx, protokoll, aktuellerAkteur(c).id, c.req.valid("json")));
       return kontaktJson(c, neu, 201);
     })
     /**
@@ -161,6 +162,7 @@ export async function ladeWiedervorlagen(tx: Tx, c: Context, bis: string, zustae
       wiedervorlage: aktivitaet.wiedervorlage,
       zustaendigId: aktivitaet.zustaendig,
       deal: { id: deal.id, titel: deal.titel },
+      dealFondsId: deal.fondsId,
       organisation: { id: organisation.id, name: organisation.name, art: organisation.art },
       person: { id: person.id, vorname: person.vorname, nachname: person.nachname },
     })

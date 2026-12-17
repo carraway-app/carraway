@@ -46,7 +46,7 @@ export const kernEn: Kern = {
     reiter: { pipeline: "Pipeline", meineDeals: "My deals", ohneZuordnung: "Unassigned", unternehmen: "Companies", personen: "People", dealListe: "List", kapital: "Capital accounts", zugaenge: "Investors and access", saldenlisten: "Trial balances", buchungsexport: "Booking export", auswertungen: "Analyses", einstellungen: "Settings" },
     gebiete: { leiste: "Areas", arbeit: "Work" },
     gruppen: { portfolio: "Portfolio", fonds: "Funds and investors", finanzen: "Finance", beziehungen: "Relationships", daten: "Data" },
-    detail: { beteiligung: "Holding", organisation: "Organisation", deal: "Deal", person: "Person", bericht: "Report", beleg: "Voucher", zinslauf: "Interest run", meldelauf: "Reporting run", herkunft: "Origin", uebernahme: "Import", dokument: "Document", auswertung: "Analysis", vorlagen: "Templates", wiedervorlagen: "Follow-ups", beschlussvorlagen: "Resolution proposals", kennzahlen: "KPI requests", szenarien: "Scenarios", reserven: "Reserves", zinsen: "Interest", bewertungsrunde: "Valuations", kontaktImport: "Contact import", zielfonds: "Target funds" },
+    detail: { beteiligung: "Holding", organisation: "Organisation", deal: "Deal", person: "Person", bericht: "Report", beleg: "Voucher", zinslauf: "Interest run", meldelauf: "Reporting run", herkunft: "Origin", uebernahme: "Import", dokument: "Document", auswertung: "Analysis", vorlagen: "Templates", wiedervorlagen: "Follow-ups", beschlussvorlagen: "Resolution proposals", kennzahlen: "KPI requests", szenarien: "Scenarios", bewertungsszenarien: "Valuation scenarios", reserven: "Reserves", zinsen: "Interest", bewertungsrunde: "Valuations", kontaktImport: "Contact import", zielfonds: "Target funds" },
     pfad: "Path",
   },
   kopf: {

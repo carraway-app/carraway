@@ -44,12 +44,12 @@
 .app-gitter__zeile { display: grid; grid-template-rows: minmax(0, 1fr); align-items: stretch; border-bottom: 1px solid var(--cw-line); background: var(--cw-bg); }
 /* Die Fußzeile zeichnet die Abschlusslinie. Der transparente Rahmen hält die Zellen gleich hoch. */
 .app-gitter__zeile[data-letzte-zeile] { border-bottom-color: transparent; }
-.app-gitter__zeile:not(.app-gitter__kopf):hover { background: color-mix(in srgb, var(--cw-accent) 9%, var(--cw-bg)); }
+.app-gitter__zeile:not(.app-gitter__kopf, [data-gewaehlt]):is(:hover, :focus-within) { background: var(--cw-hover); }
 /* Die Auswahl ist eine deckende, neutrale Fläche (die klebenden Zellen erben den Grund der Zeile), dazu die Linie im Akzent an der ersten Zelle. */
 .app-gitter__zeile[data-gewaehlt] { background: var(--cw-selected); }
 .app-gitter__zeile[data-gewaehlt] > :first-child { box-shadow: inset 2px 0 0 var(--cw-accent); }
-.app-gitter__kopf { position: sticky; top: 0; z-index: 5; min-height: var(--zeile); border-bottom: 1px solid var(--cw-rule); background: var(--cw-bg); font-size: var(--fs-klein); font-weight: 500; color: var(--cw-text-muted); }
-.app-gitter__kopfzelle { position: relative; z-index: 0; display: flex; align-items: center; min-width: 0; padding: 0 var(--s-1); }
+.app-gitter__kopf { position: sticky; top: 0; z-index: 5; border-bottom: 1px solid var(--cw-line-strong); background: var(--cw-area-head); font-size: var(--fs-klein); font-weight: 600; color: var(--cw-text-muted); }
+.app-gitter__kopfzelle { position: relative; z-index: 0; display: flex; align-items: center; min-width: 0; padding: 0 var(--s-1h); }
 .app-gitter__sortieren { display: inline-flex; align-items: center; gap: var(--s-0); min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 span.app-gitter__sortieren { cursor: default; }
 /* Spalten im Kopf verschieben: gezogener Kopf halbtransparent, Einfügemarke in Akzentfarbe zwischen den Köpfen. */
@@ -79,8 +79,8 @@ span.app-gitter__sortieren { cursor: default; }
   .app-gitter__auswahl.app-gitter__links { position: static; }
   .app-gitter__zelle.app-gitter__erste, .app-gitter__kopfzelle.app-gitter__erste { left: 0; }
 }
-.app-gitter__zelle { position: relative; z-index: 0; display: flex; align-items: center; min-width: 0; padding: 0 var(--s-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-text); }
-.app-gitter__zelle[data-email] > a {
+.app-gitter__zelle { position: relative; z-index: 0; display: flex; align-items: center; min-width: 0; padding: 0 var(--s-1h); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-text); }
+.app-gitter__zelle:is([data-email], .app-gitter__erste) > a {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -90,6 +90,7 @@ span.app-gitter__sortieren { cursor: default; }
   line-height: 1.15;
 }
 .app-gitter__zelle > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.app-gitter__zelle .app-chip { height: auto; min-height: 22px; padding-block: 2px; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
 .app-gitter__zelle:focus-visible, .app-gitter__zelle[data-aktiv]:focus-within { outline: 2px solid var(--cw-focus); outline-offset: -2px; }
 .app-gitter__zelle[aria-readonly="true"] { cursor: default; }
 .app-gitter__aktionen { display: flex; align-items: center; justify-content: flex-end; min-width: 0; padding: 0 var(--s-1); overflow: hidden; }
@@ -98,22 +99,21 @@ span.app-gitter__sortieren { cursor: default; }
 .app-gitter__fuss { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-0) var(--s-2); padding: var(--s-1); border-top: 1px solid var(--cw-rule); font-size: var(--fs-klein); font-variant-numeric: tabular-nums; color: var(--cw-text-muted); }
 .app-zelle__leer { color: var(--cw-text-subtle); }
 .app-zelle__name { font-weight: 600; }
-/* Schmale Fenster (unter 600 px, Gitter setzt data-karten; Entscheidung 574): jede Zeile eine Karte wie `karten` an der Tabelle (Entscheidung 573).
-   Auswahl links, der Name als Titel, das Menü der Schnellaktionen rechts oben, darunter jedes Feld mit seinem Namen (data-feldname). Der Kopf bleibt eine
-   Zeile: Alle wählen und die Köpfe zum Sortieren, seitlich scrollbar; Breitengriffe und Ziehen entfallen. Nichts klebt, nichts scrollt seitlich. */
+/* Unter 600 px stehen die Zeilen als Karten mit Auswahl, Titel, Schnellaktionen und beschrifteten Feldern. */
 /* Das Fenster der Karten reicht fast über die ganze Höhe, damit mehr als eine Karte darin steht. */
 .app-gitter[data-karten] { max-height: max(276px, calc(100vh - var(--umgebung-h, 0px) - 160px)); scroll-padding-inline-end: 0; }
-.app-gitter[data-karten] .app-gitter__kopf { display: flex; align-items: center; gap: var(--s-1); overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
-.app-gitter[data-karten] .app-gitter__kopf > * { flex: none; }
-.app-gitter[data-karten] .app-gitter__kopf > .app-gitter__auswahl { inline-size: 40px; align-self: stretch; }
-.app-gitter[data-karten] .app-gitter__kopfzelle { padding: 0; }
-.app-gitter[data-karten] .app-gitter__griff { display: none; }
+.app-gitter[data-karten] .app-gitter__kopf { grid-template-columns: 40px minmax(0, 1fr); align-items: center; }
+.app-gitter__kartensortierung { min-inline-size: 0; margin-inline-end: var(--s-1); }
+.app-gitter__kartensortierung .cw-feld { flex-direction: row; align-items: center; gap: var(--s-1); }
+.app-gitter__kartensortierung .cw-feld__label { flex: none; }
+.app-gitter__kartensortierung .cw-feld__eingabe { min-inline-size: 0; }
 .app-gitter[data-karten] :is(.app-gitter__links, .app-gitter__rechts) { position: static; box-shadow: none; }
 .app-gitter[data-karten] .app-gitter__zeile:not(.app-gitter__kopf) { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-rows: none; align-items: start; padding-block: var(--s-1); padding-inline-end: var(--s-1); }
 .app-gitter[data-karten] .app-gitter__zeile[data-gewaehlt] { box-shadow: inset 2px 0 0 var(--cw-accent); }
 .app-gitter[data-karten] .app-gitter__zeile[data-gewaehlt] > :first-child { box-shadow: none; }
 .app-gitter[data-karten] .app-gitter__zeile:not(.app-gitter__kopf) > .app-gitter__auswahl { grid-area: 1 / 1; block-size: var(--h-xs); }
 .app-gitter[data-karten] .app-gitter__zeile:not(.app-gitter__kopf) > .app-gitter__erste { grid-area: 1 / 2; min-block-size: var(--h-xs); padding-inline: 0 var(--s-1); white-space: normal; overflow-wrap: anywhere; }
+.app-gitter[data-karten] .app-gitter__erste > a { display: block; max-block-size: none; }
 .app-gitter[data-karten] .app-gitter__zeile:not(.app-gitter__kopf) > .app-gitter__aktionen { grid-area: 1 / 3; block-size: var(--h-xs); padding: 0; }
 .app-gitter[data-karten] .app-gitter__zeile:not(.app-gitter__kopf) > .app-gitter__aktionen > * { opacity: 1; }
 .app-gitter[data-karten] .app-gitter__zelle:not(.app-gitter__erste) { grid-column: 2 / -1; justify-content: space-between; align-items: baseline; gap: var(--s-1h); min-block-size: 24px; padding: 2px 0; text-align: end; }
@@ -183,10 +183,13 @@ span.app-gitter__sortieren { cursor: default; }
 .cw-aufgabenformular { display: flex; flex-wrap: wrap; align-items: start; gap: var(--s-1); margin-bottom: var(--s-2); }
 .cw-aufgabenformular > :is(.cw-feld, .cw-aufgabenformular__wer) { flex: 1 1 calc(3 * var(--s-5)); min-inline-size: 0; }
 .cw-aufgabenformular > .cw-feld:first-child { flex: 2 1 calc(2 * var(--s-8)); }
+.cw-aufgabenformular__datum { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: end; gap: var(--s-1); min-inline-size: 0; }
+.cw-aufgabenformular__termine { display: flex; flex-wrap: wrap; gap: var(--s-0); min-inline-size: 0; }
 .cw-aufgabenformular .cw-feld__eingabe { min-inline-size: 0; }
-.cw-aufgabenformular > .cw-button { margin-inline-start: auto; }
+.cw-aufgabenformular__senden { margin-inline-start: auto; }
 .app-aufgaben { display: flex; flex-direction: column; gap: var(--s-1); margin: 0; padding: 0; list-style: none; }
 .app-aufgaben li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); padding: var(--s-1) 0; border-bottom: 1px solid var(--cw-line); }
+.app-aufgaben li[aria-current="true"] { outline: 2px solid var(--cw-focus); outline-offset: 2px; border-radius: var(--r-s); }
 .app-aufgaben label { display: inline-flex; align-items: center; gap: var(--s-1); }
 .app-aufgaben li[data-erledigt] .app-aufgaben__titel { color: var(--cw-text-subtle); text-decoration: line-through; }
 .app-verknuepfungen { display: flex; flex-direction: column; gap: var(--s-1); margin: 0 0 var(--s-2); padding: 0; list-style: none; }
@@ -201,18 +204,45 @@ span.app-gitter__sortieren { cursor: default; }
 /* Feinschliff (19b auf CRM): eine Werkzeugleiste je Ansicht, Tabelle und Board ohne Rahmen um den Rahmen, Beschriftungen neben dem Feld */
 .app-crm.app-karte { padding: var(--s-1h) var(--s-2) var(--s-2); gap: var(--s-1h); }
 .app-crm__listenzeile { align-items: center; gap: var(--s-1); }
-.cw-crm-werkzeuge, .cw-crm-werkzeuge__zeile, .cw-crm-werkzeuge__ansicht, .cw-crm-ansichten { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+.cw-crm-werkzeuge, .cw-crm-werkzeuge__zeile, .cw-crm-werkzeuge__ansicht, .cw-crm-ansichten { display: flex; align-items: center; gap: var(--s-1); min-inline-size: 0; }
+.cw-crm-werkzeuge { flex-wrap: wrap; gap: var(--s-1) var(--s-2); }
 .cw-crm-werkzeuge > .cw-hinweis { flex-basis: 100%; }
-.cw-crm-werkzeuge .cw-feld, .app-crm__listenzeile .cw-feld { flex-direction: row; align-items: center; gap: var(--s-1); }
-.cw-crm-werkzeuge .cw-feld__label, .app-crm__listenzeile .cw-feld__label { flex: none; margin: 0; color: var(--cw-text-muted); white-space: nowrap; }
-.cw-crm-werkzeuge .cw-feld__eingabe, .app-crm__listenzeile .cw-feld__eingabe { height: var(--h-xs); }
-.app-crm__listenwahl { min-width: 0; }
+.cw-crm-werkzeuge__zeile { flex: 1 1 17rem; }
+.cw-crm-werkzeuge__zeile:has(.app-dealflow__auswahl) { flex-basis: 22rem; }
+.cw-crm-werkzeuge__zeile > :not(.cw-crm-werkzeuge__suche) { flex: none; }
+.cw-crm-werkzeuge__suche { position: relative; flex: 1 1 0; min-inline-size: 0; }
+.cw-crm-werkzeuge__suche > svg { position: absolute; inset-inline-start: var(--s-1); inset-block-start: 50%; transform: translateY(-50%); pointer-events: none; color: var(--cw-text-muted); }
+.cw-crm-werkzeuge__suche .cw-feld__eingabe { inline-size: 100%; min-inline-size: 0; block-size: var(--h-xs); padding-inline: var(--s-4) var(--s-1); border: 1px solid var(--cw-line-control); border-radius: var(--r-s); background: var(--cw-bg); }
+.cw-crm-werkzeuge__zeile > .cw-button[data-aktiv] { background: var(--cw-selected); border-color: var(--cw-accent); }
+.cw-crm-werkzeuge__ansicht { flex: 0 1 auto; flex-wrap: wrap; }
+.cw-crm-werkzeuge__ansicht > .app-crm__listenwahl { flex: 1 1 8rem; min-inline-size: 0; max-inline-size: 10rem; }
+.cw-crm-ansichten { flex: 1 1 auto; flex-wrap: wrap; }
+.cw-crm-ansichten__wahl { flex: 1 1 7rem; max-inline-size: 10rem; }
+.cw-crm-werkzeuge__ansicht > .app-crm__listenwahl .cw-feld__eingabe, .cw-crm-ansichten__wahl .cw-feld__eingabe { inline-size: 100%; min-inline-size: 0; text-overflow: ellipsis; }
+.cw-crm-werkzeuge__aktionen { display: inline-flex; gap: var(--s-0); align-items: center; padding-inline-start: var(--s-1); border-inline-start: 1px solid var(--cw-line-strong); }
+.cw-crm-werkzeuge__aktionen .cw-button { border-color: transparent; }
+@media (min-width: 700px) {
+  .cw-crm-werkzeuge__ansicht > .app-crm__listenwahl { min-inline-size: 10rem; }
+}
+@media (max-width: 360px) {
+  .cw-crm-werkzeuge__suche > svg { display: none; }
+  .cw-crm-werkzeuge__suche .cw-feld__eingabe { padding-inline: var(--s-0); font-size: var(--fs-klein); }
+  .cw-crm-werkzeuge__ansicht > .app-crm__listenwahl { flex-basis: 7rem; }
+}
+@media (max-width: 480px) {
+  .cw-crm-werkzeuge__aktionen { padding-inline-start: 0; border-inline-start: 0; }
+  .cw-crm-werkzeuge__ansicht > .cw-segment { margin-inline-start: auto; }
+}
+.cw-crm-werkzeuge__kompakt .cw-popover__flaeche { inline-size: min(20rem, calc(100vw - 2rem)); }
+.cw-crm-werkzeuge__kompakt .cw-crm-werkzeuge__ansicht { gap: var(--s-1); }
+.cw-crm-werkzeuge__kompakt .cw-crm-werkzeuge__ansicht > .app-crm__listenwahl { flex: 1 1 100%; max-inline-size: 100%; }
+.cw-crm-werkzeuge__filterchips { flex-basis: 100%; }
+.cw-crm-werkzeuge__filterchips span { min-inline-size: 0; overflow-wrap: anywhere; }
+.app-verbindungen__zaehlung { font-size: var(--fs-klein); }
+.app-crm__listenzeile .cw-feld { flex-direction: row; align-items: center; gap: var(--s-1); }
+.app-crm__listenzeile .cw-feld__label { flex: none; margin: 0; color: var(--cw-text-muted); white-space: nowrap; }
+.app-crm__listenzeile .cw-feld__eingabe { height: var(--h-xs); }
 .app-gitter { max-height: max(276px, calc(100vh - var(--umgebung-h, 0px) - 314px)); }
-.cw-crm-werkzeuge__zeile, .cw-crm-ansichten { flex: 1 1 auto; min-inline-size: 0; }
-.cw-crm-werkzeuge__suche { flex: 1 1 calc(3 * var(--s-5)); min-inline-size: min(100%, calc(3 * var(--s-5))); max-inline-size: calc(3 * var(--s-8)); }
-.cw-crm-werkzeuge__suche .cw-feld__eingabe { flex: 1 1 var(--s-8); inline-size: var(--s-8); min-inline-size: 0; }
-.cw-crm-ansichten { justify-content: flex-end; }
-.cw-crm-ansichten__wahl .cw-feld__eingabe { min-inline-size: 0; max-inline-size: calc(2 * var(--s-8)); }
 .app-crm__listenzeile .cw-button { height: var(--h-xs); }
 .app-massen { padding-block: var(--s-0); }
 
@@ -229,7 +259,6 @@ span.app-gitter__sortieren { cursor: default; }
 @media (max-width: 700px) {
   .app-crm__listenzeile { width: 100%; }
   .app-crm__listenzeile .cw-feld { flex: 1 1 100%; max-inline-size: none; }
-  .cw-crm-ansichten__wahl .cw-feld__eingabe, .app-crm__listenwahl .cw-feld__eingabe { flex: 1 1 auto; min-inline-size: 0; max-inline-size: none; inline-size: 100%; }
 }
 
 /* Suchfeld mit Trefferliste (Combobox) und Zuständigkeit */
@@ -329,13 +358,6 @@ span.app-gitter__sortieren { cursor: default; }
 .app-dealflow__rollengruppe summary h3 { display: inline; }
 .app-dealflow__rollengruppe h3 span { margin-inline-start: var(--s-0); font-variant-numeric: tabular-nums; color: var(--cw-text-muted); }
 .app-dealflow__zeilenaktionen { display: flex; align-items: center; gap: var(--s-0); white-space: nowrap; }
-.app-dealflow__filter {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 12rem)) max-content;
-  align-items: end;
-  gap: var(--s-1);
-}
-.app-dealflow__filter > .cw-feld { min-width: 0; }
 .app-dealflow__felder {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
@@ -359,15 +381,11 @@ span.app-gitter__sortieren { cursor: default; }
 :is(.app-dealflow, .app-dealflow__vorschau) .app-deal__daten dd { text-align: start; }
 :is(.app-dealflow, .app-dealflow__vorschau) .app-deal__daten > [data-zahl] { display: flex; justify-content: space-between; gap: var(--s-1); }
 :is(.app-dealflow, .app-dealflow__vorschau) .app-deal__daten > [data-zahl] dd { text-align: end; }
-.app-dealflow__karte-zuweisen { align-self: flex-end; }
-
-@media (max-width: 720px) {
-  .app-dealflow__filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .app-dealflow__filter > .cw-button { justify-self: start; }
-}
-@media (max-width: 420px) {
-  .app-dealflow__filter { grid-template-columns: minmax(0, 1fr); }
-}
+.app-dealflow__karte-zuweisen { align-self: flex-start; }
+.app-dealflow__kartenperson { margin: 0; font-size: var(--fs-klein); overflow-wrap: anywhere; }
+.app-dealflow__kartenaktivitaet { display: grid; gap: var(--s-0); font-size: var(--fs-klein); }
+.app-dealflow__kartenaktivitaet dl, .app-dealflow__kartenaktivitaet dd, .app-dealflow__kartenaktivitaet p { margin: 0; }
+.app-dealflow__kartenaktivitaet dt, .app-dealflow__kartenaktivitaet p { color: var(--cw-text-muted); }
 
 .app-dealflow__vorschau { display: grid; gap: var(--s-0); min-width: 0; }
 .app-dealflow__vorschau > h3, .app-dealflow__vorschau > p { margin: 0; }
@@ -379,36 +397,21 @@ span.app-gitter__sortieren { cursor: default; }
 .app-attribute__technik > summary:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 2px; }
 .app-attribute__technik[open] > summary { margin-bottom: var(--s-1); }
 
-/* Dealflow: eine Werkzeugzeile mit Auswahl, Suche, Filter und Darstellung; aktive Filter als Chips; Detailbereich rechts. */
-.cw-crm-werkzeuge { flex-wrap: wrap; }
-.cw-crm-werkzeuge > .cw-crm-werkzeuge__zeile, .cw-crm-werkzeuge > .cw-crm-ansichten { flex: 0 1 auto; }
-.cw-crm-werkzeuge__zeile > :not(.cw-crm-werkzeuge__suche) { flex-shrink: 0; }
-.cw-crm-werkzeuge__ansicht { min-width: 0; justify-content: flex-start; }
-@media (max-width: 807px) {
-  .cw-crm-werkzeuge > :is(.cw-crm-werkzeuge__zeile, .cw-crm-werkzeuge__ansicht) { flex: 1 1 100%; }
-  .cw-crm-werkzeuge__zeile .cw-crm-werkzeuge__suche { max-inline-size: none; }
-  .cw-crm-werkzeuge__ansicht .cw-crm-ansichten { flex: 0 1 auto; justify-content: flex-start; }
-  .cw-crm-werkzeuge__ansicht .app-crm__listenwahl { min-inline-size: 0; max-inline-size: min(100%, 12rem); }
-}
-@media (max-width: 480px) {
-  .cw-crm-werkzeuge__kompakt { width: var(--h-xs); padding-inline: var(--s-0); }
-  .cw-crm-werkzeuge__kompakt > span { display: none; }
-  .cw-crm-ansichten__wahl .cw-feld__eingabe { max-inline-size: 9.5rem; }
-}
+/* Schnellauswahl und aktive Filter im Dealflow */
 .app-dealflow__auswahl .cw-popover__flaeche { width: min(360px, 90vw); }
 .app-dealflow__filter { display: flex; flex-direction: column; gap: var(--s-1h); }
 .app-dealflow__filter:focus { outline: none; }
 .app-filterchips { display: flex; flex-wrap: wrap; gap: var(--s-1); margin: 0; padding: 0; list-style: none; }
-.app-filterchip { display: inline-flex; align-items: center; gap: var(--s-0); height: var(--h-xs); padding: 0 var(--s-0) 0 var(--s-1h); border: 1px solid var(--cw-line-strong); border-radius: var(--r-s); background: transparent; font-size: var(--fs-klein); }
-.app-filterchip__weg { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-s); background: transparent; color: var(--cw-text-muted); cursor: pointer; }
+.app-filterchips > li { min-inline-size: 0; }
+.app-filterchip { display: inline-flex; align-items: center; gap: var(--s-0); min-height: var(--h-xs); padding-inline-start: var(--s-1h); border: 1px solid var(--cw-line-strong); border-radius: var(--r-s); background: var(--cw-selected); font-size: var(--fs-klein); overflow-wrap: anywhere; }
+.app-filterchip__weg { display: inline-flex; align-items: center; justify-content: center; flex: none; inline-size: var(--h-xs); block-size: calc(var(--h-xs) - 2px); padding: 0; border: 0; border-radius: var(--r-s); background: transparent; color: var(--cw-text-muted); cursor: pointer; }
 .app-filterchip__weg:hover { background: var(--cw-hover); color: var(--cw-text); }
 .app-filterchip__weg:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 1px; }
 .app-dealflow__mit-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; gap: var(--s-2); --detail-oben: calc(var(--fest-oben, 0px) + var(--kontextkopf-h, 0px) + var(--h-hauptreiter) + var(--s-1)); }
 .app-dealflow__liste, .app-dealflow__ergebnisse { display: flex; flex-direction: column; gap: var(--s-1h); min-width: 0; }
-/* „Zuweisen“ und „+ Deal“ erst beim Überfahren oder Fokus; per Tastatur bleiben sie erreichbar. */
+/* „+ Deal“ erst beim Überfahren oder Fokus; per Tastatur bleibt es erreichbar. */
 @media (hover: hover) {
-  .app-dealflow__karte-zuweisen, .app-board__neu { opacity: 0; transition: opacity 120ms ease; }
-  .app-deal:hover .app-dealflow__karte-zuweisen, .app-deal:focus-within .app-dealflow__karte-zuweisen, .app-dealflow__karte-zuweisen:focus-visible,
+  .app-board__neu { opacity: 0; transition: opacity 120ms ease; }
   .app-board__spalte:hover .app-board__neu, .app-board__spalte:focus-within .app-board__neu, .app-board__neu:focus-visible { opacity: 1; }
 }
 
@@ -434,10 +437,6 @@ span.app-gitter__sortieren { cursor: default; }
 /* Dealflow: Werkzeugzeile und Board rücken dichter an die Reiter, damit das Board auch bei 900 px Höhe früh beginnt. */
 .app-dealflow > .cw-tabs > .cw-tabs__panel, .app-dealflow :is(.app-dealflow__liste, .app-dealflow__ergebnisse) { gap: var(--s-1); }
 .app-dealflow > .cw-seitenkopf + .cw-tabs--fest { margin-top: calc(-1 * var(--s-0)); }
-/* Eine Werkzeugzeile auch bei 1440 px: die Beschriftungen von Suche und Ansicht nur für Screenreader (Suche mit Platzhalter, die Ansicht zeigt ihren Namen). */
-.cw-crm-werkzeuge__suche > .cw-feld__label, .cw-crm-ansichten > .cw-feld > .cw-feld__label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* Die Suche trägt ihre Breite (inline-size), damit die Zeile ihre Inhaltsbreite ausrechnet und die Knöpfe nicht über den Rand ragen. */
-@media (min-width: 1200px) { .cw-crm-werkzeuge > .cw-crm-werkzeuge__zeile { flex-wrap: nowrap; } .cw-crm-werkzeuge > .cw-crm-werkzeuge__zeile .cw-crm-werkzeuge__suche { flex: 0 1 11rem; inline-size: 11rem; } }
 
 /* Deal und Dokument: Stammdaten lesend in Textgröße; der Ticketbetrag als große Zahl. Attribute als Abschnitt des Seitenrasters ohne eigene Linie. */
 .app-fakten--lesend dd { font-size: var(--fs-text); }

@@ -7,6 +7,8 @@ import { DateiDropzone } from "../komponenten/DateiDropzone";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { Skelettzeilen } from "../komponenten/Skelett";
 import { useSprache, useT, type Texte } from "../i18n";
+import { uebernahmeSperrgrund } from "../lib/import-freigabe";
+import { useRechte } from "../lib/rechte";
 import { formatZeitpunkt } from "../lib/zeit";
 
 const MB = MAX_UPLOAD / 1024 / 1024;
@@ -27,6 +29,7 @@ export function ImportSeite() {
   const d = t.datenuebernahme;
   const sprache = useSprache();
   const { data, isPending, error } = useQuery(importLaeufe());
+  const { ich } = useRechte();
 
   const spalten: TabelleSpalte<Importlauf>[] = [
     { schluessel: "datei", kopf: d.laeufe.spalten.datei, zelle: (l) => l.dateiname },
@@ -40,11 +43,20 @@ export function ImportSeite() {
     {
       schluessel: "aktion",
       kopf: d.laeufe.spalten.aktion,
-      zelle: (l) => (
-        <Link to="/import/$id" params={{ id: l.id }} aria-label={d.laeufe.oeffnenFuer(l.dateiname)}>
-          {d.laeufe.oeffnen}
-        </Link>
-      ),
+      umbruch: "voll",
+      zelle: (l) => {
+        const bereit = l.status === "geprueft";
+        const grund = bereit && ich ? uebernahmeSperrgrund(t, l, ich) : null;
+        const zurFreigabe = bereit && !!ich && grund === null;
+        return (
+          <>
+            <Link to="/import/$id" params={{ id: l.id }} search={zurFreigabe ? { tab: "uebernehmen" } : {}} aria-label={zurFreigabe ? d.laeufe.freigabeFuer(l.dateiname) : d.laeufe.oeffnenFuer(l.dateiname)}>
+              {zurFreigabe ? d.laeufe.freigabe : d.laeufe.oeffnen}
+            </Link>
+            {grund ? <p className="app-leer-text">{grund}</p> : null}
+          </>
+        );
+      },
     },
   ];
 

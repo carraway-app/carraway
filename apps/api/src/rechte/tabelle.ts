@@ -106,6 +106,10 @@ const ROH: Regel[] = [
   // Ohne Anmeldung --------------------------------------------------------------------------------------------------
   offen("GET", "/health"),
   offen("GET", "/environment"),
+  offen("GET", "/branding"),
+  offen("GET", "/branding/logo"),
+  { ...global("PUT", "/branding"), nurMensch: true },
+  { ...global("DELETE", "/branding"), nurMensch: true },
   offen("GET", "/auth/*"),
   offen("POST", "/auth/*"),
   offen("POST", "/setup"), // nur solange es noch keine Person gibt
@@ -146,6 +150,8 @@ const ROH: Regel[] = [
   // Rollen, Nutzergruppen und Fondszugriff (Rechtemodell, docs/permissions-model.md): nur globale Verwalter. Wirksame Rechte einer Person zur Kontrolle.
   global("GET", "/users/:id/permissions"),
   global("GET", "/permissions"),
+  global("GET", "/permissions/effective"),
+  global("POST", "/permissions/preview"),
   global("PUT", "/permissions/settings"),
   global("POST", "/permissions/roles"),
   global("PATCH", "/permissions/roles/:id"),

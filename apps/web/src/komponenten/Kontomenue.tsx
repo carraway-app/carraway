@@ -4,6 +4,7 @@ import { ArrowSquareOutIcon, CaretUpIcon, GearIcon, GlobeSimpleIcon, ListChecksI
 import { aufzaehlung, useSetzeSprache, useSprache, useT } from "../i18n";
 import { hoechsteRolle, useRechte } from "../lib/rechte";
 import { einrichtungSichtbar, useEinrichtung, useEinrichtungAktion } from "../api/onboarding";
+import { abgetrennteAnsicht } from "../lib/abgetrennte-ansicht";
 import { useAbmelden } from "./abmelden";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { useRechtsverweise } from "./Rechtsverweise";
@@ -37,7 +38,8 @@ export function Kontomenue({ schmal, mitRechtsverweisen }: { schmal?: boolean | 
   const setzeSprache = useSetzeSprache();
   const { abmelden, laeuft, fehler } = useAbmelden();
   // Die Einrichtungsliste (nur globale Verwalter) lässt sich hier wieder einblenden, wenn sie ausgeblendet oder geschlossen wurde.
-  const einrichtung = useEinrichtung(ich?.globalVerwalter === true);
+  const getrennt = Boolean(abgetrennteAnsicht());
+  const einrichtung = useEinrichtung(!getrennt && ich?.globalVerwalter === true);
   const einrichtungAktion = useEinrichtungAktion();
   const einrichtungAus = einrichtung.data !== undefined && !einrichtungSichtbar(einrichtung.data);
   const rechtsverweise = useRechtsverweise();
@@ -98,16 +100,16 @@ export function Kontomenue({ schmal, mitRechtsverweisen }: { schmal?: boolean | 
             <span>{ich.globalVerwalter ? t.konto.globalVerwalter : rolle ? aufzaehlung(t.rolle, rolle) : t.konto.keineRolle}</span>
           </>
         }
-        block={{
+        {...(!getrennt && { block: {
           label: t.konto.thema.beschriftung,
           inhalt: (
             <Suspense fallback={<div className="cw-segment cw-segment--leer" aria-hidden="true" />}>
               <ThemaWahl texte={t.konto.thema} inMenue />
             </Suspense>
           ),
-        }}
+        } })}
         fuss={t.version}
-        eintraege={eintraege}
+        eintraege={getrennt ? eintraege.filter(e => e.id === "hilfe" || e.id.startsWith("recht-")) : eintraege}
       />
     </div>
   );

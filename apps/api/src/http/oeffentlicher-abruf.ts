@@ -66,7 +66,7 @@ export const echterTransport: Transport = ({ url, ip, signal, headers, body }) =
         method: body === undefined ? "GET" : "POST",
         agent: false,
         headers: { host: url.host, accept: "text/html,text/plain;q=0.9", "accept-language": "de,en;q=0.8", "user-agent": "Carraway-Abruf", connection: "close", ...headers },
-        ...(https ? { servername: url.hostname } : {}),
+        ...(https ? { servername: url.hostname, rejectUnauthorized: true } : {}),
         signal,
       },
       (antwort: IncomingMessage) => {

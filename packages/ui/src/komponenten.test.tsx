@@ -398,14 +398,14 @@ describe("Feinschliff (Sichtprüfung Etappe 4)", () => {
   const css = readFileSync("src/styles/komponenten.css", "utf8");
   const regel = (selektor: string) => css.split("\n").find((z) => z.startsWith(`${selektor} {`)) ?? "";
 
-  it("Seitenkopf: einzeiliger Kontextkopf, Titel mit Sprache, gekürzt statt umbrochen", () => {
+  it("Seitenkopf: Titel mit Sprache und Umbruch für lange Namen", () => {
     render(<Seitenkopf titel="Wachstumsfinanzierung Beispiel-Unternehmen" titelSprache="de" status={<span>Aktiv</span>} mehr={[{ id: "x", label: "Export" }]} info="Erklärung der Seite" />);
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1.getAttribute("lang")).toBe("de");
     const titel = regel(".cw-seitenkopf__titel");
-    expect(titel).toContain("white-space: nowrap");
-    expect(titel).toContain("text-overflow: ellipsis");
-    expect(titel).not.toContain("anywhere");
+    expect(titel).toContain("overflow-wrap: anywhere");
+    expect(titel).not.toContain("white-space: nowrap");
+    expect(titel).not.toContain("text-overflow: ellipsis");
     // Weitere Aktionen sichtbar im Menü „⋯“, die Erklärung hinter einem Info-Symbol
     expect(screen.getByRole("button", { name: "Weitere Aktionen" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Erklärung" })).toBeTruthy();

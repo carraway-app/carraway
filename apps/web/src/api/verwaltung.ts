@@ -164,20 +164,20 @@ export const useBenutzerAendern = () =>
   useApiMutation({
     aufruf: ({ id, json }: { id: string; json: { aktiv?: boolean; globalVerwalter?: boolean } }) =>
       auspacken(api.api.v1.users[":id"].$patch({ param: { id }, json: { ...(json.aktiv === undefined ? {} : { active: json.aktiv }), ...(json.globalVerwalter === undefined ? {} : { globalAdmin: json.globalVerwalter }) } })),
-    invalidiert: () => [[...verwaltung, "benutzer"], [...verwaltung, "rollen"], schluessel.fonds],
+    invalidiert: () => [[...verwaltung, "benutzer"], [...verwaltung, "rollen"], wirksameRechteSchluessel, schluessel.fonds],
   });
 
 export const useRolleSetzen = (fondsId: string) =>
   useApiMutation({
     aufruf: ({ benutzerId, rolle }: { benutzerId: string; rolle: Stufe }) =>
       auspacken(api.api.v1.funds[":id"].roles[":userId"].$put({ param: { id: fondsId, userId: benutzerId }, json: { role: stufeAnApi(rolle) } })),
-    invalidiert: () => [[...verwaltung, "rollen", fondsId], [...verwaltung, "benutzer"]],
+    invalidiert: () => [[...verwaltung, "rollen", fondsId], [...verwaltung, "benutzer"], wirksameRechteSchluessel],
   });
 
 export const useRolleEntziehen = (fondsId: string) =>
   useApiMutation({
     aufruf: (benutzerId: string) => auspacken(api.api.v1.funds[":id"].roles[":userId"].$delete({ param: { id: fondsId, userId: benutzerId } })),
-    invalidiert: () => [[...verwaltung, "rollen", fondsId], [...verwaltung, "benutzer"]],
+    invalidiert: () => [[...verwaltung, "rollen", fondsId], [...verwaltung, "benutzer"], wirksameRechteSchluessel],
   });
 
 /**
@@ -221,10 +221,11 @@ export type RechteGruppe = RechteStand["gruppen"][number];
 export type RolleEingabe = RolleWerte;
 export type GruppeEingabe = GruppeWerte;
 
+const wirksameRechteSchluessel = [...verwaltung, "wirksame-rechte"] as const;
 const rechteSchluessel = [...verwaltung, "rechte"] as const;
 export const rechteStand = () => queryOptions({ queryKey: rechteSchluessel, queryFn: ladeRechteStand });
 // Gruppen ändern die wirksamen Rechte: auch die Benutzerliste und `/ich` (eigene Gruppe) neu laden.
-const nachRechten = () => [rechteSchluessel, [...verwaltung, "benutzer"], ["ich"]];
+const nachRechten = () => [rechteSchluessel, [...verwaltung, "benutzer"], ["ich"], wirksameRechteSchluessel];
 
 export const useFondsOffenSetzen = () =>
   useApiMutation({ aufruf: (fondsOffen: boolean) => auspacken(api.api.v1.permissions.settings.$put({ json: { fundsOpen: fondsOffen } })), invalidiert: nachRechten });
@@ -248,3 +249,15 @@ export const useGruppeSpeichern = () =>
 
 export const useGruppeLoeschen = () =>
   useApiMutation({ aufruf: (id: string) => auspacken(api.api.v1.permissions.groups[":id"].$delete({ param: { id } })), invalidiert: nachRechten });
+
+const ladeWirksameRechte = () => auspacken(api.api.v1.permissions.effective.$get());
+export type WirksameRechte = Awaited<ReturnType<typeof ladeWirksameRechte>>;
+export const wirksameRechte = () => queryOptions({ queryKey: wirksameRechteSchluessel, queryFn: ladeWirksameRechte });
+
+type VorschauEingabe = Parameters<typeof api.api.v1.permissions.preview.$post>[0]["json"];
+export const rechteVorschau = (json: VorschauEingabe) => auspacken(api.api.v1.permissions.preview.$post({ json }));
+export type RechteVorschauEingabe = VorschauEingabe;
+export const rollenVorschau = (id: string | undefined, werte: RolleEingabe): VorschauEingabe =>
+  id ? { change: "updateRole", id, values: rolleAnApi(werte) } : { change: "createRole", values: { ...rolleAnApi(werte), areas: rolleAnApi(werte).areas ?? [], name: werte.name ?? "" } };
+export const gruppenVorschau = (id: string | undefined, werte: GruppeEingabe): VorschauEingabe =>
+  id ? { change: "updateGroup", id, values: gruppeAnApi(werte) } : { change: "createGroup", values: { ...gruppeAnApi(werte), name: werte.name ?? "" } };

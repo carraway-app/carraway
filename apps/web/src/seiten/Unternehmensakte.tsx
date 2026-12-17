@@ -1,8 +1,9 @@
 import { lazy, Suspense, useRef, type ReactNode } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { Auswahl, ChartPieSliceIcon, ClockIcon, FileTextIcon, Hinweis, ListIcon, Seitenkopf, TabLaedt, UsersIcon, BriefcaseIcon, HandshakeIcon } from "@carraway/ui";
 import { unternehmensKopf, type UnternehmensKopf } from "../api/abfragen";
+import { crmAufgaben } from "../api/crm";
 import { BereichsLeiste } from "../komponenten/BereichsLeiste";
 import { OrtInhalt, ortAusAdresse, type AktenOrt, type AktenSicht } from "../komponenten/akte/orte";
 import type { Positionsakte, PositionsSuche, SucheAendern } from "../komponenten/akte/positionsakte";
@@ -13,6 +14,7 @@ import { ExternerLink } from "../komponenten/ExternerLink";
 import type { TxFilter } from "../lib/transaktionen";
 import { aufzaehlung, useT } from "../i18n";
 import { DATENSPRACHE } from "../lib/datensprache";
+import { useFensterbreite } from "../lib/fensterbreite";
 import { useBereich } from "../lib/rechte";
 import { firmaZiel } from "../lib/firma";
 
@@ -42,7 +44,7 @@ export function UnternehmensakteSeite() {
   return (
     <MitPosition id={position?.id ?? null} suche={suche} aendern={aendern} springe={springe}>
       {(pos) => (
-        <MitFirma id={kopf.kontakte ? organisationId : null}>
+        <MitFirma id={kopf.kontakte ? organisationId : null} hervorgehoben={suche.hervorgehoben}>
           {(firma) => <Akte kopf={kopf} pos={pos} firma={firma} orteRef={orteRef} kopfRef={kopfRef} setzeOrt={setzeOrt} />}
         </MitFirma>
       )}
@@ -64,8 +66,8 @@ function MitPosition({ id, children, ...rest }: { id: string | null; suche: Posi
 }
 
 /** Lädt die Abschnitte der Firma aus dem Bereich Kontakte nur mit diesem Bereich. */
-function MitFirma({ id, children }: { id: string | null; children: (f: Firmenakte | null) => ReactNode }) {
-  return id ? <FirmaLaden id={id}>{children}</FirmaLaden> : <>{children(null)}</>;
+function MitFirma({ id, hervorgehoben, children }: { id: string | null; hervorgehoben?: string | undefined; children: (f: Firmenakte | null) => ReactNode }) {
+  return id ? <FirmaLaden id={id} hervorgehoben={hervorgehoben}>{children}</FirmaLaden> : <>{children(null)}</>;
 }
 
 /** Sichten einer Liste nach Kennung; fehlende fallen weg. */
@@ -123,6 +125,12 @@ function Akte({ kopf, pos, firma, orteRef, kopfRef, setzeOrt }: {
   const orte = kandidaten.filter((o) => o.sichten.length > 0).sort((a, b) => (pos ? 0 : Number(b.id === "kontakte") - Number(a.id === "kontakte")));
   orteRef.current = orte;
   const { ort, sicht } = ortAusAdresse(suche, orte);
+  const schmal = useFensterbreite("(max-width: 807px)");
+  const aufgabenSichtbar = firmaSichten.some((s) => s.id === "aufgaben");
+  const { data: offeneAufgaben } = useQuery({
+    ...crmAufgaben({ organisationId, status: "offen", zustaendig: "alle" }),
+    enabled: schmal && aufgabenSichtbar && sicht?.id !== "aufgaben",
+  });
   const ortZiel = (ortId: string, sichtId?: string) => ({ ...basis, search: (alt: Record<string, unknown>) => ({ ...alt, tab: ortId === orte[0]?.id ? undefined : ortId, unter: sichtId }) });
   const naechsterOrt = orte[orte.findIndex((o) => o.id === ort.id) + 1];
   const zumKopf = () => kopfRef.current?.scrollIntoView?.({ block: "start" });
@@ -199,6 +207,11 @@ function Akte({ kopf, pos, firma, orteRef, kopfRef, setzeOrt }: {
       {pos ? pos.oben : kopf.art === "unternehmen" ? <Hinweis>{t.tabs.keinePosition}</Hinweis> : null}
 
       <div ref={kopfRef} className="app-sprungziel" />
+      {schmal && aufgabenSichtbar && sicht?.id !== "aufgaben" && !!offeneAufgaben?.length ? (
+        <div>
+          <Link className="cw-button cw-button--sekundaer" {...ortZiel("kontakte", "aufgaben")}>{t.crm.offeneAufgaben}</Link>
+        </div>
+      ) : null}
       <BereichsLeiste
         aria-label={t.tabs.verzeichnisUnternehmen}
         aktiv={ort.id}

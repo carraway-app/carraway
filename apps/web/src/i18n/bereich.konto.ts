@@ -25,6 +25,8 @@ export const kontoBereichDe = {
     mitAnbieter: (name: string) => `Mit ${name} anmelden`,
     anbieter: { microsoft: "Microsoft", google: "Google" } as Record<string, string>,
     eingerichtet: "Die Installation ist eingerichtet. Bitte jetzt anmelden.",
+    angemeldetBleiben: "Angemeldet bleiben (30 Tage)",
+    angemeldetBleibenHinweis: "Nur auf persönlichen Geräten verwenden.",
     passwortVergessen: "Passwort vergessen?",
     vergessen: {
       titel: "Passwort zurücksetzen",

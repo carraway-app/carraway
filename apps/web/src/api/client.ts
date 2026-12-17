@@ -1,3 +1,4 @@
+import { abgetrennteAnsicht } from "../lib/abgetrennte-ansicht";
 import type { hc } from "hono/client";
 // Nur der Typ kommt aus der API; der Server-Code gelangt nicht ins Bündel.
 import type { AppType } from "@carraway/api";
@@ -34,7 +35,8 @@ export const api = baue([]) as ReturnType<typeof hc<AppType>>;
 
 /** Jede Anfrage trägt das Sitzungs-Cookie mit (`credentials: "include"`); das Cookie ist HttpOnly und nie im Skript sichtbar. */
 export function ladeMitSitzung(eingabe: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  return globalThis.fetch(eingabe, { ...init, credentials: "include" });
+  const getrennt = abgetrennteAnsicht();
+  return getrennt ? getrennt.abruf(eingabe, init) : globalThis.fetch(eingabe, { ...init, credentials: "include" });
 }
 
 /** Fehler eines einzelnen Feldes (400 `invalid_input`); `code` ist der Prüfschritt, z. B. `too_small`. */
@@ -110,8 +112,8 @@ export async function auspacken<R extends { ok: boolean; status: number; json():
 }
 
 /** Auswahl der Antworten der Better-Auth-Wege, die die Oberfläche braucht; Fehler werden zu `ApiFehler` mit dem Code der Bibliothek. */
-export async function authAnfrage<T = Record<string, unknown>>(pfad: string, koerper: unknown = {}): Promise<T> {
+export async function authAnfrage<T = Record<string, unknown>>(pfad: string, koerper: unknown = {}, kopf?: Record<string, string>): Promise<T> {
   return (await auspacken(
-    ladeMitSitzung(`${window.location.origin}/api/v1/auth${pfad}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(koerper) }),
+    ladeMitSitzung(`${window.location.origin}/api/v1/auth${pfad}`, { method: "POST", headers: { "Content-Type": "application/json", ...kopf }, body: JSON.stringify(koerper) }),
   )) as T;
 }

@@ -4,11 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { Kontrollfeld, Auswahl, Button, Popover, Segment, Seitenkopf, Status, XIcon } from "@carraway/ui";
 import { dealListe, fondsListe, type Deal } from "../api/abfragen";
-import { crmAbfrage, crmListen, useDealVerschieben, type AbfrageEingabe, type Gruppe, type Option, type Zeile } from "../api/crm";
+import { crmAbfrage, crmListen, useDealVerschieben, type AbfrageEingabe, type DealKartenstand, type Gruppe, type Option, type Zeile } from "../api/crm";
 import { dealArbeitsliste, dealKartenfelder, type Arbeitsdeal } from "../api/dealflow";
 import type { DealPhase } from "../api/mutationen";
 import { DealArbeitslisten, istUnzugeordnet } from "../komponenten/DealArbeitslisten";
 import { DealDetail } from "../komponenten/DealDetail";
+import { DealKartenaktivitaet } from "../komponenten/DealKartenaktivitaet";
+import { DealPhasenfehler } from "../komponenten/DealPhasenfehler";
 import { DealflowReiter } from "../komponenten/DealflowReiter";
 import { DealKartenfelderDialog, DealKartenwerte, kartenUnternehmen, STANDARD_KARTENFELDER, waehlbareKartenfelder } from "../komponenten/DealKartenfelderDialog";
 import { DealZuordnungDialog } from "../komponenten/DealZuordnungDialog";
@@ -16,7 +18,7 @@ import { DealPipelineErgebnisse, STATUS_VARIANTE, type PipelineDealtyp } from ".
 import { CrmGitter } from "../komponenten/crm/CrmGitter";
 import { Datensatzlink } from "../komponenten/crm/Datensatzlink";
 import { Werkzeuge } from "../komponenten/crm/Werkzeuge";
-import { PHASEN, optionenVon } from "../komponenten/crm/typen";
+import { PHASEN, optionenVon, zellText } from "../komponenten/crm/typen";
 import { useAnsicht } from "../komponenten/crm/zustand";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { useEntprellt } from "../komponenten/formular";
@@ -136,6 +138,7 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler, onOeffnen }
   const [zuordnen, setZuordnen] = useState<Arbeitsdeal | null>(null);
   const [meldung, setMeldung] = useState("");
   const verschieben = useDealVerschieben();
+  const [phasenfehler, setPhasenfehler] = useState<Record<string, { fehler: unknown; nach: DealPhase } | undefined>>({});
   const z = useAnsicht("deal", alsListe ? listeId : undefined, ansicht);
   const listen = useQuery({ ...crmListen("deal"), enabled: alsListe });
   const aktuelleListe = listen.data?.find((l) => l.id === listeId);
@@ -217,10 +220,28 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler, onOeffnen }
     void navigate({ search: (alt) => ({ ...alt, darstellung: wert === "board" ? undefined : wert, ...(wert === "liste" ? {} : { liste: undefined }) }), replace: true });
   }
 
-  function karte(k: Zeile, bezuege: Record<string, string | null>) {
+  async function phaseWechseln(karte: Zeile, nach: DealPhase) {
+    setPhasenfehler((alt) => ({ ...alt, [karte.id]: undefined }));
+    try {
+      await verschieben.mutateAsync({ id: karte.id, nachPhase: nach });
+    } catch (fehler) {
+      setPhasenfehler((alt) => ({ ...alt, [karte.id]: { fehler, nach } }));
+      throw fehler;
+    }
+  }
+
+  function karte(k: Zeile, bezuege: Record<string, string | null>, stand: DealKartenstand | undefined) {
     const stat = String(k.status ?? "offen") as Deal["status"];
     const arbeitsdeal = arbeitsdeals.get(k.id);
     const unternehmen = kartenUnternehmen(k, bezuege);
+    const zuordnung = stand ?? arbeitsdeal;
+    const rollenfelder = felder.filter((feld) => feld.schluessel === "investmentmanager" || feld.schluessel === "projektleiter");
+    const sichtbareNamen = new Set(rollenfelder.map((feld) => zellText(feld, k[feld.schluessel], bezuege, t, sprache)).filter(Boolean));
+    const namen = [...new Set([zuordnung?.investmentmanagerName, zuordnung?.projektleiterName].filter((n): n is string => !!n))];
+    const fehlendeNamen = namen.filter((n) => !sichtbareNamen.has(n));
+    const unzugeordnet = namen.length === 0 && sichtbareNamen.size === 0;
+    const blockiert = phasenfehler[k.id];
+    const titel = String(k.titel ?? "");
     return (
       <>
         {unternehmen && typeof k.unternehmen === "string" ? (
@@ -231,12 +252,18 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler, onOeffnen }
           </p>
         ) : null}
         <DealKartenwerte felder={felder} werte={k} bezuege={bezuege} />
+        {unzugeordnet || fehlendeNamen.length > 0 ? (
+          <p className="app-dealflow__kartenperson">{unzugeordnet ? f.karteNichtZugewiesen : f.kartenperson(fehlendeNamen.join(", "))}</p>
+        ) : null}
+        {stand ? <DealKartenaktivitaet stand={stand} offen={stat === "offen"} /> : null}
         {stat !== "offen" ? <Status variante={STATUS_VARIANTE[stat]}>{aufzaehlung(t.dealStatus, stat)}</Status> : null}
-        {arbeitsdeal && istUnzugeordnet(arbeitsdeal) && darfBearbeiten(k.id) ? (
-          <Button className="app-dealflow__karte-zuweisen" groesse="s" variante="ruhig" aria-label={f.zuweisenFuer(arbeitsdeal.titel)} onClick={() => {
+        {blockiert ? <DealPhasenfehler id={k.id} titel={titel} fondsId={zuordnung?.fondsId ?? null} {...blockiert} /> : null}
+        {arbeitsdeal && stat === "offen" && darfBearbeiten(k.id) ? (
+          <Button className="app-dealflow__karte-zuweisen" groesse="s" variante="sekundaer"
+            aria-label={istUnzugeordnet(arbeitsdeal) ? f.zuweisenFuer(titel) : f.zuordnenFuer(titel)} onClick={() => {
             setMeldung("");
             setZuordnen(arbeitsdeal);
-          }}>{f.zuweisen}</Button>
+          }}>{istUnzugeordnet(arbeitsdeal) ? f.zuweisen : f.zuordnen}</Button>
         ) : null}
       </>
     );
@@ -334,7 +361,7 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler, onOeffnen }
         </ul>
       ) : null}
       <div className="cw-nur-lesen" role="status">{meldung}</div>
-      <FehlerHinweis fehler={verschieben.error ?? fehler ?? (darstellung === "board" ? kartenfelder.error : null) ?? fonds.error ?? liste.error} />
+      <FehlerHinweis fehler={fehler ?? (darstellung === "board" ? kartenfelder.error : null) ?? fonds.error ?? liste.error} />
 
       {alsListe ? (
         bereit ? (
@@ -360,7 +387,7 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler, onOeffnen }
           optionen,
           summe: true,
           darfVerschieben: (k) => k.status === "offen" && darfBearbeiten(k.id),
-          onVerschieben: (k, nach) => verschieben.mutateAsync({ id: k.id, nachPhase: nach as DealPhase }),
+          onVerschieben: (k, nach) => phaseWechseln(k, nach as DealPhase),
           ohneNeu: ["closing"],
           kartenTitel: (k) => ({ text: String(k.titel ?? ""), id: k.id }),
           karte,

@@ -11,7 +11,7 @@ import { erstelleDb } from "@carraway/db";
 import { richteHerzschlagEin, schreibeHerzschlag } from "./beobachtung/betrieb";
 import { fehlerFelder, loggerAusUmgebung } from "./beobachtung/protokoll";
 import { NEUBERECHNUNG, starteJobs, verarbeiteNeuberechnung, verteileAuftraege, type NeuberechnungsJob } from "./jobs";
-import { datenbankUrl } from "./konfiguration";
+import { appUrspruenge, datenbankUrl, ladeAufbewahrungTage } from "./konfiguration";
 import { verlangeMigrationsstandBeimStart } from "./migrationsstand";
 import { erstelleRegisterAnbieter } from "./register/anbieter";
 import { pruefeBeobachtung, REGISTER_PRUEFUNG } from "./register/beobachtung";
@@ -32,7 +32,6 @@ import type { NachNeuenMails } from "./postfach/typen";
 import { ladeDemoKontakte } from "./demo/postfach";
 import { erstelleStandardSpeicher } from "./berichte/speicher";
 import { loescheAbgelaufeneDokumente } from "./dokumente/aufbewahrung";
-import { ladeAufbewahrungTage } from "./konfiguration";
 import { verarbeiteOfficeTexte, verarbeiteTexterkennung } from "./dokumente/nachverarbeitung";
 import { IsolierterErkenner } from "./dokumente/isoliert";
 import { ladeOcrKonfiguration } from "./dokumente/ocr";
@@ -53,8 +52,9 @@ import { privateZieleErlaubt } from "./webhooks/ziel";
  * Herzschlag: alle `WORKER_HERZSCHLAG_MS` (Vorgabe 5000) eine Zeile in `pgboss.carraway_herzschlag` für `/api/v1/health`
  * und `/metriken`, dazu eine Datei (`WORKER_HERZSCHLAG_DATEI`) für den Health-Check des Containers.
  */
-export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = [], wartung = false): Promise<void> {
+export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = [], wartung = false, urspruenge = appUrspruenge()): Promise<void> {
   const url = datenbankUrl();
+  const appBasis = urspruenge[0]!;
   const logger = loggerAusUmgebung("worker");
   const intervallMs = Number(process.env.WORKER_INTERVALL_MS ?? 2000);
   const herzschlagMs = Number(process.env.WORKER_HERZSCHLAG_MS ?? 5000);
@@ -70,7 +70,7 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
   await richteHerzschlagEin(db);
 
   meldeBerichtsartenAn(erweiterungen);
-  const kontext: WorkerKontext = { db, boss, logger };
+  const kontext: WorkerKontext = { db, boss, logger, appBasis };
   for (const e of erweiterungen) await e.worker?.(kontext);
   let verarbeitet = 0;
   // Mailkonfiguration für die Registerhinweise und den Mail-Ausgang weiter unten.
@@ -78,7 +78,7 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
   const mailKonfig = ladeMailKonfiguration(process.env, umgebung);
   const ring = ladeSchluesselring(process.env, umgebung);
   const mail = { konfig: mailKonfig, rueckfall: mandantRueckfall(process.env), ring,
-    appBasis: (process.env.APP_ORIGIN ?? "http://localhost:5173").split(",")[0]!.trim(), rechtlich: ladeRechtliches(process.env) };
+    appBasis, rechtlich: ladeRechtliches(process.env) };
   // Registerbeobachtung: aus, solange kein Plan (`REGISTER_PRUEFUNG_CRON`, z. B. `0 5 * * *`) und kein Anbieter eingerichtet sind.
   const adapter = [northData, companiesHouse].find(p => p.id === process.env.REGISTER_ANBIETER);
   const registerAnbieter = adapter ? { name: adapter.id, refresh: (id: string) => refreshLinked(db, ring, adapter, id) } : erstelleRegisterAnbieter();

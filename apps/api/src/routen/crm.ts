@@ -8,6 +8,7 @@ import { ansicht, ansichtArt, aufgabe, benutzer, beschaeftigung, dealKontakt, de
 import { aktuellerAkteur, hatRolle } from "../anmeldung/akteur";
 import { abfrageSchema, ansichtKonfigSchema, beschreibeFelder, GRUPPIERBAR, fuehreAbfrageAus, fuehreBoardAus, fuehreGruppierungAus, gruppenSchema, ladeAlleZeilen, ladeTrefferIds, type Kontext } from "../crm/abfrage";
 import { aendereDatensatz, archiviere, beschaeftigungEingabe, ladeZeile, spiegleHauptbeschaeftigung, verlangeDealSchreibrecht, verlangeDealSichtbar } from "../crm/datensatz";
+import { ladeDealKartenstand } from "../crm/deal-kartenstand";
 import { erzeugeCsv } from "../crm/export";
 import { FELD_OBJEKTE, FELD_TYPEN, OBJEKTE, feldArray, ladeFelder, optionenSchema, pruefeFelder, schluesselAusName, type FeldDef, type Objekt, type Option } from "../crm/felder";
 import { loeseFelder } from "../crm/objekte";
@@ -228,7 +229,13 @@ export function crmRouten(db: Db) {
       async (c) => {
         const { objekt } = c.req.valid("param");
         const { gruppe, summe, kartenProSpalte, ...abfrage } = c.req.valid("json");
-        const ergebnis = await lese(db, (tx) => fuehreBoardAus(tx, objekt, abfrage, gruppe, summe ?? null, kartenProSpalte, kontextFuer(c, objekt)));
+        const kontext = kontextFuer(c, objekt);
+        const ergebnis = await lese(db, async (tx) => {
+          const board = await fuehreBoardAus(tx, objekt, abfrage, gruppe, summe ?? null, kartenProSpalte, kontext);
+          if (objekt !== "deal" || gruppe !== "phase") return board;
+          const ids = board.spalten.flatMap((s) => s.karten.map((k) => String(k.id)));
+          return { ...board, dealKartenstand: await ladeDealKartenstand(tx, ids, aktuellerAkteur(c), kontext.sichtbar) };
+        });
         return kontaktJson(c, ergebnis, 200, gruppe);
       },
     )
@@ -738,7 +745,7 @@ export function crmRouten(db: Db) {
           .from(beschaeftigung)
           .innerJoin(person, eq(person.id, beschaeftigung.personId))
           .innerJoin(organisation, eq(organisation.id, beschaeftigung.organisationId))
-          .where(and(personId ? eq(beschaeftigung.personId, personId) : undefined, organisationId ? eq(beschaeftigung.organisationId, organisationId) : undefined, isNull(person.zusammengefuehrtIn), isNull(organisation.zusammengefuehrtIn)))
+          .where(and(personId ? eq(beschaeftigung.personId, personId) : undefined, organisationId ? eq(beschaeftigung.organisationId, organisationId) : undefined, isNull(person.zusammengefuehrtIn), isNull(person.archiviertAm), isNull(organisation.zusammengefuehrtIn)))
           .orderBy(desc(beschaeftigung.haupt), sql`${beschaeftigung.bis} IS NOT NULL`, asc(person.nachname), asc(beschaeftigung.id)),
       );
       return kontaktJson(c, { daten: zeilen }, 200);
