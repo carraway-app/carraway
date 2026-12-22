@@ -1,28 +1,26 @@
+import { zeitraumText } from "../lib/zeitraumtext";
 import { useEffect, useState } from "react";
+import { FondsMeta } from "../komponenten/FondsMeta";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useTabs } from "../lib/tabs";
-import { ArrowsClockwiseIcon, Auswahl, BookOpenIcon, Button, Feld, formatDatum, Hinweis, Segment, Seitenkopf, Status, Tabelle, Tabs, type StatusVariante, type TabelleSpalte, Leer } from "@carraway/ui";
+import { ArrowsClockwiseIcon, Auswahl, BookOpenIcon, Button, Feld, formatDatum, Hinweis, Segment, Seitenkopf, Status, Tabelle, Tabs, type StatusVariante, type TabelleSpalte, Leer, Dialog } from "@carraway/ui";
 import { fondsListe } from "../api/abfragen";
 import { fondsDefinitionen, foerderprogramme, meldeLaeufe, useAktivierung, useLaufAnlegen, type FondsDefinition, type MeldeLaufZeile } from "../api/meldewesen";
 import { Seitenpanel } from "@carraway/ui";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
-import { StichtagFilter } from "../komponenten/StichtagFilter";
+import { StichtagMenue } from "../komponenten/StichtagMenue";
+import { quartalsendeBis } from "../lib/kennzahlen";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { useRechte } from "../lib/rechte";
 import { datumDesStands, standAusDatum } from "../lib/wissensstand";
 import { merkeFonds } from "../zustand";
 
+export { zeitraumText };
+
 const route = getRouteApi("/funds/$fundId/filings");
 
 export const LAUF_STATUS: Record<string, StatusVariante> = { entwurf: "entwurf", geprueft: "pruefung", freigegeben: "freigegeben" };
-
-/** Bezeichnung des Zeitraums eines Laufs: Kennung wie `2026-Q3` als „Q3 2026“ lesbar, sonst das Datum. */
-export function zeitraumText(kennung: string, sprache: "de" | "en"): string {
-  const q = /^(\d{4})-([QH])(\d)$/.exec(kennung);
-  if (q) return `${q[2]}${q[3]} ${q[1]}`;
-  return /^\d{4}-\d{2}-\d{2}$/.test(kennung) ? formatDatum(kennung, sprache) : kennung;
-}
 
 /** Seite „Meldungen“ am Fonds: aktivierte Definitionen, Läufe je Zeitraum, neuen Lauf anlegen. */
 export function MeldungenSeite() {
@@ -36,9 +34,10 @@ export function MeldungenSeite() {
   const { darf } = useRechte();
   const { data: definitionen } = useQuery(fondsDefinitionen(fondsId));
   const suche = route.useSearch();
+  const navigateSuche = route.useNavigate();
   const { data: alleLaeufe, error } = useQuery(meldeLaeufe(fondsId));
   // Stichtag aus der Adresse (Link von Quartal, Issue #647): nur Läufe mit diesem Periodenende, wie die Zelle auf Quartal zählt.
-  const laeufe = alleLaeufe && suche.stichtag ? alleLaeufe.filter((l) => l.periodeEnde === suche.stichtag) : alleLaeufe;
+  const laeufe = alleLaeufe && suche.stichtag ? alleLaeufe.filter((l) => l.periodeEnde === quartalsendeBis(suche.stichtag!)) : alleLaeufe;
   const [neu, setNeu] = useState(false);
   const { tab, setzeTab } = useTabs(suche, route.useNavigate(), ["laeufe", "definitionen"] as const);
   const kannAnlegen = darf("bearbeiter", fondsId, "meldewesen");
@@ -49,7 +48,16 @@ export function MeldungenSeite() {
 
   const spalten: TabelleSpalte<MeldeLaufZeile>[] = [
     { schluessel: "zeitraum", kopf: f.laeufe.spalten.zeitraum, zelle: (l) => zeitraumText(l.periodeKennung, sprache) },
-    { schluessel: "definition", kopf: f.laeufe.spalten.definition, zelle: (l) => bezeichnung(l) },
+    {
+      schluessel: "definition",
+      kopf: f.laeufe.spalten.definition,
+      zeilenZiel: true,
+      zelle: (l) => (
+        <Link className="cw-tabelle__name" to="/filings/$id" params={{ id: l.id }} aria-label={f.laeufe.oeffnenFuer(bezeichnung(l), zeitraumText(l.periodeKennung, sprache))}>
+          {bezeichnung(l)}
+        </Link>
+      ),
+    },
     { schluessel: "fassung", kopf: f.laeufe.spalten.fassung, zahl: true, zelle: (l) => l.fassung },
     { schluessel: "status", kopf: f.laeufe.spalten.status, zelle: (l) => <Status variante={LAUF_STATUS[l.status] ?? "entwurf"}>{aufzaehlung(m.status, l.status)}</Status> },
     {
@@ -61,26 +69,21 @@ export function MeldungenSeite() {
       },
     },
     { schluessel: "stand", kopf: f.laeufe.spalten.stand, zelle: (l) => formatDatum(l.stand.slice(0, 10), sprache) },
-    {
-      schluessel: "aktion",
-      kopf: f.laeufe.spalten.aktion,
-      zelle: (l) => (
-        <Link to="/filings/$id" params={{ id: l.id }} aria-label={f.laeufe.oeffnenFuer(bezeichnung(l), zeitraumText(l.periodeKennung, sprache))}>
-          {f.laeufe.oeffnen}
-        </Link>
-      ),
-    },
   ];
 
   return (
     <div className="app-seite">
       <Seitenkopf info={f.einleitung}
-        meta={
-          <Link to="/funds/$fundId" params={{ fundId: fondsId }} search={{}}>
-            {f.zurueck}
-          </Link>
+        meta={<FondsMeta fondsId={fondsId} name={fonds?.name ?? ""} />}
+        titel={f.titel}
+        zeitbezug={
+          <StichtagMenue
+            fondsId={fondsId}
+            stichtag={suche.stichtag ?? ""}
+            ohneWahl={{ label: t.wissensstand.alleStichtage, gewaehlt: Boolean(suche.stichtag) }}
+            onStichtag={(stichtag) => void navigateSuche({ search: (s) => ({ ...s, stichtag }), replace: true })}
+          />
         }
-        titel={`${f.titel}${fonds ? ` · ${fonds.name}` : ""}`}
         aktionen={kannAnlegen ? <Button onClick={() => setNeu(true)} disabled={aktive.length === 0}>{f.neu.knopf}</Button> : undefined}
       />
       {!kannAnlegen ? <p className="app-leer-text">{f.neu.rolle}</p> : null}
@@ -97,9 +100,8 @@ export function MeldungenSeite() {
             ...(laeufe ? { zaehler: laeufe.length } : {}),
             inhalt: () => (
               <section className="app-karte app-karte--tabelle" aria-label={f.laeufe.titel}>
-                <StichtagFilter />
                 {error ? <FehlerHinweis fehler={error} /> : null}
-                {laeufe && laeufe.length > 0 ? <Tabelle dicht beschriftung={f.laeufe.beschriftung} spalten={spalten} zeilen={laeufe} zeilenSchluessel={(l) => l.id} /> : <Leer titel={f.laeufe.keine} beschreibung={f.laeufe.keineHilfe} />}
+                {laeufe && laeufe.length > 0 ? <Tabelle dicht beschriftung={f.laeufe.beschriftung} spalten={spalten} zeilen={laeufe} zeilenSchluessel={(l) => l.id} /> : <Leer titel={f.laeufe.keine} beschreibung={f.laeufe.keineHilfe} filterZuruecksetzen={suche.stichtag && alleLaeufe?.length ? () => void navigateSuche({ search: (s) => ({ ...s, stichtag: undefined }), replace: true }) : undefined} />}
               </section>
             ),
           },
@@ -130,7 +132,7 @@ function DefinitionenTabelle({ fondsId, definitionen, darfAendern }: { fondsId: 
   const { data: programme } = useQuery(foerderprogramme());
   const aktion = useAktivierung(fondsId);
   const [wahl, setWahl] = useState<Record<string, string>>({});
-  if (definitionen.length === 0) return <p className="app-leer-text">{d.keine}</p>;
+  if (definitionen.length === 0) return <Leer kompakt beschreibung={d.keine} />;
   const name = (x: FondsDefinition) => (sprache === "de" ? x.bezeichnungDe : x.bezeichnungEn);
   const spalten: TabelleSpalte<FondsDefinition>[] = [
     { schluessel: "definition", kopf: d.spalten.definition, zelle: (x) => name(x) },
@@ -175,6 +177,20 @@ function DefinitionenTabelle({ fondsId, definitionen, darfAendern }: { fondsId: 
       {aktion.error ? <FehlerHinweis fehler={aktion.error} /> : null}
       <Tabelle dicht beschriftung={d.beschriftung} spalten={spalten} zeilen={definitionen} zeilenSchluessel={(x) => x.schluessel} />
     </>
+  );
+}
+
+/** „Meldelauf anlegen“ aus der Liste über alle Fonds: lädt die aktivierten Definitionen des gewählten Fonds. */
+export function NeuerLaufImFonds({ fondsId, onSchliessen }: { fondsId: string; onSchliessen: () => void }) {
+  const t = useT();
+  const { data, error } = useQuery(fondsDefinitionen(fondsId));
+  const aktive = (data ?? []).filter((d) => d.aktiviert);
+  if (aktive.length > 0) return <NeuerLauf fondsId={fondsId} definitionen={aktive} onSchliessen={onSchliessen} />;
+  return (
+    <Dialog titel={t.melde.fonds.neu.knopf} onSchliessen={onSchliessen}>
+      <FehlerHinweis fehler={error} />
+      {data ? <Leer kompakt beschreibung={t.melde.fonds.laeufe.keineHilfe} aktion={<Link to="/funds/$fundId/filings" params={{ fundId: fondsId }} search={{ tab: "definitionen" }}>{t.melde.fonds.definitionen.titel}</Link>} /> : <p role="status">{t.gemeinsam.laedt}</p>}
+    </Dialog>
   );
 }
 

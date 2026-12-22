@@ -87,7 +87,8 @@ export async function pruefeBrowser(basis, ausgabe, pruefeErweiterungen) {
     await pruefe(page, "portfolio-dashboard");
 
     await oeffne(page, `/funds/${fonds.id}`, "fondsuebersicht");
-    await page.getByRole("heading", { name: fonds.name, exact: true }).waitFor();
+    await page.getByRole("heading", { level: 1, name: "Übersicht", exact: true }).waitFor();
+    await page.getByRole("main").getByRole("link", { name: fonds.name, exact: true }).first().waitFor();
     const beteiligung = region("Beteiligungen").getByRole("row").filter({ has: page.getByRole("cell", { name: "Offene Beteiligung", exact: true }) }).getByRole("link").first();
     await beteiligung.waitFor();
     await pruefe(page, "fondsuebersicht");

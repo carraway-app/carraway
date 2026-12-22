@@ -30,7 +30,7 @@ export async function kennzahlEmpfaenger(tx: Tx, beteiligungId: string, personId
   return email && email.length <= 254 && ADRESSE.test(email) ? { email, firma: z!.firma } : null;
 }
 
-/** Kennzahlen-Abfrage und ESG-Fragebogen (`art`): der Link geht an eine Kontaktperson des Unternehmens der Beteiligung (mit Mailadresse, nicht zusammengeführt). */
+/** Kennzahlenabfrage und ESG-Fragebogen (`art`): der Link geht an eine Kontaktperson des Unternehmens der Beteiligung (mit Mailadresse, nicht zusammengeführt). */
 export async function sendeKennzahlLink(
   tx: Tx,
   protokoll: Protokollant,

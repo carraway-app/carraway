@@ -81,7 +81,7 @@ export function BereichsLeiste({ "aria-label": ariaLabel, gruppen, aktiv, zuruec
   }, [aktuell?.id]);
   if (!aktuell) return null;
   return (
-    <div ref={bereich} tabIndex={-1} data-bereich={aktuell.id} data-bereiche={ariaLabel} className="app-bereich">
+    <div ref={bereich} tabIndex={-1} data-bereich={aktuell.id} data-bereiche={ariaLabel} data-bereich-name={aktuell.label} className="app-bereich">
       <Suspense fallback={<TabLaedt />}>{aktuell.inhalt()}</Suspense>
     </div>
   );

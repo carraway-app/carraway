@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Kontrollfeld, Auswahl, Button, Dialog, Hinweis, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { Kontrollfeld, Auswahl, Button, Dialog, Hinweis, Tabelle, formatDatum, type TabelleSpalte, Leer } from "@carraway/ui";
 import { dokumenteZiel, dokumentDateiUrl, KLASSIFIKATIONEN, MAX_DOKUMENT, useDokumentErsetzen, useDokumentHochladen, useDokumentLoeschen, type DokumentZeile, type Klassifikation, type ZielTyp } from "../api/dokumente";
 import { ApiFehler } from "../api/client";
 import { fehlerText } from "../i18n/fehler";
@@ -40,7 +40,7 @@ export function DokumenteAbschnitt({ zielTyp, zielId, fondsId, lesend = false }:
   const [versionFuer, setVersionFuer] = useState<DokumentZeile | null>(null);
   const [versionsfehler, setVersionsfehler] = useState<string | null>(null);
   const [meldungen, setMeldungen] = useState<{ art: "fehler" | "erfolg"; text: string }[]>([]);
-  const [loeschFrage, setLoeschFrage] = useState<string | null>(null);
+  const [loeschFrage, setLoeschFrage] = useState<DokumentZeile | null>(null);
   const vertraulichId = useId();
   const vertraulichHinweisId = `${vertraulichId}-hinweis`;
   const darfSchreiben = darf("bearbeiter", fondsId, "dokumente") && !lesend;
@@ -114,9 +114,10 @@ export function DokumenteAbschnitt({ zielTyp, zielId, fondsId, lesend = false }:
     {
       schluessel: "name",
       kopf: d.spalten.name,
+      zeilenZiel: true,
       zelle: (z) => (
         <>
-          <Link to="/documents/$id" params={{ id: z.id }} search={{}}>
+          <Link className="cw-tabelle__name" to="/documents/$id" params={{ id: z.id }} search={{}}>
             {z.dateiname}
           </Link>
           {z.vertraulich ? <>{" · "}<span className="app-leer-text">{d.vertraulich}</span></> : null}
@@ -124,8 +125,7 @@ export function DokumenteAbschnitt({ zielTyp, zielId, fondsId, lesend = false }:
         </>
       ),
     },
-    { schluessel: "klassifikation", kopf: d.spalten.klassifikation, zelle: (z) => aufzaehlung(d.klassifikation, z.klassifikation) },
-    { schluessel: "groesse", kopf: d.spalten.groesse, zahl: true, zelle: (z) => groesseText(z.groesse, sprache) },
+    { schluessel: "klassifikation", kopf: d.spalten.klassifikation, zelle: (z) => <span className="app-zellstapel">{aufzaehlung(d.klassifikation, z.klassifikation)}<span className="app-leer-text app-zahl">{groesseText(z.groesse, sprache)}</span></span> },
     {
       schluessel: "verknuepfungen",
       kopf: d.spalten.verknuepfungen,
@@ -148,44 +148,9 @@ export function DokumenteAbschnitt({ zielTyp, zielId, fondsId, lesend = false }:
           <a className="cw-button cw-button--ruhig" href={dokumentDateiUrl(z.id)} download aria-label={d.aktionFuer(d.herunterladen, z.dateiname)}>
             {d.herunterladen}
           </a>
-          {darfSchreiben ? (
-            <Button
-              variante="ruhig"
-              aria-label={d.aktionFuer(d.ersetzen, z.dateiname)}
-              beschaeftigt={laedt}
-              onClick={() => {
-                setVersionsfehler(null);
-                setVersionFuer(z);
-              }}
-            >
-              {d.ersetzen}
-            </Button>
-          ) : null}
           {zusatzAktionen.map((Aktion, i) => (
             <Aktion key={i} dokument={z} darfSchreiben={darfSchreiben} />
           ))}
-          {darfLoeschen ? (
-            loeschFrage === z.id ? (
-              <span role="group" aria-label={d.loeschenFrage(z.dateiname)}>
-                <Button
-                  variante="ruhig"
-                  onClick={() => {
-                    setLoeschFrage(null);
-                    loeschen.mutate(z.id);
-                  }}
-                >
-                  {d.loeschenJa}
-                </Button>
-                <Button variante="ruhig" onClick={() => setLoeschFrage(null)}>
-                  {d.abbrechen}
-                </Button>
-              </span>
-            ) : (
-              <Button variante="ruhig" aria-label={d.aktionFuer(d.loeschen, z.dateiname)} onClick={() => setLoeschFrage(z.id)}>
-                {d.loeschen}
-              </Button>
-            )
-          ) : null}
         </div>
       ),
     },
@@ -243,8 +208,33 @@ export function DokumenteAbschnitt({ zielTyp, zielId, fondsId, lesend = false }:
       <FehlerHinweis fehler={loeschen.error} />
       {isPending ? <Skelettzeilen anzahl={2} /> : null}
       {error ? <FehlerHinweis fehler={error} /> : null}
-      {data && data.length === 0 ? <p className="app-leer-text">{d.keine}</p> : null}
-      {data && data.length > 0 ? <Tabelle karten beschriftung={d.tabelle} spalten={spalten} zeilen={data} zeilenSchluessel={(z) => z.id} /> : null}
+      {data && data.length === 0 ? <Leer kompakt titel={d.keine} /> : null}
+      {data && data.length > 0 ? <Tabelle
+        karten
+        beschriftung={d.tabelle}
+        spalten={spalten}
+        zeilen={data}
+        zeilenSchluessel={(z) => z.id}
+        aktionen={(z) => [
+          ...(darfSchreiben ? [{ id: "ersetzen", label: d.ersetzen, deaktiviert: laedt, onClick: () => { setVersionsfehler(null); setVersionFuer(z); } }] : []),
+          ...(darfLoeschen ? [{ id: "loeschen", label: d.loeschen, gefahr: true, onClick: () => setLoeschFrage(z) }] : []),
+        ]}
+        aktionenName={(z) => d.aktionenName(z.dateiname)}
+      /> : null}
+      {loeschFrage ? (
+        <Dialog
+          titel={d.aktionFuer(d.loeschen, loeschFrage.dateiname)}
+          onSchliessen={() => setLoeschFrage(null)}
+          aktionen={
+            <>
+              <Button variante="sekundaer" onClick={() => setLoeschFrage(null)}>{d.abbrechen}</Button>
+              <Button variante="gefahr" onClick={() => { setLoeschFrage(null); loeschen.mutate(loeschFrage.id); }}>{d.loeschenJa}</Button>
+            </>
+          }
+        >
+          <p>{d.loeschenFrage(loeschFrage.dateiname)}</p>
+        </Dialog>
+      ) : null}
       {darfSchreiben && versionFuer ? (
         <Dialog
           titel={d.aktionFuer(d.ersetzen, versionFuer.dateiname)}

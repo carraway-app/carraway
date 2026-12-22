@@ -1,5 +1,6 @@
 import { alle } from "../erweiterung";
 import type { Texte } from "../i18n";
+import type { FondsRolle } from "./rechte";
 
 /**
  * Einträge der Seitenleiste, die es nur je Fonds gibt (Entscheidung 530). Unter „Alle Fonds“ führen sie auf die Fondswahl `/funds?seite=<eintrag>`; die Wahl
@@ -8,6 +9,8 @@ import type { Texte } from "../i18n";
 export interface FondsSeite {
   pfad: string;
   bereich: string;
+  /** Mindeststufe, wenn Lesen nicht reicht. */
+  stufe?: FondsRolle;
   label: (t: Texte) => string;
 }
 
@@ -15,7 +18,7 @@ const KERN: Readonly<Record<string, FondsSeite>> = {
   planung: { pfad: "scenarios", bereich: "portfolio", label: (t) => t.nav.planung },
   zielfonds: { pfad: "target-funds", bereich: "portfolio", label: (t) => t.fondsTabs.zielfonds },
   kapitalkonten: { pfad: "capital", bereich: "finanzen", label: (t) => t.nav.investoren },
-  investoren: { pfad: "investors", bereich: "fondsverwaltung", label: (t) => t.nav.reiter.zugaenge },
+  investoren: { pfad: "investors", bereich: "fondsverwaltung", stufe: "verwalter", label: (t) => t.nav.reiter.zugaenge },
   journal: { pfad: "journal", bereich: "finanzen", label: (t) => t.nav.journal },
   belege: { pfad: "vouchers", bereich: "finanzen", label: (t) => t.nav.belege },
   zinsen: { pfad: "interest-runs", bereich: "finanzen", label: (t) => t.nav.zinsen },

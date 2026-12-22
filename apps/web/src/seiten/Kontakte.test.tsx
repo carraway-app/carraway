@@ -354,7 +354,7 @@ describe("Kontakte (CRM)", () => {
     const { router } = rendereApp("/contacts");
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Neues Unternehmen" }));
-    const dialog = await screen.findByRole("dialog", { name: "Neue Organisation" });
+    const dialog = await screen.findByRole("dialog", { name: "Neues Unternehmen" });
 
     await nutzer.type(within(dialog).getByLabelText("Name"), "Alpha Energie GmbH");
     expect(await within(dialog).findByText("Ähnliche Organisationen.")).toBeTruthy();

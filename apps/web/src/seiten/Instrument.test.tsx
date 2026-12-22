@@ -26,7 +26,9 @@ describe("Instrument: Anzeige", () => {
     await inst.findByText("Jahresüberschüsse");
 
     const kennzahlen = inst.getByRole("region", { name: "Buchwert" });
-    expect(schmal(kennzahlen.textContent)).toContain("1.012.000,00 €");
+    // Kopfzahlen sind gekürzt, der genaue Wert steht im Titel.
+    expect(schmal(kennzahlen.textContent)).toContain("1,0 Mio. €");
+    expect(within(kennzahlen).getAllByTitle(/1\.012\.000,00/).length).toBeGreaterThan(0);
     await nutzer.click(within(kennzahlen).getByRole("button", { name: /^Buchwert /, description: "Herkunft von Buchwert anzeigen" }));
     expect(within(screen.getByRole("dialog")).getByText("Kapitalisierte Zinsen")).toBeTruthy();
     await nutzer.click(dialog().getByRole("button", { name: "Schließen" }));

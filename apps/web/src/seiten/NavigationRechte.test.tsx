@@ -63,7 +63,8 @@ describe("Navigation nach den Rechten der Sitzung", () => {
     const { router } = rendereApp("/funds");
     // Ohne Portfolio am Fonds führt der Fonds aus der Liste auf seine Stammdaten.
     await userEvent.click(await within(await screen.findByRole("main")).findByRole("link", { name: fonds.name }));
-    await screen.findByRole("heading", { level: 1, name: fonds.name });
+    const titel = await screen.findByRole("heading", { level: 1, name: "Stammdaten" });
+    expect(within(titel.closest("header")!).getByRole("link", { name: fonds.name })).toBeTruthy();
     expect(router.state.location.pathname).toBe(`/funds/${fonds.id}/settings`);
     expect(router.state.location.search).toEqual({});
     expect(api.anfragen("GET", `/api/v1/fonds/${fonds.id}/uebersicht`)).toHaveLength(0);

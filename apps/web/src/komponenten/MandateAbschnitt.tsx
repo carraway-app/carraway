@@ -158,7 +158,7 @@ function MandatDialog({ beteiligungId, mandat, onSchliessen }: { beteiligungId: 
 
   return (
     <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-mandateabschnitt-1" beschaeftigt={mutation.isPending} disabled={!person || werte.beginn === ""}>
             {f.speichern}
           </Button>

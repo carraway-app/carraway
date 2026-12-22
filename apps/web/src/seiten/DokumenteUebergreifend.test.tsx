@@ -45,7 +45,9 @@ describe("Dokumente über alle Fonds", () => {
     spieleApi({ "/api/v1/documents": { koerper: { daten: [] } } });
     rendereApp("/documents?type=deal");
     expect(await screen.findByRole("heading", { level: 1, name: "Documents" })).toBeTruthy();
-    expect(await screen.findByText("No document matches the filters.")).toBeTruthy();
+    // Ein Filter ist gesetzt: eigener Satz mit Zurücksetzen.
+    expect(await screen.findByText("No matches")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reset filters" })).toBeTruthy();
     const leiste = within(screen.getByRole("navigation", { name: "Main navigation" }));
     expect(leiste.getByRole("link", { name: "Documents" }).getAttribute("aria-current")).toBe("page");
   });

@@ -65,7 +65,8 @@ export function ExternesFormular({ token, navigation, abrufer = standardAbrufer,
   // Sprache der Seite für Vorlesegeräte und Silbentrennung, Titel des Tabs
   useEffect(() => {
     document.documentElement.lang = sprache;
-    document.title = t.seiteTitel;
+    // Wie `lib/titel`, ausgeschrieben: Die öffentliche Abfrage lädt dafür keinen eigenen Abschnitt.
+    document.title = `${t.seiteTitel} · Carraway`;
   }, [sprache, t.seiteTitel]);
 
   const uebernehme = useCallback((a: ExterneAbfrage, s: ExterneSprache) => {

@@ -48,7 +48,7 @@ describe("Beteiligung anlegen: Unternehmen", () => {
     await nutzer.type(dialog.getByRole("combobox", { name: f.unternehmen }), NEU.name);
     await nutzer.click(await dialog.findByRole("button", { name: de.auswahl.anlegen(NEU.name) }));
 
-    const anlage = within(await screen.findByRole("dialog", { name: de.organisationForm.titelNeu }));
+    const anlage = within(await screen.findByRole("dialog", { name: de.crm.neuUnternehmen }));
     expect((anlage.getByLabelText(de.organisationForm.name) as HTMLInputElement).value).toBe(NEU.name);
     await nutzer.type(anlage.getByLabelText(de.organisationForm.ort), "Kiel");
     await nutzer.click(anlage.getByRole("button", { name: de.organisationForm.anlegen }));
@@ -81,7 +81,7 @@ describe("Beteiligung anlegen: Unternehmen", () => {
     const { nutzer, dialog } = await oeffne();
     await nutzer.type(dialog.getByRole("combobox", { name: f.unternehmen }), "Alpha Energie GmbH");
     await nutzer.click(await dialog.findByRole("button", { name: de.auswahl.anlegen("Alpha Energie GmbH") }));
-    const anlage = within(await screen.findByRole("dialog", { name: de.organisationForm.titelNeu }));
+    const anlage = within(await screen.findByRole("dialog", { name: de.crm.neuUnternehmen }));
     expect(await anlage.findByText(de.dubletten.titel)).toBeTruthy();
     expect(anlage.getByRole("link", { name: "Alpha Energie" })).toBeTruthy();
   });

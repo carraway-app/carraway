@@ -14,7 +14,7 @@ export const dokumenteDe = {
     art: "Art",
     jedeArt: "Jede Art",
     tabelle: "Dokumente aller Fonds",
-    keine: "Kein Dokument passt zu den Filtern.",
+    keineHilfe: "Dokumente laden Sie am Datensatz hoch.",
     gekuerzt: (anzahl: number) => `Die Liste zeigt die neuesten ${anzahl} Dokumente. Grenzen Sie mit den Filtern ein.`,
   },
   titel: "Dokumente",
@@ -59,6 +59,7 @@ export const dokumenteDe = {
   loeschenJa: "Ja, löschen",
   abbrechen: "Abbrechen",
   aktionFuer: (aktion: string, name: string) => `${aktion}: ${name}`,
+  aktionenName: (name: string) => `Aktionen für ${name}`,
   ansicht: {
     etikett: "Dokument",
     zurueck: "Zurück",

@@ -12,6 +12,7 @@ import {
   redirect,
   type RouterHistory,
 } from "@tanstack/react-router";
+import { letztesQuartalsende } from "./lib/zeit";
 // Die Abfragen von Datenübernahme, Buchhaltung und Meldewesen laden mit ihrer Seite (dynamischer Import), nicht im Anfangsumfang: die Dateien tragen auch die Änderungsfunktionen.
 const apiImport = () => import("./api/import");
 const apiBuchhaltung = () => import("./api/buchhaltung");
@@ -100,7 +101,8 @@ const wurzel = createRootRouteWithContext<RouterKontext>()({
       const ich = await ladeIch().catch(() => null);
       if (ich && !ich.investor && !ich.passwortAendern && !ich.zweiFaktorErforderlich) {
         qc.setQueryData(ichAbfrage().queryKey, ich);
-        await ladeAnwendungsHuelle();
+        // Auch die Nicht-gefunden-Seite steht im Rahmen der Anwendung: dessen Texte vor dem Zeichnen holen.
+        await Promise.all([ladeSeitentexte(pfad), ladeAnwendungsHuelle()]);
         return { mitHuelle: true };
       }
       return;
@@ -255,6 +257,14 @@ const FONDS_UEBERSICHT_PFAD = /^\/funds\/[^/]+\/?$/;
 const fondsRahmen = createRoute({
   getParentRoute: () => wurzel,
   path: "/funds/$fundId",
+  // Der gewählte Stichtag bleibt beim Wechsel zwischen den Seiten eines Fonds in der Adresse.
+  search: {
+    middlewares: [({ search, next }) => {
+      const neu = next(search);
+      const { stichtag } = search as { stichtag?: string };
+      return stichtag === undefined || "stichtag" in neu ? neu : { ...neu, stichtag };
+    }],
+  },
   shouldReload: true,
   loader: {
     handler: async ({ context, params, location }) => {
@@ -264,7 +274,7 @@ const fondsRahmen = createRoute({
         if (!liste.some((f) => f.id === params.fundId)) throw new ApiFehler("fund_not_found", 404);
         return;
       }
-      const { stichtag, stand } = FONDS_UEBERSICHT_PFAD.test(location.pathname) ? stichtagUndStand(location.search) : ({} as { stichtag?: string; stand?: string });
+      const { stichtag, stand } = FONDS_UEBERSICHT_PFAD.test(location.pathname) ? { stichtag: letztesQuartalsende(), ...stichtagUndStand(location.search) } : { stichtag: stichtagUndStand(location.search).stichtag ?? letztesQuartalsende(), stand: undefined };
       await Promise.all([context.queryClient.ensureQueryData(fondsListe()), context.queryClient.ensureQueryData(fondsUebersicht(params.fundId, stichtag, stand))]);
     },
     staleReloadMode: "blocking",
@@ -296,8 +306,12 @@ const portfolio = createRoute({
 const kennzahlenabfragen = createRoute({
   getParentRoute: () => fondsRahmen,
   path: "metrics",
-  // Stichtag wählt das Quartal der Übersicht (Link von Quartal, Issue #647).
-  validateSearch: (suche: Record<string, unknown>): { stichtag?: string } & TabSuche => ({ ...tabSuche(suche), ...nurStichtag(suche) }),
+  // Stichtag wählt das Quartal der Übersicht (Link von Quartal, Issue #647); `abfrageId` öffnet die Prüfung einer Abfrage (Link von Heute).
+  validateSearch: (suche: Record<string, unknown>): { stichtag?: string; abfrageId?: string } & TabSuche => ({
+    ...tabSuche(suche),
+    ...nurStichtag(suche),
+    ...(typeof suche.abfrageId === "string" && /^[0-9a-f-]{36}$/i.test(suche.abfrageId) ? { abfrageId: suche.abfrageId } : {}),
+  }),
   loader: async ({ context }) => {
     await context.queryClient.ensureQueryData(fondsListe());
   },
@@ -367,7 +381,7 @@ const fondsZinsenRoute = createRoute({
   loaderDeps: ({ search }) => ({ stichtag: search.stichtag, stand: search.stand }),
   loader: async ({ context, params, deps }) => {
     const { fondsZinsen } = await import("./api/zinsen");
-    void context.queryClient.prefetchQuery(fondsZinsen(params.fundId, deps.stichtag, deps.stand));
+    void context.queryClient.prefetchQuery(fondsZinsen(params.fundId, deps.stichtag ?? letztesQuartalsende(), deps.stand));
     await context.queryClient.ensureQueryData(fondsListe());
   },
   pendingComponent: ListenSkelett,
@@ -618,6 +632,11 @@ const kontaktImport = createRoute({
 const heuteRoute = createRoute({
   getParentRoute: () => wurzel,
   path: "/today",
+  // Gewählter Vorgang (`Quelle:Kennung`) und Filter der Liste.
+  validateSearch: (suche: Record<string, unknown>): { eintrag?: string; auswahl?: "approvals" | "tasks" } => ({
+    ...(typeof suche.eintrag === "string" && suche.eintrag ? { eintrag: suche.eintrag } : {}),
+    ...(suche.auswahl === "approvals" || suche.auswahl === "tasks" ? { auswahl: suche.auswahl } : {}),
+  }),
   component: lazyRouteComponent(() => import("./seiten/Heute"), "HeuteSeite"),
 });
 
@@ -808,7 +827,7 @@ const abfragenUebergreifend = createRoute({
 const quartalRoute = createRoute({
   getParentRoute: () => wurzel,
   path: "/quarter",
-  validateSearch: nurStichtag,
+  validateSearch: (suche: Record<string, unknown>): { stichtag?: string; fonds?: string; ansicht?: "meine" | "offen" } => ({ ...nurStichtag(suche), ...(typeof suche.fonds === "string" ? { fonds: suche.fonds } : {}), ...(suche.ansicht === "meine" || suche.ansicht === "offen" ? { ansicht: suche.ansicht } : {}) }),
   pendingComponent: ListenSkelett,
   component: lazyRouteComponent(() => import("./seiten/Quartal"), "QuartalSeite"),
 });

@@ -11,12 +11,12 @@ import { feldpruefungTexte } from "../i18n/feldpruefung";
 import { anlegbareArten, FORMATE, SICHT_ARTEN, stufenNamen, type Berichtsart } from "../lib/berichte";
 import { useNamen } from "../lib/namen";
 import { formatZeitpunkt } from "../lib/zeit";
+import { quartalsendeBis } from "../lib/kennzahlen";
 import { datumDesStands, standAusDatum } from "../lib/wissensstand";
 import { Seitenpanel } from "@carraway/ui";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { useFormular } from "./formular";
 import { Skelettzeilen } from "./Skelett";
-import { StichtagFilter } from "./StichtagFilter";
 import { FONDS_SICHT, istWaehrungscode, sichtAnfrage, WaehrungssichtWahl, type SichtZustand } from "./WaehrungssichtWahl";
 
 export const BERICHT_STATUS: Record<string, StatusVariante> = { entwurf: "entwurf", geprueft: "pruefung", freigegeben: "freigegeben" };
@@ -30,13 +30,23 @@ export function BerichteListe({ fondsId, stichtag }: { fondsId: string; stichtag
   const t = useT();
   const sprache = useSprache();
   const l = t.bericht.liste;
+  const navigate = useNavigate();
   const { data: alle, error, isPending } = useQuery(berichtListe(fondsId));
-  const data = alle && stichtag ? alle.filter((z) => z.stichtag === stichtag) : alle;
+  const data = alle && stichtag ? alle.filter((z) => z.stichtag === stichtag || z.stichtag === quartalsendeBis(stichtag)) : alle;
   const zeilen = data ?? [];
   const person = useNamen(zeilen.map((z) => z.erstelltVon));
 
   const spalten: TabelleSpalte<BerichtZeile>[] = [
-    { schluessel: "art", kopf: l.spalten.art, zelle: (z) => aufzaehlung(t.bericht.art, z.art) },
+    {
+      schluessel: "art",
+      kopf: l.spalten.art,
+      zeilenZiel: true,
+      zelle: (z) => (
+        <Link className="cw-tabelle__name" to="/reports/$id" params={{ id: z.id }} aria-label={l.oeffnen(aufzaehlung(t.bericht.art, z.art), formatDatum(z.stichtag, sprache))}>
+          {aufzaehlung(t.bericht.art, z.art)}
+        </Link>
+      ),
+    },
     { schluessel: "stichtag", kopf: l.spalten.stichtag, zelle: (z) => <span className="app-zahl">{formatDatum(z.stichtag, sprache)}</span> },
     { schluessel: "sprache", kopf: l.spalten.sprache, zelle: (z) => aufzaehlung(t.bericht.sprachen, z.sprache) },
     { schluessel: "status", kopf: l.spalten.status, zelle: (z) => <Status variante={BERICHT_STATUS[z.status] ?? "entwurf"}>{aufzaehlung(t.bericht.status, z.status)}</Status> },
@@ -50,24 +60,14 @@ export function BerichteListe({ fondsId, stichtag }: { fondsId: string; stichtag
       },
     },
     { schluessel: "erstellt", kopf: l.spalten.erstellt, zelle: (z) => `${person(z.erstelltVon) ?? ""}, ${formatZeitpunkt(z.erstelltAm, sprache)}` },
-    {
-      schluessel: "aktion",
-      kopf: l.spalten.aktion,
-      zelle: (z) => (
-        <Link to="/reports/$id" params={{ id: z.id }} aria-label={l.oeffnen(aufzaehlung(t.bericht.art, z.art), formatDatum(z.stichtag, sprache))}>
-          {l.oeffnenKurz}
-        </Link>
-      ),
-    },
   ];
 
   return (
     <div className="app-karte">
       <p className="app-leer-text">{l.beschreibung}</p>
-      <StichtagFilter />
       {isPending ? <Skelettzeilen anzahl={3} /> : null}
       {error ? <FehlerHinweis fehler={error} /> : null}
-      {data && data.length === 0 ? <Leer titel={l.keine} beschreibung={l.keineHilfe} /> : null}
+      {data && data.length === 0 ? <Leer titel={l.keine} beschreibung={l.keineHilfe} filterZuruecksetzen={stichtag && alle?.length ? () => void navigate({ to: ".", search: (s: Record<string, unknown>) => ({ ...s, stichtag: undefined }), replace: true }) : undefined} /> : null}
       {data && data.length > 0 ? <Tabelle beschriftung={l.tabelle} spalten={spalten} zeilen={data} zeilenSchluessel={(z) => z.id} /> : null}
     </div>
   );
@@ -126,7 +126,7 @@ export function BerichtDialog({ fondsId, stichtag, stand, onSchliessen }: { fond
 
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-berichteliste-1" beschaeftigt={anlegen.isPending} disabled={(mitBeteiligung && (!beteiligungId || auswahl.isError))}>
             {f.anlegen}
           </Button>

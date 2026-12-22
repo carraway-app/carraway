@@ -4,7 +4,7 @@ import { Button, Feld, Hinweis, Tabelle, formatDatum } from "@carraway/ui";
 import { heuteIso } from "../api/datum";
 import { schluessel } from "../api/abfragen-kern";
 import { bucheZahlung, zahlungsstand, type Zahlungsbuchung } from "../api/kapitalbewegungen";
-import { useSprache } from "../i18n";
+import { useSprache, useT } from "../i18n";
 import { kapitalTexte } from "../i18n/kapitalbewegung";
 import { formatBetragCent } from "../lib/zahl";
 import { BetragFeld } from "./BetragFeld";
@@ -16,6 +16,7 @@ export function AbrufZahlungen({ fondsId, id, investoren, waehrung, buchbar, sti
   fondsId: string; id: string; investoren: { organisationId: string; investor: string }[]; waehrung: string; buchbar: boolean; stichtagVorgabe: string; stand?: string;
 }) {
   const sprache = useSprache();
+  const t = useT();
   const k = kapitalTexte[sprache];
   const heute = heuteIso();
   const [stichtag, setStichtag] = useState(stichtagVorgabe);
@@ -55,10 +56,10 @@ export function AbrufZahlungen({ fondsId, id, investoren, waehrung, buchbar, sti
     {data && <>
       <p>{k.faellig} {formatDatum(data.faelligAm, sprache)}</p>
       {data.positionen.some((p) => Number(p.ungeklaert) > 0) ? <Hinweis>{k.ungeklaert}</Hinweis> : null}
-      <Tabelle dicht beschriftung={k.aufteilung} zeilen={data.positionen} zeilenSchluessel={(p) => p.organisationId ?? id} spalten={[
+      <Tabelle dicht beschriftung={`${k.zahlungen}: ${k.aufteilung}`} zeilen={data.positionen} zeilenSchluessel={(p) => p.organisationId ?? id} spalten={[
         { schluessel: "lp", kopf: k.investor, zelle: (p) => name(p.organisationId) },
         ...(["eingezahlt", "offen", "ueberfaellig"] as const).map((feld) => ({ schluessel: feld, kopf: k[feld], zahl: true, zelle: (p: typeof data.positionen[number]) => geld(p[feld]) })),
-        { schluessel: "aktion", kopf: "", zelle: (p) => buchbar && p.organisationId && Number(p.offen) > 0
+        { schluessel: "aktion", kopf: <span className="cw-nur-lesen">{t.gemeinsam.aktion}</span>, zelle: (p) => buchbar && p.organisationId && Number(p.offen) > 0
           ? <Button variante="ruhig" onClick={() => oeffnen({ organisationId: p.organisationId! })}>{k.erfassen}</Button> : null },
       ]} />
       {data.zahlungen.length > 0 && <Tabelle dicht beschriftung={k.zahlungen} zeilen={data.zahlungen} zeilenSchluessel={(z) => z.id} spalten={[

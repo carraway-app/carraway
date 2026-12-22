@@ -8,7 +8,7 @@ import { json, leeren, oeffneTestdb } from "./hilfen";
 import { erstelleTestApp, idVon, legeInvestorAn, legePersonAn, person, type Testperson } from "./hilfen-auth";
 import { grundbestand, ID } from "./hilfen-instrumente";
 
-/** Kalenderabonnement (ICS) der Wiedervorlagen: Token wie bei den Links der Kennzahlen-Abfrage (nur Hash, widerrufbar), Inhalt nur für die eigene Person. */
+/** Kalenderabonnement (ICS) der Wiedervorlagen: Token wie bei den Links der Kennzahlenabfrage (nur Hash, widerrufbar), Inhalt nur für die eigene Person. */
 
 const { db, pool } = oeffneTestdb();
 const t = erstelleTestApp(db);

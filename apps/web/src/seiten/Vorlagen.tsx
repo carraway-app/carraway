@@ -1,4 +1,5 @@
 import { KeinFonds } from "./Platzhalter";
+import { FondsMeta } from "../komponenten/FondsMeta";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
@@ -67,13 +68,11 @@ function VorlagenFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName:
     <div className="app-seite">
       <Seitenkopf
         meta={
-          <>
+          <FondsMeta fondsId={fondsId} name={fondsName}>
             <Link to="/funds/$fundId/reports" params={{ fundId: fondsId }}>
               {t.vorlagen.zurueck}
             </Link>
-            {" · "}
-            {fondsName}
-          </>
+          </FondsMeta>
         }
         titel={t.vorlagen.titel}
       />

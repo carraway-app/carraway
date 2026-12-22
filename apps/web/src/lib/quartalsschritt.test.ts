@@ -37,8 +37,8 @@ describe("Quartalsschritte", () => {
 
   it("ändert Ereignisbewertungen nicht und korrigiert freigegebene Werte", () => {
     expect(quartalsSchritte({ ...leer, entwurf: entwurf({ ereignisbewertung: true, erstelltVon: "ich" }) }, alle)).toEqual([]);
-    expect(quartalsSchritte({ ...leer, freigegeben: {} }, alle)).toEqual(["korrigierenWert"]);
-    expect(quartalsSchritte({ ...leer, freigegeben: { bogen: {} } }, alle)).toEqual(["bogenLesen", "korrigierenBogen"]);
+    expect(quartalsSchritte({ ...leer, freigegeben: {} }, alle)).toEqual(["korrigierenBogen", "korrigierenWert"]);
+    expect(quartalsSchritte({ ...leer, freigegeben: { bogen: {} } }, alle)).toEqual(["bogenLesen", "korrigierenBogen", "korrigierenWert"]);
   });
 
   it("nennt als nächsten Schritt nur Schritte, die den Ablauf voranbringen", () => {

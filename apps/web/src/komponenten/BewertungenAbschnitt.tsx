@@ -22,8 +22,9 @@ import { Skelettzeilen } from "./Skelett";
 import { beteiligungWaehrungssicht } from "../api/waehrung";
 
 // Der gespeicherte Bewertungsbogen und der Dialog der Wertberichtigung laden erst beim Öffnen.
-const RichtlinienBogen = lazy(() => import("./Bewertungsrichtlinie").then((m) => ({ default: m.RichtlinienBogen })));
 const BewertungsbogenPanel = lazy(() => import("./Bewertungsbogen").then((m) => ({ default: m.BewertungsbogenPanel })));
+const BewertungFreigabeDialog = lazy(() => import("./Freigabeansicht").then((m) => ({ default: m.BewertungFreigabeDialog })));
+const RichtlinienBogen = lazy(() => import("./Bewertungsrichtlinie").then((m) => ({ default: m.RichtlinienBogen })));
 const WertberichtigungDialog = lazy(() => import("./WertberichtigungDialog").then((m) => ({ default: m.WertberichtigungDialog })));
 
 const STATUS: Record<string, StatusVariante> = { entwurf: "entwurf", freigegeben: "freigegeben", ersetzt: "pruefung", verworfen: "fehlt" };
@@ -50,6 +51,8 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, organisati
   const [wertberichtigung, setWertberichtigung] = useState(false);
   const [bogenAendern, setBogenAendern] = useState<BewertungZeile | null>(null);
   const [bogenId, setBogenId] = useState<string | null>(null);
+  const [pruefId, setPruefId] = useState<string | null>(null);
+  const [meldung, setMeldung] = useState("");
   const zeilen = data ?? [];
   const mitBogen = zeilen.find((z) => z.id === bogenId);
   const person = useNamen(zeilen.flatMap((z) => [z.erstelltVon, z.freigegebenVon, ...(z.freigaben ?? []).map((f) => f.von)]));
@@ -71,9 +74,19 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, organisati
   // Bewertungsrunden des Fonds: „Mit Richtlinie“ öffnet den Bogen zum Stichtag der laufenden Runde, sonst zum nächsten fälligen Quartalsende.
   const fondsRunden = useQuery({ ...rundenListe(fondsId), enabled: darfErfassen && !bewertungId, retry: false });
 
+  const korrigierbar = (z: BewertungZeile) => !lesend && darfErfassen && z.status === "freigegeben" && !offeneStichtage.has(z.stichtag);
+  const zeilenmenue = (z: BewertungZeile) => korrigierbar(z) ? [
+    { id: "bogen", label: b.korrigierenBogen, onClick: () => setBogenAendern(z) },
+    { id: "wert", label: b.korrigierenWert, onClick: () => setDialog({ vorlage: z }) },
+  ] : [];
+
   function loese(z: BewertungZeile, a: BewertungAktion) {
     aktion.mutate({ id: z.id, aktion: a });
   }
+  const zuPruefen = zeilen.find((z) => z.id === pruefId);
+  // Ein Entwurf mit Bogen öffnet sich aus der Spalte Methode in derselben Ansicht.
+  const bogenEntwurf = !lesend && mitBogen?.status === "entwurf" ? mitBogen : undefined;
+  const ansicht = zuPruefen ?? bogenEntwurf;
 
   const spalten: TabelleSpalte<BewertungZeile>[] = [
     { schluessel: "stichtag", kopf: b.spalten.stichtag, zelle: (z) => <span className="app-zahl">{formatDatum(z.stichtag, sprache)}</span> },
@@ -149,8 +162,8 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, organisati
                 return (
                   <div className="app-aktion-spalte">
                     <div className="app-aktionen__knoepfe">
-                      <Button variante="sekundaer" beschaeftigt={aktion.isPending} disabled={grund !== null} aria-describedby={grund ? grundId : undefined} aria-label={b.aktionFuer(b.freigeben, datum)} onClick={() => loese(z, "freigeben")}>
-                        {b.freigeben}
+                      <Button variante="sekundaer" aria-describedby={grund ? grundId : undefined} aria-label={b.aktionFuer(b.freigabe.pruefen, datum)} onClick={() => { setMeldung(""); setPruefId(z.id); }}>
+                        {b.freigabe.pruefen}
                       </Button>
                       {!z.ereignisbewertung ? <Button variante="ruhig" beschaeftigt={aktion.isPending} disabled={!darfFreigeben} aria-label={b.aktionFuer(b.verwerfen, datum)} onClick={() => loese(z, "verwerfen")}>
                         {b.verwerfen}
@@ -165,13 +178,8 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, organisati
                 );
               }
               if (z.status === "freigegeben" && darfErfassen) {
-                return offeneStichtage.has(z.stichtag) ? (
-                  <span className="app-leer-text">{b.entwurfOffen}</span>
-                ) : (
-                  <Button variante="sekundaer" aria-label={b.aktionFuer(b.korrigieren, datum)} onClick={() => z.bogen ? setBogenAendern(z) : setDialog({ vorlage: z })}>
-                    {b.korrigieren}
-                  </Button>
-                );
+                // Korrigieren steht im Zeilenmenü; eine erledigte Bewertung hat keinen nächsten Schritt.
+                return offeneStichtage.has(z.stichtag) ? <span className="app-leer-text">{b.entwurfOffen}</span> : t.gemeinsam.keinWert;
               }
               return t.gemeinsam.keinWert;
             },
@@ -213,15 +221,20 @@ export function BewertungenAbschnitt({ beteiligungId, organisationId, organisati
       {isPending ? <Skelettzeilen anzahl={3} /> : null}
       {error ? <FehlerHinweis fehler={error} /> : null}
       {data && zeilen.length === 0 ? <p className="app-leer-text">{b.keine}</p> : null}
-      {zeilen.length > 0 ? <Tabelle beschriftung={b.tabelle} className="app-bewertungen-tabelle" dicht spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.id} /> : null}
+      {zeilen.length > 0 ? <Tabelle beschriftung={b.tabelle} className="app-bewertungen-tabelle" dicht spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.id}
+        {...(zeilen.some(korrigierbar) ? { aktionen: zeilenmenue, aktionenName: (z: BewertungZeile) => b.zeilenmenue(formatDatum(z.stichtag, sprache)) } : {})} /> : null}
       {bogenAendern ? <Suspense fallback={null}>
         <RichtlinienBogen id={beteiligungId} organisationId={organisationId} organisation={organisation} fondsId={fondsId} stichtag={bogenAendern.stichtag}
           waehrung={waehrung} vorlageZeile={bogenAendern} schliessen={() => setBogenAendern(null)} />
       </Suspense> : null}
-      {mitBogen?.bogen ? (
+      {meldung ? <p role="status">{meldung}</p> : null}
+      {ansicht ? <Suspense fallback={null}>
+        <BewertungFreigabeDialog key={ansicht.id} fondsId={fondsId} beteiligungId={beteiligungId} bewertungId={ansicht.id} stichtag={ansicht.stichtag} organisation={organisation} organisationId={organisationId}
+          onSchliessen={() => { setPruefId(null); setBogenId(null); }} onFertig={(e) => { setMeldung(e.meldung); setPruefId(null); setBogenId(null); }} />
+      </Suspense> : null}
+      {mitBogen?.bogen && !bogenEntwurf ? (
         <Suspense fallback={null}>
-          <BewertungsbogenPanel organisation={organisation} zeile={mitBogen} bogen={mitBogen.bogen} waehrung={waehrung} {...(!lesend ? { fondsId } : {})} neueresEreignis={Boolean(neueresEreignis(mitBogen))}
-            onAendern={() => { setBogenId(null); setBogenAendern(mitBogen); }} onSchliessen={() => setBogenId(null)} />
+          <BewertungsbogenPanel organisation={organisation} zeile={mitBogen} bogen={mitBogen.bogen} waehrung={waehrung} {...(!lesend ? { fondsId } : {})} onSchliessen={() => setBogenId(null)} />
         </Suspense>
       ) : null}
       {wertberichtigung ? (
@@ -279,7 +292,7 @@ export function BewertungDialog({ beteiligungId, stichtag, vorlage, onSchliessen
   const titel = vorlage ? f.titelKorrektur : f.titelNeu;
   return (
     <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form={formularId} beschaeftigt={anlegen.isPending}>{f.speichern}</Button>
     </>}>
       <h2 className="cw-t-untertitel">{titel}</h2>

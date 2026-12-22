@@ -48,6 +48,12 @@ export function SortierbareListe<T>({ eintraege, schluessel, name, zeile, onAend
   const [meldung, setMeldung] = useState("");
   const griffe = useRef(new Map<string, HTMLButtonElement>());
   const zeilen = useRef(new Map<string, HTMLLIElement>());
+  const ulRef = useRef<HTMLUListElement>(null);
+  /** Meldet die neue Reihenfolge, auch an umgebende Dialoge (`cw-eingabe`, Rückfrage vor dem Verwerfen). */
+  const melde = (neu: T[]) => {
+    ulRef.current?.dispatchEvent(new Event("cw-eingabe", { bubbles: true }));
+    onAendern(neu);
+  };
   const anzeige = aufgenommen?.vorlaeufig ?? eintraege;
   const indexVon = (liste: readonly T[], id: string) => liste.findIndex((e) => schluessel(e) === id);
 
@@ -96,7 +102,7 @@ export function SortierbareListe<T>({ eintraege, schluessel, name, zeile, onAend
     } else if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
       sage(aufgenommen.id, liste, texte.abgelegt);
-      if (liste.some((x, k) => schluessel(x) !== schluessel(eintraege[k]!))) onAendern(liste);
+      if (liste.some((x, k) => schluessel(x) !== schluessel(eintraege[k]!))) melde(liste);
       setAufgenommen(null);
     } else if (e.key === "Escape") {
       // Ein Dialog darüber schließt bei Escape nur, wenn niemand die Taste schon verbraucht hat.
@@ -123,7 +129,7 @@ export function SortierbareListe<T>({ eintraege, schluessel, name, zeile, onAend
     const nach = ziel > von ? ziel - 1 : ziel;
     if (nach === von) return;
     setMeldung(texte.abgelegt(name(eintraege[von]!), nach + 1, eintraege.length));
-    onAendern(verschiebeIn(eintraege, von, nach));
+    melde(verschiebeIn(eintraege, von, nach));
   }
 
   // Eine Einfügelinie an der alten Stelle (direkt vor oder hinter der gezogenen Zeile) wäre irreführend.
@@ -133,6 +139,7 @@ export function SortierbareListe<T>({ eintraege, schluessel, name, zeile, onAend
   return (
     <>
       <ul
+        ref={ulRef}
         className={["cw-sortierbar", className].filter(Boolean).join(" ")}
         aria-label={rest["aria-label"]}
         onDragOver={(e) => {

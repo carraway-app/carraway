@@ -688,10 +688,10 @@ Legal notice: https://fonds.example.org/impressum
 Privacy policy: https://fonds.example.org/datenschutz"
 `;
 
-exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (de) > betreff 1`] = `"Kennzahlen-Abfrage: Alpha Beispiel GmbH"`;
+exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (de) > betreff 1`] = `"Kennzahlenabfrage: Alpha Beispiel GmbH"`;
 
 exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (de) > html 1`] = `
-"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Kennzahlen-Abfrage: Alpha Beispiel GmbH</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+"<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Kennzahlenabfrage: Alpha Beispiel GmbH</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
 <body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Inter Tight', 'Helvetica Neue', Arial, Helvetica, sans-serif;color:#18211d;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Bitte bis zum 15.10.2026 ausfüllen.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
 <table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
@@ -740,19 +740,19 @@ Impressum: https://fonds.example.org/impressum
 Datenschutz: https://fonds.example.org/datenschutz"
 `;
 
-exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (en) > betreff 1`] = `"Request for key figures: Alpha Beispiel GmbH"`;
+exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (en) > betreff 1`] = `"Metric request: Alpha Beispiel GmbH"`;
 
 exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (en) > html 1`] = `
-"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Request for key figures: Alpha Beispiel GmbH</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
+"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Metric request: Alpha Beispiel GmbH</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){.m-grund{background-color:#0e1412 !important}.m-karte{background-color:#151d19 !important;border-color:#2b3832 !important}.m-text{color:#eef3ee !important}.m-still{color:#a9b6ae !important}.m-knopf{background-color:#7ccfc2 !important}.m-knopf a{color:#0b1512 !important}.m-akzent{color:#7ccfc2 !important}.m-punkt{background-color:#7ccfc2 !important}.m-linie{border-color:#2b3832 !important}}</style></head>
 <body class="m-grund" style="margin:0;padding:0;background-color:#f3f6f4;font-family:'Inter Tight', 'Helvetica Neue', Arial, Helvetica, sans-serif;color:#18211d;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f6f4;">Please complete by 15/10/2026.&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
 <table role="presentation" class="m-grund" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f6f4;"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
 <tr><td style="padding:0 4px 14px 4px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="m-punkt" width="10" height="10" bgcolor="#096d69" style="width:10px;height:10px;background-color:#096d69;border-radius:5px;font-size:1px;line-height:1px;">&nbsp;</td><td class="m-text" style="padding-left:8px;font-family:'Inter Tight', 'Helvetica Neue', Arial, Helvetica, sans-serif;font-size:18px;font-weight:700;letter-spacing:0.01em;color:#18211d;">Carraway</td></tr></table></td></tr>
 <tr><td class="m-karte" style="background-color:#ffffff;border:1px solid #d3d9d3;border-radius:2px;padding:28px 28px 14px 28px;font-family:'Inter Tight', 'Helvetica Neue', Arial, Helvetica, sans-serif;">
-<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Request for key figures</h1>
+<h1 class="m-text" style="margin:0 0 16px 0;font-size:21px;line-height:1.3;font-weight:700;color:#18211d;">Metric request</h1>
 <p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Hello,</p>
-<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">we kindly ask for key figures for Alpha Beispiel GmbH for the period 01/07/2026 to 30/09/2026, due by 15/10/2026.</p>
+<p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">this is a metric request for Alpha Beispiel GmbH for the period 01/07/2026 to 30/09/2026, due by 15/10/2026.</p>
 <p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">Note: Bitte bis Mitte des Monats</p>
 <p class="m-text" style="margin:0 0 14px 0;font-size:15px;line-height:1.55;color:#18211d;">The link opens a form that needs no sign-in.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px 0;"><tr><td class="m-knopf" bgcolor="#096d69" style="background-color:#096d69;border-radius:2px;"><a href="https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde" style="display:inline-block;padding:12px 22px;font-family:'Inter Tight', 'Helvetica Neue', Arial, Helvetica, sans-serif;font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;">Open the form</a></td></tr></table><p class="m-still" style="margin:0 0 4px 0;font-size:13px;line-height:1.5;color:#505e56;">Button not working? Copy this link into your browser&#39;s address bar:</p><p class="m-still" style="margin:0 0 16px 0;font-size:13px;line-height:1.5;color:#505e56;word-break:break-all;">https://fonds.example.org/external/requests/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde</p>
@@ -768,11 +768,11 @@ exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (en) > html 1
 `;
 
 exports[`Momentaufnahmen je Vorlage und Sprache > kennzahl_abfrage (en) > text 1`] = `
-"Request for key figures
+"Metric request
 
 Hello,
 
-we kindly ask for key figures for Alpha Beispiel GmbH for the period 01/07/2026 to 30/09/2026, due by 15/10/2026.
+this is a metric request for Alpha Beispiel GmbH for the period 01/07/2026 to 30/09/2026, due by 15/10/2026.
 
 Note: Bitte bis Mitte des Monats
 

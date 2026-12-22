@@ -145,7 +145,7 @@ function VehikelDialog({ organisationId, vehikel, onSchliessen }: { organisation
 
   return (
     <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-vehikelabschnitt-1" beschaeftigt={mutation.isPending} disabled={werte.name.trim() === ""}>
             {f.speichern}
           </Button>

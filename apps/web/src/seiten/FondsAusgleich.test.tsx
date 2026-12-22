@@ -47,7 +47,7 @@ describe("Ausgleich bei weiteren Closings", () => {
     const abschnitt = within(await screen.findByRole("region", { name: "Ausgleich bei weiteren Closings" }));
     expect(abschnitt.getByText("Noch nicht ausgeglichen")).toBeTruthy();
     const nutzer = userEvent.setup();
-    await nutzer.click(abschnitt.getByRole("button", { name: "Ausgleich für das Closing vom 01.06.2026 erfassen" }));
+    await nutzer.click(abschnitt.getByRole("button", { name: "Ausgleich erfassen: Closing vom 01.06.2026" }));
     const dialog = within(await screen.findByRole("dialog"));
     await nutzer.type(dialog.getByLabelText(/Zinssatz in Prozent/), "4");
     await nutzer.click(dialog.getByRole("button", { name: "Vorschau rechnen" }));

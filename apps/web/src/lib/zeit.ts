@@ -41,3 +41,10 @@ export function standAusUrl(wert: unknown): string | undefined {
   const bruch = text.match(/\.(\d+)/)?.[1];
   return utc && bruch ? utc.replace(/Z$/, `.${bruch}Z`) : utc;
 }
+
+/** Ende des letzten abgeschlossenen Quartals: die Vorgabe für den Stichtag. */
+export function letztesQuartalsende(heute = new Date()): string {
+  const vorher = Math.floor(heute.getMonth() / 3);
+  const jahr = vorher === 0 ? heute.getFullYear() - 1 : heute.getFullYear();
+  return `${jahr}-${["12-31", "03-31", "06-30", "09-30"][vorher]}`;
+}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Auswahl, Button, Feld, Hinweis, Kennzahl, KennzahlenReihe, Menue, DotsThreeIcon, Segment, Seitenpanel, Status, Tabelle, formatDatum, type MenueEintrag, type TabelleSpalte } from "@carraway/ui";
+import { Auswahl, Button, Feld, Hinweis, Kennzahl, KennzahlenReihe, Menue, DotsThreeIcon, Segment, Seitenpanel, Status, Tabelle, formatDatum, type MenueEintrag, type TabelleSpalte, Leer } from "@carraway/ui";
 import { heuteIso } from "../api/datum";
 import { fondsKapitalkonten, fondsKosten, kontoauszugUrl, ladeKostenVorschau, useKostenBuchen, useKostenStorno, type Kapitalkonten, type KostenEingabe, type Kostenbuchung, type KostenVorschau } from "../api/fondskosten";
 import { useSprache, useT } from "../i18n";
@@ -16,6 +16,7 @@ import { Rechenweg } from "./Rechenweg";
 import { Skelettzeilen } from "./Skelett";
 import { BetragFeld } from "./BetragFeld";
 import { betragOderNichts, textOderNichts } from "./formular";
+import { kopfzahl, kurzeReihe } from "./Betrag";
 
 type Konto = Kapitalkonten["konten"][number];
 type Dialog = { typ: "anlegen" } | { typ: "aufteilung" | "storno"; buchung: Kostenbuchung } | { typ: "konto"; konto: Konto };
@@ -84,10 +85,28 @@ export function FondsKosten({ fondsId, waehrung, stand, stichtag }: { fondsId: s
     { schluessel: "investor", kopf: k.investor, zelle: (z) => <span lang={DATENSPRACHE}>{z.investor}</span> },
     { schluessel: "eingezahlt", kopf: k.konten.eingezahlt, zahl: true, zelle: (z) => geld(z.eingezahlt) },
     { schluessel: "ausgeschuettet", kopf: k.konten.ausgeschuettet, zahl: true, zelle: (z) => geld(z.ausgeschuettet) },
-    { schluessel: "verwaltungsverguetung", kopf: k.konten.verwaltungsverguetung, zahl: true, zelle: (z) => geld(z.verwaltungsverguetung) },
-    { schluessel: "fondskosten", kopf: k.konten.fondskosten, zahl: true, zelle: (z) => geld(z.fondskosten) },
-    { schluessel: "navAnteil", kopf: k.konten.navAnteil, zahl: true, zelle: (z) => (z.navAnteil === null ? k.konten.navFehlt : geld(z.navAnteil)) },
-    { schluessel: "nettoIrr", kopf: k.konten.nettoIrr, zahl: true, zelle: (z) => (z.nettoIrr === null ? "–" : formatSatz(z.nettoIrr, sprache)) },
+    {
+      schluessel: "navAnteil",
+      kopf: k.konten.navAnteil,
+      zahl: true,
+      zelle: (z) => (
+        <span className="app-zellstapel">
+          {z.navAnteil === null ? k.konten.navFehlt : geld(z.navAnteil)}
+          <span className="app-leer-text">{k.konten.nettoIrr}: {z.nettoIrr === null ? "–" : formatSatz(z.nettoIrr, sprache)}</span>
+        </span>
+      ),
+    },
+    {
+      schluessel: "verwaltungsverguetung",
+      kopf: k.konten.verwaltungsverguetung,
+      zahl: true,
+      zelle: (z) => (
+        <span className="app-zellstapel">
+          {geld(z.verwaltungsverguetung)}
+          <span className="app-leer-text">{k.konten.fondskosten}: {geld(z.fondskosten)}</span>
+        </span>
+      ),
+    },
     {
       schluessel: "rechenweg",
       kopf: k.konten.rechenweg,
@@ -109,10 +128,10 @@ export function FondsKosten({ fondsId, waehrung, stand, stichtag }: { fondsId: s
         {liste.data ? (
           <>
             <KennzahlenReihe aria-label={k.summen}>
-              <Kennzahl titel={k.art.verwaltungsverguetung!} wert={geld(liste.data.summen.verwaltungsverguetung)} />
-              <Kennzahl titel={k.art.fondskosten!} wert={geld(liste.data.summen.fondskosten)} />
+              <Kennzahl titel={k.art.verwaltungsverguetung!} {...kopfzahl(liste.data.summen.verwaltungsverguetung, sprache, kurzeReihe(Object.values(liste.data.summen)), waehrung)} />
+              <Kennzahl titel={k.art.fondskosten!} {...kopfzahl(liste.data.summen.fondskosten, sprache, kurzeReihe(Object.values(liste.data.summen)), waehrung)} />
             </KennzahlenReihe>
-            {liste.data.buchungen.length === 0 ? <p className="app-leer-text">{k.keine}</p> : <Tabelle dicht beschriftung={k.tabelle} spalten={spalten} zeilen={liste.data.buchungen} zeilenSchluessel={(z) => z.id} />}
+            {liste.data.buchungen.length === 0 ? <Leer kompakt beschreibung={k.keine} /> : <Tabelle dicht beschriftung={k.tabelle} spalten={spalten} zeilen={liste.data.buchungen} zeilenSchluessel={(z) => z.id} />}
           </>
         ) : null}
       </section>

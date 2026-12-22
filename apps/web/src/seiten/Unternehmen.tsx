@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Auswahl, Seitenkopf, Status, Tabelle, Werkzeugleiste, formatDatum, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
+import { Auswahl, Seitenkopf, Status, Tabelle, Werkzeugleiste, formatDatum, type StatusVariante, type TabelleSpalte, Leer } from "@carraway/ui";
 import { firmenListe, type FirmenListe, type PositionsStatus } from "../api/abfragen";
 import { fondsListe } from "../api/abfragen-kern";
 import { aufzaehlung, useSprache, useT } from "../i18n";
@@ -33,12 +33,14 @@ export function UnternehmenSeite() {
       schluessel: "name",
       kopf: l.firma,
       zelle: (f) => (
+        <span className="app-zellstapel">
         <Link {...firmaZiel({ organisationId: f.id, art: f.art, fondsId: suche.fondsId ?? f.beteiligungen[0]?.fonds.id })} lang={DATENSPRACHE}>
           {f.name}
         </Link>
+          {f.sektor ? <span className="app-leer-text">{f.sektor}</span> : null}
+        </span>
       ),
     },
-    { schluessel: "sektor", kopf: l.sektor, umbruch: "vorschau", zelle: (f) => f.sektor ?? t.gemeinsam.keinWert },
     {
       schluessel: "positionen",
       kopf: l.positionen,
@@ -50,7 +52,9 @@ export function UnternehmenSeite() {
               <Link {...firmaZiel({ beteiligungId: b.id, organisationId: f.id, fondsId: b.fonds.id })}>
                 {b.fonds.kurzname ?? b.fonds.name}
               </Link>{" "}
-              · {aufzaehlung(t.instrument, b.instrument)} · <Status variante={STATUS_VARIANTE[b.status] ?? "entwurf"}>{aufzaehlung(t.beteiligungStatus, b.status)}</Status> · <span className="app-zahl">{formatDatum(b.erstinvestment, sprache)}</span>
+              · {aufzaehlung(t.instrument, b.instrument)}
+              <br />
+              <Status variante={STATUS_VARIANTE[b.status] ?? "entwurf"}>{aufzaehlung(t.beteiligungStatus, b.status)}</Status> · <span className="app-zahl">{formatDatum(b.erstinvestment, sprache)}</span>
             </li>
           ))}
         </ul>
@@ -79,7 +83,7 @@ export function UnternehmenSeite() {
           ))}
         </Auswahl>
       </Werkzeugleiste>
-      <Tabelle dicht karten beschriftung={t.nav.reiter.unternehmen} spalten={spalten} zeilen={liste.data?.daten ?? []} zeilenSchluessel={(f) => f.id} leer={liste.isPending ? undefined : l.keine} />
+      <Tabelle dicht karten beschriftung={t.nav.reiter.unternehmen} spalten={spalten} zeilen={liste.data?.daten ?? []} zeilenSchluessel={(f) => f.id} leer={liste.isPending ? undefined : <Leer titel={l.keine} beschreibung={l.keineHilfe} filterZuruecksetzen={suche.fondsId || suche.positionsstatus ? () => filtern({ fondsId: undefined, positionsstatus: undefined }) : undefined} />} />
     </div>
   );
 }

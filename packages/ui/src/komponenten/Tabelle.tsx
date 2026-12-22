@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useRef, useState, type Key, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type Key, type MouseEvent, type ReactNode, useLayoutEffect } from "react";
 import { DotsThreeIcon } from "../icons";
 import type { MenueEintrag } from "./Menue";
 
@@ -17,6 +17,11 @@ export interface TabelleSpalte<T> {
   zahl?: boolean;
   /** Kennzeichnet die Zellen dieser Spalte als Zeilenüberschriften. */
   zeilenkopf?: boolean;
+  /**
+   * Die Zelle enthält das eine Ziel der Zeile (Link oder Knopf): Ein Klick auf die Zeile löst es aus. Knöpfe, Felder, Links, Menüs und
+   * markierter Text bleiben davon unberührt; Tastatur und Screenreader nutzen das Ziel selbst.
+   */
+  zeilenZiel?: boolean;
   /** Macht die Kopfzelle zum Knopf (braucht `onSortieren` an der Tabelle). */
   sortierbar?: boolean;
   /** Zusätzliche Klasse für Kopf- und Datenzellen dieser Spalte. */
@@ -95,13 +100,33 @@ function zellInhalt(inhalt: ReactNode, umbruch: TabelleSpalte<unknown>["umbruch"
   );
 }
 
+const BEDIENBAR = "a, button, input, select, textarea, label, summary, [role=button], [role=menuitem], [role=menu], [role=dialog]";
+
+function zeileOeffnen(e: MouseEvent<HTMLTableRowElement>) {
+  const getroffen = e.target as Element;
+  // Ein Menü liegt außerhalb der Tabelle; seine Klicks steigen trotzdem durch die Komponenten bis zur Zeile auf.
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  if (!e.currentTarget.contains(getroffen) || getroffen.closest(BEDIENBAR)) return;
+  if (window.getSelection()?.toString()) return;
+  e.currentTarget.querySelector<HTMLElement>("[data-zeilenziel] a[href], [data-zeilenziel] button")?.click();
+}
+
 export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, ausgewaehlt, sortierung, onSortieren, className, dicht, laedt, leer, aktionen, aktionenKopf, aktionenName, langAb = 14, fusszeile, festeSpalten = 1, karten, gruppen }: TabelleProps<T>) {
   const t = useUiTexte();
   const spaltenzahl = spalten.length + (aktionen ? 1 : 0);
+  const mitZiel = spalten.some((s) => s.zeilenZiel);
   const fest = Math.max(0, Math.min(2, Math.floor(festeSpalten), spalten.length));
   // Breite Tabellen scrollen waagerecht in ihrem eigenen Rahmen; eine Kante zeigt, dass links oder rechts noch Spalten folgen.
   const huelle = useRef<HTMLDivElement>(null);
   const [kanten, setKanten] = useState({ links: false, rechts: false });
+  // Heißt schon der umgebende Bereich wie die Tabelle, ist der Rahmen eine Gruppe: sonst trügen zwei Bereiche denselben Namen.
+  const [inGleichnamigem, setInGleichnamigem] = useState(false);
+  useLayoutEffect(() => {
+    const aussen = huelle.current?.parentElement?.closest("section, [role=region]");
+    const titel = aussen?.getAttribute("aria-labelledby");
+    const name = aussen?.getAttribute("aria-label") ?? (titel ? document.getElementById(titel)?.textContent : null);
+    setInGleichnamigem(name === beschriftung);
+  }, [beschriftung]);
   useEffect(() => {
     const el = huelle.current;
     if (!el) return;
@@ -141,7 +166,7 @@ export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, au
   );
   return (
     <div className="cw-tabelle-rahmen" data-fest={fest > 0 || undefined} data-links={kanten.links || undefined} data-rechts={kanten.rechts || undefined}>
-    <div ref={huelle} className={klassen("cw-tabelle-huelle", zeilen.length > langAb && "cw-tabelle-huelle--lang")} role="region" aria-label={beschriftung} tabIndex={0}>
+    <div ref={huelle} className={klassen("cw-tabelle-huelle", zeilen.length > langAb && "cw-tabelle-huelle--lang")} role={inGleichnamigem ? "group" : "region"} aria-label={beschriftung} tabIndex={0}>
       <table role={karten ? "table" : undefined} className={klassen("cw-tabelle", fest === 2 && "cw-tabelle--fest-2", dicht && "cw-tabelle--dicht", karten && "cw-tabelle--karten", className)} aria-label={beschriftung} aria-busy={laedt ? true : undefined}>
         <thead>
           <tr>
@@ -207,10 +232,11 @@ export function Tabelle<T>({ beschriftung, spalten, zeilen, zeilenSchluessel, au
                       <th scope="colgroup" colSpan={spaltenzahl}>{gruppen.titel(gruppe)}</th>
                     </tr>
                   ) : null}
-                  <tr role={karten ? "row" : undefined} aria-current={ausgewaehlt?.(z) ? "true" : undefined}>
+                  <tr role={karten ? "row" : undefined} aria-current={ausgewaehlt?.(z) ? "true" : undefined} onClick={mitZiel ? zeileOeffnen : undefined} className={mitZiel ? "cw-tabelle__mit-ziel" : undefined}>
                     {spalten.map((s, i) => {
                       const Zelle = s.zeilenkopf ? "th" : "td";
                       return <Zelle key={s.schluessel} className={zellKlasse(s, i)} scope={s.zeilenkopf ? "row" : undefined}
+                        data-zeilenziel={s.zeilenZiel || undefined}
                         role={karten ? (s.zeilenkopf ? "rowheader" : "cell") : undefined} data-kopf={karten && typeof s.kopf === "string" ? s.kopf : undefined}>
                         {zellInhalt(s.zelle(z), s.umbruch)}
                       </Zelle>;

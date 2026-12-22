@@ -211,8 +211,7 @@ function BenutzerBereich({ selbstId }: { selbstId: string }) {
   const [rechtePerson, setRechtePerson] = useState<BenutzerZeile | null>(null);
 
   const spalten: TabelleSpalte<BenutzerZeile>[] = [
-    { schluessel: "name", kopf: v.spalten.name, zelle: (b) => b.name },
-    { schluessel: "email", kopf: v.spalten.email, zelle: (b) => b.email },
+    { schluessel: "name", kopf: v.spalten.name, zelle: (b) => <span className="app-zellstapel">{b.name}<span className="app-leer-text">{b.email}</span></span> },
     { schluessel: "status", kopf: v.spalten.status, zelle: (b) => <Status variante={b.aktiv ? "freigegeben" : "fehlt"}>{b.aktiv ? v.aktiv : v.gesperrt}</Status> },
     { schluessel: "verwalter", kopf: v.spalten.verwalter, zelle: (b) => (b.globalVerwalter ? v.ja : v.nein) },
     {
@@ -428,31 +427,35 @@ function RollenFuerFonds({ fondsId }: { fondsId: string }) {
       {data && data.length > 0 ? <Tabelle beschriftung={v.tabelle} spalten={spalten} zeilen={data} zeilenSchluessel={(r) => r.benutzerId} /> : null}
       <p className="app-leer-text">{v.globaleHinweis}</p>
       <form
-        className="app-filter"
+        className="cw-formularstapel"
         aria-label={v.zuweisen}
         onSubmit={(e) => {
           e.preventDefault();
           if (person) pruefeZuweisung(person, rolle, true);
         }}
       >
-        <Auswahl label={v.person} value={person} onChange={(e) => setPerson(e.target.value)}>
-          <option value="">{v.personWaehlen}</option>
-          {waehlbar.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name} ({b.email})
-            </option>
-          ))}
-        </Auswahl>
-        <Auswahl label={v.spalten.rolle} value={rolle} onChange={(e) => setRolle(e.target.value as (typeof ROLLEN)[number])}>
-          {ROLLEN.map((x) => (
-            <option key={x} value={x}>
-              {aufzaehlung(t.rolle, x)}
-            </option>
-          ))}
-        </Auswahl>
-        <Button type="submit" beschaeftigt={setzen.isPending} disabled={person === ""}>
-          {v.zuweisen}
-        </Button>
+        <div className="cw-formularraster">
+          <Auswahl label={v.person} value={person} onChange={(e) => setPerson(e.target.value)}>
+            <option value="">{v.personWaehlen}</option>
+            {waehlbar.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name} ({b.email})
+              </option>
+            ))}
+          </Auswahl>
+          <Auswahl label={v.spalten.rolle} value={rolle} onChange={(e) => setRolle(e.target.value as (typeof ROLLEN)[number])}>
+            {ROLLEN.map((x) => (
+              <option key={x} value={x}>
+                {aufzaehlung(t.rolle, x)}
+              </option>
+            ))}
+          </Auswahl>
+        </div>
+        <div className="cw-formularaktionen">
+          <Button type="submit" beschaeftigt={setzen.isPending} disabled={person === ""}>
+            {v.zuweisen}
+          </Button>
+        </div>
       </form>
     </>
   );
@@ -597,7 +600,7 @@ function SchluesselDialog({ fonds, onSchliessen }: { fonds: FondsEintrag[]; onSc
       <h2 className="cw-t-untertitel">{f.titel}</h2>
       <p className="app-leer-text">{f.beschreibung}</p>
       <form id="panel-verwaltung-1"
-        className="app-formular"
+        className="cw-formularstapel"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -717,7 +720,7 @@ function DatenBereich() {
   return (
     <>
       <Abschnitt titel={d.export.titel} rand={<Randnotiz>{d.export.text}</Randnotiz>}>
-      <div className="app-formular">
+      <div className="cw-formularstapel">
         <div className="app-gruppe">
           <span className="cw-t-beschriftung">{d.export.enthaelt}</span>
           <ul className="app-liste">
@@ -735,12 +738,12 @@ function DatenBereich() {
           </ul>
         </div>
         <Hinweis>{d.export.protokolliert}</Hinweis>
-        <div>
+        <p className="app-leer-text">{d.export.knopfHinweis}</p>
+        <div className="cw-formularaktionen">
           <ButtonLink href={EXPORT_URL} download>
             {d.export.knopf}
           </ButtonLink>
         </div>
-        <p className="app-leer-text">{d.export.knopfHinweis}</p>
       </div>
       </Abschnitt>
 

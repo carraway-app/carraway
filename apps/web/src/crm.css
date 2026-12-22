@@ -347,7 +347,6 @@ span.app-gitter__sortieren { cursor: default; }
 
 .app-board__titel > span:first-child, .app-deal__name, .app-deal__titel { min-width: 0; overflow-wrap: anywhere; }
 .app-board__summe { text-align: right; }
-.app-board__anlage-platz { flex: 0 0 var(--h-s); }
 
 
 .app-dealflow__arbeitsliste, .app-dealflow__rollengruppe { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1); min-width: 0; }
@@ -371,7 +370,8 @@ span.app-gitter__sortieren { cursor: default; }
 .app-dealflow__kontrollfeld input { accent-color: var(--cw-accent); flex: none; inline-size: 1rem; block-size: 1rem; }
 .app-dealflow__bezugsname { margin: 0; color: var(--cw-text-muted); overflow-wrap: anywhere; }
 
-.app-dealflow .app-board { grid-auto-columns: minmax(244px, 1fr); }
+/* Alle Phasen passen bei 1440 px nebeneinander; schmaler scrollt das Board seitlich. */
+.app-dealflow .app-board { grid-auto-columns: minmax(168px, 1fr); }
 .app-dealflow .app-board__liste { padding: 1px; }
 :is(.app-dealflow, .app-dealflow__vorschau) .app-deal {
   gap: var(--s-0);
@@ -381,7 +381,9 @@ span.app-gitter__sortieren { cursor: default; }
 :is(.app-dealflow, .app-dealflow__vorschau) .app-deal__daten dd { text-align: start; }
 :is(.app-dealflow, .app-dealflow__vorschau) .app-deal__daten > [data-zahl] { display: flex; justify-content: space-between; gap: var(--s-1); }
 :is(.app-dealflow, .app-dealflow__vorschau) .app-deal__daten > [data-zahl] dd { text-align: end; }
-.app-dealflow__karte-zuweisen { align-self: flex-start; }
+/* Die Spalten sind schmal: lange Beschriftungen brechen um statt aus der Karte zu ragen, Titel trennen nach Silben. */
+.app-dealflow__karte-zuweisen { align-self: flex-start; max-width: 100%; height: auto; white-space: normal; text-align: start; padding-block: var(--s-0); }
+.app-dealflow .app-deal__name { hyphens: auto; overflow-wrap: break-word; }
 .app-dealflow__kartenperson { margin: 0; font-size: var(--fs-klein); overflow-wrap: anywhere; }
 .app-dealflow__kartenaktivitaet { display: grid; gap: var(--s-0); font-size: var(--fs-klein); }
 .app-dealflow__kartenaktivitaet dl, .app-dealflow__kartenaktivitaet dd, .app-dealflow__kartenaktivitaet p { margin: 0; }

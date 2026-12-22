@@ -306,7 +306,9 @@ button.cw-kennzahl:focus-visible { outline: 2px solid var(--cw-focus); outline-o
 .cw-tabelle-rahmen[data-links] .cw-fest--kante::after { opacity: 1; }
 .cw-tabelle--fest-2 .cw-fest:first-child { width: calc(var(--h-s) + var(--s-2)); min-width: calc(var(--h-s) + var(--s-2)); max-width: calc(var(--h-s) + var(--s-2)); }
 .cw-tabelle .cw-fest--zweite { left: calc(var(--h-s) + var(--s-2)); }
+.cw-tabelle__mit-ziel:has([data-zeilenziel] :is(a, button)) { cursor: pointer; }
 .cw-tabelle__name { display: inline-flex; align-items: center; gap: var(--s-1); font-weight: 600; }
+.cw-button.cw-tabelle__name { min-height: 0; padding: 0; border: 0; text-align: start; color: var(--cw-text); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--cw-text-muted) 70%, transparent); text-underline-offset: 3px; }
 a.cw-tabelle__name { color: var(--cw-text); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--cw-text-muted) 70%, transparent); text-underline-offset: 3px; }
 a.cw-tabelle__name:hover { text-decoration-color: var(--cw-accent); }
 a.cw-tabelle__name:focus-visible { outline: 2px solid var(--cw-focus); outline-offset: 2px; }

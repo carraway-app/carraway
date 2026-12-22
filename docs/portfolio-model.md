@@ -442,18 +442,20 @@ The overview has two states that follow the fund switcher at the top of the side
 
 ### Today: open for me (decision 531)
 
-`/today` lists what the signed-in person can act on now. `GET /today` builds the list on the server, per source, with the same conditions as the domain pages and each person's areas and funds. A source the person has no area for stays empty (no 403). Investor users get 403. API keys get no approvals. Each source returns at most 50 rows and marks when it was cut. Every row has exactly one action: a link to the home page of the item, where approval and the four-eyes rule apply.
+`/today` lists what the signed-in person can act on now. `GET /today` builds the list on the server, per source, with the same conditions as the domain pages and each person's areas and funds. A source the person has no area for stays empty (no 403). Investor users get 403. API keys get no approvals and no metrics to confirm. Each source returns at most 50 rows and marks when it was cut. Every row carries the link to the home page of the item. The page `/today` shows the rows as one inbox: valuations and capital drafts can be decided there, follow-ups and tasks can be marked done, all other kinds lead to their home page. Approval rights and the four-eyes rule are enforced by the server in both places. Valuations are listed one row per company.
 
 | Source | Counts when | Responsible | Date | Action (home page) |
 |---|---|---|---|---|
 | Follow-ups | open follow-up, due today or earlier | the assignee | due date (earlier = overdue) | contact or deal it belongs to |
 | Tasks | open CRM task, due today or earlier or without date | the assignee | due date | `/follow-ups` or the linked record |
 | Appointments | own synced appointment in the next seven days | the attendee | start | appointment link (view only, not counted) |
-| Valuations | draft ready for approval | approver in Portfolio at the fund, not the author, no own approval yet | as-of date | `/funds/$fundId/valuation-round?asOf=…&freigabe=true` |
+| Valuations | draft ready for approval, one row per company | approver in Portfolio at the fund, not the author, no own approval yet | as-of date | `/funds/$fundId/valuation-round?asOf=…&freigabe=true` |
 | Capital postings | draft waiting for approval | approver in Finances at the fund, not creator or editor, no own approval yet | value date | `/funds/$fundId/capital` (drafts section) |
+| Interest runs | run that is calculated (review), reviewed (approve) or approved (post); the row names the step | approver in Finances at the fund; approving not by the reviewer | as-of date | `/interest-runs/$id` |
 | Reports | report in draft or reviewed with a next stage | approver in Reports at the fund, not creator, previous editor or earlier approver | as-of date | `/reports/$id` |
-| Filing runs | run in draft or reviewed with a next stage | approver in Reports at the fund, not creator, previous editor or earlier approver | period end | `/filings/$id` |
+| Filing runs | run in draft or reviewed with a next stage; named after the filing and its period | approver in Regulatory reporting at the fund, not creator, previous editor or earlier approver | period end | `/filings/$id` |
 | Vouchers | voucher in draft or reviewed without findings | approver in Finances at the fund, not creator or earlier approver | voucher date | `/vouchers/$id` |
+| Metrics | submitted metric request with values still to confirm (one row per request with the number) | editor or approver in Metrics at the fund (no four-eyes rule, as on the metrics page) | date submitted | `/funds/$fundId/metrics?requestId=…` (opens the review) |
 | Deal inbox | open deals without manager and lead (one row with the number) | anyone with Dealflow | none | `/dealflow?section=inbox` |
 | Morning list (extension Agents) | entries of today's run the person may see | per entry | run date | entry path |
 

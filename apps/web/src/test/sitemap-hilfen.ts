@@ -54,7 +54,7 @@ export function zielRoute(router: RouterAnsicht, ziel: NavigateOptions): string 
 
 /** Person mit Rechten für alle Einträge der Seitenleiste, oder nur mit den genannten Bereichen. */
 export const alsPerson = (bereiche: readonly string[] | null): Ich =>
-  ({ ...ichDaten, globalVerwalter: false, investor: false, rollen: [{ fondsId: "f1", rolle: "bearbeiter" as const }], bereiche: bereiche === null ? null : [...bereiche] }) as unknown as Ich;
+  ({ ...ichDaten, globalVerwalter: false, investor: false, rollen: [{ fondsId: "f1", rolle: "verwalter" as const }], bereiche: bereiche === null ? null : [...bereiche] }) as unknown as Ich;
 
 let texte: Texte = de as unknown as Texte;
 

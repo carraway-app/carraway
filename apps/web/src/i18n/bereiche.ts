@@ -60,7 +60,7 @@ export const ABSCHNITTE: Record<Bereich, readonly string[]> = {
   kontaktimport: ["kontaktimport", "zusammenfuehren"],
   journal: ["journal"],
   konto: ["anmeldung", "zweiFaktor", "passwort", "einrichtung"],
-  stamm: ["fondsVerwaltung", "tabs", "rundenRolle", "organisationArt", "beteiligungStatus", "aktivitaetArt", "beschlussErgebnis", "dealStatus", "foerderSchluessel", "person", "personForm", "aktivitaetForm", "aktivitaeten", "bewertungMethode", "kontaktRolle", "vorgangArt", "absage", "rechte", "dealPhase", "instrument", "auswahl", "kontakte", "beteiligung", "portfolio", "bewegungen", "deal", "auswertungPlus", "auswertung", "beschlussvorlagen", "beziehungen", "dealflow", "organisation", "organisationForm", "neuerDeal", "beschlussvorschlag", "uebernahme", "rollen", "beschlussForm", "personDubletten", "dubletten", "gremien"],
+  stamm: ["fondsVerwaltung", "tabs", "rundenRolle", "organisationArt", "beteiligungStatus", "aktivitaetArt", "beschlussErgebnis", "dealStatus", "foerderSchluessel", "person", "personForm", "aktivitaetForm", "aktivitaeten", "bewertungMethode", "kontaktRolle", "vorgangArt", "absage", "rechte", "dealPhase", "instrument", "auswahl", "kontakte", "beteiligung", "portfolio", "bewegungen", "deal", "auswertungPlus", "auswertung", "beschlussvorlagen", "beziehungen", "dealflow", "organisation", "organisationForm", "neuerDeal", "beschlussvorschlag", "uebernahme", "rollen", "beschlussForm", "personDubletten", "dubletten", "gremien", "zeitlinie"],
   crm: ["crm"],
   zusatz: ["zusatzfelder"],
   waehrung: ["waehrung"],
@@ -217,8 +217,10 @@ const SEITEN: [RegExp, readonly Bereich[]][] = [
   [/^\/portfolio\/?$/, ["stamm", "waehrung"]],
   // Arbeit (Entscheidung 531): Heute mit der Einrichtungsliste.
   // Heute ist die Startseite: die Grundtexte (stamm) braucht fast jede nächste Seite und die Suche.
-  [/^\/today\/?$/, ["arbeit", "onboarding", "stamm"]],
-  [/^\/quarter\/?$/, ["arbeit"]],
+  // Der gewählte Vorgang steht sofort daneben und ist meist eine Freigabe (runden).
+  [/^\/today\/?$/, ["arbeit", "onboarding", "runden", "stamm"]],
+  // Das Feld je Unternehmen zeigt schon beim Öffnen Schritte aus Bewertungen und Kennzahlen.
+  [/^\/quarter\/?$/, ["arbeit", "kennzahlen", "runden", "stamm"]],
   // Listen über alle Fonds (Entscheidung 530); `/reports` steht weiter unten bei den Berichten.
   [/^\/valuations\/?$/, ["stamm"]],
   [/^\/metric-requests\/?$/, ["kennzahlen", "stamm"]],

@@ -48,7 +48,7 @@ export function KennzahlUnternehmensAuswahl({ beteiligungId, fondsId, kannAender
   });
   return (
     <Seitenpanel titel={k.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{!kannAendern ? t.gemeinsam.schliessen : t.gemeinsam.abbrechen}</Button>
       {kannAendern ? <Button type="submit" form={formularId} beschaeftigt={speichern.isPending} disabled={!entwurf}>{k.speichern}</Button> : null}
     </>}>
       <h2 className="cw-t-untertitel">{k.titel}</h2>

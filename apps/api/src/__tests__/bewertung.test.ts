@@ -32,6 +32,17 @@ afterAll(async () => {
 const q1 = { stichtag: "2025-03-31", wert: "120000.00", methode: "letzte_runde", begruendung: "Runde im Quartal" };
 
 describe("Bewertung mit Freigabe", () => {
+  it("nennt je Entwurf den bisherigen Wert: am selben Stichtag den ersetzten, sonst den letzten freigegebenen davor", async () => {
+    const erster = (await json(await neu(ID.eigen, q1))).bewertung;
+    const liste = async () => (await json(await get(`/api/v1/investments/${ID.eigen}/valuations`))).data as { id: string; previousValuation: { value: string; asOfDate: string } | null }[];
+    expect((await liste())[0]!.previousValuation).toBeNull();
+    await frei(erster.id);
+    const spaeter = (await json(await neu(ID.eigen, { ...q1, stichtag: "2025-06-30", wert: "150000.00" }))).bewertung;
+    expect((await liste()).find((z) => z.id === spaeter.id)!.previousValuation).toMatchObject({ value: "120000.00" });
+    const korrektur = (await json(await neu(ID.eigen, { ...q1, wert: "130000.00" }))).bewertung;
+    expect((await liste()).find((z) => z.id === korrektur.id)!.previousValuation).toMatchObject({ value: "120000.00" });
+  });
+
   it("ein Entwurf zählt nirgends, die Freigabe macht ihn wirksam", async () => {
     const antwort = await neu(ID.eigen, q1);
     expect(antwort.status).toBe(201);
@@ -496,4 +507,28 @@ it("lässt ältere Halbjahresrunden auch nach dem Einschalten der Pflichtangaben
   }, "ersteller"));
   expect((await patch(`/fonds/${ID.fonds}`, { bewertungspruefung: { aktiv: true, begruendungMonate: 12, grossMonate: 24, grossProzent: 15 } }, "verwalter")).status).toBe(200);
   expect((await frei(bewertungen[0].id)).status).toBe(200);
+});
+
+it("korrigiert eine freigegebene Bewertung wahlweise mit Bogen oder freiem Wert, in beide Richtungen", async () => {
+  const { version } = await json(await post("/api/v1/valuation-policies", { name: "Korrektur", roundChecks: [], criteria: [
+    { key: "markt", question: "Markt?", help: "", observation: "Stabil", levels: [], metrics: [] },
+  ] }));
+  const { id: referenceId } = await json(await post(`/api/v1/investments/${ID.eigen}/valuation-references`, { asOfDate: "2025-01-15", value: "1000.00", source: "entry", justification: "Erster Ansatz" }));
+  const bogen = () => post(`/api/v1/investments/${ID.eigen}/valuation-sheets`, {
+    asOfDate: "2025-03-31", policyVersion: version, referenceId, justification: "", answers: [{ key: "markt", answer: "Stabil", level: 0, evidence: "", notes: "" }],
+  }, "ersteller");
+  const frei1 = await neu(ID.eigen, q1);
+  expect(frei1.status, await frei1.clone().text()).toBe(201);
+  const erster = (await json(frei1)).bewertung.id as string;
+  expect((await frei(erster)).status).toBe(200);
+  // Freier Wert freigegeben, Korrektur mit Bogen.
+  const mitBogen = await bogen();
+  expect(mitBogen.status, await mitBogen.clone().text()).toBe(201);
+  const blatt = await json(mitBogen);
+  expect((await frei(blatt.id)).status).toBe(200);
+  // Bogen freigegeben, Korrektur mit freiem Wert.
+  const zurueck = await neu(ID.eigen, { ...q1, wert: "130000.00" });
+  expect(zurueck.status, await zurueck.clone().text()).toBe(201);
+  const dritter = (await json(zurueck)).bewertung;
+  expect((await frei(dritter.id)).status).toBe(200);
 });

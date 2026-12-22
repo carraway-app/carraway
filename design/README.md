@@ -207,6 +207,15 @@ The dark theme is near-black (`#121212`), not pure black. Floating surfaces step
 - **Fonts** are self-hosted as variable WOFF2 files with a Latin subset that includes German umlauts and ß (`packages/ui/src/schriften`, loaded by `styles/schriften.css`). Newsreader covers weights 200 to 800 (about 58 KB) and Inter Tight covers 100 to 900 (about 45 KB). The optical-size axis of Newsreader was left out because it more than doubles the file. IBM Plex Mono stays for code. All three use the SIL Open Font License 1.1. The licence texts sit next to the fonts.
 - PDF reports and e-mails use their own fonts and are not part of this system.
 
+## Amounts
+
+- **Headline figures** (metric rows) are shortened (`4,5 Mio. €`, `€4.5m`). A row is only shortened if every non-zero figure in it is at least one million; otherwise all figures show whole currency units. One row never mixes both.
+- **Tables** show whole currency units.
+- **Bookings, capital calls, interest and payments** show cents, including the capital accounts built from them.
+- A shortened or rounded amount names the exact value in its `title` or in its provenance.
+- Inputs, files and reports are not rounded or shortened.
+- In the web application use `Betrag` and `kurzeReihe` (`apps/web/src/komponenten/Betrag.tsx`).
+
 ## Dimensions and shapes
 
 - Spacing grid: `s-0` 4 · `s-1` 8 · `s-1h` 12 · `s-2` 16 · `s-3` 24 · `s-4` 32 · `s-5` 40 · `s-6` 48 · `s-7` 64 · `s-8` 80. Inside components 8, between fields 12, between blocks 16 to 24, between sections 24 to 32.

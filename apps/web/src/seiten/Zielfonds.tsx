@@ -153,7 +153,7 @@ function ZielfondsDetail({ fondsId, id, waehrung, schreiben, onSchliessen }: { f
     { schluessel: "betrag", kopf: z.betrag, zahl: true, zelle: (b) => geld(b.amount) },
     {
       schluessel: "aktion",
-      kopf: "",
+      kopf: <span className="cw-nur-lesen">{t.gemeinsam.aktion}</span>,
       zelle: (b) =>
         b.reversed ? z.storniert : schreiben && !b.reversesId ? (
           <Button variante="ruhig" groesse="s" beschaeftigt={storno.isPending} onClick={() => storno.mutate(b.id)}>

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { Button, Fakten, formatDatum, Hinweis, ListChecksIcon, ListIcon, Schrittfolge, Seitenkopf, Status, Tabelle, Tabs, type HerkunftProps, type TabelleSpalte } from "@carraway/ui";
-import { fondsListe, zinslaufDetail, zinslaufKontrolle, type Kontrollbericht, type Zinslauf } from "../api/abfragen";
+import { fondsListe, fondsUebersicht, zinslaufDetail, zinslaufKontrolle, type Kontrollbericht, type Zinslauf } from "../api/abfragen";
 import { useZinslaufAktion, type ZinslaufAktion } from "../api/mutationen";
 import { BelegKnopf } from "../komponenten/BelegKnopf";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
@@ -16,6 +16,7 @@ import { formatBetragCent } from "../lib/zahl";
 import { formatZeitpunkt } from "../lib/zeit";
 import { merkeFonds } from "../zustand";
 import { LAUF_STATUS } from "./Zinslaeufe";
+import { zinslaufHinweise } from "../lib/zinslaufHinweise";
 import type { Sprache } from "@carraway/ui";
 
 import { alle } from "../erweiterung";
@@ -46,6 +47,8 @@ export function ZinslaufSeite() {
   const person = useNamen([lauf.berechnetVon, lauf.geprueftVon, lauf.freigegebenVon, lauf.gebuchtVon, lauf.verworfenVon]);
   const [herkunft, setHerkunft] = useState<Position | null>(null);
   const [tab, setTab] = useState("positionen");
+  const qc = useQueryClient();
+  const ohneKonditionen = qc.getQueryData<string[]>(zinslaufHinweise(id)) ?? [];
   // Abweichungen stehen als Zähler am Reiter, damit sie nicht hinter dem Reiter verschwinden (dieselbe Abfrage wie im Reiter).
   const kontrolle = useQuery(zinslaufKontrolle(id));
   const abweichungen = (kontrolle.data?.pruefungen as { status: string }[] | undefined)?.filter((p) => p.status !== "ok").length ?? 0;
@@ -84,7 +87,8 @@ export function ZinslaufSeite() {
       zelle: (p) => (
         <ul className="app-kapital-liste">
           {(p.kapitalien as { von: string; bis: string; kapital: string }[]).map((a) => (
-            <li key={`${a.von}-${a.bis}`}>{z.kapitalSegment(formatDatum(a.von, sprache), formatDatum(a.bis, sprache), formatBetragCent(a.kapital, sprache))}</li>
+            // Deckt ein Abschnitt die ganze Periode ab, steht der Zeitraum schon in der Spalte daneben.
+            <li key={`${a.von}-${a.bis}`}>{a.von === p.von && a.bis === p.bis ? formatBetragCent(a.kapital, sprache) : z.kapitalSegment(formatDatum(a.von, sprache), formatDatum(a.bis, sprache), formatBetragCent(a.kapital, sprache))}</li>
           ))}
         </ul>
       ),
@@ -93,7 +97,7 @@ export function ZinslaufSeite() {
     { schluessel: "gewinn", kopf: z.spalten.gewinn, zahl: true, zelle: (p) => formatBetragCent(p.betragGewinn, sprache) },
     {
       schluessel: "gebucht",
-      kopf: z.spalten.gebucht,
+      kopf: lauf.status === "gebucht" ? z.spalten.gebucht : z.spalten.zinsen,
       zahl: true,
       zelle: (p) => (
         <span className="app-zusammenhang">
@@ -127,13 +131,14 @@ export function ZinslaufSeite() {
             <Status variante={LAUF_STATUS[lauf.status] ?? "entwurf"}>{verworfen ? z.akteure.verworfen : aufzaehlung(z.schritte, lauf.status)}</Status>
           </>
         }
-        titel={`${z.stichtag} ${formatDatum(lauf.stichtag, sprache)}`}
+        titel={z.titel(formatDatum(lauf.stichtag, sprache))}
       />
 
       <section className="app-karte" aria-label={z.status}>
         <Schrittfolge aria-label={z.status} aktuell={verworfen ? null : lauf.status} schritte={REIHENFOLGE.map((s) => ({ id: s, label: z.schritte[s] }))} />
         {verworfen ? <Hinweis>{z.verworfen}</Hinweis> : null}
         {lauf.status === "gebucht" ? <Hinweis>{z.gebuchtHinweis}</Hinweis> : null}
+        {ohneKonditionen.length > 0 ? <OhneKonditionen fondsId={lauf.fondsId} ids={ohneKonditionen} /> : null}
         {!verworfen ? <BelegKnopf art="zinsbuchung" bezugArt="zinslauf" bezugId={lauf.id} fondsId={lauf.fondsId} /> : null}
         <Fakten
           darstellung="reihe"
@@ -195,6 +200,26 @@ export function ZinslaufSeite() {
         <HerkunftDialog titel={z.herkunft(herkunft.organisation.name)} stichtag={herkunft.bis} schritte={herkunft.schritte as unknown as HerkunftProps["schritte"]} onSchliessen={() => setHerkunft(null)} />
       ) : null}
     </div>
+  );
+}
+
+/** Aktive Darlehen ohne Konditionen, die beim Berechnen nicht in den Lauf gekommen sind. */
+function OhneKonditionen({ fondsId, ids }: { fondsId: string; ids: string[] }) {
+  const f = useT().zinslaeufe.form;
+  const uebersicht = useQuery(fondsUebersicht(fondsId));
+  const position = (beteiligungId: string) => uebersicht.data?.beteiligungen.find((b) => b.id === beteiligungId);
+  return (
+    <Hinweis>
+      {f.ohneKonditionen(ids.length)}{" "}
+      {ids.map((beteiligungId, i) => (
+        <span key={beteiligungId}>
+          {i > 0 ? ", " : ""}
+          <Link {...firmaZiel({ beteiligungId, organisationId: position(beteiligungId)?.organisation.id, fondsId })}>
+            {position(beteiligungId)?.organisation.name ?? beteiligungId}
+          </Link>
+        </span>
+      ))}
+    </Hinweis>
   );
 }
 

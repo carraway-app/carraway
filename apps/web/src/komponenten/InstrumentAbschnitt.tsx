@@ -18,6 +18,7 @@ import { AnpassungDialog, InsolvenzDialog, VerkaufDialog, VerkaufStornoDialog } 
 import type { VorgangVorgabe } from "./VorgangDialoge";
 import { heuteIso } from "../api/datum";
 import { firmaZiel } from "../lib/firma";
+import { kopfzahl, kurzeReihe } from "./Betrag";
 
 type Forderung = Instrumentdaten["forderungen"][number];
 type Verkauf = Instrumentdaten["verkaeufe"][number];
@@ -96,8 +97,11 @@ export function InstrumentAktionen({ beteiligungId, schreibgeschuetzt, weitere =
       {data && schreiben ? (
         <>
           <Suspense fallback={null}>
-            {offen === "vorgang" ? <VorgangDialog daten={data} onTrancheAnlegen={() => setOffen("tranche")} onSchliessen={schliessen} /> : null}
-            {offen === "tranche" ? <TrancheAnlegenDialog instrumente={data.instrumente} onSchliessen={schliessen} /> : null}
+            {/* Die Tranche liegt über dem Vorgang: Die Eingaben dort bleiben erhalten. */}
+            {offen === "vorgang" || offen === "tranche" ? <VorgangDialog daten={data} onTrancheAnlegen={() => setOffen("tranche")} onSchliessen={schliessen} /> : null}
+          </Suspense>
+          <Suspense fallback={null}>
+            {offen === "tranche" ? <TrancheAnlegenDialog instrumente={data.instrumente} onSchliessen={() => setOffen("vorgang")} /> : null}
           </Suspense>
           {offen === "beleg" ? <BelegPanel art="vertragsanlage" bezugArt="beteiligung" bezugId={data.beteiligung.id} fondsId={data.beteiligung.fondsId} onSchliessen={schliessen} /> : null}
           {offen === "verkauf" ? <VerkaufDialog beteiligungId={beteiligungId} instrumente={data.instrumente} onSchliessen={schliessen} /> : null}
@@ -115,9 +119,14 @@ export function VorgangErfassen({ beteiligungId, vorgabe, onSchliessen }: { bete
   const [tranche, setTranche] = useState(false);
   if (!data) return null;
   return (
-    <Suspense fallback={null}>
-      {tranche ? <TrancheAnlegenDialog instrumente={data.instrumente} onSchliessen={onSchliessen} /> : <VorgangDialog daten={data} vorgabe={vorgabe} onTrancheAnlegen={() => setTranche(true)} onSchliessen={onSchliessen} />}
-    </Suspense>
+    <>
+      <Suspense fallback={null}>
+        <VorgangDialog daten={data} vorgabe={vorgabe} onTrancheAnlegen={() => setTranche(true)} onSchliessen={onSchliessen} />
+      </Suspense>
+      <Suspense fallback={null}>
+        {tranche ? <TrancheAnlegenDialog instrumente={data.instrumente} onSchliessen={() => setTranche(false)} /> : null}
+      </Suspense>
+    </>
   );
 }
 
@@ -148,10 +157,10 @@ function Inhalt({ daten, schreibgeschuetzt, onWahl, onHerkunft, children }: { da
       {!aktiv ? <Hinweis>{t.inst.nichtAktiv}</Hinweis> : null}
       {exitMitRest ? <Hinweis>{t.inst.exitMitRest}</Hinweis> : null}
       <KennzahlenReihe aria-label={b.titel}>
-        <Kennzahl titel={b.titel} wert={formatBetragCent(daten.buchwert.wert, sprache)} hervorgehoben onHerkunft={onHerkunft} />
-        <Kennzahl titel={b.investiert} wert={formatBetragCent(z.investiert, sprache)} />
-        <Kennzahl titel={b.offeneZusage} wert={formatBetragCent(z.offeneZusage, sprache)} />
-        {darlehensartig ? <Kennzahl titel={b.offenesKapital} wert={formatBetragCent(z.offenesKapital, sprache)} /> : null}
+        <Kennzahl titel={b.titel} {...kopfzahl(daten.buchwert.wert, sprache, kurzeReihe([daten.buchwert.wert, z.investiert, z.offeneZusage, z.offenesKapital]))} hervorgehoben onHerkunft={onHerkunft} />
+        <Kennzahl titel={b.investiert} {...kopfzahl(z.investiert, sprache, kurzeReihe([daten.buchwert.wert, z.investiert, z.offeneZusage, z.offenesKapital]))} />
+        <Kennzahl titel={b.offeneZusage} {...kopfzahl(z.offeneZusage, sprache, kurzeReihe([daten.buchwert.wert, z.investiert, z.offeneZusage, z.offenesKapital]))} />
+        {darlehensartig ? <Kennzahl titel={b.offenesKapital} {...kopfzahl(z.offenesKapital ?? 0, sprache, kurzeReihe([daten.buchwert.wert, z.investiert, z.offeneZusage, z.offenesKapital]))} /> : null}
       </KennzahlenReihe>
       <Kennwerte
         ebene={2}

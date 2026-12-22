@@ -7,9 +7,11 @@ import { alsRechenschritte, portfolioDashboard, type ApiKennzahl, type Dashboard
 import { BeteiligungAnlegen } from "../komponenten/BeteiligungAnlegen";
 import { istKeinZugriff, KeinZugriff } from "../komponenten/KeinZugriff";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
+import { kopfzahl, kurzeReihe } from "../komponenten/Betrag";
 import { HerkunftDialog } from "../komponenten/HerkunftDialog";
 import { Skelettzeilen } from "../komponenten/Skelett";
 import { StichtagMenue } from "../komponenten/StichtagMenue";
+import { letztesQuartalsende } from "../lib/kennzahlen";
 import { useSprache, useT } from "../i18n";
 
 const route = getRouteApi("/portfolio");
@@ -31,13 +33,13 @@ export function PortfolioDashboardSeite() {
   const sprache = useSprache();
   const suche = route.useSearch();
   const navigate = route.useNavigate();
-  const { data, error } = useQuery(portfolioDashboard({ asOf: suche.stichtag, knowledgeDate: suche.stand }));
+  const { data, error } = useQuery(portfolioDashboard({ asOf: suche.stichtag ?? letztesQuartalsende(), knowledgeDate: suche.stand }));
   const [herkunft, setHerkunft] = useState<{ titel: string; kennzahl: ApiKennzahl } | null>(null);
 
   const zeitbezug = (
     <StichtagMenue
       fondsId={null}
-      stichtag={data?.asOf ?? suche.stichtag ?? ""}
+      stichtag={data?.asOf ?? suche.stichtag ?? letztesQuartalsende()}
       onStichtag={(neu) => void navigate({ search: (alt) => ({ ...alt, stichtag: neu }), replace: true })}
       stand={suche.stand}
       onStand={(neu) => void navigate({ search: (alt) => ({ ...alt, stand: neu }), replace: true })}
@@ -47,14 +49,16 @@ export function PortfolioDashboardSeite() {
   if (!data) return <div className="app-seite"><Seitenkopf meta={d.etikett} titel={d.titel} zeitbezug={zeitbezug} aktionen={<BeteiligungAnlegen />} /><Skelettzeilen anzahl={6} /></div>;
 
   const haus = data.homeCurrency;
-  const betrag = (w: string | null) => (w === null ? t.gemeinsam.keinWert : formatBetrag(w, sprache, { waehrung: haus, kompakt: true }));
-  const kennzahlen: { schluessel: KennzahlSchluessel; titel: string; text: (w: string | null) => string }[] = [
-    { schluessel: "nav", titel: d.nav, text: betrag },
-    { schluessel: "paidIn", titel: d.eingezahlt, text: betrag },
-    { schluessel: "distributions", titel: d.ausschuettungen, text: betrag },
-    { schluessel: "tvpi", titel: d.tvpi, text: (w) => (w === null ? t.gemeinsam.keinWert : formatMultiple(w, sprache)) },
-    { schluessel: "dpi", titel: d.dpi, text: (w) => (w === null ? t.gemeinsam.keinWert : formatMultiple(w, sprache)) },
-    { schluessel: "rvpi", titel: d.rvpi, text: (w) => (w === null ? t.gemeinsam.keinWert : formatMultiple(w, sprache)) },
+  const kurz = kurzeReihe([data.totals.nav.value, data.totals.paidIn.value, data.totals.distributions.value]);
+  const betrag = (w: string | null) => (w === null ? { wert: t.gemeinsam.keinWert } : kopfzahl(w, sprache, kurz, haus));
+  const verhaeltnis = (w: string | null) => ({ wert: w === null ? t.gemeinsam.keinWert : formatMultiple(w, sprache) });
+  const kennzahlen: { schluessel: KennzahlSchluessel; titel: string; anzeige: (w: string | null) => { wert: string; genau?: string } }[] = [
+    { schluessel: "nav", titel: d.nav, anzeige: betrag },
+    { schluessel: "paidIn", titel: d.eingezahlt, anzeige: betrag },
+    { schluessel: "distributions", titel: d.ausschuettungen, anzeige: betrag },
+    { schluessel: "tvpi", titel: d.tvpi, anzeige: verhaeltnis },
+    { schluessel: "dpi", titel: d.dpi, anzeige: verhaeltnis },
+    { schluessel: "rvpi", titel: d.rvpi, anzeige: verhaeltnis },
   ];
   const bereinigt = data.internalHoldings.filter((x) => x.eliminated).length;
 
@@ -76,7 +80,7 @@ export function PortfolioDashboardSeite() {
               <Kennzahl
                 key={k.schluessel}
                 titel={k.titel}
-                wert={k.text(data.totals[k.schluessel].value)}
+                {...k.anzeige(data.totals[k.schluessel].value)}
                 hervorgehoben={k.schluessel === "nav"}
                 onHerkunft={() => setHerkunft({ titel: k.titel, kennzahl: data.totals[k.schluessel] })}
                 herkunftLabel={d.herkunft(k.titel)}

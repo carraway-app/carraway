@@ -116,7 +116,7 @@ describe("Bereiche in der Oberfläche", () => {
   it("Fonds (nur Portfolio): Kennzahlen, ESG und Zinsen fehlen in der Leiste", async () => {
     spieleApi({ "/api/v1/me": alsRolle("bearbeiter", { bereiche: ["portfolio"] }) });
     rendereApp(`/funds/${FONDS_ID}`);
-    await screen.findByRole("heading", { level: 1, name: "Beispielfonds I" });
+    await screen.findByRole("heading", { level: 1, name: "Übersicht" });
     const leiste = await screen.findByRole("navigation", { name: "Hauptnavigation" });
     expect(within(leiste).getByRole("link", { name: /Planung/ })).toBeTruthy();
     for (const name of [/Kennzahlen/, /ESG/, /Zinsen/]) expect(within(leiste).queryByRole("link", { name })).toBeNull();
@@ -126,19 +126,19 @@ describe("Bereiche in der Oberfläche", () => {
     alsSchmalesFenster();
     spieleApi({ "/api/v1/me": CONTROLLING });
     rendereApp(`/funds/${FONDS_ID}`);
-    await screen.findByRole("heading", { level: 1, name: "Beispielfonds I" });
+    await screen.findByRole("heading", { level: 1, name: "Übersicht" });
     const leiste = await screen.findByRole("navigation", { name: "Hauptnavigation" });
     for (const name of [/Kennzahlen/, /Zinsen/]) expect(await within(leiste).findByRole("link", { name })).toBeTruthy();
   });
 
-  it("Einstellungen (nur Portfolio): der Reiter Postfach fehlt, mit Kontakten ist er da", async () => {
+  it("Einstellungen (nur Portfolio): der Eintrag Postfach fehlt, mit Kontakten ist er da", async () => {
     spieleApi({ "/api/v1/me": alsRolle("bearbeiter", { bereiche: ["portfolio"] }) });
     const ohne = rendereApp("/settings/mailbox");
-    expect(await screen.findByRole("tab", { name: /Sicherheit/ })).toBeTruthy();
-    expect(screen.queryByRole("tab", { name: /Postfach/ })).toBeNull();
+    expect(await screen.findByRole("link", { name: /Sicherheit/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Postfach/ })).toBeNull();
     ohne.unmount();
     spieleApi({ "/api/v1/me": NUR_KONTAKTE });
     rendereApp("/settings/mailbox");
-    expect(await screen.findByRole("tab", { name: /Postfach/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /Postfach/ })).toBeTruthy();
   });
 });

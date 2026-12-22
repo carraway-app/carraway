@@ -600,7 +600,7 @@ function RundeBearbeitenDialog({ runde, onSchliessen }: { runde: Finanzierungsru
   const titel = bruecke ? t.finanzierungsrunden.brueckeBearbeitenForm.titel : f.titel;
   return (
     <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-runden-1" beschaeftigt={aendern.isPending} disabled={!geaendert}>
             {bruecke ? t.finanzierungsrunden.brueckeBearbeitenForm.speichern : f.speichern}
           </Button>
@@ -688,7 +688,7 @@ function PositionDialog({ runde, fondsId, position, onSchliessen }: { runde: Fin
 
   return (
     <Seitenpanel titel={position ? f.titelAendern : f.titelNeu} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-runden-2" beschaeftigt={aktion.isPending} disabled={(nurVehikel && position ? vehikelOptionen.length < 2 : werte.betrag.trim() === "" || werte.anteile.trim() === "")}>
             {position ? f.speichern : f.hinzufuegen}
           </Button>
@@ -896,7 +896,7 @@ function NeueRundeDialog({ organisationId, fondsId, onAngelegt, onSchliessen }: 
 
   return (
     <Seitenpanel titel={bruecke ? f.titelBruecke : f.titel} onSchliessen={onSchliessen} breit aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-runden-3" beschaeftigt={anlegen.isPending}>
             {bruecke ? f.anlegenBruecke : f.anlegen}
           </Button>
@@ -1104,7 +1104,7 @@ function AbschliessenDialog({ runde, onSchliessen }: { runde: Finanzierungsrunde
 
   return (
     <Seitenpanel titel={a.titel} onSchliessen={onSchliessen} breit aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{fertig !== null ? t.gemeinsam.schliessen : t.gemeinsam.abbrechen}</Button>
       {fertig === null ? <Button type="submit" form="panel-komponenten-runden-4" beschaeftigt={schliessen.isPending}>
               {a.bestaetigen}
             </Button> : null}
@@ -1184,7 +1184,7 @@ function WiederDialog({ runde, onSchliessen }: { runde: Finanzierungsrunde; onSc
   const { werte, feld } = useFormular({ grund: "" });
   return (
     <Seitenpanel titel={w.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-runden-5" variante="gefahr" beschaeftigt={oeffnen.isPending}>
             {w.oeffnen}
           </Button>
@@ -1215,7 +1215,7 @@ function ZahlungDialog({ position, onSchliessen }: { position: RundenPosition; o
   const [stand, setStand] = useState<string | null>(null);
   return (
     <Seitenpanel titel={z.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{stand ? t.gemeinsam.schliessen : t.gemeinsam.abbrechen}</Button>
       {!stand ? <Button type="submit" form="panel-komponenten-runden-6" beschaeftigt={anlegen.isPending}>
               {z.erfassen}
             </Button> : null}

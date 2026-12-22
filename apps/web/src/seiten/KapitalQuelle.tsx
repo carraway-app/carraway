@@ -1,3 +1,5 @@
+import { fondsListe } from "../api/abfragen-kern";
+import { FondsMeta } from "../komponenten/FondsMeta";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { Fakten, Hinweis, Seitenkopf, formatDatum, type FaktEintrag } from "@carraway/ui";
@@ -24,6 +26,7 @@ export function KapitalQuelle() {
   const k = kapitalTexte[sprache];
   const { data, error, isLoading } = useQuery({ ...kapitalHerkunft(fondsId, stichtag ?? "", stand ?? "", bewegungId), enabled: !!stichtag && !!stand });
   const person = useNamen(data?.nachweise?.mitteilungen.map((m) => m.von) ?? []);
+  const fondsName = useQuery(fondsListe()).data?.find((f) => f.id === fondsId)?.name ?? "";
   if (isLoading) return <Skelettzeilen anzahl={3} />;
   if (error) return <FehlerHinweis fehler={error} />;
   const position = kennzahl === "abgerufen" || kennzahl === "eingezahlt" ? data?.[kennzahl].find((p) => p.id === positionId) : null;
@@ -65,7 +68,7 @@ export function KapitalQuelle() {
       wert: <a href={belegDateiUrl(b.id)} download>{b.datei}</a> });
   }
   return <div className="app-seite">
-    <Seitenkopf titel={[k.quelleArt[position.art], position.storniert && k.storniert].filter(Boolean).join(" · ")} meta={position.investor} />
+    <Seitenkopf titel={[k.quelleArt[position.art], position.storniert && k.storniert].filter(Boolean).join(" · ")} meta={<FondsMeta fondsId={fondsId} name={fondsName}>{position.investor}</FondsMeta>} />
     <Quellenstand stichtag={stichtag} stand={stand} />
     <Fakten eintraege={fakten} />
   </div>;

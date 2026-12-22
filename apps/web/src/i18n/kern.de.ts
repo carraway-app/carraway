@@ -61,11 +61,12 @@ export const kernDe = {
     fonds: "Fonds",
     fondsLaedt: "Fonds werden geladen",
     fondsFehler: "Fonds konnten nicht geladen werden",
-    stichtag: "Stichtag",
+    tagesstand: "Tagesstand", stichtag: "Stichtag",
     sprache: "Sprache",
     sprachen: { de: "DE", en: "EN" },
   },
   gemeinsam: {
+    aktion: "Aktion",
     abbrechen: "Abbrechen",
     keinWert: "–",
     schliessen: "Schließen",
@@ -132,6 +133,9 @@ export const kernDe = {
     stichtagHilfe: "Auf welches Datum sich die Zahlen beziehen.",
     menue: "Stichtag und Wissensstand",
     aktuell: "Aktueller Stand",
+    quartale: "Quartalsenden",
+    laufend: "laufend",
+    alleStichtage: "Alle Stichtage",
     ansichtMit: (zeit: string) => `Ansicht mit dem Wissensstand ${zeit}.`,
   },
   // Gemeinsame Namen von Reitern und Unterreitern (Etappe 19); Seiten ergänzen eigene in ihrem Wörterbuch.

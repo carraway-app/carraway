@@ -510,6 +510,7 @@ const FELDER = {
   vorgangId: "transactionId",
   vorgangIds: "transactionIds",
   vorher: "before",
+  vorwert: "previousValuation",
   vorname: "firstName",
   vorschau: "preview",
   vorschlag: "proposal",

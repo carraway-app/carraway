@@ -160,7 +160,7 @@ describe("GET /today: gleiche Zahlen wie die Fachseiten", () => {
   it("Bewertungen wie die offenen Freigaben der Übersicht, Eingang wie die Arbeitsliste", async () => {
     const h = await heuteVon(ADMIN);
     const uebersicht = await json(await holen("/portfolio/dashboard", ADMIN));
-    const summe = h.quelle("valuations").reduce((n, z) => n + (z.count ?? 0), 0);
+    const summe = h.quelle("valuations").length;
     expect(summe).toBe((uebersicht.pendingValuations as unknown[]).length);
     const liste = await json(await holen("/dealflow/worklist", ADMIN));
     const unzugeordnet = (liste.deals as { investmentManagerId: string | null; projectLeadId: string | null }[]).filter((d) => d.investmentManagerId === null && d.projectLeadId === null);
@@ -187,5 +187,100 @@ describe("GET /today: gleiche Zahlen wie die Fachseiten", () => {
     const h = await heuteVon(ADMIN);
     expect(h.sections.find((a) => a.source === "appointments")?.counted).toBe(false);
     expect(heute()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+/**
+ * Jede Art der Freigabe gegen ihre Quelle: Wer den nächsten Schritt gehen darf, sieht den Eintrag, wer nicht darf, sieht ihn nicht
+ * (andere Stufe, anderer Fonds, anderer Bereich, eigene Vorarbeit).
+ */
+describe("GET /today: jede Freigabeart gegen ihre Quelle", () => {
+  const darf = person("heute-matrix-freigabe");
+  const vorarbeit = person("heute-matrix-vorarbeit");
+  const nurLesen = person("heute-matrix-lesen");
+  const bearbeitet = person("heute-matrix-bearbeiten");
+  const andererFonds = person("heute-matrix-fonds");
+  const andererBereich = person("heute-matrix-bereich");
+  const BEREICHE = ["portfolio", "finance", "reports", "regulatory_reporting", "metrics"];
+  const FREIGABEN = ["valuations", "capitalDrafts", "reports", "filings", "vouchers", "interestRuns"];
+  const ids: Record<string, string> = {};
+
+  beforeAll(async () => {
+    const anfrage = (pfad: string, body: unknown) => t.request(pfad, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const gruppe = async (mitglied: Testperson, level: string, fondsId: string, bereiche: string[]) => {
+      const id = await legePersonAn(db, mitglied);
+      const rolle = (await json(await anfrage("/permissions/roles", { name: mitglied.name, areas: bereiche }))).id as string;
+      const antwort = await anfrage("/permissions/groups", { name: `Matrix ${id}`, level, fundsRestricted: true, areasPerFund: true, fundIds: [fondsId], fundAreas: { [fondsId]: bereiche }, roleIds: [rolle], memberIds: [id] });
+      expect(antwort.status).toBe(201);
+      return id;
+    };
+    await gruppe(darf, "approver", F1, BEREICHE);
+    const vorarbeitId = await gruppe(vorarbeit, "approver", F1, BEREICHE);
+    await gruppe(nurLesen, "viewer", F1, BEREICHE);
+    await gruppe(bearbeitet, "editor", F1, BEREICHE);
+    await gruppe(andererFonds, "approver", F2, BEREICHE);
+    await gruppe(andererBereich, "approver", F1, ["contacts"]);
+
+    const [b] = await db.select({ id: s.beteiligung.id }).from(s.beteiligung).where(eq(s.beteiligung.fondsId, F1));
+    const [bericht] = await db.insert(s.bericht).values({ fondsId: F1, stichtag: "2026-06-30", art: "fondsbericht", format: "pdf", sprache: "de", freigabestufen: ["Freigabe"], erstelltVon: vorarbeitId }).returning();
+    ids.reports = bericht!.id;
+    const [definition] = await db.insert(s.meldeDefinition).values({ schluessel: "test_heute_meldung", version: 1, bezeichnungDe: "Förderbericht", bezeichnungEn: "Funding report", herausgeber: "Beispielstelle", rhythmus: "quartal", format: "csv", gueltigAb: "2026-01-01", definition: {} }).returning();
+    const [lauf] = await db.insert(s.meldeLauf).values({
+      fondsId: F1, definitionId: definition!.id, definitionSchluessel: "test_heute_meldung", definitionVersion: 1, definition: { meta: { bezeichnungDe: "Förderbericht", bezeichnungEn: "Funding report" } },
+      format: "csv", sprache: "de", periodeArt: "quartal", periodeKennung: "2026-Q3", periodeBeginn: "2026-07-01", periodeEnde: "2026-09-30", stand: new Date(), freigabestufen: ["Freigabe"], erstelltVon: vorarbeitId,
+    }).returning();
+    ids.filings = lauf!.id;
+    const [voucher] = await db.insert(s.beleg).values({ fondsId: F1, art: "auszahlung", bezugArt: "beteiligung", bezugId: b!.id, sprache: "de", vorlage: {}, daten: {}, erstelltVon: vorarbeitId }).returning();
+    ids.vouchers = voucher!.id;
+    const laeufe = await db.insert(s.zinslauf).values([
+      { fondsId: F1, stichtag: "2026-03-31", status: "berechnet", berechnetVon: vorarbeitId },
+      { fondsId: F1, stichtag: "2026-06-30", status: "geprueft", berechnetVon: "jemand-anderes", geprueftVon: vorarbeitId },
+      { fondsId: F1, stichtag: "2026-09-30", status: "freigegeben", berechnetVon: vorarbeitId, geprueftVon: "jemand-anderes", freigegebenVon: vorarbeitId },
+      { fondsId: F1, stichtag: "2025-12-31", status: "gebucht", berechnetVon: "jemand-anderes" },
+      { fondsId: F1, stichtag: "2025-09-30", status: "verworfen", berechnetVon: "jemand-anderes" },
+    ]).returning();
+    ids.review = laeufe[0]!.id;
+    ids.approve = laeufe[1]!.id;
+    ids.post = laeufe[2]!.id;
+
+    const [kennzahl] = await db.insert(s.kennzahlDefinition).values({ schluessel: "test_heute_umsatz", bezeichnungDe: "Umsatz", bezeichnungEn: "Revenue", einheit: "EUR", typ: "betrag", kategorie: "finanzen", periodizitaet: "quartal", aggregation: "summe", gueltigAb: "2026-01-01" }).returning();
+    const [abfrage] = await db.insert(s.kennzahlAbfrage).values({ beteiligungId: b!.id, periodeBeginn: "2026-07-01", periodeEnde: "2026-09-30", faelligAm: "2026-10-15", status: "eingereicht", tokenHash: "heute-matrix", tokenAblauf: new Date(Date.now() + 86_400_000), erstelltVon: vorarbeitId, eingereichtAm: new Date() }).returning();
+    await db.insert(s.kennzahlWert).values({ beteiligungId: b!.id, definitionId: kennzahl!.id, periodeBeginn: "2026-07-01", periodeEnde: "2026-09-30", szenario: "ist", wert: "100", quelle: "unternehmen", status: "eingereicht", abfrageId: abfrage!.id, erfasstVon: "unternehmen" });
+    ids.metrics = abfrage!.id;
+  });
+
+  const zeilen = async (als: Testperson, quelle: string) => (await heuteVon(als)).quelle(quelle) as (Abschnitt["rows"][number] & { title: string; titleEn: string | null; detail: string | null })[];
+  const kennungen = async (als: Testperson, quelle: string) => (await zeilen(als, quelle)).map((z) => z.id);
+
+  it("wer freigeben darf, sieht jeden Eintrag mit dem Weg auf die Fachseite", async () => {
+    expect(await zeilen(darf, "valuations")).toEqual([expect.objectContaining({ fundId: F1, date: "2026-06-30", investmentId: expect.any(String), organizationId: expect.any(String), value: expect.any(String), previousValue: null, currency: "EUR" })]);
+    expect(await kennungen(darf, "capitalDrafts")).toHaveLength(1);
+    expect(await kennungen(darf, "reports")).toEqual([ids.reports]);
+    expect(await kennungen(darf, "vouchers")).toEqual([ids.vouchers]);
+    expect(await zeilen(darf, "filings")).toEqual([expect.objectContaining({ id: ids.filings, title: "Förderbericht", titleEn: "Funding report", detail: "2026-Q3" })]);
+    expect(await zeilen(darf, "interestRuns")).toEqual(
+      ["review", "approve", "post"].map((schritt) => expect.objectContaining({ id: ids[schritt], detail: schritt, path: `/interest-runs/${ids[schritt]}` })),
+    );
+    expect(await zeilen(darf, "metrics")).toEqual([expect.objectContaining({ id: ids.metrics, count: 1, detail: "2026-07-01/2026-09-30", path: `/funds/${F1}/metrics?requestId=${ids.metrics}` })]);
+  });
+
+  it("Vier Augen: eigene Vorarbeit erscheint nicht, Schritte ohne diese Regel schon", async () => {
+    for (const quelle of ["reports", "filings", "vouchers"]) expect(await kennungen(vorarbeit, quelle), quelle).toEqual([]);
+    // Prüfen und Buchen verlangen keine zweite Person; freigeben darf nicht, wer geprüft hat.
+    expect(await kennungen(vorarbeit, "interestRuns")).toEqual([ids.review, ids.post]);
+    // Kennzahlen kennen kein Vier-Augen-Prinzip.
+    expect(await kennungen(vorarbeit, "metrics")).toEqual([ids.metrics]);
+  });
+
+  it("Bearbeiter bestätigen Kennzahlen, geben aber nichts frei", async () => {
+    for (const quelle of FREIGABEN) expect(await kennungen(bearbeitet, quelle), quelle).toEqual([]);
+    expect(await kennungen(bearbeitet, "metrics")).toEqual([ids.metrics]);
+  });
+
+  it.each([["Lesende", nurLesen], ["Freigebende eines anderen Fonds", andererFonds], ["Freigebende eines anderen Bereichs", andererBereich]])("%s sehen nichts davon", async (_, als) => {
+    const eigene = new Set(Object.values(ids));
+    for (const quelle of [...FREIGABEN, "metrics"]) {
+      expect((await zeilen(als, quelle)).filter((z) => eigene.has(z.id) || z.fundId === F1), quelle).toEqual([]);
+    }
   });
 });

@@ -199,6 +199,8 @@ const ROH: Regel[] = [
   regel("PATCH", "/funds/:id", "verwalter", [pfad("fonds")]),
   regel("GET", "/funds/:id/nav-components", "betrachter", [pfad("fonds")]),
   regel("GET", "/funds/:id/overview", "betrachter", [pfad("fonds")]),
+  // Wert je Quartal und Ereignisse; Kapitalabrufe und Ausschüttungen nur mit dem Bereich Finanzen (prüft der Handler).
+  regel("GET", "/funds/:id/timeline", "betrachter", [pfad("fonds")]),
   // Zielfonds eines Dachfonds (Zusagen, Abrufe, Ausschüttungen, NAV-Meldungen): lesen = betrachter, erfassen und stornieren = bearbeiter.
   regel("GET", "/funds/:id/target-funds", "betrachter", [pfad("fonds")]),
   regel("POST", "/funds/:id/target-funds", "bearbeiter", [pfad("fonds")]),
@@ -582,6 +584,7 @@ const ROH: Regel[] = [
   regel("GET", "/today", "betrachter", [], { bereich: "allgemein" }),
   regel("GET", "/quarter", "betrachter", [], { bereich: "allgemein" }),
   // Sammelaktionen auf Quartal (Entscheidung 536): Stufe und Bereich wie die Einzelaktion; die Fonds prüft die Route je Datensatz.
+  regel("GET", "/quarter/pending-valuations", "freigeber", [], { bereich: "portfolio", nurMensch: true }),
   regel("POST", "/quarter/approve-valuations", "freigeber", [], { bereich: "portfolio", nurMensch: true }),
   regel("POST", "/quarter/confirm-values", "bearbeiter", [], { bereich: "kennzahlen" }),
   // Abfragen planen und Meldeläufe starten (Issue #648): wie die Einzelaktionen bearbeiten in Kennzahlen bzw. Meldewesen, die Fonds prüft die Route.

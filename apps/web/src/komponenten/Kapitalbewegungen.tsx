@@ -2,7 +2,7 @@ import { useState } from "react";
 import { alle } from "../erweiterung";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { Auswahl, Button, DotsThreeIcon, Feld, Kontrollfeld, Kennzahl, KennzahlenReihe, Hinweis, Menue, Segment, Seitenpanel, Status, Tabelle, formatDatum, type MenueEintrag, type TabelleSpalte, Formulargruppe } from "@carraway/ui";
+import { Auswahl, Button, DotsThreeIcon, Kontrollfeld, Kennzahl, KennzahlenReihe, Hinweis, Menue, Segment, Seitenpanel, Status, Tabelle, formatDatum, type MenueEintrag, type TabelleSpalte, Formulargruppe } from "@carraway/ui";
 import { heuteIso } from "../api/datum";
 import { fondsKapitalstand, ladeMitteilungsVorschau, type Kapitalart } from "../api/kapitalbewegungen";
 import { fondsBewegungen, type BewegungZeile } from "../api/abfragen";
@@ -18,6 +18,7 @@ import { KapitalHerkunft } from "./KapitalHerkunft";
 import { KapitalbewegungAnlegen, KapitalbewegungDetails } from "./KapitalbewegungDialoge";
 import { EntwuerfeNichtEnthalten, KapitalEntwuerfe } from "./KapitalEntwuerfe";
 import { Skelettzeilen } from "./Skelett";
+import { kopfzahl, kurzeReihe } from "./Betrag";
 
 const route = getRouteApi("/funds/$fundId/capital");
 type Dialog = { typ: "anlegen"; art: Kapitalart } | { typ: "freigabe" | "storno" | "beleg"; bewegung: BewegungZeile };
@@ -38,7 +39,8 @@ export function Kapitalbewegungen({ fondsId, waehrung, stand, stichtag }: { fond
   const detailsWaehlen = (id?: string) => void navigate({ search: (suche) => ({ ...suche, bewegungId: id }), replace: id === undefined });
   const { darf } = useRechte();
   const { data: zeilen, error, isPending } = useQuery(fondsBewegungen(fondsId));
-  const [tag, setTag] = useState(stichtag ?? heuteIso());
+  // Die Kapitalkonten brauchen den Tagesstand: Ohne Wahl im Kopf gilt heute, und das steht dabei.
+  const tag = stichtag ?? heuteIso();
   const kapital = useQuery(fondsKapitalstand(fondsId, tag, stand));
   const [herkunft, setHerkunft] = useState<"abgerufen" | "eingezahlt" | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -107,13 +109,13 @@ export function Kapitalbewegungen({ fondsId, waehrung, stand, stichtag }: { fond
           </div>
         ) : null}
       </div>
-      <div className="cw-formularraster"><Feld type="date" label={k.stichtag} value={tag} onChange={(e) => { if (e.target.value) setTag(e.target.value); }} /></div>
+      <p className="app-leer-text">{stichtag ? k.standZum(formatDatum(tag, sprache)) : k.tagesstandZum(formatDatum(tag, sprache))}</p>
       <FehlerHinweis fehler={kapital.error} />
       <EntwuerfeNichtEnthalten fondsId={fondsId} stand={stand} />
       {kapital.data && <>
         <KennzahlenReihe aria-label={k.kapitalstandFonds}>
           {(["abgerufen", "eingezahlt", "offen", "ueberfaellig", "ungeklaert"] as const).filter((feld) => feld !== "ungeklaert" || Number(kapital.data.fonds.ungeklaert) > 0).map((feld) =>
-            <Kennzahl key={feld} titel={k[feld]} onHerkunft={feld === "abgerufen" || feld === "eingezahlt" ? () => setHerkunft(feld) : undefined} wert={formatBetragCent(kapital.data.fonds[feld], sprache, waehrung)} />)}
+            <Kennzahl key={feld} titel={k[feld]} onHerkunft={feld === "abgerufen" || feld === "eingezahlt" ? () => setHerkunft(feld) : undefined} {...kopfzahl(kapital.data.fonds[feld], sprache, kurzeReihe((["abgerufen", "eingezahlt", "offen", "ueberfaellig", "ungeklaert"] as const).map((x) => kapital.data.fonds[x])), waehrung)} />)}
         </KennzahlenReihe>
         {herkunft && <KapitalHerkunft kennzahl={herkunft} fondsId={fondsId} waehrung={waehrung} stichtag={tag}
           stand={stand ?? kapital.data.quellenstand} wert={kapital.data.fonds[herkunft]} onSchliessen={() => setHerkunft(null)} />}

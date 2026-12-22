@@ -1,3 +1,4 @@
+import { portfolioVonApi } from "../portfolio-vertrag";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import * as s from "@carraway/db";
@@ -273,4 +274,26 @@ it("berechnet Folgeereignisse aus offenen Ereigniswerten und erhält manuelle En
   expect(await json(await get(`/bewertungen/${z.bewertungId}`))).toMatchObject({ status: "verworfen" });
   const { bewertung: m } = await json(manuell);
   expect(await json(await get(`/bewertungen/${m.id}`))).toMatchObject({ status: "entwurf", wert: "999999.00", ereignisbewertung: false });
+});
+
+describe("Bewertungen nach dem Exit", () => {
+  const verkauf = { datum: "2026-06-30", kaufpreis: "700000", anteilVerkauft: 1 };
+  const neu = (stichtag: string) => post(`/beteiligungen/${b}/bewertungen`, { stichtag, wert: "120000", methode: "letzte_runde", begruendung: "Beispielrunde" }, "bearbeiter");
+  const arbeitsraum = async (datum: string) => portfolioVonApi(await json(await get(`/api/v1/funds/${ID.fonds}/valuation-workspace?asOfDate=${datum}`))).zeilen as { beteiligungId: string; entwurf: { id: string } | null; aktiv: boolean }[];
+
+  it("sind bis zum Datum des Exits erlaubt, danach mit eigenem Fehlercode abgelehnt", async () => {
+    expect((await verkaufen(verkauf)).status).toBe(201);
+    const danach = await neu("2026-09-30");
+    expect(danach.status).toBe(409);
+    expect((await json(danach)).error).toMatchObject({ code: "valuation_after_exit" });
+    expect((await neu("2026-03-31")).status).toBe(201);
+    expect((await neu("2026-06-30")).status).toBe(201);
+  });
+
+  it("zeigt einen wartenden Entwurf auch nach dem Exit, sonst keine Zeile", async () => {
+    const [entwurf] = await db.insert(s.bewertung).values({ beteiligungId: b, stichtag: "2026-09-30", wert: "100.00", methode: "letzte_runde", status: "entwurf", erstelltVon: "jemand-anderes" }).returning();
+    expect((await verkaufen(verkauf)).status).toBe(201);
+    expect((await arbeitsraum("2026-09-30")).find((z) => z.beteiligungId === b)).toMatchObject({ aktiv: false, entwurf: { id: entwurf!.id } });
+    expect((await arbeitsraum("2026-12-31")).find((z) => z.beteiligungId === b)).toBeUndefined();
+  });
 });

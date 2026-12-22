@@ -1,7 +1,11 @@
 import { Outlet, useRouterState } from "@tanstack/react-router";
-import { lazy, type ComponentType } from "react";
+import { createContext, useContext, lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import { AUTH_SEITEN } from "../api/anmeldung";
 import { alle } from "../erweiterung";
+
+export const OhneNavigation = createContext(false);
+
+const Seitentitel = lazy(() => import("./Seitentitel"));
 
 const AuthHuelle = lazy(() => import("./AuthHuelle").then((m) => ({ default: m.AuthHuelle })));
 
@@ -25,8 +29,19 @@ export function Huelle() {
   const ohneHuelle = useRouterState({
     select: (s) => s.matches.some((match) => match.routeId === "/$") && !s.matches[0]?.context.mitHuelle,
   });
-  if (ohneHuelle || alle("arbeitsbereich").some(b => b.passt(pfad))) return <Outlet />;
+  // Ein Fenster innerhalb einer Seite (`OhneNavigation`) ändert den Titel im Browser-Tab nicht.
+  const innen = useContext(OhneNavigation);
+  if (innen) return <Outlet />;
+  const mitTitel = (inhalt: ReactNode) => (
+    <>
+      <Suspense fallback={null}>
+        <Seitentitel />
+      </Suspense>
+      {inhalt}
+    </>
+  );
+  if (ohneHuelle || alle("arbeitsbereich").some(b => b.passt(pfad))) return mitTitel(<Outlet />);
   const Anwendung = anwendungsHuelle;
   // Die Weiche ins Portal braucht keinen Rahmen der Anwendung (der würde Fonds laden, die ein Investor-Benutzer nicht sehen darf).
-  return AUTH_SEITEN.includes(pfad) || alle("einstiege").some((e) => e.passt(pfad)) ? <AuthHuelle /> : Anwendung ? <Anwendung /> : null;
+  return mitTitel(AUTH_SEITEN.includes(pfad) || alle("einstiege").some((e) => e.passt(pfad)) ? <AuthHuelle /> : Anwendung ? <Anwendung /> : null);
 }

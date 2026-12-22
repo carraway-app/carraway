@@ -160,11 +160,6 @@ export function Board({ optionen, spalten, bezuege, beschriftung, spaltenZusatz,
               {spaltenZusatz ? <span className="cw-nur-lesen">{spaltenZusatz}</span> : null}
             </SpaltenTitel>
             {summe ? <p className="app-board__summe app-zahl">{formatBetrag(spalte?.summe ?? "0", sprache)}</p> : null}
-            {onNeu && wert !== null && !ohneNeu.includes(wert) ? (
-              <Button className="app-board__neu" variante="ruhig" icon={<PlusIcon />} aria-label={txt.neu(name)} onClick={() => onNeu(wert)}>
-                {txt.neuKurz}
-              </Button>
-            ) : onNeu ? <div className="app-board__anlage-platz" aria-hidden="true" /> : null}
             {anzahl === 0 ? (
               <p className="app-board__leer">{txt.leer}</p>
             ) : (
@@ -216,6 +211,12 @@ export function Board({ optionen, spalten, bezuege, beschriftung, spaltenZusatz,
                 })}
               </ul>
             )}
+            {/* Unter den Karten: Die erst beim Überfahren sichtbare Schaltfläche lässt so keine leere Fläche über ihnen. */}
+            {onNeu && wert !== null && !ohneNeu.includes(wert) ? (
+              <Button className="app-board__neu" variante="ruhig" icon={<PlusIcon />} aria-label={txt.neu(name)} onClick={() => onNeu(wert)}>
+                {txt.neuKurz}
+              </Button>
+            ) : null}
           </section>
         );
       })}

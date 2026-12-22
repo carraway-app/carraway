@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lt, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import { beteiligung, bewertung, bewertungsreferenz, bewertungsrunde, finanzierungsrunde, fonds, kennzahlAbfrage, organisation } from "@carraway/db";
 import { sichtbareFonds, type aktuellerAkteur } from "../anmeldung/akteur";
 import { ermittleBeteiligungsstatus } from "../kennzahlen/beteiligungsstatus";
@@ -6,18 +6,23 @@ import { BEWERTUNGSTABELLE } from "../melde/bewertungen";
 import type { Tx } from "../zeitlimit";
 import { ohneBogenKennzahlen } from "./bewertung";
 import { bewertungIstFreigabebereit, ladeBewertungspruefung, pruefzeitraum } from "./bewertungspruefung";
+import { ladeVorwerte } from "./vorwert";
 
 export async function ladeBewertungsarbeitsraum(tx: Tx, fondsId: string, stichtag: string, sicht: { kennzahlen: boolean; meldewesen: boolean }) {
   const [f] = await tx.select({ waehrung: fonds.waehrung, freigaben: fonds.bewertungsfreigaben }).from(fonds).where(eq(fonds.id, fondsId));
   const status = await ermittleBeteiligungsstatus(tx, { fondsId }, stichtag);
+  // Wartende Entwürfe bleiben sichtbar, auch wenn die Beteiligung zum Stichtag schon ausgeschieden ist.
+  const wartend = new Set((await tx.select({ id: bewertung.beteiligungId }).from(bewertung)
+    .innerJoin(beteiligung, eq(beteiligung.id, bewertung.beteiligungId))
+    .where(and(eq(beteiligung.fondsId, fondsId), eq(bewertung.stichtag, stichtag), eq(bewertung.status, "entwurf")))).map((w) => w.id));
   const bestand = (await tx.select({
     beteiligungId: beteiligung.id, organisationId: organisation.id, organisation: organisation.name,
     erstinvestment: beteiligung.erstinvestment, status: beteiligung.status,
   }).from(beteiligung).innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
-    .where(and(eq(beteiligung.fondsId, fondsId), lte(beteiligung.erstinvestment, stichtag)))
+    .where(and(eq(beteiligung.fondsId, fondsId), or(lte(beteiligung.erstinvestment, stichtag), wartend.size ? inArray(beteiligung.id, [...wartend]) : undefined)))
     .orderBy(asc(organisation.name), asc(beteiligung.id)))
     .map((b) => ({ ...b, status: status.get(b.beteiligungId)?.status ?? b.status }))
-    .filter((b) => b.status !== "exit")
+    .filter((b) => b.status !== "exit" || wartend.has(b.beteiligungId))
     .map(({ status, ...b }) => ({ ...b, aktiv: status === "aktiv" }));
   const ids = bestand.map((b) => b.beteiligungId);
   const runden = await tx.select().from(bewertungsrunde)
@@ -90,7 +95,7 @@ export async function ausstehendeFreigaben(tx: Tx, akteur: ReturnType<typeof akt
   if (akteur.technisch) return [];
   const ids = sichtbareFonds(akteur, "freigeber", "portfolio");
   if (ids !== "alle" && (!ids.length || (fondsId && !ids.includes(fondsId)))) return [];
-  const kandidaten = await tx.select({ w: bewertung, b: beteiligung, fundName: fonds.name, company: organisation.name })
+  const kandidaten = await tx.select({ w: bewertung, b: beteiligung, fundName: fonds.name, company: organisation.name, waehrung: fonds.waehrung })
     .from(bewertung).innerJoin(beteiligung, eq(beteiligung.id, bewertung.beteiligungId))
     .innerJoin(fonds, eq(fonds.id, beteiligung.fondsId)).innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
     .where(and(eq(bewertung.status, "entwurf"), ne(bewertung.erstelltVon, akteur.id), fondsId ? eq(fonds.id, fondsId) : ids === "alle" ? undefined : inArray(fonds.id, ids),
@@ -98,12 +103,13 @@ export async function ausstehendeFreigaben(tx: Tx, akteur: ReturnType<typeof akt
       sql`NOT ${bewertung.entwurfUrheber} @> ${JSON.stringify([akteur.id])}::jsonb`))
     .orderBy(desc(bewertung.stichtag), asc(organisation.name), asc(bewertung.id)).limit(Math.max(50, grenze));
   const zeilen = [];
-  for (const { b, w, fundName, company } of kandidaten) {
+  for (const { b, w, fundName, company, waehrung } of kandidaten) {
     if (await bewertungIstFreigabebereit(tx, b, w)) {
-      zeilen.push({ id: w.id, fundId: b.fondsId, fundName, company, asOfDate: w.stichtag });
+      zeilen.push({ id: w.id, fundId: b.fondsId, fundName, company, asOfDate: w.stichtag, investmentId: b.id, organizationId: b.organisationId, value: w.wert, currency: waehrung });
       if (zeilen.length === grenze) break;
     }
   }
-  return zeilen;
+  const vorher = await ladeVorwerte(tx, zeilen.map((z) => ({ id: z.id, beteiligungId: z.investmentId, stichtag: z.asOfDate, status: "entwurf" })));
+  return zeilen.map((z) => ({ ...z, previousValue: vorher.get(z.id)?.wert ?? null }));
 }
 

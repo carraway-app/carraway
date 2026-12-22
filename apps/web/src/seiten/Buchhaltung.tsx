@@ -1,5 +1,6 @@
 import { KeinFonds } from "./Platzhalter";
-import { useState } from "react";
+import { FondsMeta } from "../komponenten/FondsMeta";
+import { useState, useId } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { Formulargruppe, Kontrollfeld, Auswahl, Button, ButtonLink, ChartLineUpIcon, DownloadSimpleIcon, Feld, GearIcon, ListIcon, Hinweis, Seitenkopf, SprungAbschnitt, Sprungmarken, Status, Tabelle, Tabs, formatDatum, type TabelleSpalte } from "@carraway/ui";
@@ -132,7 +133,7 @@ function BuchhaltungFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsNa
   };
   return (
     <div className="app-seite">
-      <Seitenkopf meta={`${fondsName} · ${s.etikett}`} titel={s.titel} />
+      <Seitenkopf meta={<FondsMeta fondsId={fondsId} name={fondsName} />} titel={s.titel} />
       <Tabs
         fest
         aria-label={s.bereiche}
@@ -149,6 +150,7 @@ function BuchhaltungFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsNa
 // Saldenlisten -------------------------------------------------------------------------------------------------------------
 
 function Saldenlisten({ fondsId }: { fondsId: string }) {
+  const dateiHinweisId = useId();
   const t = useT();
   const sprache = useSprache();
   const d = t.buchhaltung.salden;
@@ -200,9 +202,10 @@ function Saldenlisten({ fondsId }: { fondsId: string }) {
             <Feld label={d.von} type="date" {...feld("von", feldText(t, hochladen.error, "zeitraumVon"))} />
             <Feld label={d.bis} type="date" {...feld("bis", feldText(t, hochladen.error, "zeitraumBis"))} />
             <div>
-              <Button type="submit" beschaeftigt={hochladen.isPending} disabled={!datei}>
+              <Button type="submit" beschaeftigt={hochladen.isPending} disabled={!datei} aria-describedby={datei ? undefined : dateiHinweisId}>
                 {d.hochladen}
               </Button>
+              {datei ? null : <p id={dateiHinweisId} className="app-leer-text">{d.dateiFehlt}</p>}
             </div>
           </form>
         ) : (

@@ -170,7 +170,7 @@ describe("Ausgangskorb und Versand", () => {
     const m = mailer.gesendet[0]!;
     const link = `${TESTORIGIN}/external/requests/${token}`;
     expect(m.an).toBe("anna@alpha.example.com");
-    expect(m.betreff).toBe("Kennzahlen-Abfrage: Alpha Beispiel");
+    expect(m.betreff).toBe("Kennzahlenabfrage: Alpha Beispiel");
     expect(m.text).toContain(link);
     expect(m.html).toContain(`href="${link}"`);
     expect(m.html).not.toMatch(/<img|<script|track/i);

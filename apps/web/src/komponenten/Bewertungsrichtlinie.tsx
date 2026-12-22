@@ -1,5 +1,5 @@
 import { portfolioMetrikVonApi } from "@carraway/api/portfolio-vertrag";
-import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Auswahl, Button, ChartLineIcon, Abschnitt, Dialog, Fakten, Feld, Formulargruppe, Hinweis, Randnotiz, Seitenraster, Kontrollfeld, Schalter, Seitenpanel, Status, Textbereich, formatBetrag, formatDatum } from "@carraway/ui";
 import { api, auspacken } from "../api/client";
@@ -145,7 +145,7 @@ function RichtlinienDialog({ vorlage, schliessen, gespeichert }: { vorlage: Rich
   const titel = w.anlegen;
   return (
     <Seitenpanel titel={titel} onSchliessen={schliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={schliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={schliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form={formularId} beschaeftigt={anlegen.isPending} disabled={!kriterien.length}>{w.versionSpeichern}</Button>
     </>}>
       <form id={formularId} className="app-formular" onSubmit={(e) => { e.preventDefault(); anlegen.mutate(); }}>
@@ -280,7 +280,7 @@ function ReferenzDialog({ id, organisationId, stichtag, regel, initialeRunde, sc
   });
   return (
     <Seitenpanel titel={w.referenzdialog} onSchliessen={schliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={schliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={schliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form={formularId} beschaeftigt={speichern.isPending} disabled={(mitRunde && !vorschau.data)}>{ausnahme ? w.ausnahmeSpeichern : brauchtWert ? w.speichern : w.nurPruefungSpeichern}</Button>
     </>}>
       <form id={formularId} className="app-formular" aria-label={w.referenzdialog} onSubmit={(e) => { e.preventDefault(); speichern.mutate(); }}>
@@ -425,9 +425,11 @@ export function RichtlinienBogen({ id, organisationId, organisation, fondsId, st
   const referenz = refs.data?.find((r) => r.value !== null && r.asOfDate <= datum);
   const vorlage = bewertungen.data?.filter((b) => b.status === "freigegeben" && b.bogen && b.stichtag < datum)
     .sort((a, b) => b.stichtag.localeCompare(a.stichtag))[0]?.bogen;
+  // Letzter freigegebener Wert vor dem Stichtag, mit oder ohne Bogen: Vergleich neben dem Vorschlag.
+  const vorwert = bewertungen.data?.filter((b) => b.status === "freigegeben" && b.stichtag < datum).sort((a, b) => b.stichtag.localeCompare(a.stichtag))[0];
   if (regel && refs.data && bewertungen.data) {
     return <BogenDialog id={id} organisationId={organisationId} organisation={organisation} stichtag={datum} setStichtag={setDatum} regel={regel} waehrung={waehrung} fondsId={fondsId}
-      referenz={referenz} vorlage={vorlage} vorlageZeile={vorlageZeile} schliessen={schliessen} inline={inline ?? false} speicher={speicher} />;
+      referenz={referenz} vorlage={vorlage} vorwert={vorwert} vorlageZeile={vorlageZeile} schliessen={schliessen} inline={inline ?? false} speicher={speicher} />;
   }
   const inhalt = <>
     <FehlerHinweis fehler={policies.error ?? refs.error ?? bewertungen.error} />
@@ -448,15 +450,16 @@ function BogenKarte({ titel, aktionen, children }: { titel: string; aktionen?: R
   );
 }
 
-function BogenDialog({ id, organisationId, organisation, fondsId, stichtag, setStichtag, regel, referenz, vorlage, vorlageZeile, waehrung, schliessen, inline, speicher }: {
+function BogenDialog({ id, organisationId, organisation, fondsId, stichtag, setStichtag, regel, referenz, vorlage, vorwert, vorlageZeile, waehrung, schliessen, inline, speicher }: {
   id: string; organisationId: string; organisation: string; fondsId: string; stichtag: string; setStichtag: (datum: string) => void; regel: Richtlinie;
-  referenz: Referenz | undefined; vorlage: BewertungZeile["bogen"] | undefined; vorlageZeile: BewertungZeile | undefined; waehrung: string; schliessen: () => void;
+  referenz: Referenz | undefined; vorlage: BewertungZeile["bogen"] | undefined; vorwert: BewertungZeile | undefined; vorlageZeile: BewertungZeile | undefined; waehrung: string; schliessen: () => void;
   inline: boolean; speicher: BogenSpeicher | undefined;
 }) {
   const t = useT();
   const w = t.bewertungen.richtlinie;
   const formularId = useId();
   const sperrgrundId = useId();
+  const flaeche = useRef<HTMLDivElement>(null);
   const { data: fonds } = useQuery(fondsListe());
   const fondsName = fonds?.find((f) => f.id === fondsId)?.name;
   const sprache = useSprache();
@@ -492,6 +495,9 @@ function BogenDialog({ id, organisationId, organisation, fondsId, stichtag, setS
     return standardbegruendungVersion(text) !== null ? "" : text;
   });
   const [abweichungGrund, setAbweichungGrund] = useState(gespeichert?.abweichungGrund ?? vorlageZeile?.bogen?.overrideJustification ?? "");
+  // Ein Unterdialog ersetzt den Bogen im Dialog; offene Eingaben bleiben hier erkennbar.
+  const eingaben = JSON.stringify([aenderungen, wert, grund, abweichungGrund]);
+  const eingabenAnfang = useRef(eingaben);
   // Eingaben in der Akte in die Ablage der Seite schreiben, damit sie einen Wechsel des Abschnitts überdauern.
   useEffect(() => { speicher?.schreiben({ stichtag, aenderungen, wert, grund, abweichungGrund }); }, [speicher, stichtag, aenderungen, wert, grund, abweichungGrund]);
   // Vorschlag wie in der API: Ausgangswert abzüglich des höchsten gewählten Abschlags; ein abweichender Wert braucht eine eigene Begründung.
@@ -531,19 +537,40 @@ function BogenDialog({ id, organisationId, organisation, fondsId, stichtag, setS
   // Im Dialog ersetzt ein Unterdialog den Bogen; in der Akte bleibt die Karte stehen.
   if (unterdialog && !inline) return unterdialog;
   const sperrgrund = !referenz ? w.referenzFehlt : nochPruefen ? w.uebernahmeOffen : null;
+  // Offene Angaben in der Reihenfolge des Bogens, nach denselben Regeln wie `fehlend`, die Übernahme und die Pflichtfelder.
+  const offen = [
+    ...(referenz ? [] : ["referenz"]),
+    ...regel.criteria.flatMap((k, i) => [
+      ...(vorschlaege[i] && !aenderungen[k.key] ? [`uebernahme:${k.key}`] : []),
+      ...(antworten[i]!.answer.trim() ? [] : [`antwort:${k.key}`]),
+      ...(antworten[i]!.level === null ? [`stufe:${k.key}`] : []),
+    ]),
+    ...(weichtAb && !abweichungGrund.trim() ? ["abweichungsgrund"] : []),
+    ...(fehlend.some(Boolean) && !grund.trim() ? ["begruendung"] : []),
+  ];
+  const zurErstenOffenen = () => {
+    const ziel = flaeche.current?.querySelector<HTMLElement>(`[data-angabe="${offen[0]}"]`);
+    ziel?.scrollIntoView?.({ block: "center" });
+    ziel?.focus();
+  };
   const aktionen = <>
-    <Button variante="sekundaer" onClick={schliessen}>{t.gemeinsam.schliessen}</Button>
+    {offen.length ? <Button variante="ruhig" className="app-bogen-offen" onClick={zurErstenOffenen}>{w.offeneAngaben(offen.length)}</Button> : null}
+    <Button variante="sekundaer" onClick={schliessen}>{t.gemeinsam.abbrechen}</Button>
     <Button type="submit" form={formularId} beschaeftigt={speichern.isPending} disabled={sperrgrund !== null}
       aria-describedby={sperrgrund ? sperrgrundId : undefined}>{w.entwurfSpeichern}</Button>
   </>;
+  const betrag = (wert: string) => formatBetragCent(wert, sprache, waehrung);
+  const zahl = wertZahl !== null && Number.isFinite(wertZahl) ? wertZahl : vorschlagWert === null ? null : Number(vorschlagWert);
   const inhalt = (
-    <>
+    <div className="app-bogen-flaeche" ref={flaeche}>
+      <div className="app-bogen-flaeche__raster">
+      <div className="app-bogen-flaeche__kriterien">
       <Abschnitt
         titel={w.abschnitte.grundlagen}
         unterzeile={`${regel.name} v${regel.version}`}
         rand={!referenz || neueRunde ? (
           <Randnotiz id={!referenz ? sperrgrundId : undefined} ton={!referenz ? "fehler" : "hinweis"}
-            aktion={<Button variante="ruhig" onClick={() => setReferenzBearbeiten(true)}>{w.referenzAktualisieren}</Button>}>
+            aktion={<Button variante="ruhig" data-angabe="referenz" onClick={() => setReferenzBearbeiten(true)}>{w.referenzAktualisieren}</Button>}>
             {!referenz ? w.referenzFehlt : w.neueRunde}
           </Randnotiz>
         ) : undefined}
@@ -586,9 +613,9 @@ function BogenDialog({ id, organisationId, organisation, fondsId, stichtag, setS
           {reihe.data?.runway?.asOfDate === stichtag && k.metrics.some((key) => portfolioMetrikVonApi(key) === "liquiditaet") ? (
             <p>{w.runway(formatKennzahlWert("zahl", reihe.data.runway.monate, "", sprache, t))}</p>
           ) : null}
-          {vorschlaege[i] && !aenderungen[k.key] ? <div className="app-knoepfe"><span>{w.uebernommen}</span><Button variante="ruhig" onClick={() => aendere(i, {})}>{w.uebernahmeBestaetigen}</Button></div> : null}
-          <Textbereich label={w.antwort} hilfe={w.antwortHilfe} value={antworten[i]?.answer ?? ""} onChange={(e) => aendere(i, { answer: e.target.value })} />
-          <Auswahl label={k.levels.length ? w.abschlagsstufe : w.beobachtung} value={antworten[i]?.level ?? ""} onChange={(e) => aendere(i, { level: e.target.value === "" ? null : Number(e.target.value) })}>
+          {vorschlaege[i] && !aenderungen[k.key] ? <div className="app-knoepfe"><span>{w.uebernommen}</span><Button variante="ruhig" data-angabe={`uebernahme:${k.key}`} onClick={() => aendere(i, {})}>{w.uebernahmeBestaetigen}</Button></div> : null}
+          <Textbereich data-angabe={`antwort:${k.key}`} label={w.antwort} hilfe={w.antwortHilfe} value={antworten[i]?.answer ?? ""} onChange={(e) => aendere(i, { answer: e.target.value })} />
+          <Auswahl data-angabe={`stufe:${k.key}`} label={k.levels.length ? w.abschlagsstufe : w.beobachtung} value={antworten[i]?.level ?? ""} onChange={(e) => aendere(i, { level: e.target.value === "" ? null : Number(e.target.value) })}>
             <option value="">{w.offen}</option>
             <option value="0">0 % · {k.observation}</option>
             {k.levels.map((stufe) => <option key={stufe.discountPercent} value={stufe.discountPercent}>{stufe.discountPercent} % · {stufe.label}</option>)}
@@ -600,21 +627,34 @@ function BogenDialog({ id, organisationId, organisation, fondsId, stichtag, setS
         <Abschnitt titel={w.abschnitte.ergebnis}>
           {/* Wie die Kriterien: Felder in Lesebreite, damit Antwort- und Ergebnisfelder gleich breit sind. */}
           <div className="app-formular">
-            {vorschlagWert !== null ? <Fakten eintraege={[
-              { id: "abschlag", label: w.hoechsterAbschlag, wert: <span className="app-zahl">{formatKennzahlWert("prozent", String(hoechsterAbschlag), "", sprache, t)}</span> },
-              { id: "vorschlag", label: w.vorschlag, wert: <span className="app-zahl">{formatBetragCent(vorschlagWert, sprache, waehrung)}</span> },
-              ...(weichtAb && differenz !== null ? [{ id: "abweichung", label: w.abweichung, wert: <span className="app-zahl">{formatDifferenz(differenz, sprache, waehrung)}</span> }] : []),
-            ]} /> : null}
             <Feld label={w.abweichenderWert} inputMode="decimal" hilfe={w.betragHilfe} value={wert} onChange={(e) => setWert(e.target.value)} />
-            {weichtAb ? <Textbereich label={w.abweichungsbegruendung} hilfe={w.abweichungsbegruendungHilfe} value={abweichungGrund} onChange={(e) => setAbweichungGrund(e.target.value)} required /> : null}
-            <Textbereich label={w.begruendung} hilfe={fehlend.some(Boolean) ? w.begruendungFehlend : undefined} value={grund} onChange={(e) => setGrund(e.target.value)} required={fehlend.some(Boolean)} />
+            {weichtAb ? <Textbereich data-angabe="abweichungsgrund" label={w.abweichungsbegruendung} hilfe={w.abweichungsbegruendungHilfe} value={abweichungGrund} onChange={(e) => setAbweichungGrund(e.target.value)} required /> : null}
+            <Textbereich data-angabe="begruendung" label={w.begruendung} hilfe={fehlend.some(Boolean) ? w.begruendungFehlend : undefined} value={grund} onChange={(e) => setGrund(e.target.value)} required={fehlend.some(Boolean)} />
           </div>
         </Abschnitt>
       </form>
-    </>
+      </div>
+      <aside className="app-bogen-vorschlag" aria-label={w.vorschlag}>
+        <h2 className="cw-t-untertitel">{w.vorschlag}</h2>
+        {vorschlagWert !== null && referenz?.value ? <>
+          <p className="app-zahl app-bogen-vorschlag__wert">{betrag(vorschlagWert)}</p>
+          <p className="app-leer-text">{w.rechenweg(betrag(referenz.value), formatKennzahlWert("prozent", String(hoechsterAbschlag), "", sprache, t), betrag(vorschlagWert))}</p>
+          <Fakten eintraege={[
+            { id: "ausgang", label: w.referenzwert, wert: <span className="app-zahl">{betrag(referenz.value)} · {formatDatum(referenz.asOfDate, sprache)}</span> },
+            { id: "abschlag", label: w.hoechsterAbschlag, wert: <span className="app-zahl">{formatKennzahlWert("prozent", String(hoechsterAbschlag), "", sprache, t)}</span> },
+            ...(weichtAb && differenz !== null ? [{ id: "abweichung", label: w.abweichung, wert: <span className="app-zahl">{formatDifferenz(differenz, sprache, waehrung)}</span> }] : []),
+          ]} />
+        </> : <p className="app-leer-text">{w.ohneVorschlag}</p>}
+        {vorwert ? <Fakten eintraege={[
+          { id: "vorwert", label: w.vorwertAm(formatDatum(vorwert.stichtag, sprache)), wert: <span className="app-zahl">{betrag(vorwert.wert)}</span> },
+          ...(zahl !== null ? [{ id: "aenderung", label: w.veraenderungZumVorwert, wert: <span className="app-zahl">{formatDifferenz(zahl - Number(vorwert.wert), sprache, waehrung)}</span> }] : []),
+        ]} /> : null}
+      </aside>
+      </div>
+    </div>
   );
   if (inline) return <><BogenKarte titel={w.bogenFuer(organisation)} aktionen={aktionen}>{inhalt}</BogenKarte>{unterdialog}</>;
-  return <Dialog titel={w.bogenFuer(organisation)} scrollbarerInhalt onSchliessen={schliessen} aktionen={aktionen}>{inhalt}</Dialog>;
+  return <Dialog titel={w.bogenFuer(organisation)} scrollbarerInhalt onSchliessen={schliessen} ungespeichert={eingaben !== eingabenAnfang.current} aktionen={aktionen}>{inhalt}</Dialog>;
 }
 
 function BogenKennzahlen({ stichtag, schluessel, reihen, verlauf, nachtragen }: { stichtag: string; schluessel: string[]; reihen: Reihe[] | undefined; verlauf: boolean; nachtragen: ((e: FehlendeAngabe) => void) | undefined }) {

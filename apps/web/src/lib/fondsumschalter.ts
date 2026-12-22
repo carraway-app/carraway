@@ -1,3 +1,4 @@
+import type { FondsRolle } from "./rechte";
 import type { NavigateOptions } from "@tanstack/react-router";
 import { FACHSEITEN } from "./fachseitenBereiche";
 import { eintragZuPfad, fondsSeite } from "./fondswahl";
@@ -8,7 +9,7 @@ import { eintragZuPfad, fondsSeite } from "./fondswahl";
  * anderen Fonds. Fehlt dort das Recht für den Bereich der Seite, öffnen sich die Stammdaten des Fonds (jede Rolle am Fonds darf sie sehen).
  */
 
-type Darf = (mindest: "betrachter", fondsId: string, bereich: string) => boolean;
+type Darf = (mindest: FondsRolle, fondsId: string, bereich: string) => boolean;
 
 export interface UmschalterOrt {
   /** Kennung der aktuellen Route im Router. */
@@ -67,7 +68,9 @@ function bereichDer(route: string): string {
 /** Seite je Fonds für die Route, wenn das Recht reicht, sonst die Stammdaten des Fonds. */
 function imFonds(route: string, fondsId: string, darf: Darf): NavigateOptions {
   const ziel = route === "/funds/$fundId/" ? "/funds/$fundId" : route;
-  return darf("betrachter", fondsId, bereichDer(ziel))
+  const teil = /^\/funds\/\$fundId\/([^/]+)/.exec(ziel)?.[1];
+  const stufe = (teil ? fondsSeite(eintragZuPfad(teil))?.stufe : undefined) ?? "betrachter";
+  return darf(stufe, fondsId, bereichDer(ziel))
     ? { to: ziel as never, params: { fundId: fondsId } as never, search: {} as never }
     : { to: "/funds/$fundId/settings", params: { fundId: fondsId }, search: {} };
 }

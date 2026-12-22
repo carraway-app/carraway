@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Hono, type Context } from "hono";
-import { aktivitaet, aktivitaetSync, aufgabe, beleg, belegStufe, bericht, berichtFreigabe, beteiligung, deal, fonds, kapitalbuchungEntwurf, meldeFreigabe, meldeLauf, organisation, type Db } from "@carraway/db";
+import { aktivitaet, aktivitaetSync, aufgabe, beleg, belegStufe, bericht, berichtFreigabe, beteiligung, deal, fonds, kapitalbuchungEntwurf, kennzahlAbfrage, kennzahlWert, meldeFreigabe, meldeLauf, organisation, zinslauf, type Db } from "@carraway/db";
 import { aktuellerAkteur, sichtbareFonds, type Akteur } from "../anmeldung/akteur";
 import { hatBereich, type Bereich } from "../rechte/bereiche";
 import { dealSichtbar } from "../rechte/sichtbarkeit";
@@ -18,8 +18,8 @@ import { lese, type Tx } from "../zeitlimit";
 /**
  * Heute: „offen für mich“ (Entscheidung 531, Tabelle in docs/portfolio-model.md). Jede Quelle filtert auf dem Server nach Bereich und Fonds und nutzt
  * dieselben Bedingungen wie die Fachseite, auf die ihre Zeilen führen. Ohne Bereich bleibt eine Quelle leer; Freigaben gibt es nur für Menschen. Jede Zeile
- * hat genau eine Aktion: den Pfad `path` auf ihre Heimatseite (öffentliche Adresse mit englischen Suchparametern), wo Freigabe und Vier-Augen-Prüfung
- * geschehen.
+ * trägt den Pfad `path` auf ihre Heimatseite (öffentliche Adresse mit englischen Suchparametern). Freigaben, die die Oberfläche direkt in „Heute“ anbietet,
+ * laufen über dieselben Endpunkte mit derselben Vier-Augen-Prüfung wie dort.
  */
 
 export const HEUTE_GRENZE = 50;
@@ -33,6 +33,8 @@ export type HeuteQuelle =
   | "appointments"
   | "valuations"
   | "capitalDrafts"
+  | "interestRuns"
+  | "metrics"
   | "reports"
   | "filings"
   | "vouchers"
@@ -43,6 +45,8 @@ export type HeuteQuelle =
 export interface HeuteZeile {
   id: string;
   title: string;
+  /** Englischer Titel, wenn der Titel ein Name mit zwei Sprachfassungen ist (Meldungen). */
+  titleEn?: string;
   detail: string | null;
   date: string | null;
   overdue: boolean;
@@ -50,6 +54,13 @@ export interface HeuteZeile {
   fundName: string | null;
   count: number | null;
   path: string;
+  /** Beteiligung und Unternehmen, wo die Zeile zu genau einem gehört. */
+  investmentId?: string;
+  organizationId?: string;
+  /** Kernangabe: Betrag des Vorgangs, bei Bewertungen dazu der bisherige Wert. */
+  value?: string | null;
+  previousValue?: string | null;
+  currency?: string;
 }
 
 export interface HeuteAbschnitt {
@@ -72,6 +83,7 @@ function freigabeFonds(akteur: Akteur, bereich: Bereich): string[] | "alle" {
 }
 const imFonds = (fondsIds: string[] | "alle", spalte: Parameters<typeof inArray>[0]): SQL | undefined => (fondsIds === "alle" ? undefined : inArray(spalte, fondsIds));
 
+const mitUnternehmen = (id: string | null | undefined) => (id ? { organizationId: id } : {});
 const istDatumBisHeute = (datum: string | null, heuteIso: string) => datum !== null && datum < heuteIso;
 
 async function wiedervorlagen(tx: Tx, c: Context, heuteIso: string): Promise<HeuteZeile[]> {
@@ -81,7 +93,7 @@ async function wiedervorlagen(tx: Tx, c: Context, heuteIso: string): Promise<Heu
   return zeilen.map((z) => {
     const person = z.person?.id ? `${z.person.vorname ?? ""} ${z.person.nachname ?? ""}`.trim() : null;
     const ziel = z.deal?.id ? `/deals/${z.deal.id}` : z.organisation?.id ? `/organizations/${z.organisation.id}` : z.person?.id ? `/people/${z.person.id}` : "/follow-ups?assignee=me";
-    return zeile({ id: z.id, title: z.titel ?? "", detail: z.deal?.titel ?? z.organisation?.name ?? person, date: z.wiedervorlage, overdue: z.ueberfaellig, fundId: z.dealFondsId, path: ziel });
+    return zeile({ id: z.id, title: z.titel ?? "", detail: z.deal?.titel ?? z.organisation?.name ?? person, date: z.wiedervorlage, overdue: z.ueberfaellig, fundId: z.dealFondsId, path: ziel, ...mitUnternehmen(z.organisation?.id) });
   });
 }
 
@@ -100,7 +112,7 @@ async function aufgaben(tx: Tx, c: Context, heuteIso: string): Promise<HeuteZeil
   return zeilen.map((z) => {
     const ziel = z.dealId ? `/deals/${z.dealId}` : z.organisationId ? `/organizations/${z.organisationId}` : z.personId ? `/people/${z.personId}` : null;
     const path = ziel ? `${ziel}?tab=tasks&highlight=${z.id}` : "/follow-ups?assignee=me";
-    return zeile({ id: z.id, title: z.titel, detail: z.deal ?? z.organisation, date: z.faellig, overdue: istDatumBisHeute(z.faellig, heuteIso), fundId: z.dealFondsId, path });
+    return zeile({ id: z.id, title: z.titel, detail: z.deal ?? z.organisation, date: z.faellig, overdue: istDatumBisHeute(z.faellig, heuteIso), fundId: z.dealFondsId, path, ...mitUnternehmen(z.organisationId) });
   });
 }
 
@@ -126,20 +138,16 @@ async function termine(tx: Tx, c: Context): Promise<HeuteZeile[]> {
 }
 
 /**
- * Bewertungen: eine Zeile je Fonds und Stichtag, aus derselben Abfrage wie die Freigaben der Übersicht (freigabebereit, nicht Urheber, keine eigene
- * Freigabe). Geprüft werden höchstens 50 Entwürfe; sind es mehr, ist die Quelle gekürzt.
+ * Bewertungen: eine Zeile je Beteiligung und Stichtag, aus derselben Abfrage wie die Freigaben der Übersicht (freigabebereit, nicht Urheber,
+ * keine eigene Freigabe). Geprüft werden höchstens 50 Entwürfe; sind es mehr, ist die Quelle gekürzt.
  */
-async function bewertungen(tx: Tx, akteur: Akteur): Promise<{ zeilen: HeuteZeile[]; gekuerzt: boolean }> {
-  if (!hatBereich(akteur, "portfolio")) return { zeilen: [], gekuerzt: false };
+async function bewertungen(tx: Tx, akteur: Akteur): Promise<HeuteZeile[]> {
+  if (!hatBereich(akteur, "portfolio")) return [];
   const offen = await ausstehendeFreigaben(tx, akteur, undefined, HEUTE_GRENZE);
-  const gruppen = new Map<string, HeuteZeile>();
-  for (const v of offen) {
-    const schluessel = `${v.fundId}|${v.asOfDate}`;
-    const g = gruppen.get(schluessel);
-    if (g) g.count = (g.count ?? 0) + 1;
-    else gruppen.set(schluessel, zeile({ id: schluessel, title: v.fundName, date: v.asOfDate, fundId: v.fundId, fundName: v.fundName, count: 1, path: `/funds/${v.fundId}/valuation-round?asOf=${v.asOfDate}&freigabe=true` }));
-  }
-  return { zeilen: [...gruppen.values()], gekuerzt: offen.length === HEUTE_GRENZE };
+  return offen.map((v) => zeile({
+    id: v.id, title: v.company, date: v.asOfDate, fundId: v.fundId, fundName: v.fundName, investmentId: v.investmentId, organizationId: v.organizationId,
+    value: v.value, previousValue: v.previousValue, currency: v.currency, path: `/funds/${v.fundId}/valuation-round?asOf=${v.asOfDate}&freigabe=true`,
+  }));
 }
 
 /** Kapitalbuchungen: Entwürfe, die die Person freigeben darf (weder Urheber noch schon freigegeben, wie `gibKapitalentwurfFrei`). */
@@ -147,7 +155,7 @@ async function kapitalentwuerfe(tx: Tx, akteur: Akteur): Promise<HeuteZeile[]> {
   const ids = freigabeFonds(akteur, "finanzen");
   if (ids !== "alle" && !ids.length) return [];
   const zeilen = await tx
-    .select({ e: kapitalbuchungEntwurf, fondsName: fonds.name })
+    .select({ e: kapitalbuchungEntwurf, fondsName: fonds.name, waehrung: fonds.waehrung })
     .from(kapitalbuchungEntwurf)
     .innerJoin(fonds, eq(fonds.id, kapitalbuchungEntwurf.fondsId))
     .where(and(eq(kapitalbuchungEntwurf.status, "entwurf"), imFonds(ids, kapitalbuchungEntwurf.fondsId),
@@ -158,7 +166,56 @@ async function kapitalentwuerfe(tx: Tx, akteur: Akteur): Promise<HeuteZeile[]> {
     .limit(HEUTE_GRENZE + 1);
   return zeilen
     .filter(({ e }) => !urheberVon(e).includes(akteur.id))
-    .map(({ e, fondsName }) => zeile({ id: e.id, title: fondsName, detail: e.betrag, date: e.valuta, fundId: e.fondsId, fundName: fondsName, path: `/funds/${e.fondsId}/capital` }));
+    .map(({ e, fondsName, waehrung }) => zeile({ id: e.id, title: fondsName, detail: e.betrag, value: e.betrag, currency: waehrung, date: e.valuta, fundId: e.fondsId, fundName: fondsName, path: `/funds/${e.fondsId}/capital` }));
+}
+
+/**
+ * Zinsläufe mit einem nächsten Schritt für die Person (Regeln aus `POST /interest-runs/:id/review`, `/approve` und `/post`): prüfen, freigeben
+ * (nicht, wer geprüft hat) oder buchen. `detail` nennt den Schritt.
+ */
+async function zinslaeufe(tx: Tx, akteur: Akteur): Promise<HeuteZeile[]> {
+  const ids = freigabeFonds(akteur, "finanzen");
+  if (ids !== "alle" && !ids.length) return [];
+  const zeilen = await tx
+    .select({ id: zinslauf.id, status: zinslauf.status, stichtag: zinslauf.stichtag, fondsId: zinslauf.fondsId, fondsName: fonds.name })
+    .from(zinslauf)
+    .innerJoin(fonds, eq(fonds.id, zinslauf.fondsId))
+    .where(and(
+      or(inArray(zinslauf.status, ["berechnet", "freigegeben"]), and(eq(zinslauf.status, "geprueft"), ne(zinslauf.geprueftVon, akteur.id))),
+      imFonds(ids, zinslauf.fondsId),
+    ))
+    .orderBy(asc(zinslauf.stichtag), asc(zinslauf.id))
+    .limit(HEUTE_GRENZE + 1);
+  const schritt = { berechnet: "review", geprueft: "approve", freigegeben: "post" } as Record<string, string>;
+  return zeilen.map((z) => zeile({ id: z.id, title: z.fondsName, detail: schritt[z.status]!, date: z.stichtag, fundId: z.fondsId, fundName: z.fondsName, path: `/interest-runs/${z.id}` }));
+}
+
+/**
+ * Eingereichte Kennzahlen, die die Person bestätigen darf (Regeln aus `POST /metrics/metric-requests/:id/confirm`: Bearbeiter am Fonds im
+ * Bereich Kennzahlen, ohne Vier-Augen-Prinzip): eine Zeile je Abfrage mit der Zahl der offenen Werte. `detail` ist der Zeitraum `Beginn/Ende`.
+ */
+async function kennzahlen(tx: Tx, akteur: Akteur): Promise<HeuteZeile[]> {
+  if (akteur.technisch || !hatBereich(akteur, "kennzahlen")) return [];
+  const ids = sichtbareFonds(akteur, "bearbeiter", "kennzahlen");
+  if (ids !== "alle" && !ids.length) return [];
+  const zeilen = await tx
+    .select({
+      id: kennzahlAbfrage.id, beginn: kennzahlAbfrage.periodeBeginn, ende: kennzahlAbfrage.periodeEnde, am: kennzahlAbfrage.eingereichtAm,
+      organisation: organisation.name, organisationId: organisation.id, beteiligungId: beteiligung.id, fondsId: fonds.id, fondsName: fonds.name, anzahl: sql<number>`count(${kennzahlWert.id})::int`,
+    })
+    .from(kennzahlAbfrage)
+    .innerJoin(kennzahlWert, and(eq(kennzahlWert.abfrageId, kennzahlAbfrage.id), eq(kennzahlWert.status, "eingereicht"), isNull(kennzahlWert.verworfenAm)))
+    .innerJoin(beteiligung, eq(beteiligung.id, kennzahlAbfrage.beteiligungId))
+    .innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
+    .innerJoin(fonds, eq(fonds.id, beteiligung.fondsId))
+    .where(and(eq(kennzahlAbfrage.status, "eingereicht"), imFonds(ids, beteiligung.fondsId)))
+    .groupBy(kennzahlAbfrage.id, organisation.id, organisation.name, beteiligung.id, fonds.id, fonds.name)
+    .orderBy(asc(kennzahlAbfrage.eingereichtAm), asc(kennzahlAbfrage.id))
+    .limit(HEUTE_GRENZE + 1);
+  return zeilen.map((z) => zeile({
+    id: z.id, title: z.organisation, detail: `${z.beginn}/${z.ende}`, date: z.am ? new Date(z.am).toISOString().slice(0, 10) : null, fundId: z.fondsId, fundName: z.fondsName, count: z.anzahl,
+    path: `/funds/${z.fondsId}/metrics?requestId=${z.id}`, investmentId: z.beteiligungId, organizationId: z.organisationId,
+  }));
 }
 
 /** Gültige Freigaben je Vorgang aus einem Protokoll (eine Abfrage für alle Kandidaten). */
@@ -203,7 +260,7 @@ async function meldelaeufe(tx: Tx, akteur: Akteur): Promise<HeuteZeile[]> {
   const ids = freigabeFonds(akteur, "meldewesen");
   if (ids !== "alle" && !ids.length) return [];
   const kandidaten = await tx
-    .select({ id: meldeLauf.id, periode: meldeLauf.periodeKennung, ende: meldeLauf.periodeEnde, fondsId: meldeLauf.fondsId, fondsName: fonds.name })
+    .select({ id: meldeLauf.id, nameDe: sql<string>`${meldeLauf.definition}->'meta'->>'bezeichnungDe'`, nameEn: sql<string>`${meldeLauf.definition}->'meta'->>'bezeichnungEn'`, periode: meldeLauf.periodeKennung, ende: meldeLauf.periodeEnde, fondsId: meldeLauf.fondsId, fondsName: fonds.name })
     .from(meldeLauf)
     .innerJoin(fonds, eq(fonds.id, meldeLauf.fondsId))
     .where(and(inArray(meldeLauf.status, ["entwurf", "geprueft"]), ne(meldeLauf.erstelltVon, akteur.id), sql`jsonb_array_length(${meldeLauf.freigabestufen}) > ${meldeLauf.naechsteStufe}`, imFonds(ids, meldeLauf.fondsId)))
@@ -218,7 +275,7 @@ async function meldelaeufe(tx: Tx, akteur: Akteur): Promise<HeuteZeile[]> {
   for (const k of kandidaten) {
     if (aktiv(k.id).includes(akteur.id)) continue;
     if ((await laufBearbeiter(tx, k.id)).has(akteur.id)) continue;
-    zeilen.push(zeile({ id: k.id, title: k.periode, date: k.ende, fundId: k.fondsId, fundName: k.fondsName, path: `/filings/${k.id}` }));
+    zeilen.push(zeile({ id: k.id, title: k.nameDe, titleEn: k.nameEn, detail: k.periode, date: k.ende, fundId: k.fondsId, fundName: k.fondsName, path: `/filings/${k.id}` }));
   }
   return zeilen;
 }
@@ -282,11 +339,13 @@ export async function ladeHeute(tx: Tx, c: Context, beitraege: readonly HeuteBei
   const abschnitte = [
     abschnitt("followUps", await wiedervorlagen(tx, c, heuteIso)),
     abschnitt("tasks", await aufgaben(tx, c, heuteIso)),
-    abschnitt("valuations", bewertet.zeilen, true, bewertet.gekuerzt),
+    abschnitt("valuations", bewertet, true, bewertet.length === HEUTE_GRENZE),
     abschnitt("capitalDrafts", await kapitalentwuerfe(tx, akteur)),
+    abschnitt("interestRuns", await zinslaeufe(tx, akteur)),
     abschnitt("reports", await berichte(tx, akteur)),
     abschnitt("filings", await meldelaeufe(tx, akteur)),
     abschnitt("vouchers", await belege(tx, akteur)),
+    abschnitt("metrics", await kennzahlen(tx, akteur)),
     abschnitt("dealInbox", await eingang(tx, c)),
     abschnitt("deadlines", await fristen(tx, c, heuteIso)),
     abschnitt("appointments", await termine(tx, c), false),

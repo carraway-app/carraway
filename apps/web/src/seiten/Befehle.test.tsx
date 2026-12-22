@@ -11,7 +11,7 @@ describe("Befehlsleiste (Strg+K)", () => {
     spieleApi({ "/api/v1/crm/listen": { koerper: { daten: [LISTE] } }, "/api/v1/suche": leer });
     const { router } = rendereApp(`/funds/${FONDS_ID}`);
     const nutzer = userEvent.setup();
-    await screen.findByRole("heading", { level: 1, name: "Beispielfonds I" });
+    await screen.findByRole("heading", { level: 1, name: "Übersicht" });
 
     fireEvent.keyDown(document, { key: "k", ctrlKey: true });
     let dialog = await screen.findByRole("dialog", { name: "Suche" });

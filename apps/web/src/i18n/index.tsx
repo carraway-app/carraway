@@ -118,6 +118,16 @@ export async function ladeSeitentexte(pfad: string, sprache: Sprache = gespeiche
   await Promise.all(noetig.map((b) => ladeBereich(sprache, b)));
 }
 
+/**
+ * Für nachgeladene Bausteine, deren Bereich nicht jede Seite braucht: Baustein und Texte kommen zusammen, erst dann wird gezeichnet. So hält nur die
+ * Suspense-Grenze um den Baustein an, nicht beim ersten Lesen die ganze Ansicht.
+ */
+export async function mitTexten<M>(baustein: Promise<M>, ...bereiche: Bereich[]): Promise<M> {
+  for (const b of bereiche) gebraucht.add(b);
+  const [geladenerBaustein] = await Promise.all([baustein, ladeTexte(gespeicherteSprache())]);
+  return geladenerBaustein;
+}
+
 /** Wörterbuch einer schon geladenen Sprache, für Code außerhalb von React, der die Sprache als Parameter bekommt (immer die aktive). */
 export function tabelleFuer(sprache: Sprache): Texte {
   const t = geladen[sprache];

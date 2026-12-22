@@ -104,13 +104,8 @@ describe("Beteiligung", () => {
     const diagramm = await screen.findByRole("img", { name: /Bewertungen, von/ });
     // drei Bewertungen bis zum Stichtag, die vom 31.03.2027 gehört nicht dazu
     expect(schmal(diagramm.getAttribute("aria-label"))).toBe("3 Bewertungen, von 1.500.000 € am 30.09.2024 bis 2.000.000 € am 30.09.2026.");
-    const saeulen = diagramm.querySelectorAll(".app-verlauf__balken");
-    expect(saeulen).toHaveLength(3);
-    expect(saeulen[2]?.className).toContain("app-verlauf__balken--aktuell");
-    expect(saeulen[0]?.className).not.toContain("--aktuell");
-    // Werte in Mio. an den Säulen
-    expect(diagramm.textContent).toContain("2,0");
-
+    // ein Wertpunkt je Bewertung, dazwischen kein behaupteter Wert
+    expect(diagramm.querySelectorAll(".app-zeitlinie__wertpunkt")).toHaveLength(3);
     // Die Seite hat weitere Diagramme mit eigener Umschaltung (Exit-Szenario): nur die des Bewertungsverlaufs bedienen
     const verlauf = within(screen.getByRole("heading", { level: 2, name: "Bewertungsverlauf" }).closest("section")!);
     await nutzer.click(verlauf.getByRole("button", { name: "Tabelle" }));
@@ -134,7 +129,6 @@ describe("Beteiligung", () => {
     const diagramm = await screen.findByRole("img", { name: /Bewertungen, von/ });
     expect(schmal(diagramm.getAttribute("aria-label"))).toBe("3 Bewertungen, von 1.500.000 CHF am 30.09.2024 bis 2.000.000 CHF am 30.09.2026.");
     const verlauf = within(screen.getByRole("heading", { level: 2, name: "Bewertungsverlauf" }).closest("section")!);
-    expect(verlauf.getByText("In Mio. CHF")).toBeTruthy();
     expect(verlauf.queryByText(/€/)).toBeNull();
     await nutzer.click(verlauf.getByRole("button", { name: "Tabelle" }));
     const zellen = within(screen.getAllByRole("region", { name: "Bewertungsverlauf" }).at(-1)!).getAllByRole("cell").map((z) => schmal(z.textContent));
@@ -271,7 +265,14 @@ describe("Beteiligung", () => {
     spieleApi();
     const { router } = rendereApp(url);
     const nutzer = userEvent.setup();
-    const kennzahlen = within(await screen.findByRole("region", { name: "Kennzahlen" }));
+    // Die Kacheln stehen nur unter „Lage“: nach jedem Sprung führt der Eintrag dorthin zurück.
+    const kacheln = async () => within(await screen.findByRole("region", { name: "Kennzahlen" }));
+    const zurLage = async () => {
+      await nutzer.click(eintrag(/^Lage/));
+      await waitFor(() => expect(aktiv()).toEqual(["Lage"]));
+      return kacheln();
+    };
+    let kennzahlen = await kacheln();
     expect(aktiv()).toEqual(["Lage"]);
 
     await nutzer.click(kennzahlen.getByRole("button", { name: /^Investiert/ }));
@@ -279,14 +280,18 @@ describe("Beteiligung", () => {
     expect(aktiv()).toEqual(["Transaktionen"]);
     expect(await screen.findByRole("region", { name: "Vorgänge" })).toBeTruthy();
 
+    expect(screen.queryByRole("region", { name: "Kennzahlen" })).toBeNull();
+    kennzahlen = await zurLage();
     await nutzer.click(kennzahlen.getByRole("button", { name: /^Bewertung/ }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "bewertung" }));
     expect((router.state.location.search as Record<string, unknown>).unter).toBeUndefined();
     expect(aktiv()).toEqual(["Bewertungen"]);
 
+    kennzahlen = await zurLage();
     await nutzer.click(kennzahlen.getByRole("button", { name: /^Rückflüsse/ }));
     await waitFor(() => expect(aktiv()).toEqual(["Transaktionen"]));
 
+    kennzahlen = await zurLage();
     // Der Rechenweg bleibt als eigener Knopf in der Kachel erreichbar
     await nutzer.click(kennzahlen.getByRole("button", { name: "Exakten Betrag und Rechenweg für Bewertung anzeigen" }));
     expect(await screen.findByRole("dialog", { name: "Herkunft von Bewertung" })).toBeTruthy();
@@ -295,7 +300,7 @@ describe("Beteiligung", () => {
     // Multiple und IRR haben keine eigene Stelle: die Kachel öffnet den Rechenweg und lässt den Bereich stehen
     await nutzer.click(kennzahlen.getByRole("button", { name: /^Multiple /, description: "Herkunft von Multiple anzeigen" }));
     expect(await screen.findByRole("dialog", { name: "Herkunft von Multiple" })).toBeTruthy();
-    expect(aktiv()).toEqual(["Transaktionen"]);
+    expect(aktiv()).toEqual(["Lage"]);
   });
 
   it("reicht Stichtag und Wissensstand an die API weiter und trägt sie in den Quartalsbericht", async () => {
@@ -366,7 +371,8 @@ describe("Beteiligung", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Valuation history" })).toBeTruthy();
     expect(screen.getByRole("img", { name: /3 valuations, from €1,500,000 on 30\/09\/2024 to €2,000,000 on 30\/09\/2026/ })).toBeTruthy();
 
-    await nutzer.click(screen.getByRole("button", { name: "Show the exact amount and calculation for Valuation" }));
+    await nutzer.click(eintrag(/^Situation/));
+    await nutzer.click(await screen.findByRole("button", { name: "Show the exact amount and calculation for Valuation" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("Latest valuation on 30/09/2026 (Last round)");
     expect(dialog.textContent).not.toContain("Letzte Bewertung");

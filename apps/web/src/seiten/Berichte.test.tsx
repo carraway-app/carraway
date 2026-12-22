@@ -30,7 +30,8 @@ describe("Berichte", () => {
     const tabelle = await screen.findByRole("table");
     await waitFor(() => expect(within(tabelle).getAllByRole("row")).toHaveLength(2));
     expect(within(tabelle).getAllByRole("row")[1]!.textContent).toContain("30.06.2026");
-    await userEvent.click(screen.getByRole("button", { name: "Stichtag entfernen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Stichtag: 30.06.2026" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Alle Stichtage" }));
     await waitFor(() => expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3));
   });
 

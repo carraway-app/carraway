@@ -54,7 +54,7 @@ describe("Kontrollbericht der Berichte", () => {
       }
     }
     expect(de.bericht.kontrolle.codes.BEWERTUNG_FEHLT!.abweichung(3)).toBe("3 aktive Beteiligungen haben keine freigegebene Bewertung zum Stichtag.");
-    expect(en.bericht.kontrolle.codes.BEWERTUNG_FEHLT!.abweichung(1)).toBe("One active holding has no released valuation at the reporting date.");
+    expect(en.bericht.kontrolle.codes.BEWERTUNG_FEHLT!.abweichung(1)).toBe("One active holding has no approved valuation at the reporting date.");
   });
 
   it("deckt die Codes der API-Quelle ab", () => {

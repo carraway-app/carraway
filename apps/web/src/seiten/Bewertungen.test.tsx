@@ -41,11 +41,14 @@ describe("Bewertungen an der Beteiligung", () => {
     spieleApi();
     rendereApp(`/investments/${BET_ID}?tab=valuation`);
     const eigene = await zeileMit("2.200.000");
-    const freigeben = await within(eigene).findByRole("button", { name: /Freigeben: Bewertung zum 30\.09\.2026/ });
-    expect((freigeben as HTMLButtonElement).disabled).toBe(true);
+    const pruefen = await within(eigene).findByRole("button", { name: /Prüfen: Bewertung zum 30\.09\.2026/ });
     expect(within(eigene).getByText(de.rechte.vierAugenBewertung)).toBeTruthy();
     // Verwerfen bleibt möglich: es ist nicht an das Vier-Augen-Prinzip gebunden
     expect((within(eigene).getByRole("button", { name: /Verwerfen/ }) as HTMLButtonElement).disabled).toBe(false);
+    await userEvent.setup().click(pruefen);
+    const ansicht = within(await screen.findByRole("dialog"));
+    expect((await ansicht.findByRole("button", { name: "Freigeben" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(ansicht.getByText(de.rechte.vierAugenBewertung)).toBeTruthy();
   });
 
   it("zeigt die ausstehende Freigabe eines Ereigniswerts mit dem Stand laut Fondseinstellung", async () => {
@@ -64,8 +67,14 @@ describe("Bewertungen an der Beteiligung", () => {
     rendereApp(`/investments/${BET_ID}?tab=valuation`);
     const nutzer = userEvent.setup();
     const fremde = await zeileMit("2.500.000");
-    await nutzer.click(await within(fremde).findByRole("button", { name: /Freigeben: Bewertung zum 31\.12\.2026/ }));
+    await nutzer.click(await within(fremde).findByRole("button", { name: /Prüfen: Bewertung zum 31\.12\.2026/ }));
+    // Ohne Ansicht wird nichts freigegeben.
+    expect(api.anfragen("POST", "/api/v1/bewertungen/w4/freigeben")).toHaveLength(0);
+    const ansicht = within(await screen.findByRole("dialog"));
+    expect(ansicht.getByText("Neuer Wert, 31.12.2026")).toBeTruthy();
+    await nutzer.click(await ansicht.findByRole("button", { name: "Freigeben" }));
     expect(api.anfragen("POST", "/api/v1/bewertungen/w4/freigeben")).toHaveLength(1);
+    expect(await screen.findByText(/Freigabe erteilt/)).toBeTruthy();
     await screen.findByRole("heading", { name: "Bewertungen" });
     expect(api.anfragen("GET", `/api/v1/beteiligungen/${BET_ID}/bewertungen`).length).toBeGreaterThan(1);
   });
@@ -110,7 +119,9 @@ describe("Bewertungen an der Beteiligung", () => {
     const nutzer = userEvent.setup();
     // Zum 30.09.2026 ist schon ein Entwurf offen: dort gibt es keine zweite Korrektur
     expect(within(await zeileMit("2.000.000")).queryByRole("button", { name: /Korrigieren/ })).toBeNull();
-    await nutzer.click(await within(await zeileMit("1.900.000")).findByRole("button", { name: /Korrigieren: Bewertung zum 30\.09\.2025/ }));
+    await nutzer.click(await within(await zeileMit("1.900.000")).findByRole("button", { name: "Aktionen für die Bewertung zum 30.09.2025" }));
+    expect(screen.getByRole("menuitem", { name: "Korrigieren mit Bogen" })).toBeTruthy();
+    await nutzer.click(screen.getByRole("menuitem", { name: "Korrigieren mit freiem Wert" }));
     const dialog = within(screen.getByRole("dialog"));
     expect((dialog.getByLabelText("Stichtag") as HTMLInputElement).value).toBe("2025-09-30");
     expect((dialog.getByLabelText("Wert in Euro") as HTMLInputElement).value).toBe("1900000");
@@ -124,7 +135,7 @@ describe("Bewertungen an der Beteiligung", () => {
     spieleApi({ "/api/v1/me": alsRolle("bearbeiter") });
     const { unmount } = rendereApp(`/investments/${BET_ID}?tab=valuation`);
     const fremde = await zeileMit("2.500.000");
-    expect((await within(fremde).findByRole("button", { name: /Freigeben/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(await within(fremde).findByRole("button", { name: /Prüfen/ })).toBeTruthy();
     expect(within(fremde).getByText(de.rechte.braucht("Freigeber"))).toBeTruthy();
     expect(screen.getByRole("button", { name: "Bewertung erfassen" })).toBeTruthy();
     unmount();
@@ -141,7 +152,8 @@ describe("Bewertungen an der Beteiligung", () => {
     rendereApp(`/investments/${BET_ID}?tab=valuation`);
     const nutzer = userEvent.setup();
     const fremde = await zeileMit("2,500,000", "Valuations");
-    await nutzer.click(await within(fremde).findByRole("button", { name: /Release: valuation at 31\/12\/2026/ }));
+    await nutzer.click(await within(fremde).findByRole("button", { name: /Review: valuation at 31\/12\/2026/ }));
+    await nutzer.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Approve" }));
     expect(await screen.findByText(en.fehler.valuation_status_invalid)).toBeTruthy();
     expect(screen.getAllByText(/Replaced on/).length).toBeGreaterThan(0);
     localStorage.removeItem("carraway.sprache");

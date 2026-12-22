@@ -59,28 +59,27 @@ export function vollausstiegDurchVerkauf(instrumente: AusstiegsInstrument[], ver
 
 type Abfrage = Pick<Tx, "execute">;
 
-/**
- * Wirksamer Status je Beteiligung des Fonds (oder der einen Beteiligung) zum Stichtag und Wissensstand (`stand`, leer = heutiger Wissensstand).
- * Der Schlüssel der Antwort ist die Beteiligungs-ID; Beteiligungen mit Erstinvestment nach dem Stichtag filtert der Aufrufer.
- */
-export async function ermittleBeteiligungsstatus(
-  tx: Abfrage,
-  auswahl: { fondsId: string } | { beteiligungId: string },
-  stichtag: string,
-  wissensstand?: string,
-): Promise<Map<string, WirksamerStatus>> {
+/** Was die Statusregel aus der Datenbank braucht; unabhängig vom Stichtag, damit sich viele Stichtage ohne weitere Abfragen rechnen lassen. */
+export interface StatusGrundlagen {
+  stamm: { id: string; status: BeteiligungStatus }[];
+  instrumente: Map<string, AusstiegsInstrument[]>;
+  /** `imStand`: zum Wissensstand erfasst und nicht storniert (ohne Wissensstand: heute nicht storniert); `aktuell`: heute nicht storniert. */
+  verkaeufe: Map<string, (AusstiegsVerkauf & { imStand: boolean; aktuell: boolean })[]>;
+  daten: Map<string, { id: string; verkauf: string | null; rueckfluss: string | null; bewertung: string | null }>;
+}
+
+export async function ladeStatusGrundlagen(tx: Abfrage, auswahl: { fondsId: string } | { beteiligungId: string }, wissensstand?: string): Promise<StatusGrundlagen> {
   const filter = "fondsId" in auswahl ? sql`b.fonds_id = ${auswahl.fondsId}` : sql`b.id = ${auswahl.beteiligungId}`;
   const { rows: stamm } = await tx.execute<{ id: string; status: BeteiligungStatus }>(sql`
     SELECT b.id, b.status::text AS status FROM beteiligung b WHERE ${filter}`);
   const { rows: instrumentRoh } = await tx.execute<{ beteiligung_id: string; id: string; us: string }>(sql`
     SELECT i.beteiligung_id, i.id, (extract(epoch FROM i.erstellt_am) * 1000000)::bigint::text AS us
     FROM instrument i JOIN beteiligung b ON b.id = i.beteiligung_id WHERE ${filter}`);
-  // Alle nicht stornierten Verkäufe von heute (`aktuell`), davon die zu Stichtag und Wissensstand wirksamen (`wirksam`; ein später stornierter zählt mit dem damaligen Wissen).
-  const { rows: verkaufRoh } = await tx.execute<{ beteiligung_id: string; instrument_id: string | null; datum: string; anteil: string; us: string; wirksam: boolean; aktuell: boolean }>(sql`
+  // Alle Verkäufe: die von heute nicht stornierten (`aktuell`) und die zum Wissensstand bekannten (`imStand`; ein später stornierter zählt mit dem damaligen Wissen).
+  const { rows: verkaufRoh } = await tx.execute<{ beteiligung_id: string; instrument_id: string | null; datum: string; anteil: string; us: string; im_stand: boolean; aktuell: boolean }>(sql`
     SELECT vk.beteiligung_id, vk.instrument_id, vk.datum::text AS datum, vk.anteil_verkauft::text AS anteil,
            (extract(epoch FROM vk.erfasst_am) * 1000000)::bigint::text AS us,
-           (vk.datum <= ${stichtag}::date${wissensstand === undefined ? sql`` : sql` AND vk.erfasst_am <= ${wissensstand}::timestamptz AND (vk.storniert_am IS NULL OR vk.storniert_am > ${wissensstand}::timestamptz)`}
-             ${wissensstand === undefined ? sql` AND vk.storniert_am IS NULL` : sql``}) AS wirksam,
+           (${wissensstand === undefined ? sql`vk.storniert_am IS NULL` : sql`vk.erfasst_am <= ${wissensstand}::timestamptz AND (vk.storniert_am IS NULL OR vk.storniert_am > ${wissensstand}::timestamptz)`}) AS im_stand,
            (vk.storniert_am IS NULL) AS aktuell
     FROM verkauf vk JOIN beteiligung b ON b.id = vk.beteiligung_id
     WHERE ${filter}`);
@@ -94,33 +93,48 @@ export async function ermittleBeteiligungsstatus(
 
   const instrumenteJe = new Map<string, AusstiegsInstrument[]>();
   for (const i of instrumentRoh) (instrumenteJe.get(i.beteiligung_id) ?? instrumenteJe.set(i.beteiligung_id, []).get(i.beteiligung_id)!).push({ id: i.id, erstelltUs: BigInt(i.us) });
-  const verkaeufeJe = new Map<string, { wirksam: AusstiegsVerkauf[]; aktuell: AusstiegsVerkauf[] }>();
+  const verkaeufeJe: StatusGrundlagen["verkaeufe"] = new Map();
   for (const v of verkaufRoh) {
-    const je = verkaeufeJe.get(v.beteiligung_id) ?? verkaeufeJe.set(v.beteiligung_id, { wirksam: [], aktuell: [] }).get(v.beteiligung_id)!;
-    const zeile = { instrumentId: v.instrument_id, datum: v.datum, anteil: v.anteil, erfasstUs: BigInt(v.us) };
-    if (v.wirksam) je.wirksam.push(zeile);
-    if (v.aktuell) je.aktuell.push(zeile);
+    const je = verkaeufeJe.get(v.beteiligung_id) ?? verkaeufeJe.set(v.beteiligung_id, []).get(v.beteiligung_id)!;
+    je.push({ instrumentId: v.instrument_id, datum: v.datum, anteil: v.anteil, erfasstUs: BigInt(v.us), imStand: v.im_stand, aktuell: v.aktuell });
   }
-  // Exit: zuerst Verkauf und Rückfluss; Insolvenz und Abschreibung: zuerst die Bewertung null (frühere Tilgungen sind kein Ausstieg).
-  const datumJe = new Map(datumRoh.map((d) => [d.id, d]));
+  return { stamm, instrumente: instrumenteJe, verkaeufe: verkaeufeJe, daten: new Map(datumRoh.map((d) => [d.id, d])) };
+}
 
+/** Wirksamer Status je Beteiligung zum Stichtag, rein aus den Grundlagen. */
+export function statusZum({ stamm, instrumente: instrumenteJe, verkaeufe, daten }: StatusGrundlagen, stichtag: string): Map<string, WirksamerStatus> {
   const ergebnis = new Map<string, WirksamerStatus>();
   for (const b of stamm) {
     const instrumente = instrumenteJe.get(b.id) ?? [];
-    const verkaufDatum = vollausstiegDurchVerkauf(instrumente, verkaeufeJe.get(b.id)?.wirksam ?? []);
+    const alle = verkaeufe.get(b.id) ?? [];
+    const verkaufDatum = vollausstiegDurchVerkauf(instrumente, alle.filter((v) => v.imStand && v.datum <= stichtag));
     if (verkaufDatum !== null) {
       ergebnis.set(b.id, { status: "exit", austritt: { datum: verkaufDatum, durchVerkauf: true } });
       continue;
     }
     // Der heutige Status stammt aus einem Verkauf, der zu Stichtag und Wissensstand noch nicht (oder nicht mehr) galt: damals aktiv.
-    const heuteVerkauf = vollausstiegDurchVerkauf(instrumente, verkaeufeJe.get(b.id)?.aktuell ?? []) !== null;
+    const heuteVerkauf = vollausstiegDurchVerkauf(instrumente, alle.filter((v) => v.aktuell)) !== null;
     if (b.status === "aktiv" || heuteVerkauf) {
       ergebnis.set(b.id, { status: "aktiv", austritt: null });
       continue;
     }
-    const d = datumJe.get(b.id);
+    // Exit: zuerst Verkauf und Rückfluss; Insolvenz und Abschreibung: zuerst die Bewertung null (frühere Tilgungen sind kein Ausstieg).
+    const d = daten.get(b.id);
     const datum = (b.status === "exit" ? [d?.verkauf, d?.rueckfluss, d?.bewertung] : [d?.bewertung, d?.rueckfluss, d?.verkauf]).find((x) => x != null) ?? null;
     ergebnis.set(b.id, datum !== null && datum > stichtag ? { status: "aktiv", austritt: null } : { status: b.status, austritt: { datum, durchVerkauf: d?.verkauf != null } });
   }
   return ergebnis;
+}
+
+/**
+ * Wirksamer Status je Beteiligung des Fonds (oder der einen Beteiligung) zum Stichtag und Wissensstand (`stand`, leer = heutiger Wissensstand).
+ * Der Schlüssel der Antwort ist die Beteiligungs-ID; Beteiligungen mit Erstinvestment nach dem Stichtag filtert der Aufrufer.
+ */
+export async function ermittleBeteiligungsstatus(
+  tx: Abfrage,
+  auswahl: { fondsId: string } | { beteiligungId: string },
+  stichtag: string,
+  wissensstand?: string,
+): Promise<Map<string, WirksamerStatus>> {
+  return statusZum(await ladeStatusGrundlagen(tx, auswahl, wissensstand), stichtag);
 }

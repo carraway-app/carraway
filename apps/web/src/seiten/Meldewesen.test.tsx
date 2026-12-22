@@ -162,8 +162,9 @@ describe("Meldungen am Fonds", () => {
     const zeilen = async () => within(await screen.findByRole("table", { name: "Meldeläufe des Fonds" })).getAllByRole("row");
     expect(await zeilen()).toHaveLength(2);
     expect((await zeilen())[1]!.textContent).toContain("Q2 2026");
-    expect(screen.getByText(/Stichtag 30\.06\.2026/)).toBeTruthy();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Stichtag entfernen" }));
+    const nutzer = userEvent.setup();
+    await nutzer.click(screen.getByRole("button", { name: "Stichtag: 30.06.2026" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Alle Stichtage" }));
     await waitFor(async () => expect(await zeilen()).toHaveLength(3));
   });
 
@@ -194,7 +195,7 @@ describe("Meldungen am Fonds", () => {
     fireEvent.change(dialog.getByLabelText("Jahr"), { target: { value: "2026" } });
     await nutzer.selectOptions(dialog.getByLabelText("Zeitraum"), "3");
     await nutzer.click(dialog.getByRole("button", { name: "Englisch" }));
-    await nutzer.click(dialog.getByRole("button", { name: "Lauf anlegen" }));
+    await nutzer.click(dialog.getByRole("button", { name: "Meldelauf anlegen" }));
     expect(await screen.findByRole("heading", { level: 1, name: /Förderbericht je Quartal \(Vorlage\) Q3 2026 · Fassung 2/ })).toBeTruthy();
     expect(api.anfragen("POST", LAEUFE)[0]!.koerper).toEqual({ fondsId: FONDS_ID, definition: "foerderbericht_quartal", sprache: "en", jahr: 2026, nummer: 3 });
   });
@@ -204,7 +205,7 @@ describe("Meldungen am Fonds", () => {
     rendereApp(`/funds/${FONDS_ID}/filings`);
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Meldelauf anlegen" }));
-    await nutzer.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Lauf anlegen" }));
+    await nutzer.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Meldelauf anlegen" }));
     expect(await screen.findByText(/nicht aktiviert/)).toBeTruthy();
   });
 

@@ -85,7 +85,8 @@ describe("Rahmen: Seitenleiste", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/funds/${FONDS_ID}/capital`));
     await waehleFonds("Beispielfonds II");
     await waitFor(() => expect(router.state.location.pathname).toBe(`/funds/${zweiter.id}/capital`));
-    expect(await screen.findByRole("heading", { level: 1, name: zweiter.name })).toBeTruthy();
+    const kopf = within((await screen.findByRole("heading", { level: 1, name: "Kapitalkonten" })).closest("header")!);
+    expect(await kopf.findByRole("link", { name: zweiter.name })).toBeTruthy();
     expect(within(screen.getByRole("navigation", { name: "Hauptnavigation" })).getByRole("link", { name: "Kapitalkonten" }).getAttribute("aria-current")).toBe("page");
   });
   it("zeigt beim direkten Aufruf einer Beteiligung den zugehörigen Fonds, nicht den zuletzt gemerkten", async () => {
@@ -347,7 +348,7 @@ describe("Rahmen: Konto unten links", () => {
     await waitFor(() => expect(within(pfad).getAllByRole("listitem").map((k) => k.textContent)).toEqual(["Konto", "Hilfe"]));
     expect(screen.getByRole("link", { name: "Zurück" }).getAttribute("href")).toBe(url);
     // Die Hilfe zur Einrichtungsliste hängt an der Hilfe, mit Rückweg dorthin.
-    await nutzer.click(screen.getByRole("link", { name: "Einrichtungsliste wieder öffnen" }));
+    await nutzer.click(within(screen.getByRole("main")).getByRole("link", { name: "Einrichtungsliste wieder öffnen" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/help/setup-list"));
     await waitFor(() => expect(within(screen.getByRole("navigation", { name: "Pfad" })).getAllByRole("listitem").map((k) => k.textContent)).toEqual(["Konto", "Hilfe", "Einrichtungsliste wieder öffnen"]));
     expect(screen.getByRole("link", { name: "Zurück" }).getAttribute("href")).toBe("/help");

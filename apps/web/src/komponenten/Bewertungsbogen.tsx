@@ -1,10 +1,8 @@
 import { begruendungAnzeigen } from "../lib/bewertungstexte";
 import { useQuery } from "@tanstack/react-query";
 import { portfolioMetrikVonApi } from "@carraway/api/portfolio-vertrag";
-import { Button, Dialog, Fakten, Hinweis, Markdown, Status, formatDatum } from "@carraway/ui";
+import { Button, Dialog, Fakten, Markdown, Status, formatDatum } from "@carraway/ui";
 import { fondsListe, type BewertungZeile } from "../api/abfragen";
-import { useBewertungAktion } from "../api/mutationen";
-import { useRechte } from "../lib/rechte";
 import { kennzahlKatalog } from "../api/kennzahlen";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { formatKennzahlWert, kennzahlName, periodeKurz } from "../lib/kennzahlen";
@@ -17,25 +15,12 @@ type Bogen = NonNullable<BewertungZeile["bogen"]>;
 
 const KRITERIUM = "criterion:";
 
-/**
- * Gespeicherter Bewertungsbogen zum Lesen vor der Freigabe. Fragen und Abschlagsstufen kommen aus der Richtlinienversion des Bogens,
- * die Namen der Kennzahlen aus dem Katalog. Die internen Schlüssel erscheinen nur, wenn es dazu keinen Eintrag gibt.
- */
-export function BewertungsbogenPanel({ zeile, bogen, waehrung, fondsId, organisation, neueresEreignis, onAendern, onSchliessen }: { zeile: BewertungZeile; bogen: Bogen; waehrung?: string; fondsId?: string; organisation: string; neueresEreignis?: boolean; onAendern?: () => void; onSchliessen: () => void }) {
+/** Inhalt eines gespeicherten Bogens: Angaben, Vorschlag, fehlende Angaben, Antworten je Kriterium und Kennzahlen. */
+export function BogenInhalt({ zeile, bogen, waehrung, fondsId }: { zeile: BewertungZeile; bogen: Bogen; waehrung?: string; fondsId?: string }) {
   const t = useT();
   const sprache = useSprache();
   const b = t.bewertungen;
   const f = b.bogen;
-  const { ich, darf } = useRechte();
-  const aktion = useBewertungAktion();
-  const kannFreigeben = Boolean(fondsId && darf("freigeber", fondsId, "portfolio"));
-  const eigenerBogen = Boolean(fondsId && ich?.id === zeile.erstelltVon && darf("bearbeiter", fondsId, "portfolio"));
-  // Wer den Ausgangswert als Ausnahme übernommen hat, gibt ebenfalls nicht frei (Issue #686).
-  const selbst = ich !== undefined && (zeile.erstelltVon === ich.id || zeile.entwurfUrheber?.includes(ich.id) || zeile.bogen?.referenceExceptionBy === ich.id);
-  const sperrgrund = selbst ? t.rechte.vierAugenBewertung
-    : !kannFreigeben ? t.rechte.braucht(aufzaehlung(t.rolle, "freigeber"))
-    : neueresEreignis ? b.ereignisAbgeloest
-    : zeile.freigaben?.some((x) => x.von === ich?.id) && zeile.bewertungsfreigaben === 2 ? b.weiterePerson : null;
   const regeln = useQuery(richtlinien);
   const { data: fonds } = useQuery(fondsListe());
   const fondsName = fonds?.find((x) => x.id === fondsId)?.name;
@@ -80,23 +65,10 @@ export function BewertungsbogenPanel({ zeile, bogen, waehrung, fondsId, organisa
   const weichtAb = Math.abs(differenz) >= 0.005;
   const betrag = (wert: string) => formatBetragCent(wert, sprache, waehrung);
   const kennzahlenAusgeblendet = bogen.metrics.length === 0 && regel?.criteria.some((k) => k.metrics.length > 0);
-  const titel = `${f.titel(bogen.policyVersion)} · ${organisation}`;
 
   return (
-    <Dialog titel={titel} breit scrollbarerInhalt onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
-      {fondsId && zeile.status === "entwurf" ? <>
-        {!zeile.ereignisbewertung && (kannFreigeben || eigenerBogen) ? <Button variante="ruhig" beschaeftigt={aktion.isPending}
-          onClick={() => aktion.mutate({ id: zeile.id, aktion: "verwerfen" }, { onSuccess: onSchliessen })}>{b.verwerfen}</Button> : null}
-        {eigenerBogen && onAendern ? <Button variante="sekundaer" onClick={onAendern}>{t.runde.aendern}</Button> : null}
-        <Button beschaeftigt={aktion.isPending} disabled={sperrgrund !== null}
-          onClick={() => aktion.mutate({ id: zeile.id, aktion: "freigeben" }, { onSuccess: onSchliessen })}>{b.freigeben}</Button>
-      </> : null}
-    </>}>
-      <FehlerHinweis fehler={aktion.error} />
-      {fondsId && zeile.status === "entwurf" && sperrgrund ? <Hinweis>{sperrgrund}</Hinweis> : null}
-      {/* Fokussierbar, damit sich der Inhalt mit den Pfeiltasten und Bild auf/ab lesen lässt. */}
-      <div className="app-bogen" role="region" aria-label={f.inhalt} tabIndex={0}>
+    // Fokussierbar, damit sich der Inhalt mit den Pfeiltasten und Bild auf/ab lesen lässt.
+    <div className="app-bogen" role="region" aria-label={f.inhalt} tabIndex={0}>
         <FehlerHinweis fehler={regeln.error ?? katalog.error} />
         {regeln.isLoading || katalog.isLoading ? (
           <Skelettzeilen anzahl={4} />
@@ -174,6 +146,19 @@ export function BewertungsbogenPanel({ zeile, bogen, waehrung, fondsId, organisa
           </>
         )}
       </div>
+  );
+}
+
+/**
+ * Gespeicherter Bewertungsbogen zum Lesen. Fragen und Abschlagsstufen kommen aus der Richtlinienversion des Bogens, die Namen der Kennzahlen
+ * aus dem Katalog. Entscheiden lässt sich ein Entwurf in der Freigabeansicht.
+ */
+export function BewertungsbogenPanel({ zeile, bogen, waehrung, fondsId, organisation, onSchliessen }: { zeile: BewertungZeile; bogen: Bogen; waehrung?: string; fondsId?: string; organisation: string; onSchliessen: () => void }) {
+  const t = useT();
+  return (
+    <Dialog titel={`${t.bewertungen.bogen.titel(bogen.policyVersion)} · ${organisation}`} breit scrollbarerInhalt onSchliessen={onSchliessen}
+      aktionen={<Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>}>
+      <BogenInhalt zeile={zeile} bogen={bogen} {...(waehrung ? { waehrung } : {})} {...(fondsId ? { fondsId } : {})} />
     </Dialog>
   );
 }

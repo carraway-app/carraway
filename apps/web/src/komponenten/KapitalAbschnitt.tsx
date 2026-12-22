@@ -388,7 +388,7 @@ function KlasseDialog({ organisationId, klasse, onSchliessen }: { organisationId
 
   return (
     <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-kapitalabschnitt-1" beschaeftigt={mutation.isPending}>
             {f.speichern}
           </Button>

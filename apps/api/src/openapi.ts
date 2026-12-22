@@ -27,6 +27,8 @@ const FONDSDETAIL_ANTWORT =
   "Fund details with valuationApprovalsRequired (1 or 2, default 1), capitalApprovalsRequired (1 or 2, default 2), valuationReview (null when using the default review rules), runwayWarningMonths and runwayCriticalMonths (runway warning thresholds, default 12 and 6), quarterDeadlines (days after quarter end for dataDays, valuationDays, approvalDays and filingDays; null without deadlines) and the letterhead and bank details for investor notices (address, bankAccountHolder, bankName, bankIban, bankBic; only people change them, the IBAN is checked).";
 const ERFOLGSBESCHREIBUNGEN: Record<string, string> = {
   "GET /funds/:id": FONDSDETAIL_ANTWORT,
+  "GET /funds/:id/timeline":
+    "Fund timeline: points (asOf, portfolioValue, nav only where a stored, current snapshot exists) for every quarter end since the first investment and for the as-of date (same value as the fund overview), and events (category: entry, exit, write_off, round, value_change from 20 percent, capital_call and distribution only with the finance area; includesCapitalMovements says whether these are included).",
   "PATCH /funds/:id": FONDSDETAIL_ANTWORT,
 };
 

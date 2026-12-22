@@ -5,6 +5,7 @@ import { dealArbeitsliste, dealZustaendige, istZuordnungskonflikt, useDealZuordn
 import { useSprache, useT } from "../i18n";
 import { feldText } from "../i18n/fehler";
 import { FehlerHinweis } from "./FehlerHinweis";
+import { passendePerson } from "../lib/betreuung";
 
 const ROLLEN = [
   { id: "investmentmanagerId", name: "investmentmanagerName", label: "investmentmanager" },
@@ -31,12 +32,8 @@ export function DealZuordnungDialog({ deal, onSchliessen, onGespeichert }: {
   const konflikt = istZuordnungskonflikt(speichern.error);
   const benutzer = zustaendige.data?.benutzer ?? [];
   const hatAenderung = ROLLEN.some(({ id }) => id in entwurf);
-  const vergleichsname = (name: string) => name.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase(sprache);
-  const bisherigeBetreuung = basis.betreuung && vergleichsname(basis.betreuung);
-  const treffer = bisherigeBetreuung && !basis.investmentmanagerId && !entwurf.investmentmanagerId
-    ? benutzer.filter((b) => vergleichsname(b.name) === bisherigeBetreuung)
-    : [];
-  const vorschlag = zustaendige.isSuccess && treffer.length === 1 ? treffer[0] : undefined;
+  const passend = !basis.investmentmanagerId && !entwurf.investmentmanagerId ? passendePerson(basis.betreuung, benutzer, sprache) : undefined;
+  const vorschlag = zustaendige.isSuccess ? passend : undefined;
 
   async function neuLaden() {
     setLaedtNeu(true);

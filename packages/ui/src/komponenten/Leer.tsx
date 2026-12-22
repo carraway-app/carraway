@@ -1,6 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { klassen } from "../hilfen";
 import { useUiTexte } from "../sprache";
+import { Button } from "./Button";
 
 export interface LeerProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   titel?: ReactNode;
@@ -8,13 +9,21 @@ export interface LeerProps extends Omit<HTMLAttributes<HTMLDivElement>, "title">
   beschreibung?: ReactNode;
   /** Die passende Aktion im Bereich (zum Beispiel ein Button, der den ersten Eintrag anlegt); nur mit Schreibrecht übergeben. */
   aktion?: ReactNode;
+  /**
+   * Nur übergeben, wenn wirklich ein Filter gesetzt ist: Dann sagt der Leerzustand, dass der Filter nichts trifft, und bietet
+   * „Filter zurücksetzen“ an. Titel, Beschreibung und Aktion gelten für die ungefilterte Liste.
+   */
+  filterZuruecksetzen?: (() => void) | undefined;
   /** Eine Zeile, gedämpft, mit der Aktion am Ende. */
   kompakt?: boolean;
 }
 
 /** Leerzustand eines Bereichs: Titel, ein Satz Erklärung und die passende Aktion. Ohne Grafik. */
-export function Leer({ titel, beschreibung, aktion, kompakt, className, ...rest }: LeerProps) {
+export function Leer({ titel: eigenerTitel, beschreibung: eigeneBeschreibung, aktion: eigeneAktion, filterZuruecksetzen, kompakt, className, ...rest }: LeerProps) {
   const t = useUiTexte();
+  const titel = filterZuruecksetzen ? t.filterOhneTreffer : eigenerTitel;
+  const beschreibung = filterZuruecksetzen ? t.filterOhneTrefferBeschreibung : eigeneBeschreibung;
+  const aktion = filterZuruecksetzen ? <Button variante="sekundaer" groesse="s" onClick={filterZuruecksetzen}>{t.filterZuruecksetzen}</Button> : eigeneAktion;
   if (kompakt) {
     return (
       <div className={klassen("cw-leer", "cw-leer--zeile", className)} {...rest}>

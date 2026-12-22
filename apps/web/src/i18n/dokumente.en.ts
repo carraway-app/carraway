@@ -16,7 +16,7 @@ export const dokumenteEn: typeof dokumenteDe = {
     art: "Kind",
     jedeArt: "Any kind",
     tabelle: "Documents of all funds",
-    keine: "No document matches the filters.",
+    keineHilfe: "Upload documents on the record itself.",
     gekuerzt: (anzahl: number) => `The list shows the newest ${anzahl} documents. Narrow it down with the filters.`,
   },
   titel: "Documents",
@@ -61,6 +61,7 @@ export const dokumenteEn: typeof dokumenteDe = {
   loeschenJa: "Yes, delete",
   abbrechen: "Cancel",
   aktionFuer: (aktion: string, name: string) => `${aktion}: ${name}`,
+  aktionenName: (name: string) => `Actions for ${name}`,
   ansicht: {
     etikett: "Document",
     zurueck: "Back",

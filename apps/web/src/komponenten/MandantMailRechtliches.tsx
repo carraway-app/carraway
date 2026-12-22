@@ -25,7 +25,7 @@ export function MandantMailRechtliches({ legal }: { legal: VersandStatus["legal"
       const wert = (name: string) => String(daten.get(name) ?? "");
       speichern.mutate({ imprintUrl: wert("imprintUrl"), privacyUrl: wert("privacyUrl"), line: wert("line") }, { onSuccess: () => melde(true) });
     }}>
-      <Formulargruppe className="cw-formularzeilen" disabled={speichern.isPending}>
+      <Formulargruppe className="cw-formularraster" disabled={speichern.isPending}>
         <Feld label={r.impressum} name="imprintUrl" type="url" inputMode="url" maxLength={500} placeholder="https://" hilfe={r.httpsHinweis} defaultValue={legal.imprintUrl} />
         <Feld label={r.datenschutz} name="privacyUrl" type="url" inputMode="url" maxLength={500} placeholder="https://" hilfe={r.httpsHinweis} defaultValue={legal.privacyUrl} />
         <Feld label={r.zeile} name="line" maxLength={200} defaultValue={legal.line} />

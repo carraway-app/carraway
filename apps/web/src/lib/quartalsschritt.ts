@@ -65,7 +65,8 @@ export function quartalsSchritte(z: QuartalsZeile, k: QuartalsKontext): Quartals
     if (k.schreiben) s.push("aendern");
     if (k.freigeber) s.push("verwerfen");
   }
-  if (z.freigegeben && !z.entwurf && k.schreiben) s.push(z.freigegeben.bogen ? "korrigierenBogen" : "korrigierenWert");
+  // Eine erledigte Bewertung hat keinen nächsten Schritt; korrigiert wird wahlweise mit Bogen oder freiem Wert (im Zeilenmenü).
+  if (z.freigegeben && !z.entwurf && k.schreiben) s.push("korrigierenBogen", "korrigierenWert");
   if (!z.abfrage && k.planen && z.aktiv && !z.entwurf && !z.freigegeben) s.push("planen");
   return s;
 }

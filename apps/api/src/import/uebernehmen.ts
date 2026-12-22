@@ -282,7 +282,7 @@ export async function schreibePlan(tx: Tx, protokoll: Protokollant, plan: Plan, 
   anlegen("bewertung", sofort);
   const erstellung = Object.assign((...args: Parameters<Protokollant>) => protokoll(...args), { akteur: erstelltVon, mehrere: protokoll.mehrere });
   for (const b of bewertungen.filter((b) => zweiFreigaben.has(fondsDerBeteiligung.get(b.beteiligungId)!))) {
-    const { bewertung: entwurf } = await legeEntwurfAn(tx, erstellung, b.beteiligungId, b);
+    const { bewertung: entwurf } = await legeEntwurfAn(tx, erstellung, b.beteiligungId, b, { bestandsdaten: true });
     await gibBewertungFrei(tx, protokoll, entwurf.id);
   }
 

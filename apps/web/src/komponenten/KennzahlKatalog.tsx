@@ -37,15 +37,11 @@ export function KennzahlenBereich() {
 
   const spalten: TabelleSpalte<KatalogEintrag>[] = [
     { schluessel: "schluessel", kopf: c.spalten.schluessel, zelle: (d) => <code>{d.schluessel}</code> },
-    { schluessel: "bezeichnung", kopf: c.spalten.bezeichnung, zelle: (d) => kennzahlName(d, sprache) },
-    { schluessel: "kategorie", kopf: c.spalten.kategorie, zelle: (d) => aufzaehlung(t.kennzahlen.kategorie, d.kategorie) },
+    { schluessel: "bezeichnung", kopf: c.spalten.bezeichnung, zelle: (d) => <span className="app-zellstapel">{kennzahlName(d, sprache)}<span className="app-leer-text">{aufzaehlung(t.kennzahlen.kategorie, d.kategorie)} · {aufzaehlung(t.kennzahlen.typ, d.typ)}</span></span> },
     { schluessel: "einheit", kopf: c.spalten.einheit, zelle: (d) => d.einheit || t.gemeinsam.keinWert },
-    { schluessel: "typ", kopf: c.spalten.typ, zelle: (d) => aufzaehlung(t.kennzahlen.typ, d.typ) },
-    { schluessel: "periodizitaet", kopf: c.spalten.periodizitaet, zelle: (d) => aufzaehlung(t.kennzahlen.periodizitaet, d.periodizitaet) },
-    { schluessel: "aggregation", kopf: c.spalten.aggregation, zelle: (d) => aufzaehlung(t.kennzahlen.aggregation, d.aggregation) },
+    { schluessel: "periodizitaet", kopf: c.spalten.periodizitaet, zelle: (d) => <span className="app-zellstapel">{aufzaehlung(t.kennzahlen.periodizitaet, d.periodizitaet)}<span className="app-leer-text">{aufzaehlung(t.kennzahlen.aggregation, d.aggregation)}</span></span> },
     { schluessel: "pflicht", kopf: c.spalten.pflicht, zelle: (d) => (d.pflicht ? c.ja : c.nein) },
-    { schluessel: "version", kopf: c.spalten.version, zahl: true, zelle: (d) => d.katalogVersion },
-    { schluessel: "gueltig", kopf: c.spalten.gueltig, zelle: (d) => c.gueltig(formatDatum(d.gueltigAb, sprache), d.gueltigBis ? formatDatum(d.gueltigBis, sprache) : null) },
+    { schluessel: "version", kopf: c.spalten.version, zahl: true, zelle: (d) => <span className="app-zellstapel">{d.katalogVersion}<span className="app-leer-text">{c.gueltig(formatDatum(d.gueltigAb, sprache), d.gueltigBis ? formatDatum(d.gueltigBis, sprache) : null)}</span></span> },
     ...(kannAendern
       ? [
           {
@@ -55,7 +51,7 @@ export function KennzahlenBereich() {
               const neueste = !(katalog ?? []).some((x) => x.schluessel === d.schluessel && x.katalogVersion > d.katalogVersion);
               if (!neueste) return t.gemeinsam.keinWert;
               return (
-                <span className="app-zusammenhang">
+                <span className="app-zellstapel">
                   <Button variante="sekundaer" aria-label={c.neueVersionFuer(kennzahlName(d, sprache))} onClick={() => setDialog({ version: d })}>
                     {c.neueVersion}
                   </Button>

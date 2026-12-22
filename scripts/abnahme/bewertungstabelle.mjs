@@ -52,7 +52,7 @@ export async function pruefeBewertungstabelle(page, url, pruefe) {
     await erste.getByText(SCHLUSS, { exact: true }).waitFor();
     await erste.getByRole("button", { name: /^Bewertungsbogen v1/ }).waitFor();
     await erste.getByRole("button", { name: /^Verwerfen:/ }).waitFor();
-    await erste.getByRole("button", { name: /^Freigeben:/ }).waitFor();
+    await erste.getByRole("button", { name: /^Prüfen:/ }).waitFor();
 
     for (const breite of [1280, 1024]) {
       await page.setViewportSize({ width: breite, height: 900 });

@@ -51,7 +51,47 @@ describe("Bewertungsarbeitsraum", () => {
     await nutzer.click(await screen.findByRole("button", { name: "Zur Freigabe bei mir" }));
     expect(await screen.findByRole("row", { name: /Unternehmen Eins/ })).toBeTruthy();
     expect(screen.queryByRole("row", { name: /Unternehmen Zwei/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Freigeben" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Prüfen" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Freigeben" })).toBeNull();
+  });
+
+  it("bietet zu einer erledigten Bewertung keinen nächsten Schritt, nur das Zeilenmenü mit beiden Korrekturwegen", async () => {
+    spieleApi({ [API]: daten([{ ...erster, freigegeben: bewertungZeile("rw9", "2026-12-31", "90.00", "freigegeben") }]) });
+    rendereApp(URL);
+    const zeile = await screen.findByRole("row", { name: /Unternehmen Eins/ });
+    expect(within(zeile).queryByRole("button", { name: /Korrigieren|Bewerten/ })).toBeNull();
+    await userEvent.setup().click(within(zeile).getByRole("button", { name: /Aktionen/ }));
+    expect(screen.getByRole("menuitem", { name: "Korrigieren mit Bogen" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Korrigieren mit freiem Wert" })).toBeTruthy();
+  });
+
+  it("zeigt einen wartenden Entwurf einer ausgeschiedenen Beteiligung mit Freigabe", async () => {
+    const entwurf = { ...bewertungZeile("rw1", "2026-12-31", "150.00", "entwurf"), freigaben: [], entwurfUrheber: [], bewertungsfreigaben: 1, bewertungsrundeId: RUNDE_ID };
+    spieleApi({ [API]: daten([{ ...erster, aktiv: false, entwurf }]) });
+    rendereApp(`${URL}&freigabe=true`);
+    expect(await screen.findByRole("row", { name: /Unternehmen Eins/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Prüfen" })).toBeTruthy();
+  });
+
+  it("gibt nur aus der Ansicht frei und führt mit „Freigeben und weiter“ zum nächsten Eintrag", async () => {
+    const entwurf = { ...bewertungZeile("rw1", "2026-12-31", "150.00", "entwurf"), freigaben: [], entwurfUrheber: [], bewertungsfreigaben: 1, bewertungsrundeId: RUNDE_ID, begruendung: null, grundlage: null };
+    const liste = (b: string, id: string) => ({ [`/api/v1/beteiligungen/${b}/bewertungen`]: { koerper: { daten: [{ ...entwurf, id, beteiligungId: b, vorwert: { wert: "100.00", methode: "anschaffungskosten", stichtag: "2026-09-30" } }] } } });
+    const api = spieleApi({
+      [API]: daten([{ ...erster, entwurf }, { ...zweiter, entwurf: { ...entwurf, id: "rw2" } }]),
+      ...liste("b1", "rw1"), ...liste("b2", "rw2"),
+      "POST /api/v1/bewertungen/rw1/freigeben": { koerper: { ...entwurf, status: "freigegeben" } },
+    });
+    rendereApp(URL);
+    const nutzer = userEvent.setup();
+    await nutzer.click((await screen.findAllByRole("button", { name: "Prüfen" }))[0]!);
+    const ansicht = within(await screen.findByRole("dialog", { name: "Unternehmen Eins prüfen" }));
+    expect(await ansicht.findByText("Keine Begründung angegeben.")).toBeTruthy();
+    expect(ansicht.getByText("Geltender Wert, 30.09.2026")).toBeTruthy();
+    expect(ansicht.getByText("+50 %")).toBeTruthy();
+    expect(api.anfragen("POST", "/api/v1/bewertungen/rw1/freigeben")).toHaveLength(0);
+    await nutzer.click(ansicht.getByRole("button", { name: "Freigeben und weiter" }));
+    expect(await screen.findByRole("dialog", { name: "Unternehmen Zwei prüfen" })).toBeTruthy();
+    expect(screen.getByText("Unternehmen Eins: Freigabe erteilt.")).toBeTruthy();
   });
 
   it("unterscheidet offene Memos und den Stand der Freigaben", async () => {
@@ -177,7 +217,7 @@ describe("Quartalsablauf außerhalb des Arbeitsraums", () => {
     spieleApi({ [API]: daten([{ ...erster, entwurf }, { ...zweiter, beteiligungId: "b2", freigegeben: bewertungZeile("rw2", "2026-09-30", "90.00", "freigegeben") }]) });
     rendereApp(`/funds/${FONDS_ID}?asOf=2026-11-15`);
     const tabelle = (await screen.findAllByRole("table"))[0]!;
-    const link = await within(tabelle).findByRole("link", { name: "Freigeben" });
+    const link = await within(tabelle).findByRole("link", { name: "Prüfen" });
     expect(link.getAttribute("href")).toContain("/valuation-round");
     expect(link.getAttribute("href")).toContain("2026-09-30");
     expect(within(within(tabelle).getByRole("row", { name: /Beta/ })).queryByRole("button")).toBeNull();

@@ -21,6 +21,9 @@ export interface UiTexte {
   statusBeispiel: string;
   leerTitel: string;
   leerBeschreibung: string;
+  filterOhneTreffer: string;
+  filterOhneTrefferBeschreibung: string;
+  filterZuruecksetzen: string;
   hinweisInfo: string;
   hinweisFehler: string;
   schrittErledigt: string;
@@ -29,6 +32,11 @@ export interface UiTexte {
   schrittGesperrt: string;
   schrittOptional: string;
   schliessen: string;
+  abbrechen: string;
+  verwerfenTitel: string;
+  verwerfenText: string;
+  weiterBearbeiten: string;
+  verwerfen: string;
   laedt: string;
   treffer: string;
   weitereAktionen: string;
@@ -58,6 +66,9 @@ export const texte: Record<Sprache, UiTexte> = {
     statusBeispiel: "Beispieldaten",
     leerTitel: "Noch keine Einträge",
     leerBeschreibung: "Sobald Daten vorliegen, erscheinen sie hier.",
+    filterOhneTreffer: "Keine Treffer",
+    filterOhneTrefferBeschreibung: "Zu den gewählten Filtern gibt es keine Einträge.",
+    filterZuruecksetzen: "Filter zurücksetzen",
     hinweisInfo: "Hinweis",
     hinweisFehler: "Fehler",
     schrittErledigt: "erledigt",
@@ -66,6 +77,11 @@ export const texte: Record<Sprache, UiTexte> = {
     schrittGesperrt: "nicht verfügbar",
     schrittOptional: "optional",
     schliessen: "Schließen",
+    abbrechen: "Abbrechen",
+    verwerfenTitel: "Eingaben verwerfen?",
+    verwerfenText: "Ihre Eingaben sind noch nicht gespeichert.",
+    weiterBearbeiten: "Weiter bearbeiten",
+    verwerfen: "Verwerfen",
     laedt: "Wird geladen",
     treffer: "Treffer",
     weitereAktionen: "Weitere Aktionen",
@@ -92,6 +108,9 @@ export const texte: Record<Sprache, UiTexte> = {
     statusBeispiel: "Sample data",
     leerTitel: "No entries yet",
     leerBeschreibung: "Once data is available, it will appear here.",
+    filterOhneTreffer: "No matches",
+    filterOhneTrefferBeschreibung: "There are no entries for the selected filters.",
+    filterZuruecksetzen: "Reset filters",
     hinweisInfo: "Note",
     hinweisFehler: "Error",
     schrittErledigt: "done",
@@ -100,6 +119,11 @@ export const texte: Record<Sprache, UiTexte> = {
     schrittGesperrt: "not available",
     schrittOptional: "optional",
     schliessen: "Close",
+    abbrechen: "Cancel",
+    verwerfenTitel: "Discard your entries?",
+    verwerfenText: "Your entries have not been saved yet.",
+    weiterBearbeiten: "Keep editing",
+    verwerfen: "Discard",
     laedt: "Loading",
     treffer: "Results",
     weitereAktionen: "More actions",

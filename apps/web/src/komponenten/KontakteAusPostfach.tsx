@@ -62,7 +62,7 @@ export function KontakteTeilnahmeKarte() {
             </label>
             <p className="app-leer-text">{k.teilnehmenHilfe}</p>
             <Textbereich label={k.sperrliste} hilfe={k.sperrlisteHilfe} rows={4} value={sperrliste} onChange={(ev) => setSperrliste(ev.target.value)} />
-            <div className="app-aktionen">
+            <div className="cw-formularaktionen">
               <Button type="submit" beschaeftigt={speichern.isPending}>
                 {k.speichern}
               </Button>
@@ -114,7 +114,7 @@ export function KontaktabgleichVerwaltung() {
           </div>
           <Textbereich label={v.eigeneDomains} hilfe={v.eigeneDomainsHilfe} rows={3} value={domains} onChange={(ev) => setDomains(ev.target.value)} />
           <Textbereich label={v.sperrliste} hilfe={v.sperrlisteHilfe} rows={4} value={sperrliste} onChange={(ev) => setSperrliste(ev.target.value)} />
-          <div className="app-aktionen">
+          <div className="cw-formularaktionen">
             <Button type="submit" beschaeftigt={speichern.isPending}>
               {v.speichern}
             </Button>

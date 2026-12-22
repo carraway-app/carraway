@@ -89,7 +89,7 @@ export const waehrungBereichDe = {
     },
     profil: {
       titel: "Manager-Profil",
-      beschreibung: "Name und Hauswährung der Installation. In der Hauswährung rechnen das Portfolio-Dashboard und die Sicht „Haus“ der Währungssicht.",
+      beschreibung: "Name und Hauswährung der Installation. In der Hauswährung rechnen die Portfolioübersicht und die Sicht „Haus“ der Währungssicht.",
       name: "Name",
       hauswaehrung: "Hauswährung",
       speichern: "Speichern",

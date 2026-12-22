@@ -123,7 +123,7 @@ describe("Berechtigungstabelle", () => {
       "POST /setup",
       // Passwort zurücksetzen per Mail: gleiche Antwort für jede Adresse, begrenzt je IP und Adresse, siehe `passwort-zuruecksetzen.test.ts`.
       "POST /password/forgot",
-      // Link ohne Konto der Kennzahlen-Abfrage (Etappe 11): der Zugang ist das Token, siehe `kennzahlen-abfrage.test.ts`.
+      // Link ohne Konto der Kennzahlenabfrage (Etappe 11): der Zugang ist das Token, siehe `kennzahlen-abfrage.test.ts`.
       "GET /external/requests/:token",
       "PUT /external/requests/:token",
       "POST /external/requests/:token/submit",

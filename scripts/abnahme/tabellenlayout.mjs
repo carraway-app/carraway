@@ -45,10 +45,6 @@ export async function pruefeTabellenlayout(page, fondsId, oeffne) {
       await tabelle.locator("tbody tr").first().waitFor();
       const messung = await tabelle.evaluate(async (table) => {
         await document.fonts.ready;
-        const reihen = {};
-        for (const k of document.querySelectorAll(".cw-kennzahlen > .cw-kennzahl")) {
-          reihen[k.offsetTop] = (reihen[k.offsetTop] ?? 0) + 1;
-        }
         const elemente = [...table.querySelectorAll("thead .cw-zahl, tbody .cw-button, .app-tabellenfirma")];
         const umbruch = elemente.filter((e) => {
           const r = document.createRange();
@@ -56,18 +52,29 @@ export async function pruefeTabellenlayout(page, fondsId, oeffne) {
           return r.getBoundingClientRect().height > parseFloat(getComputedStyle(e).fontSize) * 1.6;
         });
         return {
-          reihen: Object.values(reihen),
+          kopfreihen: document.querySelectorAll(".cw-kennzahlen").length,
           knoepfe: table.querySelectorAll("tbody .cw-button").length,
           umbruch: umbruch.map((e) => e.innerText),
           seitePasst: document.documentElement.scrollWidth <= innerWidth,
         };
       });
-      assert.deepEqual(messung.reihen, width === 1512 ? [6] : width === 1024 ? [3, 3] : [2, 2, 2]);
+      assert.equal(messung.kopfreihen, 0, "Die Kennzahlenreihe steht nur auf der Fondsübersicht (Entscheidung 581)");
       assert.ok(messung.knoepfe > 0 && messung.seitePasst, JSON.stringify(messung));
       assert.deepEqual(messung.umbruch, [], `Umbruch bei ${width}`);
+
+      await oeffne(page, `/funds/${fondsId}`, `fondskennzahlen-${width}`);
+      const kopf = page.locator(".cw-kennzahlen").first();
+      await kopf.locator(".cw-kennzahl").first().waitFor();
+      const reihen = await kopf.evaluate(async (element) => {
+        await document.fonts.ready;
+        const anzahl = {};
+        for (const k of element.querySelectorAll(":scope > .cw-kennzahl")) anzahl[k.offsetTop] = (anzahl[k.offsetTop] ?? 0) + 1;
+        return Object.values(anzahl);
+      });
+      assert.deepEqual(reihen, width === 1512 ? [6] : width === 1024 ? [3, 3] : [2, 2, 2], `Kennzahlenreihe bei ${width}`);
     }
     await oeffne(page, `/funds/${fondsId}/interest`, "zinsen-schmal");
-    await page.locator(".cw-kennzahlen").nth(1).waitFor();
+    await page.locator(".cw-kennzahlen .cw-kennzahl__wert").first().waitFor();
     const werte = await page.locator(".cw-kennzahl__wert").evaluateAll(async (elemente) => {
       await document.fonts.ready;
       return elemente.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.clientHeight > parseFloat(getComputedStyle(e).fontSize) * 1.6).map((e) => e.innerText);

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Auswahl, Button, Feld, FilterChips, Kontrollfeld, Leer, Tabelle, formatBetrag, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { Auswahl, Button, FilterChips, Kontrollfeld, Leer, Tabelle, formatBetrag, formatDatum, type TabelleSpalte } from "@carraway/ui";
 import { rundenListe, type RundeZeile } from "../api/abfragen";
 import { fondsDefinitionen, meldeDateiUrl, useAktivierung, useLaufAnlegen } from "../api/meldewesen";
 import { useRundeAnlegen } from "../api/mutationen";
@@ -11,7 +11,7 @@ import { NaechsterSchritt } from "../komponenten/Quartalsband";
 import { useQuartalsschritte, Zeilenstand, type ArbeitsraumZeile } from "../komponenten/Quartalsschritte";
 import { Skelettzeilen } from "../komponenten/Skelett";
 import { aufzaehlung, useSprache, useT } from "../i18n";
-import { letztesQuartal, zeitraum } from "../lib/kennzahlen";
+import { letztesQuartalsende } from "../lib/kennzahlen";
 import { useRechte } from "../lib/rechte";
 import { firmaZiel } from "../lib/firma";
 
@@ -26,15 +26,11 @@ export function BewertungsarbeitsraumSeite() {
   const w = useT().runde.arbeitsraum;
   const { fundId } = route.useParams();
   const suche = route.useSearch();
-  const navigate = route.useNavigate();
-  const quartal = letztesQuartal();
-  const datum = suche.stichtag ?? zeitraum("quartal", quartal.jahr, quartal.nummer).ende;
+  const datum = suche.stichtag ?? letztesQuartalsende();
   return <div className="app-seite">
     <Bereichskopf titel={w.titel} info={w.info}>
     <div className="app-arbeitsraum-kopf">
       <Bewertungsexport key={datum} fondsId={fundId} datum={datum} />
-      <Feld label={w.stichtag} type="date" value={datum}
-        onChange={(e) => { if (e.target.value) void navigate({ search: (alt) => ({ ...alt, stichtag: e.target.value }), replace: true }); }} />
     </div>
     </Bereichskopf>
     <RundenHistorie fondsId={fundId} datum={datum} />
@@ -54,6 +50,9 @@ function ArbeitsraumTabelle({ fondsId, datum, freigabe }: { fondsId: string; dat
   const [vorschlag, setVorschlag] = useState<"fortschreiben" | "letzte_runde">("fortschreiben");
   const [meldung, setMeldung] = useState("");
   const anlegen = useRundeAnlegen(fondsId);
+  // Eine erledigte Bewertung hat keinen nächsten Schritt: Dann steht nur, was die Zeile noch voranbringt, alles Übrige im Zeilenmenü.
+  const knopf = (z: Zeile) => z.freigegeben && !z.entwurf ? ablauf.naechster(z)?.eintrag : eintraege(z)[0];
+  const menue = (z: Zeile) => eintraege(z).filter((e) => e.id !== knopf(z)?.id);
   const kannFortschreiben = (z: Zeile) => schreiben && z.aktiv && !z.entwurf && !z.freigegeben && z.fortschreiben;
   const zeilen = (data?.zeilen ?? []).filter((z) => {
     if (filter === "alle") return true;
@@ -74,7 +73,7 @@ function ArbeitsraumTabelle({ fondsId, datum, freigabe }: { fondsId: string; dat
     { schluessel: "unternehmen", kopf: t.runde.spalten.unternehmen, zeilenkopf: true, zelle: (z) =>
       <Link className="app-tabellenfirma" title={z.organisation} {...firmaZiel({ beteiligungId: z.beteiligungId, organisationId: z.organisationId, fondsId }, { stichtag: datum })}>{z.organisation}</Link> },
     { schluessel: "naechsterSchritt", kopf: w.naechsterSchritt, umbruch: "voll", className: "app-bewertungsraum-aktion",
-      zelle: (z) => <NaechsterSchritt eintrag={eintraege(z)[0]} /> },
+      zelle: (z) => <NaechsterSchritt eintrag={knopf(z)} /> },
     { schluessel: "stand", kopf: w.stand, umbruch: "voll", zelle: (z) => <><Zeilenstand z={z} />
       {z.meldelaufId ? <div><Link to="/filings/$id" params={{ id: z.meldelaufId }}>{w.meldelaufOeffnen}</Link></div> : null}</> },
     { schluessel: "wert", kopf: t.runde.spalten.wert, zahl: true, zelle: (z) => {
@@ -112,7 +111,7 @@ function ArbeitsraumTabelle({ fondsId, datum, freigabe }: { fondsId: string; dat
     {meldung ? <p role="status">{meldung}</p> : null}
     <FehlerHinweis fehler={error ?? anlegen.error ?? ablauf.aktion.error} />
     {isPending ? <Skelettzeilen anzahl={4} /> : null}
-    {data && zeilen.length ? <Tabelle dicht className="app-bewertungsraum-tabelle" {...(zeilen.some((z) => eintraege(z).length > 1) ? { aktionen: (z: Zeile) => eintraege(z).slice(1) } : {})} beschriftung={w.tabelle} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.beteiligungId} /> : null}
+    {data && zeilen.length ? <Tabelle dicht className="app-bewertungsraum-tabelle" {...(zeilen.some((z) => menue(z).length > 0) ? { aktionen: menue } : {})} beschriftung={w.tabelle} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.beteiligungId} /> : null}
     {data && !zeilen.length ? <Leer kompakt titel={w.leer} beschreibung={filter === "alle" ? w.leerKeine : w.leerFilter} /> : null}
     {ablauf.dialogElement}
   </section>;

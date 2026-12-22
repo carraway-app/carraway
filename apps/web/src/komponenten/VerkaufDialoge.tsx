@@ -157,7 +157,7 @@ export function VerkaufDialog({ beteiligungId, instrumente, onSchliessen }: { be
 
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{antwort ? t.gemeinsam.schliessen : t.gemeinsam.abbrechen}</Button>
       {!antwort ? <Button type="submit" form="panel-komponenten-verkaufdialoge-1" variante="sekundaer" beschaeftigt={vorschauen.isPending}>
                 {f.vorschau}
               </Button> : null}
@@ -245,7 +245,7 @@ export function VerkaufStornoDialog({ verkauf, onSchliessen }: { verkauf: { id: 
   const { werte, feld, pruefeAlle } = useFormular({ grund: "" }, { grund: pflichtRegel() });
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-verkaufdialoge-2" variante="gefahr" beschaeftigt={storno.isPending}>
             {f.stornieren}
           </Button>
@@ -281,7 +281,7 @@ export function AnpassungDialog({ beteiligungId, verkaeufe, onSchliessen }: { be
   const fehler = (name: string) => feldText(t, anpassen.error, name);
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-verkaufdialoge-3" beschaeftigt={anpassen.isPending}>
             {f.speichern}
           </Button>
@@ -323,7 +323,7 @@ export function InsolvenzDialog({ beteiligungId, onSchliessen }: { beteiligungId
   const [aufNull, setAufNull] = useState(false);
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-verkaufdialoge-4" variante="gefahr" beschaeftigt={melden.isPending}>
             {f.melden}
           </Button>

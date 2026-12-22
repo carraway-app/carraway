@@ -71,7 +71,7 @@ afterAll(async () => {
 });
 
 const mailer = (p = port, absenderName?: string) => new SmtpMailer({ host: "127.0.0.1", port: p, tls: "keine", absender: "carraway@example.org", absenderName, limitProStunde: 100 });
-const nachricht = (an: string) => ({ an, betreff: "Kennzahlen-Abfrage: Alpha", text: "Hallo\nLink: https://fonds.example.org/external/requests/abc", html: '<p>Hallo</p><p><a href="https://fonds.example.org/external/requests/abc">Zum Formular</a></p>' });
+const nachricht = (an: string) => ({ an, betreff: "Kennzahlenabfrage: Alpha", text: "Hallo\nLink: https://fonds.example.org/external/requests/abc", html: '<p>Hallo</p><p><a href="https://fonds.example.org/external/requests/abc">Zum Formular</a></p>' });
 
 describe("SMTP-Adapter", () => {
   it("stellt Text und HTML zu, ohne Tracking-Köpfe, mit Absender aus der Konfiguration", async () => {
@@ -82,7 +82,7 @@ describe("SMTP-Adapter", () => {
     expect(m.daten).toMatch(/^From: Carraway <carraway@example\.org>$/m);
     expect(m.von).toBe("carraway@example.org");
     expect(m.an).toEqual(["anna@alpha.example.com"]);
-    expect(m.daten).toMatch(/^Subject: Kennzahlen-Abfrage: Alpha$/m);
+    expect(m.daten).toMatch(/^Subject: Kennzahlenabfrage: Alpha$/m);
     expect(m.daten).toMatch(/^Auto-Submitted: auto-generated$/m);
     expect(m.daten).toMatch(/Content-Type: multipart\/alternative/);
     expect(m.daten).toContain("https://fonds.example.org/external/requests/abc");

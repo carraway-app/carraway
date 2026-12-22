@@ -216,9 +216,10 @@ function ClosingStornoDialog({ fondsId, closingId, wirksamAm, onSchliessen, onEr
     <Dialog
       titel={c.stornoTitel}
       onSchliessen={onSchliessen}
+      verwerfschutz="alle"
       aktionen={
         <>
-          <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+          <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
           <Button
             variante="gefahr"
             beschaeftigt={storno.isPending}

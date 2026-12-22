@@ -27,6 +27,7 @@ const UNTER_FONDS: Record<string, string> = {
   szenarien: "scenarios",
   uebersicht: "overview",
   waehrungssicht: "currency-view",
+  zeitlinie: "timeline",
   zinsen: "interest",
 };
 const SEGMENTE: Record<string, string> = {

@@ -44,7 +44,7 @@ describe("Vorlagen", () => {
     }
   }
 
-  it("Kennzahlen-Abfrage enthält den Link in Text und HTML sowie Zeitraum und Frist im Format der Sprache", () => {
+  it("Kennzahlenabfrage enthält den Link in Text und HTML sowie Zeitraum und Frist im Format der Sprache", () => {
     const de = rendereVorlage("kennzahl_abfrage", "de", parameter.kennzahl_abfrage);
     expect(de.text).toContain(LINK);
     expect(de.html).toContain(`href="${LINK}"`);
@@ -53,7 +53,7 @@ describe("Vorlagen", () => {
     const en = rendereVorlage("kennzahl_abfrage", "en", parameter.kennzahl_abfrage);
     expect(en.text).toContain(LINK);
     expect(en.text).toContain("01/07/2026 to 30/09/2026");
-    expect(en.betreff).toBe("Request for key figures: Alpha Beispiel GmbH");
+    expect(en.betreff).toBe("Metric request: Alpha Beispiel GmbH");
   });
 
   it("LP-Mitteilung nennt weder Beträge noch Dokument, nur den Hinweis und den Link zum Portal", () => {

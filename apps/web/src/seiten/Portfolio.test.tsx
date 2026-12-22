@@ -11,7 +11,8 @@ describe("Portfolio", () => {
     const fetch = spieleApi();
     rendereApp(url);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Beispielfonds I" })).toBeTruthy();
+    const titel = await screen.findByRole("heading", { level: 1, name: "Übersicht" });
+    expect(within(titel.closest("header")!).getByRole("link", { name: "Beispielfonds I" })).toBeTruthy();
     const kennzahlen = screen.getByRole("region", { name: "Fondskennzahlen" });
     for (const titel of ["NAV", "TVPI", "DPI", "RVPI", "IRR"]) expect(within(kennzahlen).getByText(titel)).toBeTruthy();
     const text = ohneGeschuetztesLeerzeichen(kennzahlen.textContent);

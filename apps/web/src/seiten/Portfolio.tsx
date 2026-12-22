@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useRouterState } from "@tanstack/react-router";
 import { Button, Leer, Segment, Status, Tabelle, formatBetrag, formatMultiple, type Sortierrichtung, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
@@ -15,7 +15,9 @@ import { fondsWaehrungssicht } from "../api/waehrung";
 import { betragDerSicht, type WaehrungSuche } from "../lib/waehrung";
 import { PORTFOLIO_FILTER } from "../lib/portfolio-filter";
 import { firmaZiel } from "../lib/firma";
+import { Betrag } from "../komponenten/Betrag";
 
+const FondsZeitlinie = lazy(() => import("../komponenten/FondsZeitlinie"));
 const route = getRouteApi("/funds/$fundId/");
 const mobileTabelle = "(width < 600px)";
 
@@ -42,7 +44,9 @@ export function PortfolioSeite() {
   const sprache = useSprache();
   const { fundId: fondsId } = route.useParams();
   const suche = route.useSearch();
-  const { stichtag, stand, hervorgehoben, positionsstatus = "alle" } = suche;
+  const { stand, hervorgehoben, positionsstatus = "alle" } = suche;
+  const gewaehlt = suche.stichtag;
+  const stichtag = gewaehlt ?? letztesQuartalsende();
   const herkunft = useRouterState({ select: (zustand) => zustand.location.href });
   const navigate = route.useNavigate();
   // Währungssicht (Etappe 21): Lokal | Fonds | Vergleich in der Adresse; die Kennzahlen des Fonds bleiben in Fondswährung.
@@ -59,7 +63,7 @@ export function PortfolioSeite() {
   const fonds = fondsDaten.find((f) => f.id === fondsId);
   const fondsWaehrung = fonds?.waehrung;
   // Nächster Schritt im Quartal je Beteiligung (derselbe Ablauf wie im Bewertungsarbeitsraum); nicht beim Wissensstand eines früheren Zeitpunkts.
-  const quartalsende = stichtag ? quartalsendeBis(stichtag) : letztesQuartalsende();
+  const quartalsende = quartalsendeBis(stichtag);
   const ablauf = useQuartalsschritte(fondsId, quartalsende, { aktiv: !stand });
   const ablaufZeilen = new Map(stand ? [] : ablauf.data?.zeilen.map((z) => [z.beteiligungId, z]));
   const meineSchritte = new Set(ablauf.data?.zeilen.filter((z) => !stand && ablauf.naechster(z)).map((z) => z.beteiligungId));
@@ -140,8 +144,9 @@ export function PortfolioSeite() {
     beteiligung: {
       schluessel: "beteiligung",
       kopf: s.beteiligung,
+      zeilenZiel: true,
       zelle: (z) => (
-        <Link {...firmaZiel({ beteiligungId: z.id, organisationId: z.organisation.id, fondsId }, { ...(stichtag ? { stichtag } : {}), ...(stand ? { stand } : {}), herkunft })} className="cw-tabelle__name">
+        <Link {...firmaZiel({ beteiligungId: z.id, organisationId: z.organisation.id, fondsId }, { ...(gewaehlt ? { stichtag: gewaehlt } : {}), ...(stand ? { stand } : {}), herkunft })} className="cw-tabelle__name">
           {z.organisation.name}
         </Link>
       ),
@@ -157,7 +162,7 @@ export function PortfolioSeite() {
       schluessel: "investiert",
       kopf: kopfInSicht(s.investiert),
       zahl: true,
-      zelle: (z) => betragZeile(z.id, "investiert") ?? formatBetrag(z.investiert, sprache, { waehrung: fondsWaehrung }),
+      zelle: (z) => betragZeile(z.id, "investiert") ?? <Betrag wert={z.investiert} waehrung={fondsWaehrung} />,
     },
     bewertung: {
       schluessel: "bewertung",
@@ -170,7 +175,7 @@ export function PortfolioSeite() {
         const forderung = offeneForderungen(z);
         return (
           <span className="app-wert-stapel">
-            {z.letzteBewertung ? formatBetrag(z.letzteBewertung.wert, sprache, { waehrung: fondsWaehrung }) : keinWert}
+            {z.letzteBewertung ? <Betrag wert={z.letzteBewertung.wert} waehrung={fondsWaehrung} /> : keinWert}
             {Number(forderung) > 0 ? <span className="app-leer-text">{t.portfolio.davonForderungen(formatBetrag(forderung, sprache, { waehrung: fondsWaehrung }))}</span> : null}
           </span>
         );
@@ -206,6 +211,10 @@ export function PortfolioSeite() {
     : Object.values(spalten)).filter((sp) => sp.schluessel !== "naechsterSchritt" || u.beteiligungen.some((b) => { const a = ablaufZeilen.get(b.id); return Boolean(a && mitSchrittInhalt(a)); }));
 
   return (
+    <>
+      <Suspense fallback={<p className="app-leer-text" role="status">{t.zeitlinie.laedt}</p>}>
+        <FondsZeitlinie key={fondsId} fondsId={fondsId} stichtag={stichtag} stand={stand} />
+      </Suspense>
       <section className="app-portfolio__bestand" aria-labelledby="portfolio-bestand">
         <div className="app-portfolio__tabellenkopf">
           <h2 id="portfolio-bestand" className="cw-t-untertitel">{t.portfolio.beteiligungenAnzahl(zeilen.length)}</h2>
@@ -255,5 +264,6 @@ export function PortfolioSeite() {
         )}
         {ablauf.dialogElement}
       </section>
+    </>
   );
 }

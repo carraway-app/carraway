@@ -202,7 +202,7 @@ function RechteAuswahl({ stand, daten, rolleOeffnen, gruppeOeffnen }: Verwaltung
   const [gruppe, setGruppe] = useState("");
   const [rolle, setRolle] = useState("");
   const [bereich, setBereich] = useState("");
-  const fonds = fondsId || stand.funds[0]?.id || "";
+  const ersterFonds = fondsId || stand.funds[0]?.id || "";
   const wort = suche.trim().toLocaleLowerCase();
   const passt = (text: string) => text.toLocaleLowerCase().includes(wort);
   const personen = stand.people.filter((p) => {
@@ -210,7 +210,7 @@ function RechteAuswahl({ stand, daten, rolleOeffnen, gruppeOeffnen }: Verwaltung
     if (modus !== "personen") return true;
     if (gruppe && !p.groupIds.includes(gruppe)) return false;
     if (rolle && !stand.groups.some((g) => p.groupIds.includes(g.id) && g.roles.some((a) => a.id === rolle))) return false;
-    return !bereich || p.funds[fonds]?.[bereich];
+    return !bereich || p.funds[ersterFonds]?.[bereich];
   });
   const gruppen = stand.groups.map((g) => ({
     id: g.id, name: g.name, gruppe: g,
@@ -224,6 +224,8 @@ function RechteAuswahl({ stand, daten, rolleOeffnen, gruppeOeffnen }: Verwaltung
   const rollen = daten.rollen.filter((a) => passt(a.name));
   const eintrag = baum.find((g) => g.id === wahl.id) ?? baum[0];
   const g = modus === "gruppen" ? gruppen.find((e) => e.id === eintrag?.id)?.gruppe : undefined;
+  // Ohne eigene Wahl zeigt die Gruppenansicht einen Fonds, zu dem die Gruppe Zugang hat.
+  const fonds = fondsId || (g && !g.open ? stand.funds.find((f) => g.funds[f.id] !== undefined)?.id : undefined) || ersterFonds;
   const profil = modus === "rollen" ? rollen.find((a) => a.id === wahl.id) ?? rollen[0] : undefined;
   const person = modus === "personen" ? personen.find((p) => p.id === wahl.person) ?? personen[0]
     : modus === "gruppen" ? eintrag?.liste.find((p) => p.id === wahl.person) ?? (g ? undefined : eintrag?.liste[0]) : undefined;

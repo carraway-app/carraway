@@ -186,7 +186,7 @@ describe("Globale Suchpalette", () => {
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Neues Unternehmen" }));
 
-    const formular = await screen.findByRole("dialog", { name: "Neue Organisation" });
+    const formular = await screen.findByRole("dialog", { name: "Neues Unternehmen" });
     const feld = within(formular).getByRole("textbox", { name: /^Name/ });
     expect(document.activeElement).toBe(feld);
     expect(screen.queryByRole("dialog", { name: "Suche" })).toBeNull();
@@ -197,7 +197,7 @@ describe("Globale Suchpalette", () => {
     expect(screen.queryByRole("dialog", { name: "Suche" })).toBeNull();
     expect(document.activeElement).toBe(feld);
     await nutzer.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: "Neue Organisation" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Neues Unternehmen" })).toBeNull();
   });
 
 });

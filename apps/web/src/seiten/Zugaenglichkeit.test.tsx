@@ -45,7 +45,7 @@ describe("Zugänglichkeit (axe)", () => {
       rendereApp(`/funds/${FONDS_ID}/valuation-round?asOf=2026-09-30`);
       document.documentElement.dataset.theme = thema;
       try {
-        await userEvent.click(await screen.findByRole("button", { name: /Bogen prüfen|Review sheet/ }));
+        await userEvent.click(await screen.findByRole("button", { name: /^(Prüfen|Review)$/ }));
         await screen.findByRole("dialog", { name: /Beispiel/ });
         expect(await pruefe()).toEqual([]);
       } finally {

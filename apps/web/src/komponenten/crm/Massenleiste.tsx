@@ -32,7 +32,13 @@ export function Massenleiste({ objekt, anzahl, felder, listen, inListe, darfSchr
   const [phase, setPhase] = useState<(typeof PHASEN)[number]>("erstgespraech");
   const setzbar = felder.filter((f) => f.schreibbar && ["text", "zahl", "betrag", "datum", "auswahl", "kontrollkaestchen", "url", "email", "telefon"].includes(f.typ));
   const feld = setzbar.find((f) => f.schluessel === feldKey) ?? setzbar[0];
-  const schliesse = () => setOffen(null);
+  const schliesse = () => {
+    setOffen(null);
+    setListeId("");
+    setFeldKey("");
+    setWert("");
+    setPhase("erstgespraech");
+  };
 
   const wertFuerApi = (f: Feld): unknown => {
     if (f.typ === "kontrollkaestchen") return wert === "ja";
@@ -81,6 +87,7 @@ export function Massenleiste({ objekt, anzahl, felder, listen, inListe, darfSchr
       {offen === "liste" ? (
         <Dialog
           titel={t.crm.zurListe}
+          verwerfschutz="alle"
           onSchliessen={schliesse}
           aktionen={
             <>
@@ -130,6 +137,7 @@ export function Massenleiste({ objekt, anzahl, felder, listen, inListe, darfSchr
       {offen === "feld" && feld ? (
         <Dialog
           titel={t.crm.feldSetzen}
+          verwerfschutz="alle"
           onSchliessen={schliesse}
           aktionen={
             <>
@@ -181,6 +189,7 @@ export function Massenleiste({ objekt, anzahl, felder, listen, inListe, darfSchr
       {offen === "phase" ? (
         <Dialog
           titel={t.crm.phaseAendern}
+          verwerfschutz="alle"
           onSchliessen={schliesse}
           aktionen={
             <>

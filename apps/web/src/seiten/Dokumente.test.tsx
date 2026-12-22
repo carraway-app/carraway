@@ -37,6 +37,12 @@ const liste = { koerper: { daten: [dokument()] } };
 const url = `/investments/${BET_ID}?tab=documents`;
 const dateiSektion = async () => within(await screen.findByRole("heading", { level: 2, name: /^(Dokumente|Documents)$/ }).then((h) => h.closest("section")!));
 
+/** Zeilenmenü eines Dokuments öffnen; die Einträge liegen außerhalb der Tabelle. */
+async function zeilenmenue(name = "Aktionen für vertrag.pdf") {
+  await userEvent.setup().click(await screen.findByRole("button", { name }));
+  return within(await screen.findByRole("menu"));
+}
+
 describe("Dokumente am Datensatz", () => {
   it("zeigt die Liste mit Art, Größe und Verknüpfungen und bietet Hochladen, neue Version und Löschen an", async () => {
     spieleApi({ "/api/v1/documents": liste });
@@ -48,8 +54,9 @@ describe("Dokumente am Datensatz", () => {
     expect(s.getByText(/Beteiligung: Alpha Energie \(BF I\)/)).toBeTruthy();
     expect(s.getByRole("link", { name: "Herunterladen: vertrag.pdf" }).getAttribute("href")).toBe(`/api/v1/documents/${DOK_ID}/file`);
     expect(s.getByTestId("dokument-ablage")).toBeTruthy();
-    expect(s.getByRole("button", { name: "Neue Version: vertrag.pdf" })).toBeTruthy();
-    expect(s.getByRole("button", { name: "Löschen: vertrag.pdf" })).toBeTruthy();
+    const menue = await zeilenmenue();
+    expect(menue.getByRole("menuitem", { name: "Neue Version" })).toBeTruthy();
+    expect(menue.getByRole("menuitem", { name: "Löschen" })).toBeTruthy();
     // Ohne KI kein KI-Knopf
     expect(s.queryByRole("button", { name: /Mit KI auslesen/ })).toBeNull();
   });
@@ -115,7 +122,7 @@ describe("Dokumente am Datensatz", () => {
     });
     rendereApp(url);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: "Neue Version: vertrag.pdf" }));
+    await nutzer.click((await zeilenmenue()).getByRole("menuitem", { name: "Neue Version" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Neue Version: vertrag.pdf" }));
     const eingabe = dialog.getByLabelText("Datei auswählen");
     const ablage = dialog.getByTestId("dokument-versionsablage");
@@ -141,16 +148,16 @@ describe("Dokumente am Datensatz", () => {
     await s.findByRole("link", { name: "vertrag.pdf" });
     const nutzer = userEvent.setup();
     expect(s.getAllByLabelText(/Dateien? auswählen/)).toHaveLength(1);
-    await nutzer.click(s.getByRole("button", { name: "Neue Version: vertrag.pdf" }));
+    await nutzer.click((await zeilenmenue()).getByRole("menuitem", { name: "Neue Version" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Neue Version: vertrag.pdf" }));
     await nutzer.upload(dialog.getByLabelText("Datei auswählen"), new File(["%PDF-1.7 neu"], "v2.pdf", { type: "application/pdf" }));
     await waitFor(() => expect(api.anfragen("POST", `/api/v1/documents/${DOK_ID}/replace`)).toHaveLength(1));
     expect((api.anfragen("POST", `/api/v1/documents/${DOK_ID}/replace`)[0]!.formular!.get("file") as File).name).toBe("v2.pdf");
     expect(await s.findByText("Neue Version für „vertrag.pdf“ hochgeladen.")).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Neue Version: vertrag.pdf" })).toBeNull();
-    await nutzer.click(s.getByRole("button", { name: "Löschen: vertrag.pdf" }));
+    await nutzer.click((await zeilenmenue()).getByRole("menuitem", { name: "Löschen" }));
     expect(api.anfragen("DELETE", `/api/v1/documents/${DOK_ID}`)).toHaveLength(0);
-    await nutzer.click(s.getByRole("button", { name: "Ja, löschen" }));
+    await nutzer.click(within(screen.getByRole("dialog", { name: "Löschen: vertrag.pdf" })).getByRole("button", { name: "Ja, löschen" }));
     await waitFor(() => expect(api.anfragen("DELETE", `/api/v1/documents/${DOK_ID}`)).toHaveLength(1));
   });
 
@@ -160,8 +167,7 @@ describe("Dokumente am Datensatz", () => {
     const s = await dateiSektion();
     await s.findByRole("link", { name: "vertrag.pdf" });
     expect(s.queryByLabelText("Dateien auswählen")).toBeNull();
-    expect(s.queryByRole("button", { name: "Neue Version: vertrag.pdf" })).toBeNull();
-    expect(s.queryByRole("button", { name: /Löschen/ })).toBeNull();
+    expect(s.queryByRole("button", { name: "Aktionen für vertrag.pdf" })).toBeNull();
   });
 
   it("Bearbeiter können hochladen und ersetzen, aber nicht löschen", async () => {
@@ -170,8 +176,9 @@ describe("Dokumente am Datensatz", () => {
     const s = await dateiSektion();
     await s.findByRole("link", { name: "vertrag.pdf" });
     expect(s.getByTestId("dokument-ablage")).toBeTruthy();
-    expect(s.getByRole("button", { name: "Neue Version: vertrag.pdf" })).toBeTruthy();
-    expect(s.queryByRole("button", { name: /Löschen/ })).toBeNull();
+    const menue = await zeilenmenue();
+    expect(menue.getByRole("menuitem", { name: "Neue Version" })).toBeTruthy();
+    expect(menue.queryByRole("menuitem", { name: "Löschen" })).toBeNull();
   });
 
   it("zeigt Texte und Fehler auf Englisch", async () => {
@@ -181,7 +188,9 @@ describe("Dokumente am Datensatz", () => {
     const s = await dateiSektion();
     expect(await s.findByText("Contract")).toBeTruthy();
     expect(s.getByRole("button", { name: /Choose files/ })).toBeTruthy();
-    expect(s.getByRole("button", { name: "Delete: vertrag.pdf" })).toBeTruthy();
+    const menue = await zeilenmenue("Actions for vertrag.pdf");
+    expect(menue.getByRole("menuitem", { name: "Delete" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
     await userEvent.setup().upload(s.getByLabelText("Choose files"), new File(["x"], "a.pdf"));
     expect(await s.findByText(/a\.pdf: This file type is not allowed/)).toBeTruthy();
     expect(de.dokumente.titel).not.toBe(en.dokumente.titel);

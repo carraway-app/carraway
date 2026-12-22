@@ -283,6 +283,22 @@ describe("Verwaltung: Rollen und Gruppen", () => {
     expect(api.anfragen("PUT", "/api/v1/permissions/settings")[0]!.koerper).toEqual({ fundsOpen: false });
   });
 
+  it("öffnet „Rollen und Gruppen“ mit einem Fonds, zu dem die gewählte Gruppe Zugang hat", async () => {
+    verwaltungApi({
+      "/api/v1/permissions": { koerper: stand },
+      "/api/v1/permissions/effective": { koerper: {
+        ...wirksameRechte,
+        funds: [{ id: "ohne-zugang", name: "Fonds ohne Zugang" }, ...wirksameRechte.funds],
+        groups: [{ ...wirksameRechte.groups[0]!, open: false, areasPerFund: true, funds: { [FONDS_ID]: ["finance"] } }],
+      } },
+    });
+    rendereApp("/administration?section=permissions");
+    const beitrag = within(await screen.findByRole("table", { name: de.verwaltung.wirksam.beitrag }));
+    expect(beitrag.getAllByRole("img", { name: "Ansehen" })).toHaveLength(1);
+    expect((screen.getByRole("combobox", { name: /Fonds/ }) as HTMLSelectElement).value).toBe(FONDS_ID);
+    expect(screen.queryByText(de.verwaltung.wirksam.keinFonds)).toBeNull();
+  });
+
   it("filtert wirksame Rechte, erklärt Quellen mit Tastatur und verwirft die Vorschau ohne Speichern", async () => {
     const api = verwaltungApi({
       "/api/v1/permissions": { koerper: stand },

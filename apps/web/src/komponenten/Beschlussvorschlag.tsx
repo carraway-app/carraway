@@ -75,7 +75,7 @@ function HandDialog({ dealId, text, onSchliessen }: { dealId: string; text: stri
   const [wert, setWert] = useState(text);
   return (
     <Seitenpanel titel={b.handTitel} onSchliessen={onSchliessen} breit aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-beschlussvorschlag-1" beschaeftigt={aendern.isPending}>
             {b.speichern}
           </Button>

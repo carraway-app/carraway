@@ -438,7 +438,7 @@ export const useAufgabeErledigen = () =>
   useApiMutation({
     aufruf: ({ id, erledigt }: { id: string; erledigt: boolean }) =>
       erledigt ? ausCrm(api.api.v1.crm.tasks[":id"].complete.$post, { param: { id } }) : ausCrm(api.api.v1.crm.tasks[":id"].reopen.$post, { param: { id } }),
-    invalidiert: () => [crmSchluessel.aufgaben],
+    invalidiert: () => [crmSchluessel.aufgaben, basisSchluessel.heute],
   });
 
 export const useBeschaeftigungAnlegen = () =>

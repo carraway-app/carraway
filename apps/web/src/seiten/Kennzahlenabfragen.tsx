@@ -3,7 +3,7 @@ import { Bereichskopf } from "../komponenten/Bereichskopf";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Formulargruppe, Kontrollfeld, Auswahl, BellIcon, Button, ChartLineUpIcon, Feld, formatDatum, Hinweis, ListChecksIcon, Status, Tabelle, Tabs, Textbereich, type MenueEintrag, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
+import { Formulargruppe, Kontrollfeld, Auswahl, BellIcon, Button, ChartLineUpIcon, Feld, formatDatum, Hinweis, ListChecksIcon, Status, Tabelle, Tabs, Textbereich, type MenueEintrag, type StatusVariante, type TabelleSpalte, Leer, Dialog } from "@carraway/ui";
 import { useTabs } from "../lib/tabs";
 import { api, auspacken } from "../api/client";
 import { heuteIso } from "../api/datum";
@@ -27,7 +27,7 @@ import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { KennzahlAuswahl } from "../komponenten/KennzahlAuswahl";
 import { EmpfaengerAuswahl, PerMailDialog, VersandWahl } from "../komponenten/MailEmpfaenger";
 import { aufzaehlung, useSprache, useT } from "../i18n";
-import { letztesQuartal, formatKennzahlWert, kennzahlName, passtZeitraum, periodeKurz, zeitraum, type Periodenart } from "../lib/kennzahlen";
+import { letztesQuartal, letztesQuartalsende, formatKennzahlWert, kennzahlName, passtZeitraum, periodeKurz, zeitraum, type Periodenart } from "../lib/kennzahlen";
 import { useRechte } from "../lib/rechte";
 import { firmaZiel } from "../lib/firma";
 
@@ -39,7 +39,7 @@ type Zeile = Uebersicht["unternehmen"][number];
 const ABFRAGE_STATUS: Record<string, StatusVariante> = { offen: "pruefung", eingereicht: "pruefung", bestaetigt: "freigegeben", widerrufen: "fehlt" };
 
 /**
- * Seite „Kennzahlen-Abfragen“ am Fonds: Stand je Unternehmen für einen Zeitraum (angefordert, eingereicht, bestätigt), Anfragen anlegen,
+ * Seite „Kennzahlenabfragen“ am Fonds: Stand je Unternehmen für einen Zeitraum (angefordert, eingereicht, bestätigt), Anfragen anlegen,
  * Link kopieren, neuer Link, zurückziehen, Angaben prüfen, Erinnerungen an offene Anfragen und die Auswahl der Kennzahlen des Fonds.
  */
 export function KennzahlenabfragenSeite() {
@@ -50,19 +50,13 @@ export function KennzahlenabfragenSeite() {
   const { darf } = useRechte();
   const suche = route.useSearch();
   const navigieren = route.useNavigate();
-  // Stichtag aus der Adresse (Link von Quartal, Issue #647) wählt das Quartal dieses Stichtags; eine andere Wahl nimmt ihn aus der Adresse.
-  const q = suche.stichtag ? { jahr: Number(suche.stichtag.slice(0, 4)), nummer: Math.ceil(Number(suche.stichtag.slice(5, 7)) / 3) } : letztesQuartal();
-  const [art, setArtWert] = useState<Periodenart>("quartal");
-  const [jahr, setJahrWert] = useState(String(q.jahr));
-  const [nummer, setNummerWert] = useState(String(q.nummer));
-  const ohneStichtag = () => { if (suche.stichtag) void navigieren({ search: (s) => ({ ...s, stichtag: undefined }), replace: true }); };
-  const setArt = (x: Periodenart) => { setArtWert(x); ohneStichtag(); };
-  const setJahr = (x: string) => { setJahrWert(x); ohneStichtag(); };
-  const setNummer = (x: string) => { setNummerWert(x); ohneStichtag(); };
-  const jahrZahl = Number(jahr);
-  const gueltig = Number.isInteger(jahrZahl) && jahrZahl >= 2000 && jahrZahl <= 2100;
-  const z = zeitraum(art, gueltig ? jahrZahl : q.jahr, Number(nummer));
-  const { data: uebersicht, error, isPending } = useQuery({ ...kennzahlUebersicht(fondsId, z.kurz), enabled: gueltig });
+  // Der Stichtag im Kopf bestimmt den Zeitraum: Monat, Quartal oder Jahr, in dem er liegt.
+  const [art, setArt] = useState<Periodenart>("quartal");
+  const tag = suche.stichtag ?? letztesQuartalsende();
+  const jahr = Number(tag.slice(0, 4));
+  const monat = Number(tag.slice(5, 7));
+  const z = zeitraum(art, jahr, art === "monat" ? monat : art === "quartal" ? Math.ceil(monat / 3) : 1);
+  const { data: uebersicht, error, isPending } = useQuery({ ...kennzahlUebersicht(fondsId, z.kurz) });
   const { data: abfragen } = useQuery(kennzahlAbfragen(fondsId));
   const [planen, setPlanen] = useState<Zeile | null>(null);
   const [anlegen, setAnlegen] = useState<Zeile | null>(null);
@@ -96,25 +90,13 @@ export function KennzahlenabfragenSeite() {
       schluessel: "unternehmen",
       kopf: f.spalten.unternehmen,
       zeilenkopf: true,
+      zeilenZiel: true,
       zelle: (u) => (
         <Link className="app-tabellenfirma" title={u.organisation} {...firmaZiel({ beteiligungId: u.beteiligungId, organisationId: u.organisationId, fondsId }, { tab: "kennzahlen" })}>
           {u.organisation}
         </Link>
       ),
     },
-    { schluessel: "angefordert", kopf: f.spalten.angefordert, zahl: true, zelle: (u) => u.angefordert },
-    { schluessel: "eingereicht", kopf: f.spalten.eingereicht, zahl: true, zelle: (u) => u.eingereicht },
-    { schluessel: "bestaetigt", kopf: f.spalten.bestaetigt, zahl: true, zelle: (u) => u.bestaetigt },
-    // Fehlt = weder eingereicht noch bestätigt; eingereichte, noch nicht bestätigte Werte stehen getrennt (Rückmeldung aus dem Bewertungstest).
-    ...(["fehlend", "zuPruefen"] as const).map((feld): TabelleSpalte<Zeile> => ({
-      schluessel: feld,
-      kopf: f.spalten[feld],
-      umbruch: "voll",
-      zelle: (u) =>
-        u[feld].length === 0
-          ? f.keineKennzahlenFuerUnternehmen
-          : u[feld].map((s) => kennzahlName(uebersicht!.kennzahlen.find((k) => k.schluessel === s) ?? { bezeichnungDe: s, bezeichnungEn: s }, sprache)).join(", "),
-    })),
     {
       schluessel: "anfrage",
       kopf: f.spalten.anfrage,
@@ -145,6 +127,17 @@ export function KennzahlenabfragenSeite() {
         return null;
       },
     } satisfies TabelleSpalte<Zeile>] : []),
+    { schluessel: "werte", kopf: f.spalten.werte, umbruch: "voll", zelle: (u) => f.werte(u.angefordert, u.eingereicht, u.bestaetigt) },
+    // Fehlt = weder eingereicht noch bestätigt; eingereichte, noch nicht bestätigte Werte stehen getrennt (Rückmeldung aus dem Bewertungstest).
+    ...(["fehlend", "zuPruefen"] as const).map((feld): TabelleSpalte<Zeile> => ({
+      schluessel: feld,
+      kopf: f.spalten[feld],
+      umbruch: "voll",
+      zelle: (u) =>
+        u[feld].length === 0
+          ? f.keineKennzahlenFuerUnternehmen
+          : u[feld].map((s) => kennzahlName(uebersicht!.kennzahlen.find((k) => k.schluessel === s) ?? { bezeichnungDe: s, bezeichnungEn: s }, sprache)).join(", "),
+    })),
   ];
 
   const erinnerungSpalten: TabelleSpalte<AbfrageZeile>[] = [
@@ -169,6 +162,7 @@ export function KennzahlenabfragenSeite() {
             {f.uebersicht}
           </h2>
           <div className="app-verlauf__steuerung">
+            <span className="app-leer-text">{periodeKurz(z.beginn, z.ende)}</span>
             <Auswahl label={f.zeitraumWaehlen} value={art} onChange={(e) => setArt(e.target.value as Periodenart)}>
               {(["monat", "quartal", "jahr"] as const).map((x) => (
                 <option key={x} value={x}>
@@ -176,20 +170,10 @@ export function KennzahlenabfragenSeite() {
                 </option>
               ))}
             </Auswahl>
-            <Feld label={t.kennzahlen.felder.jahr} type="number" min={2000} max={2100} value={jahr} onChange={(e) => setJahr(e.target.value)} />
-            {art === "jahr" ? null : (
-              <Auswahl label={t.kennzahlen.felder.nummer} value={nummer} onChange={(e) => setNummer(e.target.value)}>
-                {Array.from({ length: art === "monat" ? 12 : 4 }, (_, i) => (
-                  <option key={i + 1} value={String(i + 1)}>
-                    {art === "monat" ? t.kennzahlen.nummerMonat(i + 1) : t.kennzahlen.nummerQuartal(i + 1)}
-                  </option>
-                ))}
-              </Auswahl>
-            )}
           </div>
         </div>
         {error ? <FehlerHinweis fehler={error} /> : null}
-        {isPending && gueltig ? <p className="app-leer-text">…</p> : null}
+        {isPending ? <p className="app-leer-text">…</p> : null}
         {uebersicht ? (
           uebersicht.kennzahlen.length === 0 ? (
             <Hinweis>{f.keineKennzahlen}</Hinweis>
@@ -211,7 +195,7 @@ export function KennzahlenabfragenSeite() {
         <h2 id="kz-erinnerungen" className="cw-t-untertitel app-karte__titel">
           {f.erinnerungen.titel}
         </h2>
-        {erinnerungen.length === 0 ? <p className="app-leer-text">{f.erinnerungen.keine}</p> : <Tabelle beschriftung={f.erinnerungen.beschriftung} spalten={erinnerungSpalten} zeilen={erinnerungen} zeilenSchluessel={(a) => a.id} />}
+        {erinnerungen.length === 0 ? <Leer kompakt beschreibung={f.erinnerungen.keine} /> : <Tabelle beschriftung={f.erinnerungen.beschriftung} spalten={erinnerungSpalten} zeilen={erinnerungen} zeilenSchluessel={(a) => a.id} />}
       </section>
 
 
@@ -236,7 +220,69 @@ export function KennzahlenabfragenSeite() {
       ) : null}
       {link ? <LinkDialog name={link.name} link={link.link} {...(link.aufgenommen ? { aufgenommen: link.aufgenommen } : {})} onSchliessen={() => setLink(null)} /> : null}
       {pruefen?.abfrage ? <PruefDialog name={pruefen.organisation} abfrageId={pruefen.abfrage.id} schreiben={schreiben} onSchliessen={() => setPruefen(null)} /> : null}
+      {suche.abfrageId ? (
+        <PruefDialog name={abfragen?.find((x) => x.id === suche.abfrageId)?.organisation ?? ""} abfrageId={suche.abfrageId} schreiben={schreiben}
+          onSchliessen={() => void navigieren({ search: (s) => ({ ...s, abfrageId: undefined }), replace: true })} />
+      ) : null}
     </div>
+  );
+}
+
+/**
+ * „Kennzahlenabfrage anlegen“ aus der Liste über alle Fonds: Unternehmen und Zeitraum des gewählten Fonds, dann derselbe Dialog und Link
+ * wie auf der Seite des Fonds. Zur Wahl stehen Unternehmen ohne laufende Abfrage zum Zeitraum.
+ */
+export function NeueAbfrage({ fondsId, onSchliessen }: { fondsId: string; onSchliessen: () => void }) {
+  const t = useT();
+  const f = t.kennzahlen.fonds;
+  const q = letztesQuartal();
+  const [art, setArt] = useState<Periodenart>("quartal");
+  const [jahr, setJahr] = useState(String(q.jahr));
+  const [nummer, setNummer] = useState(String(q.nummer));
+  const [wahl, setWahl] = useState("");
+  const [anlegen, setAnlegen] = useState<Zeile | null>(null);
+  const [link, setLink] = useState<{ link: AbfrageLink; name: string; aufgenommen: string[] } | null>(null);
+  const jahrZahl = Number(jahr);
+  const gueltig = Number.isInteger(jahrZahl) && jahrZahl >= 2000 && jahrZahl <= 2100;
+  const z = zeitraum(art, gueltig ? jahrZahl : q.jahr, Number(nummer));
+  const { data, error } = useQuery({ ...kennzahlUebersicht(fondsId, z.kurz) });
+  const offen = (data?.unternehmen ?? []).filter((u) => !u.abfrage || u.abfrage.status === "widerrufen");
+  if (link) return <LinkDialog name={link.name} link={link.link} aufgenommen={link.aufgenommen} onSchliessen={onSchliessen} />;
+  if (anlegen) return <AbfrageDialog zeile={anlegen} zeitraumKurz={z} art={art} voreinstellung={anlegen.angeforderteSchluessel} onFertig={(l, aufgenommen) => setLink({ link: l, name: anlegen.organisation, aufgenommen })} onSchliessen={onSchliessen} />;
+  const gewaehlt = offen.find((u) => u.beteiligungId === wahl);
+  return (
+    <Dialog
+      titel={f.neuAnlegen}
+      onSchliessen={onSchliessen}
+      aktionen={
+        <>
+          <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
+          <Button disabled={!gewaehlt || data?.kennzahlen.length === 0} onClick={() => gewaehlt && setAnlegen(gewaehlt)}>{t.tabs.uebergreifend.weiter}</Button>
+        </>
+      }
+    >
+      <Auswahl label={f.zeitraumWaehlen} value={art} onChange={(e) => { setArt(e.target.value as Periodenart); setNummer("1"); }}>
+        {(["monat", "quartal", "jahr"] as const).map((x) => (
+          <option key={x} value={x}>{aufzaehlung(t.kennzahlen.zeitraumArt, x)}</option>
+        ))}
+      </Auswahl>
+      <Feld label={t.kennzahlen.felder.jahr} type="number" min={2000} max={2100} value={jahr} onChange={(e) => setJahr(e.target.value)} />
+      {art === "jahr" ? null : (
+        <Auswahl label={t.kennzahlen.felder.nummer} value={nummer} onChange={(e) => setNummer(e.target.value)}>
+          {Array.from({ length: art === "monat" ? 12 : 4 }, (_, i) => (
+            <option key={i + 1} value={String(i + 1)}>{art === "monat" ? t.kennzahlen.nummerMonat(i + 1) : t.kennzahlen.nummerQuartal(i + 1)}</option>
+          ))}
+        </Auswahl>
+      )}
+      <FehlerHinweis fehler={error} />
+      <Auswahl label={f.spalten.unternehmen} value={wahl} onChange={(e) => setWahl(e.target.value)}>
+        <option value="">{t.tabs.uebergreifend.unternehmenWaehlen}</option>
+        {offen.map((u) => (
+          <option key={u.beteiligungId} value={u.beteiligungId}>{u.organisation}</option>
+        ))}
+      </Auswahl>
+      {data && data.kennzahlen.length === 0 ? <Hinweis>{f.keineKennzahlen}</Hinweis> : null}
+    </Dialog>
   );
 }
 

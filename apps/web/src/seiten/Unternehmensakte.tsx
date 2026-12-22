@@ -55,6 +55,7 @@ export function UnternehmensakteSeite() {
 // Die Abschnitte von Position und Organisation laden als eigene Pakete, erst wenn die Akte sie braucht (Anfangsumfang des Routers).
 const PositionLaden = lazy(() => import("../komponenten/akte/positionsakte").then((m) => ({ default: m.PositionLaden })));
 const FirmaLaden = lazy(() => import("../komponenten/akte/firmenakte").then((m) => ({ default: m.FirmaLaden })));
+const AktenZeitlinie = lazy(() => import("../komponenten/akte/AktenZeitlinie").then((m) => ({ default: m.AktenZeitlinie })));
 const Chronik = lazy(() => import("../komponenten/akte/Chronik").then((m) => ({ default: m.Chronik })));
 
 /** Quellen der Chronik und die Sicht der Akte, die sie voraussetzt (Rechte wie die Akte). Das Änderungsprotokoll prüft die Chronik selbst (alle Bereiche am Fonds). */
@@ -107,6 +108,7 @@ function Akte({ kopf, pos, firma, orteRef, kopfRef, setzeOrt }: {
     { id: "stammdaten", label: t.tabs.gruppeStammdaten, icon: <ListIcon />, sichten: [...attribute, ...posOrt("stammdaten"), ...nach(firmaSichten, "vehikel")], sprungmarken: true },
   ];
   // Chronik der Position (Issue #616): nur Quellen, deren Sicht die Akte zeigt; steht nach der Ablage.
+  let zeitlinienQuellen: { quellen: ReadonlySet<ChronikArt>; zusatz: ChronikZusatz[]; ziel: (ortId: string, sichtId?: string, extra?: Record<string, unknown>) => object } | null = null;
   if (pos) {
     const sichtbar = new Set(kandidaten.flatMap((o) => o.sichten.map((x) => x.id)));
     const quellen = new Set<ChronikArt>((Object.keys(CHRONIK_SICHT) as (keyof typeof CHRONIK_SICHT)[]).filter((art) => sichtbar.has(CHRONIK_SICHT[art])));
@@ -118,6 +120,7 @@ function Akte({ kopf, pos, firma, orteRef, kopfRef, setzeOrt }: {
       return r.chronik && ort ? [{ art: r.id, label: r.label(t), ort: ort.id, sicht: sichtId, laden: () => r.chronik!(k) }] : [];
     });
     const chronikZiel = (ortId: string, sichtId?: string, extra: Record<string, unknown> = {}) => ({ ...basis, search: (alt: Record<string, unknown>) => ({ ...alt, tab: ortId === orte[0]?.id ? undefined : ortId, unter: sichtId, ...extra }) });
+    zeitlinienQuellen = { quellen, zusatz, ziel: chronikZiel };
     const sicht: AktenSicht = { id: "chronik", label: t.tabs.chronik.titel, inhalt: () => <Suspense fallback={<TabLaedt />}><Chronik d={pos.d} quellen={quellen} ziel={chronikZiel} zusatz={zusatz} /></Suspense> };
     if (quellen.size > 0 || zusatz.length > 0) kandidaten.splice(kandidaten.findIndex((o) => o.id === "ablage") + 1, 0, { id: "chronik", label: t.tabs.chronik.titel, icon: <ClockIcon />, sichten: [sicht] });
   }
@@ -204,7 +207,9 @@ function Akte({ kopf, pos, firma, orteRef, kopfRef, setzeOrt }: {
       />
 
       {firma?.hinweise}
-      {pos ? pos.oben : kopf.art === "unternehmen" ? <Hinweis>{t.tabs.keinePosition}</Hinweis> : null}
+      {pos ? pos.oben(ort.id, ort.id === "uebersicht" && zeitlinienQuellen ? (
+        <Suspense fallback={<TabLaedt />}><AktenZeitlinie key={pos.d.beteiligung.id} d={pos.d} {...zeitlinienQuellen} /></Suspense>
+      ) : undefined) : kopf.art === "unternehmen" ? <Hinweis>{t.tabs.keinePosition}</Hinweis> : null}
 
       <div ref={kopfRef} className="app-sprungziel" />
       {schmal && aufgabenSichtbar && sicht?.id !== "aufgaben" && !!offeneAufgaben?.length ? (

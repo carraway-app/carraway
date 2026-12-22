@@ -3,6 +3,7 @@ import type { AnyRoute } from "@tanstack/react-router";
 import type { IconKomponente, Sprache } from "@carraway/ui";
 import type { BerichtDetail } from "./api/abfragen";
 import type { Texte } from "./i18n";
+import type { SeitenName } from "./lib/seitentitel";
 
 /**
  * Erweiterungspunkte der Oberfläche (Open Core, docs/open-core.md). Der Kern importiert nie aus `ee/`; der Einstieg „Voll“ (`ee/web/src/main.tsx`)
@@ -115,6 +116,8 @@ export interface WebErweiterung {
   /** Zusätzliche Routen: Kinder der Wurzel bzw. des Fondsrahmens (`/funds/$fundId`). */
   routen?: (eltern: { wurzel: AnyRoute; fondsRahmen: AnyRoute }) => { wurzel?: AnyRoute[]; fondsRahmen?: AnyRoute[] };
   texte?: readonly Textbereich[];
+  /** Namen der eigenen Seiten für den Titel im Browser-Tab, nach der Kennung der Route. */
+  seitentitel?: () => Promise<Readonly<Record<string, SeitenName>>>;
   fondsReiter?: readonly FondsReiter[];
   beteiligungReiter?: readonly BeteiligungReiter[];
   /** Weitere Einträge im Inhaltsverzeichnis eines Deals. */

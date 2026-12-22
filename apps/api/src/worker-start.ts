@@ -104,7 +104,7 @@ export async function starteWorker(erweiterungen: readonly ApiErweiterung[] = []
   await boss.schedule(KENNZAHL_ABFRAGEN, "0 9 * * *", {}, { tz: "Europe/Berlin" });
   await boss.work(KENNZAHL_ABFRAGEN, { pollingIntervalSeconds: 30, localConcurrency: 1 }, async () => {
     const ergebnis = await verarbeiteKennzahlAbfragen(db, mail, process.env.KENNZAHL_ABFRAGE_ERINNERUNGEN !== "0");
-    if (ergebnis.angelegt || ergebnis.erinnert || ergebnis.fehler) logger(ergebnis.fehler ? "warn" : "info", "Kennzahlen-Abfragen verarbeitet", ergebnis);
+    if (ergebnis.angelegt || ergebnis.erinnert || ergebnis.fehler) logger(ergebnis.fehler ? "warn" : "info", "Kennzahlenabfragen verarbeitet", ergebnis);
   });
 
   await boss.work<NeuberechnungsJob>(NEUBERECHNUNG, { pollingIntervalSeconds: 1, localConcurrency: 2 }, async (jobs) => {

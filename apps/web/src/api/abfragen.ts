@@ -10,7 +10,7 @@ import { ausBerichteBereich } from "./abbildung-berichte";
 const ausBeschlussvorlagen = ausBerichteBereich("resolution");
 const ausBerichten = ausBerichteBereich("report");
 
-export { STALE_ZEIT, schluessel, fondsListe, fondsUebersicht, heuteAnzahl } from "./abfragen-kern";
+export { STALE_ZEIT, schluessel, fondsListe, fondsUebersicht, fondsZeitlinie, ladeZeitlinie, heuteAnzahl } from "./abfragen-kern";
 
 
 const ladeBeteiligung = (id: string, stichtag?: string, stand?: string) =>
@@ -155,7 +155,9 @@ export type ZinslaufZeile = Awaited<ReturnType<typeof ladeZinslaeufe>>[number];
 export type Zinslauf = Awaited<ReturnType<typeof ladeZinslauf>>;
 export type Kontrollbericht = Awaited<ReturnType<typeof ladeKontrolle>>;
 export type Abgrenzung = Awaited<ReturnType<typeof ladeAbgrenzung>>;
-export type BewertungZeile = Awaited<ReturnType<typeof ladeBewertungen>>[number];
+type BewertungVonApi = Awaited<ReturnType<typeof ladeBewertungen>>[number];
+/** Der bisherige Wert kommt nur mit der Liste einer Beteiligung und mit der Runde, nicht mit dem Arbeitsraum. */
+export type BewertungZeile = Omit<BewertungVonApi, "vorwert"> & { vorwert?: BewertungVonApi["vorwert"] };
 export type RundeZeile = Awaited<ReturnType<typeof ladeRundenListe>>["daten"][number];
 export type RundeDetail = Awaited<ReturnType<typeof ladeRunde>>;
 export type BerichtZeile = Awaited<ReturnType<typeof ladeBerichte>>[number];

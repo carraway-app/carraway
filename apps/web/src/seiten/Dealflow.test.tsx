@@ -49,7 +49,7 @@ describe("Dealflow", () => {
         } },
         "/api/v1/dealflow/arbeitsliste": { koerper: { benutzerId: ICH_ID, deals: [
           { ...arbeitsdealDaten, titel: "Alpha mit Termin", investmentmanagerId: ICH_ID, investmentmanagerName: "Alex Beispiel" },
-          { ...arbeitsdealDaten, id: "d2", titel: "Beta ohne Termin" },
+          { ...arbeitsdealDaten, id: "d2", titel: "Beta ohne Termin", betreuung: null },
         ] } },
       });
       rendereApp("/dealflow");
@@ -276,6 +276,32 @@ describe("Dealflow-Arbeitslisten und Kartenfelder", () => {
     const details = im.closest("details")!;
     await nutzer.click(details.querySelector("summary")!);
     expect(details.open).toBe(false);
+  });
+
+  it.each([
+    ["eindeutig passender Person", [{ id: ANDERE_ID, name: "Anna  berger" }], true],
+    ["zwei gleichnamigen Personen", [{ id: ANDERE_ID, name: "Anna Berger" }, { id: ICH_ID, name: "Anna Berger" }], false],
+  ])("übernimmt die bisherige Betreuung auf der Karte bei %s", async (_fall, benutzer, eindeutig) => {
+    const deal = { ...arbeitsdealDaten, betreuung: "Anna Berger" };
+    const api = spieleApi({
+      "/api/v1/dealflow/arbeitsliste": { koerper: { deals: [deal], benutzerId: ICH_ID } },
+      "/api/v1/deals/d1/zustaendige": { koerper: { benutzer } },
+      "PATCH /api/v1/deals/d1/zuordnung": { koerper: deal },
+    });
+    rendereApp("/dealflow");
+    const karte = within((await screen.findByRole("link", { name: "Alpha, Wachstum" })).closest("article")!);
+    expect(await karte.findByText("Bisher: Anna Berger")).toBeTruthy();
+    expect(karte.queryByText("Nicht zugewiesen")).toBeNull();
+    expect(api.anfragen("PATCH", "/api/v1/deals/d1/zuordnung")).toHaveLength(0);
+    await userEvent.setup().click(karte.getByRole("button", { name: "Anna Berger für Alpha, Wachstum übernehmen" }));
+    if (eindeutig) {
+      await waitFor(() => expect(api.anfragen("PATCH", "/api/v1/deals/d1/zuordnung").map((x) => x.koerper))
+        .toEqual([{ investmentmanagerId: ANDERE_ID, erwartetInvestmentmanagerId: null, erwartetProjektleiterId: null }]));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } else {
+      expect(await screen.findByRole("dialog", { name: "Zuordnung bearbeiten" })).toBeTruthy();
+      expect(api.anfragen("PATCH", "/api/v1/deals/d1/zuordnung")).toHaveLength(0);
+    }
   });
 
   it("schlägt berechtigte Alt-Betreuung vor und verlangt nach einem Konflikt eine neue Entscheidung", async () => {

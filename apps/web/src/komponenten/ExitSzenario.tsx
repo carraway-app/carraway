@@ -13,6 +13,7 @@ import { betragRegel, datumRegel, prozentRegel } from "../lib/feldpruefung";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { Rechenweg } from "./Rechenweg";
 import { WasserfallDiagramm } from "./WasserfallDiagramm";
+import { kopfzahl, kurzeReihe } from "./Betrag";
 
 type Ergebnis = NonNullable<ReturnType<typeof useWasserfall>["data"]>;
 type Zeile = Ergebnis["zeilen"][number];
@@ -217,13 +218,13 @@ export function ExitSzenario({ beteiligungId, postMoney }: { beteiligungId: stri
           <div aria-live="polite">
             <h3 className="app-gruppen-titel">{w.ergebnis.titel}</h3>
             <div className="app-kennzahlen">
-              <Kennzahl titel={w.ergebnis.rueckfluss} wert={formatBetrag(ergebnis.fonds.gesamt, sprache)} hervorgehoben />
+              <Kennzahl titel={w.ergebnis.rueckfluss} {...kopfzahl(ergebnis.fonds.gesamt, sprache, kurzeReihe([ergebnis.fonds.gesamt, ergebnis.eingabe.nettoErloes, ergebnis.fonds.sofort, ergebnis.fonds.treuhand]))} hervorgehoben />
               <Kennzahl titel={w.ergebnis.multiple} wert={mult(ergebnis.fonds.multiple)} />
-              <Kennzahl titel={w.ergebnis.netto} wert={formatBetrag(ergebnis.eingabe.nettoErloes, sprache)} />
+              <Kennzahl titel={w.ergebnis.netto} {...kopfzahl(ergebnis.eingabe.nettoErloes, sprache, kurzeReihe([ergebnis.fonds.gesamt, ergebnis.eingabe.nettoErloes, ergebnis.fonds.sofort, ergebnis.fonds.treuhand]))} />
               {Number(ergebnis.fonds.treuhand) > 0 ? (
                 <>
-                  <Kennzahl titel={w.ergebnis.sofort} wert={formatBetrag(ergebnis.fonds.sofort, sprache)} />
-                  <Kennzahl titel={w.ergebnis.treuhand} wert={formatBetrag(ergebnis.fonds.treuhand, sprache)} />
+                  <Kennzahl titel={w.ergebnis.sofort} {...kopfzahl(ergebnis.fonds.sofort, sprache, kurzeReihe([ergebnis.fonds.gesamt, ergebnis.eingabe.nettoErloes, ergebnis.fonds.sofort, ergebnis.fonds.treuhand]))} />
+                  <Kennzahl titel={w.ergebnis.treuhand} {...kopfzahl(ergebnis.fonds.treuhand, sprache, kurzeReihe([ergebnis.fonds.gesamt, ergebnis.eingabe.nettoErloes, ergebnis.fonds.sofort, ergebnis.fonds.treuhand]))} />
                 </>
               ) : null}
             </div>

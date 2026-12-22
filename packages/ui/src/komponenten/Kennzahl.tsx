@@ -6,6 +6,8 @@ import { CalculatorIcon } from "../icons/Calculator";
 export interface KennzahlProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
   titel: string;
   wert: ReactNode;
+  /** Genauer Wert hinter einem gekürzten oder gerundeten `wert`, als Titel an der Zahl. */
+  genau?: string | undefined;
   /** Meist eine `<Delta />`. */
   delta?: ReactNode;
   /** Kleine Zeile unter dem Wert, etwa warum ein Wert fehlt (der Wert selbst bleibt dann ein Strich). */
@@ -22,7 +24,7 @@ export interface KennzahlProps extends Omit<HTMLAttributes<HTMLElement>, "title"
   zielLabel?: string;
 }
 
-export function Kennzahl({ titel, wert, delta, hinweis, hervorgehoben, onHerkunft, herkunftLabel, onZiel, zielLabel, className, ...rest }: KennzahlProps) {
+export function Kennzahl({ titel, wert, genau, delta, hinweis, hervorgehoben, onHerkunft, herkunftLabel, onZiel, zielLabel, className, ...rest }: KennzahlProps) {
   const t = useUiTexte();
   const id = useId();
   // Ein fehlender Wert (Strich mit Hinweis) wird nie hervorgehoben: Striche sehen überall gleich aus.
@@ -31,7 +33,7 @@ export function Kennzahl({ titel, wert, delta, hinweis, hervorgehoben, onHerkunf
     <>
       <span className="cw-kennzahl__kopf">{titel}</span>
       {" "}
-      <span className="cw-kennzahl__wert" style={typeof wert === "string" ? ({ "--zeichen": Math.max(1, Array.from(wert).length) } as CSSProperties) : undefined}>
+      <span className="cw-kennzahl__wert" title={genau} style={typeof wert === "string" ? ({ "--zeichen": Math.max(1, Array.from(wert).length) } as CSSProperties) : undefined}>
         {wert}
       </span>
       {" "}

@@ -46,7 +46,7 @@ describe("Chronik", () => {
     expect(api.aufrufe.some((a) => a.pfad.includes("/changes"))).toBe(false);
   });
 
-  it("zeigt Schritte der Kennzahlen-Abfragen und das Änderungsprotokoll der Position ohne Werte (Issue #713)", async () => {
+  it("zeigt Schritte der Kennzahlenabfragen und das Änderungsprotokoll der Position ohne Werte (Issue #713)", async () => {
     const api = spieleApi({
       [`/api/v1/investments/${beteiligungDaten.beteiligung.id}/metrics/metric-requests`]: {
         koerper: { daten: [{ id: "00000000-0000-4000-8000-0000000000a1", periodeBeginn: "2026-04-01", periodeEnde: "2026-06-30", faelligAm: "2026-07-15", status: "bestaetigt", art: "kennzahlen", erstelltAm: "2026-07-01T08:00:00.000Z", eingereichtAm: "2026-07-10T08:00:00.000Z", bestaetigtAm: "2026-07-12T08:00:00.000Z", widerrufenAm: null }] },
@@ -59,7 +59,7 @@ describe("Chronik", () => {
       },
     });
     rendereApp(url);
-    await waitFor(async () => expect((await eintraege()).some((li) => li.textContent?.includes("Kennzahlen-Abfrage zum 30.06.2026 bestätigt"))).toBe(true));
+    await waitFor(async () => expect((await eintraege()).some((li) => li.textContent?.includes("Kennzahlenabfrage zum 30.06.2026 bestätigt"))).toBe(true));
     const liste = await eintraege();
     expect(liste.filter((li) => art(li).includes("Abfrage"))).toHaveLength(3);
     const zeile = liste.find((li) => art(li).includes("Protokoll"))!;

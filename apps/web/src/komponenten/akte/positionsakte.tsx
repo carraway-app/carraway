@@ -86,7 +86,8 @@ export interface Positionsakte {
   /** Dieselben Aktionen mit weiteren Einträgen im Menü (Aktionen der Firma), damit der Kopf nur ein Menü „Weitere Aktionen“ hat. */
   aktionenMit: (weitere: MenueEintrag[]) => ReactNode;
   /** Hinweise und Kennzahlen zwischen Kopf und Inhaltsverzeichnis. */
-  oben: ReactNode;
+  /** Über dem Abschnitt: Hinweise überall, Kennzahlen und Quartalsband nur im Abschnitt Lage. */
+  oben: (ortId: string, zeitlinie?: ReactNode) => ReactNode;
   /** Dialoge und Seitenpanels der Position. */
   dialoge: ReactNode;
   /** Beteiligungen desselben Fonds, nach Namen sortiert (für den Umschalter). */
@@ -167,8 +168,6 @@ export function usePositionsakte({ id, suche, aendern, springe }: { id: string; 
   const sichtLuecken = ws && sicht === "haus" ? ws.hausLuecken : ws && sichtWaehrung ? ws.luecken.filter((x) => x.nach === sichtWaehrung) : [];
   const sichtVorgaenge = new Map((ws?.vorgaenge ?? []).map((v) => [v.id, v]));
 
-  // Der Verlauf endet am Stichtag: spätere Bewertungen gehören nicht zum Stand, den die Seite zeigt.
-  const verlauf = d.bewertungsverlauf.filter((w) => w.stichtag <= d.stichtag);
 
   const vorgangNachId = new Map(d.vorgaenge.map((v) => [v.id, v]));
   function springeZu(e: MouseEvent, ziel: Vorgang) {
@@ -366,7 +365,7 @@ export function usePositionsakte({ id, suche, aendern, springe }: { id: string; 
         </>
       ),
     },
-    { id: "verlauf", icon: ChartLineUpIcon, label: t.tabs.bewertungsverlauf, inhalt: () => <Bewertungsverlauf reihe={verlauf} waehrung={d.fonds.waehrung} /> },
+    { id: "verlauf", icon: ChartLineUpIcon, label: t.tabs.bewertungsverlauf, inhalt: () => <Bewertungsverlauf d={d} /> },
     ...reiterZusatz("bewertung"),
     { id: "waehrung", icon: ArrowsClockwiseIcon, label: t.tabs.waehrung, inhalt: () => <WaehrungsAbschnitt beteiligungId={d.beteiligung.id} fondsId={d.fonds.id} stichtag={d.stichtag} stand={stand} vergleich={suche.vergleich} lesend={lesend} /> },
   ];
@@ -441,18 +440,30 @@ export function usePositionsakte({ id, suche, aendern, springe }: { id: string; 
   const geschwister = [...(uebersichtDesFonds.data?.beteiligungen ?? [])].sort((x, y) => x.organisation.name.localeCompare(y.organisation.name, sprache));
   const hatOrt = (ort: string) => orte.some((o) => o.id === ort);
 
-  const oben = (
+  const oben = (ortId: string, zeitlinie?: ReactNode) => (
     <>
       {stand ? <Hinweis>{t.wissensstand.ansichtMit(formatWissensstand(stand, sprache))}</Hinweis> : null}
       <RegisterHinweise beteiligungId={d.beteiligung.id} organisationId={d.organisation.id} />
-      <KennzahlenReihe aria-label={b.kennzahlen} fussnote={b.kennzahlenStichtag(formatDatum(d.stichtag, sprache))}>
-        {REIHENFOLGE.map((name) => (
-          <Kennzahl key={name} titel={titelInSicht(name)} wert={kennzahlWert(name)} herkunftLabel={betragName(name) ? b.exaktAnzeigen(titelInSicht(name)) : undefined} hervorgehoben={name === "multiple"} onZiel={KENNZAHL_ZIEL[name] && hatOrt(KENNZAHL_ZIEL[name]![0]) ? () => springe(KENNZAHL_ZIEL[name]![0], KENNZAHL_ZIEL[name]![1], KENNZAHL_FILTER[name]) : undefined} onHerkunft={() => setHerkunft(name)} />
-        ))}
-      </KennzahlenReihe>
-      {/* Quartalsband nur in der aktuellen Sicht, nicht beim Wissensstand eines früheren Zeitpunkts. */}
-      {stand ? null : <Quartalsband ablauf={ablauf} fondsId={d.fonds.id} beteiligungId={d.beteiligung.id} datum={quartalsende}
-        umleiten={{ freigeben: () => springe("bewertung", "bewertungen"), bewerten: () => { setBogenZu(false); springe("bewertung", "bewertungen"); } }} />}
+      {ortId === "uebersicht" ? (
+        <>
+          <KennzahlenReihe aria-label={b.kennzahlen} fussnote={b.kennzahlenStichtag(formatDatum(d.stichtag, sprache))}>
+            {REIHENFOLGE.map((name) => (
+              <Kennzahl key={name} titel={titelInSicht(name)} wert={kennzahlWert(name)} herkunftLabel={betragName(name) ? b.exaktAnzeigen(titelInSicht(name)) : undefined} hervorgehoben={name === "multiple"} onZiel={KENNZAHL_ZIEL[name] && hatOrt(KENNZAHL_ZIEL[name]![0]) ? () => springe(KENNZAHL_ZIEL[name]![0], KENNZAHL_ZIEL[name]![1], KENNZAHL_FILTER[name]) : undefined} onHerkunft={() => setHerkunft(name)} />
+            ))}
+          </KennzahlenReihe>
+          {/* Verlauf, daneben als Nächstes der Schritt des Quartals (nur in der aktuellen Sicht, nicht beim Wissensstand eines früheren Zeitpunkts). */}
+          <div className="app-zeitlinie-reihe app-zeitlinie-reihe--mit-schritt">
+            {zeitlinie}
+            {stand ? null : (
+              <div className="app-naechstes">
+                <h2 className="cw-t-untertitel">{t.zeitlinie.alsNaechstes}</h2>
+                <Quartalsband ablauf={ablauf} fondsId={d.fonds.id} beteiligungId={d.beteiligung.id} datum={quartalsende}
+                  umleiten={{ freigeben: () => springe("bewertung", "bewertungen"), bewerten: () => { setBogenZu(false); springe("bewertung", "bewertungen"); } }} />
+              </div>
+            )}
+          </div>
+        </>
+      ) : null}
       <NurLesen fondsId={d.fonds.id} bereich="portfolio" />
     </>
   );

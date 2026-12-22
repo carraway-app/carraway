@@ -154,7 +154,7 @@ describe("Thema: Einstellungen", () => {
     rendereApp("/settings/mailbox?tab=display");
     const gruppe = await screen.findByRole("group", { name: "Theme" });
     expect(within(gruppe).getAllByRole("button").map((b) => b.textContent)).toEqual(["System", "Light", "Dark"]);
-    expect(screen.getByRole("tab", { name: "Appearance" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Appearance" }).getAttribute("aria-current")).toBe("page");
   });
 });
 

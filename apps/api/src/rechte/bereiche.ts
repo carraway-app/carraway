@@ -53,6 +53,7 @@ const ZUORDNUNG: Zuordnung[] = [
   // Heute (Entscheidung 531): jede Quelle prüft ihren Bereich selbst und bleibt ohne ihn leer.
   [["GET"], /^\/today(\/count)?$/, "allgemein"],
   [["GET"], /^\/quarter$/, "allgemein"],
+  [["GET"], /^\/quarter\/pending-valuations$/, "portfolio"],
   [["POST"], /^\/quarter\/approve-valuations$/, "portfolio"],
   [["POST"], /^\/quarter\/confirm-values$/, "kennzahlen"],
   [["POST"], /^\/quarter\/plan-requests$/, "kennzahlen"],

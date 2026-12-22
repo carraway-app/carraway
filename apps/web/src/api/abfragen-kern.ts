@@ -14,6 +14,15 @@ export const ladeFonds = async () => (await ausFonds(api.api.v1.funds.$get)).dat
 export const ladeUebersicht = (fondsId: string, stichtag?: string, stand?: string) =>
   ausFonds(api.api.v1.funds[":id"].overview.$get, { param: { id: fondsId }, query: { ...(stichtag ? { stichtag } : {}), ...(stand ? { stand } : {}) } });
 
+export const ladeZeitlinie = (fondsId: string, stichtag?: string, stand?: string) =>
+  ausFonds(api.api.v1.funds[":id"].timeline.$get, { param: { id: fondsId }, query: { ...(stichtag ? { stichtag } : {}), ...(stand ? { stand } : {}) } });
+
+export const fondsZeitlinie = (fondsId: string, stichtag?: string, stand?: string) =>
+  queryOptions({
+    queryKey: ["fonds", fondsId, "zeitlinie", stichtag ?? null, stand ?? null],
+    queryFn: () => ladeZeitlinie(fondsId, stichtag, stand),
+  });
+
 /**
  * Schlüssel der Abfragen. Die Hierarchie ist Absicht: Schreibvorgänge entwerten genau die Präfixe,
  * die sie betreffen (siehe `mutationen.ts`).

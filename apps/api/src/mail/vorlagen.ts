@@ -162,15 +162,15 @@ const TEXTE: { [V in Vorlage]: Bauer<V> } = {
     }),
   kennzahl_abfrage: (p, s, r) =>
     baue(r, s, {
-      betreff: p.erinnerung ? (s === "de" ? "Erinnerung – offene Kennzahlen-Abfrage" : "Reminder – outstanding request for key figures")
-        : (s === "de" ? `Kennzahlen-Abfrage: ${einzeilig(p.unternehmen, 80)}` : `Request for key figures: ${einzeilig(p.unternehmen, 80)}`),
+      betreff: p.erinnerung ? (s === "de" ? "Erinnerung – offene Kennzahlenabfrage" : "Reminder – outstanding metric request")
+        : (s === "de" ? `Kennzahlenabfrage: ${einzeilig(p.unternehmen, 80)}` : `Metric request: ${einzeilig(p.unternehmen, 80)}`),
       vorschau: s === "de" ? `Bitte bis zum ${datum(p.faelligAm, s)} ausfüllen.` : `Please complete by ${datum(p.faelligAm, s)}.`,
-      ueberschrift: s === "de" ? "Bitte um Kennzahlen" : "Request for key figures",
+      ueberschrift: s === "de" ? "Bitte um Kennzahlen" : "Metric request",
       absaetze:
         s === "de"
           ? [
               "Guten Tag,",
-              ...(p.erinnerung ? ["Ihre Kennzahlen-Abfrage ist überfällig."] : []),
+              ...(p.erinnerung ? ["Ihre Kennzahlenabfrage ist überfällig."] : []),
               `für ${p.unternehmen} bitten wir um Kennzahlen für den Zeitraum ${datum(p.periodeBeginn, s)} bis ${datum(p.periodeEnde, s)}, bis zum ${datum(p.faelligAm, s)}.`,
               ...(p.hinweis ? [`Hinweis: ${p.hinweis}`] : []),
               ...(p.portal ? [`Sie finden die Abfrage auch im Unternehmensportal: ${p.portal}`] : []),
@@ -178,8 +178,8 @@ const TEXTE: { [V in Vorlage]: Bauer<V> } = {
             ]
           : [
               "Hello,",
-              ...(p.erinnerung ? ["Your request for key figures is overdue."] : []),
-              `we kindly ask for key figures for ${p.unternehmen} for the period ${datum(p.periodeBeginn, s)} to ${datum(p.periodeEnde, s)}, due by ${datum(p.faelligAm, s)}.`,
+              ...(p.erinnerung ? ["Your metric request is overdue."] : []),
+              `this is a metric request for ${p.unternehmen} for the period ${datum(p.periodeBeginn, s)} to ${datum(p.periodeEnde, s)}, due by ${datum(p.faelligAm, s)}.`,
               ...(p.hinweis ? [`Note: ${p.hinweis}`] : []),
               ...(p.portal ? [`You can also find the request in the company portal: ${p.portal}`] : []),
               p.link ? "The link opens a form that needs no sign-in." : "Please use the link in the original email.",

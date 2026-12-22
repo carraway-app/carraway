@@ -18,4 +18,15 @@ describe("Unternehmen", () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ positionsstatus: "exit" }));
     await waitFor(() => expect(api.anfragen("GET", "/api/v1/companies").map((a) => a.query.toString())).toContain("status=exited"));
   });
+
+  it("nennt im Leerzustand den Grund und bietet das Zurücksetzen nur bei gesetztem Filter an", async () => {
+    spieleApi({ "/api/v1/companies": { koerper: { daten: [] } } });
+    const { router } = rendereApp("/companies");
+    expect(await screen.findByText("Noch keine Unternehmen")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Filter zurücksetzen" })).toBeNull();
+    const nutzer = userEvent.setup();
+    await nutzer.selectOptions(screen.getByLabelText("Status"), "exit");
+    await nutzer.click(await screen.findByRole("button", { name: "Filter zurücksetzen" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+  });
 });

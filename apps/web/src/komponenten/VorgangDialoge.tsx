@@ -88,7 +88,7 @@ export function VorgangDialog({ daten, vorgabe, onTrancheAnlegen, onSchliessen }
 
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{gebucht !== null ? t.gemeinsam.schliessen : t.gemeinsam.abbrechen}</Button>
       {gebucht === null ? <Button type="submit" form="panel-komponenten-vorgangdialoge-1" beschaeftigt={anlegen.isPending} disabled={gesperrt || instrumentId === "" || alleArten.length === 0} aria-describedby={gesperrt ? "tranche-gesperrt" : undefined}>
               {f.erfassen}
             </Button> : null}
@@ -196,7 +196,7 @@ export function StornoDialog({ vorgang, onSchliessen }: { vorgang: StornoZiel; o
   const fehler = (name: string) => feldText(t, storno.error, name);
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-vorgangdialoge-2" variante="gefahr" beschaeftigt={storno.isPending}>
             {f.stornieren}
           </Button>

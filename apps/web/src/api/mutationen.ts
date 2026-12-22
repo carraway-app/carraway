@@ -396,12 +396,12 @@ export type NeuerBericht = BerichteEingabe<"report", typeof api.api.v1.reports.$
 export type BerichtStufeEingabe = BerichteEingabe<"report", (typeof api.api.v1.reports)[":id"]["stage"]["$post"]>["json"];
 
 /** Eine freigegebene Bewertung ändert NAV, Kennzahlen, Verlauf, Snapshots und die Kontrolle der Berichte. */
-const bewertet = [["portfolio"], schluessel.bewertungen, schluessel.runden, schluessel.beteiligungen, schluessel.fonds, schluessel.berichte] as const;
+const bewertet = [["portfolio"], schluessel.heute, schluessel.bewertungen, schluessel.runden, schluessel.beteiligungen, schluessel.fonds, schluessel.berichte] as const;
 
 export const useBewertungAnlegen = (beteiligungId: string) =>
   useApiMutation({
     aufruf: (json: NeueBewertung) => auspackenPortfolio(api.api.v1.investments[":id"].valuations.$post, { param: { id: beteiligungId }, json }),
-    invalidiert: () => [schluessel.bewertungen, schluessel.runden, schluessel.berichte, ["portfolio"]],
+    invalidiert: () => [schluessel.bewertungen, schluessel.runden, schluessel.berichte, ["portfolio"], schluessel.heute],
   });
 
 export type BewertungAenderung = PortfolioEingabe<(typeof api.api.v1.valuations)[":id"]["$patch"]>["json"];
@@ -436,7 +436,7 @@ export const useRundeAktion = () =>
       const param = { param: { id } };
       return aktion === "freigeben" ? auspackenPortfolio(api.api.v1["valuation-rounds"][":id"].approve.$post, param) : auspackenPortfolio(api.api.v1["valuation-rounds"][":id"].discard.$post, param);
     },
-    invalidiert: (_ergebnis, { aktion }) => (aktion === "freigeben" ? bewertet : [schluessel.runden, schluessel.bewertungen, schluessel.berichte]),
+    invalidiert: (_ergebnis, { aktion }) => (aktion === "freigeben" ? bewertet : [schluessel.runden, schluessel.bewertungen, schluessel.berichte, schluessel.heute]),
   });
 
 export const useBerichtAnlegen = () =>

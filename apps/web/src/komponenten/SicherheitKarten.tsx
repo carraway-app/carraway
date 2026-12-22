@@ -126,7 +126,7 @@ function PasswortKarte({ daten }: { daten: Sicherheit }) {
               <span className="app-leer-text"> {p.andereHilfe}</span>
             </span>
           </label>
-          <div className="app-aktionen__knoepfe">
+          <div className="cw-formularaktionen">
             <Button type="submit" beschaeftigt={laeuft} disabled={werte.aktuell === "" || werte.neu === ""}>
               {p.speichern}
             </Button>
@@ -231,7 +231,7 @@ function CodesErneuern({ passwortNoetig, onSchliessen }: { passwortNoetig: boole
         <FehlerHinweis fehler={fehler} />
       )}
       {passwortNoetig ? <Feld zugang label={z.passwort} name="codes-passwort" type="password" value={passwort} onChange={(e) => setPasswort(e.target.value)} autoComplete="current-password" required autoFocus /> : null}
-      <div className="app-aktionen__knoepfe">
+      <div className="cw-formularaktionen">
         <Button type="submit" beschaeftigt={laeuft} disabled={passwortNoetig && passwort === ""}>
           {z.codesErzeugen}
         </Button>

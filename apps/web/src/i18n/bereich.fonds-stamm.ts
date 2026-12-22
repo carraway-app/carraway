@@ -35,7 +35,7 @@ export const fondsStammDe = {
   runwayWert: (warnung: number, kritisch: number) => `Warnung unter ${warnung} Monaten, kritisch unter ${kritisch} Monaten`,
   runwayWarnung: "Warnung unter (Monaten)",
   runwayKritisch: "Kritisch unter (Monaten)",
-  runwayHilfe: "Gilt für die Anzeige des Runways der Beteiligungen. Liegt der Runway unter der Warnschwelle, verlangt die Kennzahlen-Abfrage den Stand der Finanzierung, sofern diese Kennzahl angefragt ist.",
+  runwayHilfe: "Gilt für die Anzeige des Runways der Beteiligungen. Liegt der Runway unter der Warnschwelle, verlangt die Kennzahlenabfrage den Stand der Finanzierung, sofern diese Kennzahl angefragt ist.",
   fristen: "Fristen im Quartal",
   fristenHilfe: "Tage nach Quartalsende. Leer lassen, wenn es keine Frist gibt. Die Datenfrist ist die Vorgabe für neue Abfragepläne (höchstens 28 Tage).",
   fristenKeine: "Keine Fristen",

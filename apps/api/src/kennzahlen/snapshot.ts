@@ -66,8 +66,14 @@ type Abfrage = Pick<Tx, "execute">;
 
 /** Liest den Snapshot samt Veraltet-Kennzeichen in einer Abfrage; `null`, wenn es keinen gibt. */
 export async function ladeSnapshot(tx: Abfrage, fondsId: string, stichtag: string): Promise<GelesenerSnapshot | null> {
-  const { rows } = await tx.execute<{ daten: FondsUebersicht; quellenstand: string; berechnet_am: string; veraltet: boolean }>(sql`
-    SELECT s.daten, to_json(coalesce(s.stand_bis, s.berechnet_am)) #>> '{}' AS quellenstand, (to_json(s.berechnet_am) #>> '{}') AS berechnet_am,
+  return (await ladeSnapshots(tx, fondsId, [stichtag])).get(stichtag) ?? null;
+}
+
+/** Wie `ladeSnapshot` für viele Stichtage in einer Abfrage; der Schlüssel der Antwort ist der Stichtag. */
+export async function ladeSnapshots(tx: Abfrage, fondsId: string, stichtage: readonly string[]): Promise<Map<string, GelesenerSnapshot>> {
+  if (stichtage.length === 0) return new Map();
+  const { rows } = await tx.execute<{ stichtag: string; daten: FondsUebersicht; quellenstand: string; berechnet_am: string; veraltet: boolean }>(sql`
+    SELECT s.stichtag::text AS stichtag, s.daten, to_json(coalesce(s.stand_bis, s.berechnet_am)) #>> '{}' AS quellenstand, (to_json(s.berechnet_am) #>> '{}') AS berechnet_am,
            (e.t IS NOT NULL AND (s.stand_bis IS NULL OR e.t > s.stand_bis)) AS veraltet
     FROM kennzahl_snapshot s
     CROSS JOIN LATERAL (
@@ -80,7 +86,7 @@ export async function ladeSnapshot(tx: Abfrage, fondsId: string, stichtag: strin
         ${zielfondsEingang(sql`s.fonds_id`)}
       ) AS t
     ) e
-    WHERE s.fonds_id = ${fondsId} AND s.stichtag = ${stichtag}::date AND s.daten ? 'portfoliowert'
+    WHERE s.fonds_id = ${fondsId} AND s.stichtag IN (${sql.join(stichtage.map((t) => sql`${t}::date`), sql`, `)}) AND s.daten ? 'portfoliowert'
       -- Neue Beteiligungsstammdaten gehören sofort in die Liste, auch ohne Buchung und bei bestehendem Snapshot.
       AND NOT EXISTS (
         SELECT 1 FROM beteiligung b
@@ -89,11 +95,14 @@ export async function ladeSnapshot(tx: Abfrage, fondsId: string, stichtag: strin
       )
       AND NOT EXISTS (SELECT 1 FROM saldenlauf l WHERE l.fonds_id = s.fonds_id AND l.zeitraum_bis = s.stichtag
         AND greatest(l.uebernommen_am, l.ersetzt_am) > coalesce(s.stand_bis, '-infinity'::timestamptz))`);
-  const zeile = rows[0];
-  if (!zeile?.daten.kennzahlen.eingezahlt) return null;
-  // Ältere Dachfonds-Snapshots enthalten nur die Summe und die ungekürzte Liste der Quellen.
-  if (!zeile.daten.zielfonds && zeile.daten.kennzahlen.nav.schritte.some((s) => s.bezeichnung === ZIELFONDS_SCHRITT)) return null;
-  return { quellenstand: zeile.quellenstand, uebersicht: zeile.daten, snapshot: { berechnetAm: new Date(zeile.berechnet_am).toISOString(), veraltet: zeile.veraltet } };
+  const ergebnis = new Map<string, GelesenerSnapshot>();
+  for (const zeile of rows) {
+    if (!zeile.daten.kennzahlen.eingezahlt) continue;
+    // Ältere Dachfonds-Snapshots enthalten nur die Summe und die ungekürzte Liste der Quellen.
+    if (!zeile.daten.zielfonds && zeile.daten.kennzahlen.nav.schritte.some((s) => s.bezeichnung === ZIELFONDS_SCHRITT)) continue;
+    ergebnis.set(zeile.stichtag, { quellenstand: zeile.quellenstand, uebersicht: zeile.daten, snapshot: { berechnetAm: new Date(zeile.berechnet_am).toISOString(), veraltet: zeile.veraltet } });
+  }
+  return ergebnis;
 }
 
 /**

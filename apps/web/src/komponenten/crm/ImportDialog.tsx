@@ -84,7 +84,7 @@ export function ImportDialog({ vorgabe, onSchliessen }: { vorgabe: Ziel; onSchli
   const anzeige = ergebnis ?? vorschau;
 
   return (
-    <Seitenpanel titel={t.crm.importTitel} onSchliessen={onSchliessen} breit>
+    <Seitenpanel titel={t.crm.importTitel} onSchliessen={onSchliessen} breit verwerfschutz="alle" gespeichert={ergebnis}>
       <h2 className="cw-t-untertitel">{t.crm.importTitel}</h2>
       <FehlerHinweis fehler={(fehler as Error | null) ?? importieren.error} />
       <Auswahl

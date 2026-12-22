@@ -6,18 +6,27 @@ import { umschalterZiel } from "../lib/fondsumschalter";
 import { brotkruemel, hauptNavigation, type Kontext } from "./navigation";
 
 const als = (zusatz: Partial<Ich>) => ({ ...ichDaten, globalVerwalter: false, investor: false, rollen: [{ fondsId: "f1", rolle: "bearbeiter" as const }], ...zusatz }) as unknown as Ich;
+const verwalter = (zusatz: Partial<Ich>) => als({ rollen: [{ fondsId: "f1", rolle: "verwalter" }], ...zusatz } as Partial<Ich>);
 const ids = (fondsId: string | null, ich: Ich) => hauptNavigation(de, ich, fondsId).flatMap((g) => g.items.map((i) => i.id));
 
 describe("Hauptnavigation nach Fachgebieten (Entscheidung 530)", () => {
   it("dieselben Fachgebiete und Einträge unter „Alle Fonds“ und im Fonds", () => {
-    const gruppen = hauptNavigation(de, als({ bereiche: null }), null);
+    const gruppen = hauptNavigation(de, verwalter({ bereiche: null }), null);
     // Heute und Quartal stehen oben ohne Gruppenkopf (Entscheidung 534).
     expect(gruppen.map((g) => g.label)).toEqual(["", "Portfolio", "Fonds und Investoren", "Finanzen", "Beziehungen", "Daten"]);
     const alle = ["heute", "quartal", "uebersicht", "unternehmen", "bewertungen", "kennzahlen", "planung", "zielfonds", "fonds", "kapitalkonten", "investoren", "berichte", "meldungen", "stammdaten", "dokumente", "journal", "belege", "zinsen", "buchhaltung", "dealflow", "kontakte", "wiedervorlagen", "import", "register"];
-    expect(ids(null, als({ bereiche: null }))).toEqual(alle);
-    expect(ids("f1", als({ bereiche: null }))).toEqual(alle);
+    expect(ids(null, verwalter({ bereiche: null }))).toEqual(alle);
+    expect(ids("f1", verwalter({ bereiche: null }))).toEqual(alle);
     // Finanzen ist eine Gruppe in „Fonds und Investoren“.
     expect(gruppen.find((g) => g.id === "finanzen")!.oben).toBe("Fonds und Investoren");
+  });
+
+  it("„Investoren und Zugänge“ nur mit der Stufe Verwalter: sonst führte der Eintrag bloß zu den Kapitalkonten", () => {
+    for (const fonds of [null, "f1"]) {
+      expect(ids(fonds, als({ bereiche: null }))).not.toContain("investoren");
+      expect(ids(fonds, als({ bereiche: null }))).toContain("kapitalkonten");
+    }
+    expect(ids("f2", verwalter({ bereiche: null }))).not.toContain("investoren");
   });
 
   it("Ziele: Listen über alle Fonds, je Fonds die Seite im Fonds; Seiten nur je Fonds führen unter „Alle Fonds“ auf die Fondswahl", () => {
@@ -43,7 +52,7 @@ describe("Hauptnavigation nach Fachgebieten (Entscheidung 530)", () => {
   });
 
   it("aktiv nach Pfad, in beiden Zuständen gleich", () => {
-    const gruppen = hauptNavigation(de, als({ bereiche: null }), "f1");
+    const gruppen = hauptNavigation(de, verwalter({ bereiche: null }), "f1");
     const aktiv = (pfad: string, seite?: string) => gruppen.flatMap((g) => g.items).filter((i) => i.aktiv({ pfad, seite })).map((i) => i.id);
     expect(aktiv("/funds/f1")).toEqual(["uebersicht"]);
     expect(aktiv("/portfolio")).toEqual(["uebersicht"]);
@@ -76,7 +85,7 @@ describe("Hauptnavigation nach Fachgebieten (Entscheidung 530)", () => {
 
 describe("Fonds-Umschalter", () => {
   const alles = () => true;
-  const nurFinanzen = (_m: "betrachter", _f: string, bereich: string) => bereich === "finanzen" || bereich === "";
+  const nurFinanzen = (_m: string, _f: string, bereich: string) => bereich === "finanzen" || bereich === "";
   const ort = (routeId: string, search: Record<string, unknown> = {}) => ({ routeId, search });
 
   it.each<[string, Record<string, unknown>, string, Record<string, unknown>]>([

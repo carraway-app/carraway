@@ -120,7 +120,7 @@ describe("LP-Zusagen schrittweise erfassen", () => {
       "/api/v1/fonds": { koerper: { daten: [{ ...fondsDaten.daten[0]!, abgedeckt: "60000000.00", zusagenVollstaendig: true }] } },
     });
     rendereApp(`/funds/${FONDS_ID}`);
-    expect(await screen.findByRole("heading", { name: fondsDaten.daten[0]!.name })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Übersicht" })).toBeTruthy();
     expect(screen.queryByText(abdeckung.titel, { exact: false })).toBeNull();
   });
 });

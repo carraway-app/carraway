@@ -1,5 +1,6 @@
 import { berichtAnApi, berichtBereich, berichtVonApi } from "@carraway/api/berichte-vertrag";
 import { fondsEnumVonApi } from "@carraway/api/fonds-vertrag";
+import { portfolioAnApi } from "@carraway/api/portfolio-vertrag";
 import { fondsFixtureAnApi, fondsFixturePfad, fondsFixtureVonApi } from "@carraway/api/__tests__/fonds-fixtures";
 import { portfolioFixtureAnApi, portfolioFixturePfad, portfolioFixtureVonApi } from "@carraway/api/__tests__/portfolio-fixtures";
 import { kontaktFixtureJson, kontaktFixtureUrl } from "@carraway/api/__tests__/kontakt-fixtures";
@@ -1337,6 +1338,7 @@ export function spieleApi(abweichend: Antworten = {}) {
     "/api/v1/fonds": { koerper: fondsDaten },
     [`/api/v1/fonds/${FONDS_ID}`]: { koerper: fondsDaten.daten[0] },
     [`/api/v1/fonds/${FONDS_ID}/uebersicht`]: { koerper: uebersichtDaten },
+    [`/api/v1/fonds/${FONDS_ID}/zeitlinie`]: { koerper: { stichtag: "2026-09-30", waehrung: "EUR", mitKapital: false, punkte: [], ereignisse: [] } },
     [`/api/v1/fonds/${FONDS_ID}/nav-einzelwerte`]: { koerper: { portfolio: [], salden: [] } },
     [`/api/v1/beteiligungen/${BET_ID}`]: { koerper: beteiligungDaten },
     "/api/v1/deals": { koerper: dealDaten },
@@ -1352,6 +1354,7 @@ export function spieleApi(abweichend: Antworten = {}) {
     "/api/v1/today/count": { koerper: { count: 2, overdue: 1 } },
     "/api/v1/today": { koerper: heuteDaten },
     "/api/v1/quarter": { koerper: quartalDaten },
+    [`/api/v1/funds/${FONDS_ID}/valuation-workspace`]: { koerper: portfolioAnApi({ waehrung: "EUR", zeilen: [], runden: [], pruefung: null, pruefRundeId: null }) },
     "/api/v1/dealflow/arbeitsliste": { koerper: { deals: [arbeitsdealDaten], benutzerId: ICH_ID } },
     "/api/v1/dealflow/kartenfelder": { koerper: { felder: ["ticket", "investmentmanager"] } },
     "/api/v1/deals/d1/zustaendige": { koerper: { benutzer: namenDaten.daten } },

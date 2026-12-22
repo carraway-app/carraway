@@ -38,19 +38,21 @@ describe("Zinsläufe: Liste", () => {
     expect(await screen.findByText("Beispielfonds I", { selector: ".app-kontext__titel" })).toBeTruthy();
   });
 
-  it("berechnet einen Lauf und nennt Darlehen ohne Konditionen", async () => {
+  it("berechnet einen Lauf, öffnet ihn und nennt Darlehen ohne Konditionen", async () => {
     const api = spieleApi({
       "POST /api/v1/zinslaeufe": { status: 201, koerper: { ...zinslaufDaten, id: "neu1", status: "berechnet", hinweise: { ohneKonditionen: ["b2"] } } },
+      "/api/v1/zinslaeufe/neu1": { koerper: { ...zinslaufDaten, id: "neu1", status: "berechnet" } },
+      "/api/v1/zinslaeufe/neu1/kontrolle": { koerper: { status: "berechnet", gesamt: "ok", pruefungen: [] } },
     });
-    rendereApp("/interest-runs");
+    const { router } = rendereApp("/interest-runs");
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole("button", { name: "Neuer Zinslauf" }));
     fireEvent.change(dialog().getByLabelText("Stichtag"), { target: { value: "2026-12-31" } });
     await nutzer.click(dialog().getByRole("button", { name: "Zinslauf berechnen" }));
-    expect(await dialog().findByText("Der Zinslauf ist berechnet.")).toBeTruthy();
-    expect(dialog().getByText(/1 aktives Darlehen hat keine Konditionen/)).toBeTruthy();
-    expect(dialog().getByRole("link", { name: "Beta Medizin" }).getAttribute("href")).toBe(`/companies/${ORG_B}?fund=${FONDS_ID}`);
-    expect(dialog().getByRole("link", { name: "Zinslauf öffnen" }).getAttribute("href")).toBe("/interest-runs/neu1");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/interest-runs/neu1"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Zinslauf zum 30.09.2026" })).toBeTruthy();
+    expect(screen.getByText(/1 aktives Darlehen hat keine Konditionen/)).toBeTruthy();
+    expect((await screen.findByRole("link", { name: "Beta Medizin" })).getAttribute("href")).toBe(`/companies/${ORG_B}?fund=${FONDS_ID}`);
     expect(api.anfragen("POST", "/api/v1/zinslaeufe")[0]!.koerper).toEqual({ fondsId: FONDS_ID, stichtag: "2026-12-31" });
   });
 
@@ -83,6 +85,8 @@ describe("Zinslauf: Detail", () => {
     const zeile = tabelle.getAllByRole("row")[1]!;
     expect(schmal(zeile.textContent)).toContain("31.12.2025 bis 31.12.2026");
     expect(schmal(zeile.textContent)).toContain("31.12.2025 bis 30.06.2026: 1.000.000,00 €");
+    // Solange nicht gebucht ist, heißt die Spalte „Zinsen“.
+    expect(tabelle.getByRole("columnheader", { name: "Zinsen" })).toBeTruthy();
     expect(schmal(zeile.textContent)).toContain("15.000,12 €"); // fester Teil
     expect(schmal(zeile.textContent)).toContain("1.200,50 €"); // gewinnabhängiger Teil
     expect(schmal(zeile.textContent)).toContain("16.200,62 €");
@@ -91,6 +95,15 @@ describe("Zinslauf: Detail", () => {
 
     await nutzer.click(within(zeile).getByRole("button", { name: "Herkunft der Zinsen für Alpha Energie" }));
     expect(within(screen.getByRole("dialog")).getByText(/Fester Zins 31\.12\.2025 bis 30\.06\.2026 auf 1\.000\.000/)).toBeTruthy();
+  });
+
+  it("nennt den Zeitraum in der Spalte „Kapital“ nicht doppelt", async () => {
+    const position = zinslaufDaten.positionen[0]!;
+    spieleApi({ [`/api/v1/zinslaeufe/${ZL_ID}`]: { koerper: { ...zinslaufDaten, positionen: [{ ...position, kapitalien: [{ von: position.von, bis: position.bis, kapital: "1000000" }] }] } } });
+    rendereApp(`/interest-runs/${ZL_ID}`);
+    const zeile = within(await screen.findByRole("region", { name: "Positionen" })).getAllByRole("row")[1]!;
+    expect(schmal(zeile.textContent)).toContain("1.000.000,00 €");
+    expect(schmal(zeile.textContent).match(/31\.12\.2025 bis 31\.12\.2026/g)).toHaveLength(1);
   });
 
   it("rendert das Kontrollbericht je Prüfung mit Status und betroffenen Darlehen", async () => {

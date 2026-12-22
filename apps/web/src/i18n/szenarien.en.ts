@@ -3,7 +3,7 @@
 import type { befundeDe, szenarienDe } from "./szenarien";
 
 const befundeEn: typeof befundeDe = {
-  BEWERTUNG_FEHLT: (n) => `${n}: No released valuation, the carrying value is 0.`,
+  BEWERTUNG_FEHLT: (n) => `${n}: No approved valuation, the carrying value is 0.`,
   KEINE_ANNAHME: (n) => `${n}: No assumption, the carrying value stays unchanged.`,
   KEIN_AUSSTIEG: (n) => `${n}: No exit in the projection period.`,
   MULTIPLE_OHNE_WERT: (n) => `${n}: Without a carrying value the multiple applies to the capital invested.`,
@@ -17,7 +17,7 @@ const befundeEn: typeof befundeDe = {
   BEWERTUNG_KURS_FEHLT: (n, p) => `${n}: For the case ${p.fall} the rate ${p.von}/${p.nach} on ${p.stichtag} is missing (${p.grund}); the case has no value.`,
   BEWERTUNG_RUNDE_FEHLT: (n, p) => `${n}: For the case ${p.fall} there is no closed round; the case has no value.`,
   BEWERTUNG_ANTEIL_FEHLT: (n, p) => `${n}: For the case ${p.fall} the fund's share is not known (no cap table, no share given); the case has no value.`,
-  BEWERTUNG_OHNE_AKTUELLEN_WERT: (n) => `${n}: No released valuation, the current value counts as 0.`,
+  BEWERTUNG_OHNE_AKTUELLEN_WERT: (n) => `${n}: No approved valuation, the current value counts as 0.`,
   BEWERTUNG_FALL_FEHLT: (n, p) => `${n}: The case ${p.fall} is not defined here; the investment keeps its current value.`,
 };
 
@@ -102,7 +102,7 @@ export const szenarienEn: typeof szenarienDe = {
   duplizieren: "Duplicate",
   loeschen: "Delete",
   festschreiben: "Lock",
-  alsBericht: "Release as report",
+  alsBericht: "Approve as report",
   oeffnen: "View",
   status: { entwurf: "Draft", festgeschrieben: "Locked" },
   spalten: { auswahl: "Compare", name: "Name", status: "Status", basis: "Base date", festgeschrieben: "Locked on", aktion: "Action" },

@@ -74,7 +74,7 @@ export function KonditionDialog({ beteiligungId, instrumentId, konditionen, onSc
 
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} breit aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-instrumentdialoge-1" beschaeftigt={anlegen.isPending}>
             {f.speichern}
           </Button>
@@ -134,7 +134,7 @@ export function ErfuelltDialog({ tranche, onSchliessen }: { tranche: { id: strin
   const fehler = (name: string) => feldText(t, erfuellt.error, name);
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-instrumentdialoge-2" beschaeftigt={erfuellt.isPending}>
             {f.speichern}
           </Button>
@@ -171,7 +171,7 @@ export function UeberschussDialog({ beteiligungId, jahr, betrag, onSchliessen }:
   const fehler = (name: string) => feldText(t, speichern.error, name);
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-instrumentdialoge-3" beschaeftigt={speichern.isPending}>
             {f.speichern}
           </Button>
@@ -201,7 +201,7 @@ export function ForderungDialog({ forderungId, onSchliessen }: { forderungId: st
   const { werte, feld, pruefeAlle } = useFormular({ datum: heuteIso() }, { datum: datumRegel() });
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-instrumentdialoge-4" beschaeftigt={erfuellen.isPending}>
             {f.speichern}
           </Button>

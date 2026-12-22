@@ -525,7 +525,7 @@ describe("Exit-Szenario", () => {
     expect(fonds.textContent).toContain("Behält die Präferenz");
     expect(tabelle.getAllByRole("row").some((z) => z.textContent?.includes("Gründer und übrige Anteile") && z.textContent.includes("Stammanteile"))).toBe(true);
     const kennzahlen = schmal(abschnitt.getByText("Rückfluss des Fonds").closest("div")?.parentElement?.textContent ?? "");
-    expect(kennzahlen).toContain("1.000.000 €");
+    expect(kennzahlen).toContain("1,0 Mio. €");
     // Rechenweg als eigener Abschnitt
     const herkunft = within(await screen.findByRole("region", { name: "Rechenweg" }));
     expect(herkunft.getByText("Entscheidung Seed-Vorzugsanteile: behält die Präferenz")).toBeTruthy();
@@ -632,7 +632,7 @@ describe("Diagramm des Rückflusses", () => {
     const knicke = within(await screen.findByRole("region", { name: "Knickpunkte der Verteilung" }));
     expect(knicke.getByText("Präferenz Rang 1 voll bedient")).toBeTruthy();
     expect(knicke.getByText("Seed-Vorzugsanteile wandelt um")).toBeTruthy();
-    const punkte = within(kurve.getAllByRole("region", { name: "Rückfluss des Fonds über den Exitwert" })[0]!);
+    const punkte = within(kurve.getByRole("group", { name: "Rückfluss des Fonds über den Exitwert" }));
     expect(punkte.getAllByRole("row")).toHaveLength(6);
     await nutzer.click(kurve.getByRole("button", { name: "Diagramm" }));
     expect(await screen.findByRole("img", { name: /Liniendiagramm/ })).toBeTruthy();

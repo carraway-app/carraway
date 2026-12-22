@@ -60,7 +60,7 @@ export function KennzahlDokumentDialog({ id, hochladen, schliessen }: { id: stri
   const fehlend = vorschau?.ergebnis.missing ?? [];
   const bezeichnung = (key: string) => Object.hasOwn(TITEL, key) ? TITEL[key as Vorschlag["key"]][de ? 0 : 1] : key;
   return (
-    <Seitenpanel titel={tr("Kennzahlen aus Dokument", "Metrics from a document")} onSchliessen={schliessen} hauptaktion={<Button type="submit" form="panel-kennzahldokumente-1" beschaeftigt={beschaeftigt} disabled={!documentId}>{tr("Vorschläge prüfen", "Review suggestions")}</Button>}>
+    <Seitenpanel titel={tr("Kennzahlen aus Dokument", "Metrics from a document")} onSchliessen={schliessen} gespeichert={uebernehmen.data} hauptaktion={<Button type="submit" form="panel-kennzahldokumente-1" beschaeftigt={beschaeftigt} disabled={!documentId}>{tr("Vorschläge prüfen", "Review suggestions")}</Button>}>
       <FehlerHinweis fehler={liste.error ?? upload.error ?? lesen.error ?? uebernehmen.error} />
       {angelegt ? <Hinweis>{tr("Entwürfe angelegt. Bestätigen Sie die Werte im Reiter Kennzahlen.", "Drafts created. Confirm the values in the Metrics tab.")}</Hinweis> : null}
       <form id="panel-kennzahldokumente-1" className="app-formular" onSubmit={(e) => {

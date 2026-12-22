@@ -61,14 +61,14 @@ export type KapitalEntwurf = Awaited<ReturnType<NonNullable<ReturnType<typeof ka
 export const useKapitalEntwurfFreigeben = (fondsId: string) =>
   useApiMutation({
     aufruf: (entwurfId: string) => ausFonds(entwuerfe[":draftId"].approve.$post, { param: { id: fondsId, entwurfId } }),
-    invalidiert: () => [[...schluessel.bewegungen, fondsId], schluessel.fonds, schluessel.beteiligungen],
+    invalidiert: () => [[...schluessel.bewegungen, fondsId], schluessel.fonds, schluessel.beteiligungen, schluessel.heute],
   });
 
 export const useKapitalEntwurfVerwerfen = (fondsId: string) =>
   useApiMutation({
     aufruf: ({ entwurfId, grund }: { entwurfId: string; grund?: string }) =>
       ausFonds(entwuerfe[":draftId"].discard.$post, { param: { id: fondsId, entwurfId }, json: grund ? { grund } : {} }),
-    invalidiert: () => [[...schluessel.bewegungen, fondsId]],
+    invalidiert: () => [[...schluessel.bewegungen, fondsId], schluessel.heute],
   });
 
 // Mitteilungen: Vorschau vor der Freigabe (Issue #612) --------------------------------------------------------------------------

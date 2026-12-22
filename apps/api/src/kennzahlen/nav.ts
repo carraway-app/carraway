@@ -31,6 +31,18 @@ export function navLauf(fondsId: string, stichtag: string, stand?: string) {
     ORDER BY uebernommen_am DESC, id LIMIT 1`;
 }
 
+/** Letzter Stichtag bis `bis`, zu dem die Salden vollständig sind (der NAV also feststeht); `null`, wenn es keinen gibt. */
+export async function letzterNavStichtag(tx: Abfrage, fondsId: string, bis: string): Promise<string | null> {
+  const { rows } = await tx.execute<{ datum: string }>(sql`
+    SELECT DISTINCT zeitraum_bis::text AS datum FROM saldenlauf
+    WHERE fonds_id = ${fondsId} AND status = 'uebernommen' AND ersetzt_am IS NULL AND zeitraum_bis <= ${bis}::date
+    ORDER BY datum DESC`);
+  for (const { datum } of rows) {
+    if ((await ermittleNavBestandteile(tx, fondsId, datum, undefined, [])).nav !== null) return datum;
+  }
+  return null;
+}
+
 /** Einzelkonten bleiben intern. Die Fondsübersicht bekommt nur die Summen der Bilanzgruppen. */
 /**
  * `zielfonds`: Wert der Anteile an Zielfonds (Dachfonds) samt Herkunftsschritt; nur gesetzt, wenn der Fonds Zielfondsbeteiligungen hat. Sonst bleiben NAV und

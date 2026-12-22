@@ -8,6 +8,7 @@ import { useBewertungAendern, useRundeAktion } from "../api/mutationen";
 import { Seitenpanel } from "@carraway/ui";
 import { betragFuerFeld, betragOderNichts, textOderNull, useFormular } from "../komponenten/formular";
 import { Bewertungspruefung } from "../komponenten/Bewertungspruefung";
+import { formatDifferenz } from "../komponenten/Bewertungsrichtlinie";
 import { BetragFeld } from "../komponenten/BetragFeld";
 import { betragRegel, pflichtRegel } from "../lib/feldpruefung";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
@@ -62,6 +63,7 @@ export function OffeneRunde({ runde, fondsId, onSchliessen }: { runde: RundeZeil
       ),
     },
     { schluessel: "wert", kopf: r.spalten.wert, zahl: true, zelle: (x) => formatBetrag(x.wert, sprache) },
+    { schluessel: "veraenderung", kopf: t.bewertungen.freigabe.veraenderung, zahl: true, zelle: (x) => x.vorwert ? formatDifferenz(Number(x.wert) - Number(x.vorwert.wert), sprache, data?.pruefung?.waehrung ?? "EUR") : t.gemeinsam.keinWert },
     { schluessel: "methode", kopf: r.spalten.methode, zelle: (x) => aufzaehlung(t.bewertungMethode, x.methode) },
     { schluessel: "begruendung", kopf: r.spalten.begruendung, umbruch: "vorschau", zelle: (x) => <Markdown text={begruendungAnzeigen(x.begruendung, x.bogen?.policyVersion, t, sprache)} /> },
     { schluessel: "status", kopf: t.bewertungen.spalten.status, zelle: (x) => <>
@@ -168,7 +170,7 @@ export function OffeneRunde({ runde, fondsId, onSchliessen }: { runde: RundeZeil
 }
 
 /** Wert, Methode und Begründung eines offenen Entwurfs ändern (PATCH); die Begründung bleibt außer bei Anschaffungskosten Pflicht. */
-export function EntwurfAendernDialog({ entwurf, onSchliessen }: { entwurf: Entwurf; onSchliessen: () => void }) {
+export function EntwurfAendernDialog({ entwurf, onSchliessen }: { entwurf: Omit<Entwurf, "vorwert">; onSchliessen: () => void }) {
   const t = useT();
   const sprache = useSprache();
   const f = t.bewertungen.form;
@@ -183,7 +185,7 @@ export function EntwurfAendernDialog({ entwurf, onSchliessen }: { entwurf: Entwu
   const fehler = (name: string) => feldText(t, aendern.error, name);
   return (
     <Seitenpanel titel={r.aendernForm.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-seiten-bewertungsrunde-1" beschaeftigt={aendern.isPending}>
             {r.aendernForm.speichern}
           </Button>

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Button, Hinweis, Karte, Kennwerte, Kennzahl, KennzahlenReihe, Leer, Status, Tabelle, formatBetrag, formatDatum, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
+import { Button, Hinweis, Karte, Kennwerte, Kennzahl, KennzahlenReihe, Leer, Status, Tabelle, formatDatum, type StatusVariante, type TabelleSpalte } from "@carraway/ui";
 import { beteiligungZinsen, instrumentdaten, type BeteiligungZinsen } from "../api/abfragen";
 import { aufzaehlung, useSprache, useT } from "../i18n";
 import { geltendeKondition } from "../lib/instrumente";
-import { formatSatz } from "../lib/zahl";
+import { formatBetragCent, formatSatz } from "../lib/zahl";
+import { kopfzahl, kurzeReihe } from "./Betrag";
 import { FehlerHinweis } from "./FehlerHinweis";
 import { VorgangErfassen } from "./InstrumentAbschnitt";
 import { Skelettzeilen } from "./Skelett";
@@ -28,7 +29,8 @@ export function ZinsenAbschnitt({ beteiligungId, fondsId, stichtag, stand, schre
   // Die Fälligkeit des Darlehens steht in den Konditionen der Instrumentdaten, nicht in der Zinsansicht.
   const { data: daten } = useQuery(instrumentdaten(beteiligungId));
   const [erfassen, setErfassen] = useState<string | null>(null);
-  const betrag = (wert: string | null) => (wert === null ? t.gemeinsam.keinWert : formatBetrag(wert, sprache));
+  const kurz = data ? kurzeReihe(Object.values(data.summe)) : false;
+  const kopf = (wert: string | null) => (wert === null ? { wert: t.gemeinsam.keinWert } : kopfzahl(wert, sprache, kurz));
 
   return (
     <section className="app-instrument" aria-label={a.titel}>
@@ -46,12 +48,12 @@ export function ZinsenAbschnitt({ beteiligungId, fondsId, stichtag, stand, schre
       {data && data.instrumente.length === 0 ? <Leer kompakt beschreibung={a.keine} /> : null}
       {data && data.instrumente.length > 0 ? (
         <KennzahlenReihe aria-label={a.summe}>
-          <Kennzahl titel={a.aufgelaufen} wert={betrag(data.summe.aufgelaufen)} />
-          <Kennzahl titel={a.gebucht} wert={betrag(data.summe.gebucht)} />
-          <Kennzahl titel={a.kapitalisiert} wert={betrag(data.summe.kapitalisiert)} />
-          <Kennzahl titel={a.gezahlt} wert={betrag(data.summe.gezahlt)} />
-          {Number(data.summe.gewandelt) !== 0 ? <Kennzahl titel={a.gewandelt} wert={betrag(data.summe.gewandelt)} /> : null}
-          <Kennzahl titel={a.offen} wert={betrag(data.summe.offen)} hervorgehoben />
+          <Kennzahl titel={a.aufgelaufen} {...kopf(data.summe.aufgelaufen)} />
+          <Kennzahl titel={a.gebucht} {...kopf(data.summe.gebucht)} />
+          <Kennzahl titel={a.kapitalisiert} {...kopf(data.summe.kapitalisiert)} />
+          <Kennzahl titel={a.gezahlt} {...kopf(data.summe.gezahlt)} />
+          {Number(data.summe.gewandelt) !== 0 ? <Kennzahl titel={a.gewandelt} {...kopf(data.summe.gewandelt)} /> : null}
+          <Kennzahl titel={a.offen} {...kopf(data.summe.offen)} hervorgehoben />
         </KennzahlenReihe>
       ) : null}
       {data?.instrumente.map((i) => {
@@ -70,7 +72,7 @@ function InstrumentZinsen({ zins: i, faelligAm, schreiben, onErfassen }: { zins:
   const c = a.konditionen;
   const keinWert = t.gemeinsam.keinWert;
   const k = i.konditionen;
-  const betrag = (wert: string | null) => (wert === null ? keinWert : formatBetrag(wert, sprache));
+  const betrag = (wert: string | null) => (wert === null ? keinWert : formatBetragCent(wert, sprache));
 
   const spalten: TabelleSpalte<Periode>[] = [
     { schluessel: "von", kopf: a.spalten.von, zelle: (p) => (p.von ? formatDatum(p.von, sprache) : keinWert) },
@@ -85,9 +87,9 @@ function InstrumentZinsen({ zins: i, faelligAm, schreiben, onErfassen }: { zins:
       ),
     },
     { schluessel: "faellig", kopf: a.spalten.faellig, zelle: (p) => (p.faellig ? formatDatum(p.faellig, sprache) : keinWert) },
-    { schluessel: "betrag", kopf: a.spalten.betrag, zahl: true, zelle: (p) => formatBetrag(p.betrag, sprache) },
-    { schluessel: "gezahlt", kopf: a.spalten.gezahlt, zahl: true, zelle: (p) => formatBetrag(p.gezahlt, sprache) },
-    { schluessel: "offen", kopf: a.spalten.offen, zahl: true, zelle: (p) => formatBetrag(p.offen, sprache) },
+    { schluessel: "betrag", kopf: a.spalten.betrag, zahl: true, zelle: (p) => formatBetragCent(p.betrag, sprache) },
+    { schluessel: "gezahlt", kopf: a.spalten.gezahlt, zahl: true, zelle: (p) => formatBetragCent(p.gezahlt, sprache) },
+    { schluessel: "offen", kopf: a.spalten.offen, zahl: true, zelle: (p) => formatBetragCent(p.offen, sprache) },
     {
       schluessel: "status",
       kopf: a.spalten.status,

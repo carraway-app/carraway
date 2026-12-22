@@ -97,7 +97,7 @@ export const verwaltungEn: Texte["verwaltung"] = {
         titel: "Further closing",
         tabelle: "Further closings",
         beschreibung: "Admit an investor after the first call or increase an existing commitment. The new commitments apply from the effective date.",
-        wirkung: "Calls and distributions up to the day before, released notices and earlier capital accounts keep their allocation. Committed capital increases by the total of the commitments.",
+        wirkung: "Calls and distributions up to the day before, approved notices and earlier capital accounts keep their allocation. Committed capital increases by the total of the commitments.",
         kapital: "Fund committed capital",
         wirksamAm: "Effective from",
         bemerkung: "Note",

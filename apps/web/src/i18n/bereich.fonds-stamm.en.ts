@@ -41,6 +41,6 @@ export const fondsStammEn: typeof fondsStammDe = {
   fristen: "Quarterly deadlines",
   fristenHilfe: "Days after quarter end. Leave empty if there is no deadline. The data deadline is the default for new request schedules (at most 28 days).",
   fristenKeine: "No deadlines",
-  frist: { datenTage: "Data", bewertungTage: "Valuation", freigabeTage: "Approval", meldungTage: "Filing" },
+  frist: { datenTage: "Data", bewertungTage: "Valuation", freigabeTage: "Approval", meldungTage: "Reports to funders" },
   fristWert: (schritt: string, tage: number) => `${schritt} by day ${tage}`,
 };

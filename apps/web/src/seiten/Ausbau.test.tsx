@@ -544,7 +544,8 @@ describe("Beschlussvorlagen", () => {
     await nutzer.click(within(dialog).getByRole("button", { name: "Vorlage anlegen" }));
     await waitFor(() => expect(api.anfragen("POST", "/api/v1/resolution-templates")).toHaveLength(2));
     expect(api.anfragen("POST", "/api/v1/resolution-templates")[1]?.koerper).toEqual({ fondsId: FONDS_ID, name: "Kurz", text: "{{organisation}}" });
-    await nutzer.click(await screen.findByRole("button", { name: "Vorlage „Standard“ löschen" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Aktionen für Vorlage „Standard“" }));
+    await nutzer.click(await screen.findByRole("menuitem", { name: "Löschen" }));
     await waitFor(() => expect(api.anfragen("DELETE", "/api/v1/resolution-templates/v1")).toHaveLength(1));
   });
 

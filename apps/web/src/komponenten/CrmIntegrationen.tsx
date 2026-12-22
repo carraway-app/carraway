@@ -106,7 +106,7 @@ function Connection({ provider, settings }: { provider: BeschriebeneIntegration;
               <Button variante="sekundaer" onClick={() => setStages(stageRows.filter((_, idx) => idx !== i))}>{t.remove}</Button>
             </div>)}
             <div className="cw-formularzeile"><Button variante="sekundaer" onClick={() => setStages([...stageRows, ["", "inbound"]])}>{t.addStage}</Button></div>
-            <div className="cw-formularzeile"><Button type="submit">{t.save}</Button></div>
+            <div className="cw-formularaktionen"><Button type="submit">{t.save}</Button></div>
           </Formulargruppe>
         </div>
       </Formulargruppe>

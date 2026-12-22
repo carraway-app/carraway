@@ -8,6 +8,7 @@ import { beteiligung, bewertung, bewertungMethode, bewertungsrunde, fonds, organ
 import { Fachfehler, fehlerAntwort } from "../fehler";
 import { aktuellerAkteur, hatRolle } from "../anmeldung/akteur";
 import { ausstehendeFreigaben, ladeBewertungsarbeitsraum } from "../instrumente/bewertungsarbeitsraum";
+import { ladeVorwerte } from "../instrumente/vorwert";
 import { aendereEntwurf, benoetigteBewertungsfreigaben, gibBewertungFrei, legeEntwurfAn, ohneBogenKennzahlen, verwirfEntwurf, type BewertungZeile } from "../instrumente/bewertung";
 import { schliesseRundeOhneEntwuerfe, sperreRunde } from "../instrumente/bewertungsstichtag";
 import { gibRundeFrei, legeRundeAn, verwirfRunde, type Uebersprungen } from "../instrumente/bewertungsrunde";
@@ -108,7 +109,9 @@ export function beteiligungBewertungRouten(db: Db) {
         const [b] = await tx.select({ fondsId: beteiligung.fondsId }).from(beteiligung).where(eq(beteiligung.id, id));
         if (!b) return null;
         const bewertungsfreigaben = await benoetigteBewertungsfreigaben(tx, b.fondsId);
-        return (await ladeBewertungen(tx, id, c.req.valid("query"))).map((w) => ({ ...lesbarerBogen(c, b.fondsId, w), bewertungsfreigaben }));
+        const zeilen = await ladeBewertungen(tx, id, c.req.valid("query"));
+        const vorwerte = await ladeVorwerte(tx, zeilen);
+        return zeilen.map((w) => ({ ...lesbarerBogen(c, b.fondsId, w), bewertungsfreigaben, vorwert: vorwerte.get(w.id) ?? null }));
       });
       if (!daten) return fehlerAntwort(c, 404, "investment_not_found", "Investment not found.");
       return c.json(portfolioAnApi({ daten }), 200);
@@ -275,7 +278,8 @@ export function bewertungsrundeRouten(db: Db) {
           .where(eq(bewertung.bewertungsrundeId, id))
           .orderBy(asc(organisation.name), asc(bewertung.id));
         const [f] = await tx.select({ bewertungsfreigaben: fonds.bewertungsfreigaben }).from(fonds).where(eq(fonds.id, runde.fondsId));
-        return { runde, bewertungen: zeilen.map((z) => ({ ...lesbarerBogen(c, runde.fondsId, z.b), organisation: z.organisation, organisationId: z.organisationId, bewertungsfreigaben: f?.bewertungsfreigaben ?? 1 })),
+        const vorwerte = await ladeVorwerte(tx, zeilen.map((z) => z.b));
+        return { runde, bewertungen: zeilen.map((z) => ({ ...lesbarerBogen(c, runde.fondsId, z.b), vorwert: vorwerte.get(z.b.id) ?? null, organisation: z.organisation, organisationId: z.organisationId, bewertungsfreigaben: f?.bewertungsfreigaben ?? 1 })),
           uebersprungen: runde.uebersprungen as Uebersprungen[], pruefung: await ladeBewertungspruefung(tx, runde) };
       });
       if (!ergebnis) return fehlerAntwort(c, 404, "valuation_round_not_found", "Valuation round not found.");

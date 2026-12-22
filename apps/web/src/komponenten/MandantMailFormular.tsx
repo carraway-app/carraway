@@ -19,7 +19,7 @@ export function MandantMailFormular({ status }: { status: VersandStatus }) {
         username: wert("username"), password: wert("password") || undefined, sender: wert("sender"), senderName: wert("senderName") },
       { onSuccess: () => { (form.elements.namedItem("password") as HTMLInputElement).value = ""; melde(true); } });
     }}>
-      <Formulargruppe className="cw-formularzeilen" disabled={speichern.isPending}>
+      <Formulargruppe className="cw-formularraster" disabled={speichern.isPending}>
         <Feld label={v.status.host} name="host" defaultValue={m?.host} required maxLength={253} />
         <Feld label={v.form.port} name="port" type="number" min={1} max={65535} defaultValue={m?.port ?? 587} required />
         <Auswahl label={v.status.tls} name="tls" defaultValue={m?.tls === "keine" ? "none" : m?.tls ?? "starttls"}>

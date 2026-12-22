@@ -3,6 +3,8 @@ import type { Texte } from "../i18n";
 
 /** Hilfen für Kennzahlen der Unternehmen: Zeiträume, Anzeige von Werten. */
 
+export { letztesQuartalsende } from "./zeit";
+
 export type Periodenart = "monat" | "quartal" | "jahr";
 export const PERIODENARTEN: readonly Periodenart[] = ["monat", "quartal", "jahr"];
 
@@ -29,12 +31,6 @@ export function aktuellesQuartal(heute = new Date()): { jahr: number; nummer: nu
 export function letztesQuartal(heute = new Date()): { jahr: number; nummer: number } {
   const { jahr, nummer } = aktuellesQuartal(heute);
   return nummer === 1 ? { jahr: jahr - 1, nummer: 4 } : { jahr, nummer: nummer - 1 };
-}
-
-/** Ende des letzten abgeschlossenen Quartals (Stichtag des Bewertungsarbeitsraums ohne eigene Wahl). */
-export function letztesQuartalsende(heute = new Date()): string {
-  const q = letztesQuartal(heute);
-  return zeitraum("quartal", q.jahr, q.nummer).ende;
 }
 
 /** Quartalsende zu einem Stichtag: der Stichtag selbst, wenn er ein Quartalsende ist, sonst das letzte Quartalsende davor. */

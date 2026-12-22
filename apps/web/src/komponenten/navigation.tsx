@@ -173,7 +173,9 @@ export function hauptNavigation(t: Texte, ich: Ich | undefined, fondsId: string 
       eintraege: [
         { id: "fonds", label: t.nav.fonds, icon: <VaultIcon />, bereich: "", gesamt: { to: "/funds", search: {} }, aktiv: (ort) => ort.pfad === "/funds" && !ort.seite },
         { id: "kapitalkonten", label: t.nav.investoren, icon: <WalletIcon />, bereich: "finanzen", jeFonds: (f) => unterFonds(f, "capital"), aktiv: (ort) => imFonds(ort.pfad, "capital") || imFonds(ort.pfad, "capital-source") || fondsWahl(ort, "kapitalkonten") },
-        { id: "investoren", label: t.nav.reiter.zugaenge, icon: <UsersThreeIcon />, bereich: "fondsverwaltung", jeFonds: (f) => unterFonds(f, "investors"), aktiv: (ort) => imFonds(ort.pfad, "investors") || fondsWahl(ort, "investoren") },
+        { id: "investoren", label: t.nav.reiter.zugaenge, icon: <UsersThreeIcon />, bereich: "fondsverwaltung", jeFonds: (f) => unterFonds(f, "investors"), aktiv: (ort) => imFonds(ort.pfad, "investors") || fondsWahl(ort, "investoren"),
+          // Die Seite gibt es nur für Verwalter; ohne die Stufe führte der Eintrag bloß zu den Kapitalkonten.
+          nur: darf(ich, "verwalter", fondsId, "fondsverwaltung") },
         { id: "berichte", label: t.nav.berichte, icon: <PresentationChartIcon />, bereich: "berichte", gesamt: { to: "/reports", search: {} }, jeFonds: (f) => unterFonds(f, "reports"), aktiv: ({ pfad }) => pfad === "/reports" || imFonds(pfad, "reports") || /^\/reports\/(?!templates$)[^/]+$/.test(pfad) },
         { id: "meldungen", label: t.nav.meldungen, icon: <PaperPlaneTiltIcon />, bereich: "meldewesen", gesamt: { to: "/filings", search: {} }, jeFonds: (f) => unterFonds(f, "filings"), aktiv: ({ pfad }) => pfad === "/filings" || imFonds(pfad, "filings") || pfad.startsWith("/filings/") },
         { id: "stammdaten", label: t.nav.stammdaten, icon: <IdentificationCardIcon />, bereich: "", jeFonds: (f) => unterFonds(f, "settings"), aktiv: (ort) => imFonds(ort.pfad, "settings") || fondsWahl(ort, "stammdaten") },
@@ -274,7 +276,6 @@ const DETAILS: [RegExp, keyof Texte["nav"]["detail"]][] = [
   [/^\/contacts\/import/, "kontaktImport"],
   [/^\/funds\/[^/]+\/valuation-scenarios/, "bewertungsszenarien"],
   [/^\/funds\/[^/]+\/reserves/, "reserven"],
-  [/^\/funds\/[^/]+\/interest(\/|$)/, "zinsen"],
 ];
 
 /**

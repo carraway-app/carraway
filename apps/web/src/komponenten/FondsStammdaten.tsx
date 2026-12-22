@@ -54,7 +54,7 @@ function FondsDetails({ fondsId }: { fondsId: string }) {
   const kannBearbeiten = darf("verwalter", fondsId, "fondsverwaltung");
 
   return (
-    <section className="app-karte" aria-labelledby="fonds-stammdaten-titel">
+    <div className="app-karte">
       <div className="app-karte__kopf">
         <h2 id="fonds-stammdaten-titel" className="cw-t-untertitel app-karte__titel">{f.titel}</h2>
         {data && kannBearbeiten ? <Button variante="sekundaer" onClick={() => setOffen(true)}>{f.bearbeiten}</Button> : null}
@@ -88,7 +88,7 @@ function FondsDetails({ fondsId }: { fondsId: string }) {
       {data && offen && kannBearbeiten && (
         <FondsFormular fonds={data} onSchliessen={() => setOffen(false)} onGespeichert={() => setOffen(false)} />
       )}
-    </section>
+    </div>
   );
 }
 

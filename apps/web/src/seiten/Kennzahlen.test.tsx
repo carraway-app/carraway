@@ -193,6 +193,8 @@ it("nennt den offenen Runway ohne Kontostand und Monatswerte", async () => {
   expect(within(runway).getByText("Runway offen")).toBeTruthy();
 });
 
+afterEach(() => vi.useRealTimers());
+
 describe("Beteiligung: Reiter Kennzahlen", () => {
   it("zeigt Werte je Zeitraum und Szenario, die Abweichung gegen den Plan mit Hervorhebung und die Verdichtung", async () => {
     spieleApi(kennzahlenAntworten);
@@ -400,18 +402,24 @@ const uebersichtDaten = (abfrage: Record<string, unknown> | null, extra: Record<
   summe: { angefordert: 4, eingereicht: 3, bestaetigt: 2 },
 });
 
-describe("Fonds: Kennzahlen-Abfragen", () => {
+describe("Fonds: Kennzahlenabfragen", () => {
   const seite = `/funds/${FONDS_ID}/metrics`;
   const uebersichtPfad = `/api/v1/fonds/${FONDS_ID}/kennzahlen/uebersicht`;
   const listePfad = `/api/v1/fonds/${FONDS_ID}/kennzahlen/abfragen`;
 
-  it("ein Stichtag aus der Adresse (Link von Quartal) wählt dessen Quartal; eine andere Wahl nimmt ihn aus der Adresse", async () => {
+  it("ein Stichtag aus der Adresse (Link von Quartal) wählt dessen Quartal; eine andere Wahl im Kopf ändert den Zeitraum", async () => {
+    // Die Schnellwahl folgt der Uhr: festes Datum.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T10:00:00"));
     const api = spieleApi({ ...kennzahlenAntworten, [uebersichtPfad]: { koerper: uebersichtDaten(null) }, [listePfad]: { koerper: { daten: [] } } });
     const { router } = rendereApp(`${seite}?asOf=2025-06-30`);
     await screen.findByRole("region", { name: "Kennzahlen je Unternehmen im Zeitraum" });
     await waitFor(() => expect(api.anfragen("GET", uebersichtPfad)[0]!.query.get("periode")).toBe("2025-Q2"));
-    await userEvent.setup().selectOptions(screen.getByLabelText("Nummer"), "3");
-    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("stichtag"));
+    const nutzer = userEvent.setup();
+    await nutzer.click(screen.getByRole("button", { name: "Stichtag: 30.06.2025" }));
+    await nutzer.click(await screen.findByRole("button", { name: "Q3 2026" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ stichtag: "2026-09-30" }));
+    await waitFor(() => expect(api.anfragen("GET", uebersichtPfad).at(-1)!.query.get("periode")).toBe("2026-Q3"));
   });
 
   it("zeigt den Stand je Unternehmen für den gewählten Zeitraum und Erinnerungen an offene Anfragen", async () => {
@@ -423,7 +431,7 @@ describe("Fonds: Kennzahlen-Abfragen", () => {
     rendereApp(seite);
     const tabelle = within(await screen.findByRole("region", { name: "Kennzahlen je Unternehmen im Zeitraum" }));
     const alpha = tabelle.getByRole("row", { name: /Alpha Energie/ });
-    expect(schmal(alpha.textContent)).toMatch(/2\s*1\s*0/);
+    expect(schmal(alpha.textContent)).toMatch(/2 angefordert, 1 eingereicht, 0 bestätigt/);
     expect(alpha.textContent).toContain("Offen");
     expect(alpha.textContent).toContain("fällig 15.10.2026");
     // Eingereichte, noch nicht bestätigte Werte stehen getrennt von den fehlenden (Rückmeldung aus dem Bewertungstest).

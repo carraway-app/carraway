@@ -24,7 +24,7 @@ const INVESTOR = person("quartal-investor");
 const holen = (pfad: string, als: Testperson = ADMIN) => t.requestApi(pfad, { als });
 
 type Stufen = Partial<Record<"requests" | "valuations" | "reports" | "filings", Record<string, number>>>;
-type Quartal = { asOf: string; funds: { fundId: string; stages: Stufen }[]; total: Stufen };
+type Quartal = { asOf: string; funds: { fundId: string; stages: Stufen; companies?: number }[]; total: Stufen };
 
 async function quartal(als: Testperson, asOf = Q): Promise<Quartal> {
   const antwort = await holen(`/quarter?asOf=${asOf}`, als);
@@ -116,6 +116,13 @@ describe("GET /quarter", () => {
     expect(eins.stages.filings).toEqual({ draft: 1, reviewed: 0, approved: 0 });
     expect(q.total.valuations).toEqual({ draft: 2, approved: 2 });
     expect(q.total.reports).toEqual({ draft: 1, reviewed: 0, approved: 1 });
+  });
+
+  it("nennt je Fonds die Zahl der Beteiligungen zum Stichtag, nur mit Sicht auf die Bewertungen", async () => {
+    const vorEinstieg = await quartal(ADMIN, "2000-03-31");
+    expect(vorEinstieg.funds.find((f) => f.fundId === F1)!.companies).toBe(0);
+    expect((await quartal(ADMIN)).funds.find((f) => f.fundId === F1)!.companies).toBeGreaterThan(0);
+    expect((await quartal(meldewesenZwei)).funds[0]!.companies).toBeUndefined();
   });
 
   it.each<[string, Testperson, Record<string, (keyof Stufen)[]>]>([

@@ -45,7 +45,7 @@ export function MailversandBereich() {
         {status.isPending ? <Skelettzeilen /> : null}
         {s && !s.konfiguriert ? <Hinweis>{v.status.aus}</Hinweis> : null}
         {s ? (
-          <dl className="cw-statuszeilen">
+          <dl className="cw-formularraster app-statusraster">
             {s.konfiguriert ? (
               <>
                 <div>

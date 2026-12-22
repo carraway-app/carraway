@@ -24,7 +24,7 @@ export const onboardingBereichEn: typeof onboardingBereichDe = {
         ["G T / G Q", "Today, quarter"],
         ["G H", "Overview (portfolio)"],
         ["G U / G B / G K", "Companies, valuations, metric requests"],
-        ["G F / G R / G M", "Funds, reports, filings"],
+        ["G F / G R / G M", "Funds, reports, reports to funders"],
         ["G D / G C / G W", "Deal flow, contacts, follow-ups"],
       ] as [string, string][],
       startTitel: "Start page",

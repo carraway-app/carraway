@@ -1,4 +1,5 @@
 import { KeinFonds } from "./Platzhalter";
+import { FondsMeta } from "../komponenten/FondsMeta";
 import { useState, type ReactNode } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
@@ -10,6 +11,7 @@ import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { Skelettzeilen } from "../komponenten/Skelett";
 import { useRechte } from "../lib/rechte";
 import { StichtagMenue } from "../komponenten/StichtagMenue";
+import { letztesQuartalsende } from "../lib/kennzahlen";
 import { FONDS_SICHT, istWaehrungscode, sichtAnfrage, WaehrungssichtWahl, type SichtZustand } from "../komponenten/WaehrungssichtWahl";
 import { useSprache, useT } from "../i18n";
 import { fondsberichtUrl, gremienvorlageUrl, portfoliolisteUrl, quartalsberichtUrl } from "../lib/berichteUrl";
@@ -33,9 +35,11 @@ function BerichteFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName:
   const uiSprache = useSprache();
   const suche = route.useSearch();
   const { stichtag, stand, sprache: gewaehlteSprache } = suche;
+  // Downloads und neue Berichte gelten ohne Wahl zum letzten Quartalsende; die Liste zeigt ohne Wahl alle Stichtage.
+  const tag = stichtag ?? letztesQuartalsende();
   const navigate = route.useNavigate();
   const { tab, setzeTab } = useTabs(suche, navigate, ["liste", "downloads"] as const);
-  const uebersicht = useQuery({ ...fondsUebersicht(fondsId, stichtag, stand), enabled: tab === "downloads" });
+  const uebersicht = useQuery({ ...fondsUebersicht(fondsId, tag, stand), enabled: tab === "downloads" });
   const u = uebersicht.data;
   const { darf } = useRechte();
   const [neu, setNeu] = useState(false);
@@ -120,18 +124,19 @@ function BerichteFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName:
   return (
     <div className="app-seite">
       <Seitenkopf
-        meta={fondsName}
+        meta={<FondsMeta fondsId={fondsId} name={fondsName} />}
         titel={b.titel}
-        zeitbezug={tab === "downloads" ? (
+        zeitbezug={
           <StichtagMenue
             fondsId={fondsId ?? null}
             label={b.stichtag}
-            stichtag={u?.stichtag ?? stichtag ?? ""}
+            stichtag={tab === "downloads" ? (u?.stichtag ?? tag) : (stichtag ?? "")}
+            ohneWahl={tab === "downloads" ? undefined : { label: t.wissensstand.alleStichtage, gewaehlt: Boolean(stichtag) }}
             onStichtag={(stichtag) => void navigate({ search: (alt) => ({ ...alt, stichtag }), replace: true })}
             stand={stand}
             onStand={(neu) => void navigate({ search: (alt) => ({ ...alt, stand: neu }), replace: true })}
           />
-        ) : null}
+        }
         aktionen={tab === "liste" ? (
           <>
             {darf("verwalter", fondsId, "berichte") ? <Link to="/funds/$fundId/reports/templates" params={{ fundId: fondsId }} className="cw-button cw-button--sekundaer">{t.vorlagen.link}</Link> : null}
@@ -149,7 +154,7 @@ function BerichteFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName:
           { id: "downloads", icon: DownloadSimpleIcon, label: b.direktTitel, inhalt: downloads },
         ]}
       />
-      {neu ? <BerichtDialog fondsId={fondsId} stichtag={stichtag} stand={stand} onSchliessen={() => setNeu(false)} /> : null}
+      {neu ? <BerichtDialog fondsId={fondsId} stichtag={tag} stand={stand} onSchliessen={() => setNeu(false)} /> : null}
     </div>
   );
 }

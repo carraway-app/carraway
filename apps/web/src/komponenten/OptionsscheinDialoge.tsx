@@ -30,7 +30,7 @@ export function AusuebungDialog({ instrument, onSchliessen }: { instrument: Inst
   const fehler = (name: string) => feldText(t, ausueben.error, name);
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-optionsscheindialoge-1" beschaeftigt={ausueben.isPending}>
             {f.speichern}
           </Button>
@@ -73,7 +73,7 @@ export function AusuebungStornoDialog({ instrumentId, ausuebung, onSchliessen }:
   const { werte, feld } = useFormular({ grund: "" });
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-optionsscheindialoge-2" variante="gefahr" beschaeftigt={storno.isPending}>
             {f.stornieren}
           </Button>

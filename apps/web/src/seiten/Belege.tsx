@@ -1,4 +1,5 @@
 import { KeinFonds } from "./Platzhalter";
+import { FondsMeta } from "../komponenten/FondsMeta";
 import { useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
@@ -35,26 +36,26 @@ function BelegeFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName: s
   merkeFonds(fondsId);
 
   const spalten: TabelleSpalte<BelegZeile>[] = [
-    { schluessel: "nummer", kopf: b.spalten.nummer, zelle: (z) => z.belegnummer ?? b.ohneNummer },
+    {
+      schluessel: "nummer",
+      kopf: b.spalten.nummer,
+      zeilenZiel: true,
+      zelle: (z) => (
+        <Link className="cw-tabelle__name" to="/vouchers/$id" params={{ id: z.id }} aria-label={b.oeffnenFuer(artText(z), z.belegnummer ?? b.ohneNummer)}>
+          {z.belegnummer ?? b.ohneNummer}
+        </Link>
+      ),
+    },
     { schluessel: "art", kopf: b.spalten.art, zelle: (z) => artText(z) },
     { schluessel: "datum", kopf: b.spalten.datum, zelle: (z) => (z.datum ? formatDatum(z.datum, sprache) : t.gemeinsam.keinWert) },
     { schluessel: "betrag", kopf: b.spalten.betrag, zahl: true, zelle: (z) => (z.betrag ? formatBetragCent(z.betrag, sprache) : t.gemeinsam.keinWert) },
     { schluessel: "status", kopf: b.spalten.status, zelle: (z) => <Status variante={BELEG_STATUS[z.status] ?? "entwurf"}>{aufzaehlung(t.buchhaltung.belegStatus, z.status)}</Status> },
     { schluessel: "befunde", kopf: b.spalten.befunde, zelle: (z) => b.befunde((z.befunde as unknown[]).length) },
-    {
-      schluessel: "aktion",
-      kopf: b.spalten.aktion,
-      zelle: (z) => (
-        <Link to="/vouchers/$id" params={{ id: z.id }} aria-label={b.oeffnenFuer(artText(z), z.belegnummer ?? b.ohneNummer)}>
-          {b.oeffnen}
-        </Link>
-      ),
-    },
   ];
 
   return (
     <div className="app-seite">
-      <Seitenkopf meta={`${fondsName} · ${b.etikett}`} titel={b.titel} />
+      <Seitenkopf meta={<FondsMeta fondsId={fondsId} name={fondsName} />} titel={b.titel} />
       <section className="app-karte" aria-label={b.titel}>
         <div className="app-filter app-filter--leiste">
           <Auswahl label={b.filterStatus} value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -66,7 +67,7 @@ function BelegeFuerFonds({ fondsId, fondsName }: { fondsId: string; fondsName: s
             ))}
           </Auswahl>
         </div>
-        {belege.length === 0 ? <Leer titel={status ? b.keineZumFilter : b.keine} beschreibung={status ? b.filterAendern : darf("bearbeiter", fondsId, "finanzen") ? b.keineBearbeiten : b.keineLesen} /> : <Tabelle dicht beschriftung={b.liste} spalten={spalten} zeilen={belege} zeilenSchluessel={(z) => z.id} />}
+        {belege.length === 0 ? <Leer titel={b.keine} beschreibung={darf("bearbeiter", fondsId, "finanzen") ? b.keineBearbeiten : b.keineLesen} filterZuruecksetzen={status ? () => setStatus("") : undefined} /> : <Tabelle dicht beschriftung={b.liste} spalten={spalten} zeilen={belege} zeilenSchluessel={(z) => z.id} />}
       </section>
     </div>
   );

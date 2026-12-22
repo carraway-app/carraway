@@ -188,7 +188,7 @@ describe("Tranche anlegen", () => {
     let d = await screen.findByRole("dialog").then((e) => within(e));
     expect((d.getByLabelText("Art") as HTMLSelectElement).disabled).toBe(true);
     expect(d.getByText(/Die Art lässt sich nicht mehr ändern/)).toBeTruthy();
-    await nutzer.click(d.getByRole("button", { name: "Schließen" }));
+    await nutzer.click(d.getByRole("button", { name: "Abbrechen" }));
     // Leer: änderbar; nur die geänderte Art geht mit
     await nutzer.click(await screen.findByRole("button", { name: "Bearbeiten: Neues Instrument" }));
     d = await screen.findByRole("dialog").then((e) => within(e));
@@ -360,6 +360,22 @@ describe("Vorgang erfassen mit mehreren Instrumenten", () => {
     const d = await screen.findByRole("dialog").then((e) => within(e));
     await nutzer.click(d.getByRole("button", { name: "Tranche anlegen" }));
     expect(await screen.findByRole("heading", { name: "Tranche anlegen" })).toBeTruthy();
+  });
+
+  it("behält die Eingaben zum Vorgang, während die Tranche angelegt wird", async () => {
+    spieleApi(zweiInstrumente);
+    rendereApp(url);
+    const nutzer = userEvent.setup();
+    await waehleAktion(nutzer, "Vorgang erfassen");
+    const vorgang = within(await screen.findByRole("dialog"));
+    await nutzer.type(vorgang.getByLabelText("Betrag in Euro"), "1000");
+    await nutzer.click(vorgang.getByRole("button", { name: "Tranche anlegen" }));
+    const tranche = within((await screen.findByRole("heading", { name: "Tranche anlegen" })).closest<HTMLElement>("[role=dialog]")!);
+    await nutzer.click(tranche.getByRole("button", { name: "Abbrechen" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Tranche anlegen" })).toBeNull());
+    expect((vorgang.getByLabelText("Betrag in Euro") as HTMLInputElement).value.replace(/\D/g, "")).toContain("1000");
+    await nutzer.click(vorgang.getByRole("button", { name: "Abbrechen" }));
+    expect(await screen.findByRole("alertdialog", { name: "Eingaben verwerfen?" })).toBeTruthy();
   });
 });
 

@@ -90,7 +90,7 @@ export const waehrungBereichEn: typeof waehrungBereichDe = {
     },
     profil: {
       titel: "Manager profile",
-      beschreibung: "Name and home currency of the installation. The portfolio dashboard and the \"Home\" currency view calculate in the home currency.",
+      beschreibung: "Name and home currency of the installation. The portfolio overview and the \"Home\" currency view calculate in the home currency.",
       name: "Name",
       hauswaehrung: "Home currency",
       speichern: "Save",
@@ -125,7 +125,7 @@ export const waehrungBereichEn: typeof waehrungBereichDe = {
     spalten: { stichtag: "Date", fonds: "Fund", lokal: "Local", vergleich: "Comparison", haus: "Home currency", kurs: "Rate", aenderung: "Change (fund)", davonWert: "of which value", davonWaehrung: "of which currency" },
     gebuchterKurs: (kurs: string) => `booked at ${kurs}`,
     kursTabelle: "Rate from the table",
-    keineBewertung: "There is no released valuation yet.",
+    keineBewertung: "There is no approved valuation yet.",
     fxHilfe: "The change in fund value is the sum of the change in value (in local currency, at the new rate) and the currency effect (old local value times the change in rate).",
     betragZeile: (art: string, datum: string) => `${art} of ${datum}`,
     lokalAbweichend: (lokal: string) => `Local currency: ${lokal}`,

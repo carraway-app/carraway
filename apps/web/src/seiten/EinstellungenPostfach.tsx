@@ -64,7 +64,7 @@ const INHALT: Record<KernReiter, () => ReactNode> = {
 
 function Einstellungen({ bereich }: { bereich: KernReiter }) {
   // Nach der Rückkehr von der Anbieterseite (OAuth, auf `/settings/mailbox`) steht die Meldung über dem Postfach; ohne Bereich Postfach über dem Kalender.
-  return <EinstellungenKopf aktiv={bereich} vorReitern={bereich === "postfach" || bereich === "kalender" ? <Rueckkehr /> : undefined} inhalte={{ [bereich]: INHALT[bereich] }} />;
+  return <EinstellungenKopf aktiv={bereich} vorInhalt={bereich === "postfach" || bereich === "kalender" ? <Rueckkehr /> : undefined} inhalte={{ [bereich]: INHALT[bereich] }} />;
 }
 
 export const EinstellungenBenachrichtigungenSeite = () => <Einstellungen bereich="benachrichtigungen" />;
@@ -405,7 +405,7 @@ function KalenderKarte() {
       {status.data ? (
         <>
           <p>
-            <Status variante={aktiv ? "freigegeben" : "fehlt"}>{aktiv ? k.aktiv : k.inaktiv}</Status>
+            <Status variante={aktiv ? "freigegeben" : "entwurf"}>{aktiv ? k.aktiv : k.inaktiv}</Status>
             {aktiv ? (
               <span className="app-leer-text">
                 {" "}

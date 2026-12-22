@@ -15,11 +15,13 @@ import { berechneAbgrenzung, ladeZinskontexte } from "../instrumente/zinsen";
 import { ladeZinsansicht } from "../instrumente/zinsansicht";
 import { berechneFondsUebersicht, uebersichtFuerAnsicht, standardStichtag } from "../kennzahlen/fonds";
 import { ladeNavEinzelwerte } from "../kennzahlen/nav-herkunft";
-import { aktuellerAkteur, handeltPerson } from "../anmeldung/akteur";
+import { aktuellerAkteur, fuerBereich, handeltPerson, rolleAm } from "../anmeldung/akteur";
 import { holeSnapshot, wirdGespeichert } from "../kennzahlen/snapshot";
 import { geaendertSeitBedingung, geaendertSeitEingabe } from "../geaendert";
 import { liesAbfrage } from "../pruefung";
 import { fondsSichtbar, portfolioSicht } from "../rechte/sichtbarkeit";
+import { hatBereich } from "../rechte/bereiche";
+import { ladeZeitlinie } from "../kennzahlen/zeitlinie";
 import { Decimal } from "@carraway/rechenkern";
 import { heute, ladeFonds, mindestensEins, MINDESTENS_EIN_FELD, schreibe, textEingabe } from "../schreiben";
 import { hatPostgresCode } from "../szenarien/konstanten";
@@ -217,6 +219,26 @@ export function fondsRouten(db: Db) {
       }
       const { uebersicht, snapshot, quellenstand } = await holeSnapshot(db, c, id, stichtag);
       return c.json(fondsAnApi({ ...uebersichtFuerAnsicht(uebersicht, sieht), snapshot, quellenstand }), 200);
+    })
+    /**
+     * Zeitlinie des Fonds: Portfoliowert je Quartalsende seit dem ersten Einstieg und zum Stichtag (letzter Punkt wie die Übersicht), NAV nur aus
+     * gespeicherten Ständen, dazu Einstiege, Exits, Runden, größere Wertänderungen sowie, mit dem Bereich Finanzen, Kapitalabrufe und Ausschüttungen.
+     */
+    .get("/:id/timeline", pruefeFonds("param", idSchema, { query: uebersichtAbfrage }), pruefeFonds("query", uebersichtAbfrage), async (c) => {
+      const { id } = c.req.valid("param");
+      const { stichtag: vorgabe, stand } = c.req.valid("query");
+      const stamm = await lese(db, async (tx) => (await tx.select({ waehrung: fonds.waehrung }).from(fonds).where(eq(fonds.id, id)))[0]);
+      if (!stamm) return fehlerAntwort(c, 404, "fund_not_found", "Fund not found.");
+
+      const akteur = aktuellerAkteur(c);
+      const mitKapital = hatBereich(akteur, "finanzen") && rolleAm(fuerBereich(akteur, "finanzen"), id) !== null;
+      // Der Stichtag und der letzte Punkt kommen aus derselben Quelle wie die Übersicht (auch wenn deren gespeicherter Stand veraltet ist).
+      const uebersicht = stand === undefined ? (await holeSnapshot(db, c, id, vorgabe)).uebersicht : null;
+      const stichtag = uebersicht?.stichtag ?? vorgabe ?? (await lese(db, (tx) => standardStichtag(tx, id, stand)));
+      const ergebnis = await lese(db, (tx) => ladeZeitlinie(tx, id, stichtag, stand, mitKapital));
+      const letzter = ergebnis.punkte.at(-1);
+      if (letzter && uebersicht) letzter.portfoliowert = uebersicht.portfoliowert;
+      return c.json(fondsAnApi({ stichtag, waehrung: stamm.waehrung, mitKapital, ...ergebnis }), 200);
     })
     .get("/:id/nav-components", pruefeFonds("param", idSchema), pruefeFonds("query", uebersichtAbfrage.required()), async (c) => {
       const { id } = c.req.valid("param");

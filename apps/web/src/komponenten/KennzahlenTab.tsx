@@ -390,7 +390,7 @@ export function WertDialog({ beteiligungId, bearbeiten, nachtragen, onSchliessen
 
   return (
     <Seitenpanel titel={bearbeiten ? k.aendernTitel : k.erfassenTitel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-kennzahlentab-1" beschaeftigt={anlegen.isPending || aendern.isPending}>{k.speichern}</Button>
           <Button type="submit" value="confirm" variante="sekundaer" beschaeftigt={anlegen.isPending || aendern.isPending}>{k.speichernUndBestaetigen}</Button>
     </>}>

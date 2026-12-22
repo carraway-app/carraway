@@ -2,11 +2,14 @@ import { Link } from "@tanstack/react-router";
 import { Abschnitt, Seitenkopf, Seitenraster } from "@carraway/ui";
 import { useT } from "../i18n";
 import { useKruemel } from "../komponenten/kontextLeiste";
+import { useKontoLeiste } from "../komponenten/kontoLeiste";
+import { hilfeEintraege } from "../komponenten/hilfeEintraege";
 
 /** Hilfe im Kontomenü: Tastaturkürzel und die Hilfeseiten der Anwendung. */
 export function HilfeSeite() {
   const t = useT();
   const h = t.onboarding.hilfeSeite;
+  useKontoLeiste(t.onboarding.hilfeSeite.titel, "hilfe", hilfeEintraege(t));
   useKruemel([{ label: t.konto.beschriftung }, { label: h.titel }]);
   return (
     <div className="app-seite">

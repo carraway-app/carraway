@@ -103,6 +103,11 @@ describe("Belege: Liste", () => {
     await userEvent.setup().click(await screen.findByRole("link", { name: "Belege" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Belege" })).toBeTruthy();
     expect(screen.getByText(/Noch keine Belege/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Filter zurücksetzen" })).toBeNull();
+    const nutzer = userEvent.setup();
+    await nutzer.selectOptions(screen.getByLabelText("Status"), "freigegeben");
+    await nutzer.click(await screen.findByRole("button", { name: "Filter zurücksetzen" }));
+    expect(await screen.findByText(/Noch keine Belege/)).toBeTruthy();
   });
 });
 
@@ -401,7 +406,10 @@ describe("Buchhaltung: Saldenlisten", () => {
     expect(zeile.textContent).toContain("Geprüft");
     expect(zeile.textContent).toContain("0 / 1");
 
+    const gesperrt = screen.getByRole<HTMLButtonElement>("button", { name: "Hochladen", description: "Wählen Sie zuerst eine Datei." });
+    expect(gesperrt.disabled).toBe(true);
     await nutzer.upload(screen.getByLabelText("Datei"), new File(["Konto;Saldo"], "neu.csv", { type: "text/csv" }));
+    expect(screen.queryByText("Wählen Sie zuerst eine Datei.")).toBeNull();
     expect(screen.getByText("neu.csv")).toBeTruthy();
     expect(api.anfragen("POST", `/api/v1/funds/${FONDS_ID}/balance-runs`)).toHaveLength(0);
     fireEvent.change(screen.getByLabelText("Zeitraum von"), { target: { value: "2026-10-01" } });

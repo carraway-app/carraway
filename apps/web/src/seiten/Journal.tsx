@@ -1,3 +1,4 @@
+import { FondsMeta } from "../komponenten/FondsMeta";
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
@@ -22,7 +23,6 @@ import { erlaubtFuer, trancheOffen } from "../lib/instrumente";
 import { useRechte } from "../lib/rechte";
 import { formatZeitpunkt } from "../lib/zeit";
 import { formatBetragCent } from "../lib/zahl";
-import { DATENSPRACHE } from "../lib/datensprache";
 import { merkeFonds } from "../zustand";
 import { firmaZiel } from "../lib/firma";
 
@@ -191,15 +191,7 @@ function JournalInhalt({ fondsId }: { fondsId: string }) {
   return (
     <div className="app-seite">
       <Seitenkopf info={j.beschreibung(fondsName)}
-        meta={
-          <>
-            <Link to="/funds/$fundId" params={{ fundId: fondsId }} search={detailSuche}>
-              {j.zurueck}
-            </Link>
-            {" · "}
-            <span lang={DATENSPRACHE}>{fondsName}</span>
-          </>
-        }
+        meta={<FondsMeta fondsId={fondsId} name={fondsName} suche={detailSuche} />}
         titel={j.titel}
         aktionen={schreiben ? <Button onClick={() => setNeu(true)}>{j.neueBuchung}</Button> : undefined}
       />

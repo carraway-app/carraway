@@ -139,6 +139,7 @@ The core test `apps/api/src/__tests__/openapi-englisch.test.ts` and full test `e
 | Journal | `…/journal` | `…/journal` | |
 | NAV, components | `…/nav-einzelwerte` | `…/nav-components` | `nav` |
 | Fund overview | `…/uebersicht` | `…/overview` | |
+| Fund timeline | | `/funds/{id}/timeline` | `points` (`asOf`, `portfolioValue`, `nav`), `events` (`category`: `entry`, `exit`, `write_off`, `round`, `value_change`, `capital_call`, `distribution`; `previousAmount`), `includesCapitalMovements`. `value_change` marks a released valuation that differs by at least 20 percent from the previous one. |
 | Period lock | `…/periodensperre` | `…/period-lock` | `lockedUntil` |
 | **Investors** (investor users) | `/investoren` | `/investors` | `investor`, `investorId` |
 | Investor access | `…/investorenzugaenge` | `…/investor-access` | `investorAccess` |

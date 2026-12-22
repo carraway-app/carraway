@@ -29,7 +29,7 @@ function VorlageDialog({ fondsId, vorlage, platzhalter, onSchliessen }: { fondsI
   const unbekannt = aktion.error instanceof ApiFehler && aktion.error.code === "placeholder_unknown" && Array.isArray(aktion.error.zusatz.unbekannt) ? (aktion.error.zusatz.unbekannt as string[]) : null;
   return (
     <Seitenpanel titel={titel} onSchliessen={onSchliessen} breit anfangsfokus="dialog" aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-seiten-beschlussvorlagen-1" beschaeftigt={aktion.isPending}>
             {vorlage ? f.speichern : f.anlegen}
           </Button>
@@ -75,24 +75,21 @@ function BeschlussvorlagenInhalt({ aktuell, fonds }: { aktuell: { id: string; na
   const verwalten = darf("verwalter", aktuell?.id, "dealflow");
 
   const spalten: TabelleSpalte<Beschlussvorlage>[] = [
-    { schluessel: "name", kopf: v.spalten.name, zelle: (x) => x.name },
-    { schluessel: "text", kopf: v.spalten.text, umbruch: "vorschau", zelle: (x) => <span className="app-mehrzeilig">{x.text}</span> },
-    { schluessel: "aktualisiert", kopf: v.spalten.aktualisiert, zelle: (x) => formatDatum(x.aktualisiertAm, sprache) },
     {
-      schluessel: "aktion",
-      kopf: <span className="cw-nur-lesen">{v.spalten.aktion}</span>,
+      schluessel: "name",
+      kopf: v.spalten.name,
+      zeilenZiel: true,
       zelle: (x) =>
         verwalten ? (
-          <span className="app-knoepfe">
-            <Button variante="sekundaer" aria-label={v.bearbeitenName(x.name)} onClick={() => setOffen(x)}>
-              {v.bearbeiten}
-            </Button>
-            <Button variante="gefahr" beschaeftigt={loeschen.isPending} aria-label={v.loeschenName(x.name)} onClick={() => loeschen.mutate(x.id)}>
-              {v.loeschen}
-            </Button>
-          </span>
-        ) : null,
+          <Button variante="ruhig" className="cw-tabelle__name" aria-label={v.bearbeitenName(x.name)} onClick={() => setOffen(x)}>
+            {x.name}
+          </Button>
+        ) : (
+          x.name
+        ),
     },
+    { schluessel: "text", kopf: v.spalten.text, umbruch: "vorschau", zelle: (x) => <span className="app-mehrzeilig">{x.text}</span> },
+    { schluessel: "aktualisiert", kopf: v.spalten.aktualisiert, zelle: (x) => formatDatum(x.aktualisiertAm, sprache) },
   ];
 
   return (
@@ -127,9 +124,20 @@ function BeschlussvorlagenInhalt({ aktuell, fonds }: { aktuell: { id: string; na
         ) : abfrage.isPending ? (
           <div className="app-skelett app-skelett--zeile" aria-hidden="true" />
         ) : abfrage.data && abfrage.data.daten.length === 0 ? (
-          <p className="app-leer-text">{v.keine}</p>
+          <Leer titel={v.keine} beschreibung={v.keineHilfe} />
         ) : (
-          <Tabelle beschriftung={v.titel} spalten={spalten} zeilen={abfrage.data?.daten ?? []} zeilenSchluessel={(x) => x.id} />
+          <Tabelle
+            beschriftung={v.titel}
+            spalten={spalten}
+            zeilen={abfrage.data?.daten ?? []}
+            zeilenSchluessel={(x) => x.id}
+            {...(verwalten
+              ? {
+                  aktionen: (x: Beschlussvorlage) => [{ id: "loeschen", label: v.loeschen, gefahr: true, deaktiviert: loeschen.isPending, onClick: () => loeschen.mutate(x.id) }],
+                  aktionenName: (x: Beschlussvorlage) => v.aktionenName(x.name),
+                }
+              : {})}
+          />
         )}
       </section>
       {offen && aktuell ? <VorlageDialog fondsId={aktuell.id} platzhalter={abfrage.data?.platzhalter ?? []} {...(offen === "neu" ? {} : { vorlage: offen })} onSchliessen={() => setOffen(null)} /> : null}

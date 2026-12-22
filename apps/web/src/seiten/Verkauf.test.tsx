@@ -190,7 +190,8 @@ describe("Exit mit Buchwert oder offenem Kapital (Issue #193)", () => {
     rendereApp(url);
     const inst = await abschnitt();
     expect(await inst.findByText(de.inst.exitMitRest)).toBeTruthy();
-    expect(inst.getAllByText("1.012.000,00 €").length).toBeGreaterThan(0);
+    // Die Kopfzahl ist gekürzt, der genaue Wert steht im Titel.
+    expect(inst.getAllByTitle(/1\.012\.000,00/).length).toBeGreaterThan(0);
   });
 
   it("weist auch auf offenes Kapital eines Darlehens hin, wenn der Buchwert schon null ist", async () => {

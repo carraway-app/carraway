@@ -1,11 +1,11 @@
 import { useDetailAusloeser } from "../komponenten/crm/useDetailAusloeser";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { Kontrollfeld, Auswahl, Button, Popover, Segment, Seitenkopf, Status, XIcon } from "@carraway/ui";
 import { dealListe, fondsListe, type Deal } from "../api/abfragen";
 import { crmAbfrage, crmListen, useDealVerschieben, type AbfrageEingabe, type DealKartenstand, type Gruppe, type Option, type Zeile } from "../api/crm";
-import { dealArbeitsliste, dealKartenfelder, type Arbeitsdeal } from "../api/dealflow";
+import { dealArbeitsliste, dealKartenfelder, dealZustaendige, useDealZuordnen, type Arbeitsdeal } from "../api/dealflow";
 import type { DealPhase } from "../api/mutationen";
 import { DealArbeitslisten, istUnzugeordnet } from "../komponenten/DealArbeitslisten";
 import { DealDetail } from "../komponenten/DealDetail";
@@ -25,6 +25,7 @@ import { useEntprellt } from "../komponenten/formular";
 import { NeuerDealDialog } from "../komponenten/NeuerDealDialog";
 import { NurLesen } from "../komponenten/NurLesen";
 import { aufzaehlung, useSprache, useT } from "../i18n";
+import { passendePerson } from "../lib/betreuung";
 import { useNamen } from "../lib/namen";
 import { useRechte } from "../lib/rechte";
 
@@ -138,6 +139,9 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler, onOeffnen }
   const [zuordnen, setZuordnen] = useState<Arbeitsdeal | null>(null);
   const [meldung, setMeldung] = useState("");
   const verschieben = useDealVerschieben();
+  const zuweisung = useDealZuordnen();
+  const client = useQueryClient();
+  const [uebernahme, setUebernahme] = useState<string | null>(null);
   const [phasenfehler, setPhasenfehler] = useState<Record<string, { fehler: unknown; nach: DealPhase } | undefined>>({});
   const z = useAnsicht("deal", alsListe ? listeId : undefined, ansicht);
   const listen = useQuery({ ...crmListen("deal"), enabled: alsListe });
@@ -230,6 +234,26 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler, onOeffnen }
     }
   }
 
+  /** Übernimmt die frühere Betreuung als Investmentmanagement, wenn genau eine Person passt; sonst öffnet sich die Auswahl. */
+  async function uebernehmen(deal: Arbeitsdeal) {
+    setUebernahme(deal.id);
+    try {
+      const { benutzer } = await client.fetchQuery(dealZustaendige(deal.id));
+      const person = passendePerson(deal.betreuung, benutzer, sprache);
+      if (!person) {
+        setZuordnen(deal);
+        return;
+      }
+      await zuweisung.mutateAsync({ deal, investmentmanagerId: person.id });
+      setMeldung(f.zuordnungGespeichert(deal.titel));
+    } catch {
+      // Die Auswahl zeigt den Fehler und lädt bei einem Konflikt neu.
+      setZuordnen(deal);
+    } finally {
+      setUebernahme(null);
+    }
+  }
+
   function karte(k: Zeile, bezuege: Record<string, string | null>, stand: DealKartenstand | undefined) {
     const stat = String(k.status ?? "offen") as Deal["status"];
     const arbeitsdeal = arbeitsdeals.get(k.id);
@@ -240,6 +264,9 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler, onOeffnen }
     const namen = [...new Set([zuordnung?.investmentmanagerName, zuordnung?.projektleiterName].filter((n): n is string => !!n))];
     const fehlendeNamen = namen.filter((n) => !sichtbareNamen.has(n));
     const unzugeordnet = namen.length === 0 && sichtbareNamen.size === 0;
+    // Frühere Freitext-Betreuung ohne zugeordnete Person: Sie bleibt sichtbar, bis jemand sie übernimmt.
+    const bisher = unzugeordnet ? arbeitsdeal?.betreuung : undefined;
+    const darfZuordnenHier = Boolean(arbeitsdeal && stat === "offen" && darfBearbeiten(k.id));
     const blockiert = phasenfehler[k.id];
     const titel = String(k.titel ?? "");
     return (
@@ -253,17 +280,18 @@ function DealPipeline({ arbeitsdeals, darfBearbeiten, onNeu, fehler, onOeffnen }
         ) : null}
         <DealKartenwerte felder={felder} werte={k} bezuege={bezuege} />
         {unzugeordnet || fehlendeNamen.length > 0 ? (
-          <p className="app-dealflow__kartenperson">{unzugeordnet ? f.karteNichtZugewiesen : f.kartenperson(fehlendeNamen.join(", "))}</p>
+          <p className="app-dealflow__kartenperson">{bisher ? f.karteBisher(bisher) : unzugeordnet ? f.karteNichtZugewiesen : f.kartenperson(fehlendeNamen.join(", "))}</p>
         ) : null}
         {stand ? <DealKartenaktivitaet stand={stand} offen={stat === "offen"} /> : null}
         {stat !== "offen" ? <Status variante={STATUS_VARIANTE[stat]}>{aufzaehlung(t.dealStatus, stat)}</Status> : null}
         {blockiert ? <DealPhasenfehler id={k.id} titel={titel} fondsId={zuordnung?.fondsId ?? null} {...blockiert} /> : null}
-        {arbeitsdeal && stat === "offen" && darfBearbeiten(k.id) ? (
-          <Button className="app-dealflow__karte-zuweisen" groesse="s" variante="sekundaer"
-            aria-label={istUnzugeordnet(arbeitsdeal) ? f.zuweisenFuer(titel) : f.zuordnenFuer(titel)} onClick={() => {
+        {arbeitsdeal && darfZuordnenHier ? (
+          <Button className="app-dealflow__karte-zuweisen" groesse="s" variante="sekundaer" beschaeftigt={uebernahme === k.id}
+            aria-label={bisher ? f.betreuungUebernehmenFuer(bisher, titel) : istUnzugeordnet(arbeitsdeal) ? f.zuweisenFuer(titel) : f.zuordnenFuer(titel)} onClick={() => {
             setMeldung("");
-            setZuordnen(arbeitsdeal);
-          }}>{istUnzugeordnet(arbeitsdeal) ? f.zuweisen : f.zuordnen}</Button>
+            if (bisher) void uebernehmen(arbeitsdeal);
+            else setZuordnen(arbeitsdeal);
+          }}>{bisher ? f.betreuungUebernehmen : istUnzugeordnet(arbeitsdeal) ? f.zuweisen : f.zuordnen}</Button>
         ) : null}
       </>
     );

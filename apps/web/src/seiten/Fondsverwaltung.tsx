@@ -1,21 +1,22 @@
 import { lazy, useEffect } from "react";
+import { FondsMeta } from "../komponenten/FondsMeta";
 import { getRouteApi, Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Button, ChartPieSliceIcon, UsersIcon, Seitenkopf, Seitenraster, SprungAbschnitt, Sprungmarken, Tabelle, Tabs } from "@carraway/ui";
+import { Button, ChartPieSliceIcon, UsersIcon, Seitenkopf, Seitenraster, SprungAbschnitt, Sprungmarken, Tabelle, Tabs, Leer } from "@carraway/ui";
 import { fondsListe, fondsUebersicht } from "../api/abfragen-kern";
-import { formatBetragCent } from "../lib/zahl";
-import { DATENSPRACHE } from "../lib/datensprache";
 import { StichtagMenue } from "../komponenten/StichtagMenue";
+import { heuteIso } from "../api/datum";
 import { ZusagenAbdeckung } from "../komponenten/ZusagenAbdeckung";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { Skelettzeilen } from "../komponenten/Skelett";
-import { useSprache, useT } from "../i18n";
+import { useT } from "../i18n";
 import { useSichtbar } from "../lib/bereiche";
 import { useBereich, useRechte } from "../lib/rechte";
 import { letzterFonds, merkeFonds } from "../zustand";
 import { fondsSeite } from "../lib/fondswahl";
 import FondsStammdaten from "../komponenten/FondsStammdaten";
 import type { fondsInhalteTabs } from "../komponenten/FondsInhalte";
+import { Betrag } from "../komponenten/Betrag";
 
 const FondsPeriodensperre = lazy(() => import("../komponenten/FondsPeriodensperre"));
 const FondsInhalte = lazy(() => import("../komponenten/FondsInhalte"));
@@ -31,7 +32,6 @@ const listenRoute = getRouteApi("/funds");
 export function FondsverwaltungSeite() {
   const t = useT();
   const f = t.fondsVerwaltung;
-  const sprache = useSprache();
   const navigate = listenRoute.useNavigate();
   const { seite: eintrag } = listenRoute.useSearch();
   const { darf } = useRechte();
@@ -39,7 +39,7 @@ export function FondsverwaltungSeite() {
   const wahl = fondsSeite(eintrag);
   const zuletzt = letzterFonds();
   const liste = wahl
-    ? alleFonds.filter((e) => darf("betrachter", e.id, wahl.bereich)).sort((a, b) => Number(b.id === zuletzt) - Number(a.id === zuletzt))
+    ? alleFonds.filter((e) => darf(wahl.stufe ?? "betrachter", e.id, wahl.bereich)).sort((a, b) => Number(b.id === zuletzt) - Number(a.id === zuletzt))
     : alleFonds;
   const einziger = wahl && liste.length === 1 ? liste[0]!.id : undefined;
   useEffect(() => {
@@ -57,11 +57,12 @@ export function FondsverwaltungSeite() {
         beschriftung={f.liste}
         zeilen={liste}
         zeilenSchluessel={(eintrag) => eintrag.id}
-        leer={t.platzhalter.keinFondsTitel}
+        leer={<Leer titel={t.platzhalter.keinFondsTitel} beschreibung="" />}
         spalten={[
           {
             schluessel: "name",
             kopf: t.kopf.fonds,
+            zeilenZiel: true,
             zelle: (eintrag) =>
               wahl ? (
                 <Link className="cw-tabelle__name" to={`/funds/$fundId/${wahl.pfad}` as never} params={{ fundId: eintrag.id } as never} search={{} as never} onClick={() => merkeFonds(eintrag.id)}>{eintrag.name}</Link>
@@ -72,8 +73,7 @@ export function FondsverwaltungSeite() {
               ),
           },
           { schluessel: "vintage", kopf: f.vintage, zahl: true, zelle: (eintrag) => eintrag.vintage },
-          { schluessel: "kapital", kopf: t.portfolio.zeichnungskapital, zahl: true, zelle: (eintrag) => formatBetragCent(eintrag.zeichnungskapital, sprache, eintrag.waehrung) },
-          { schluessel: "waehrung", kopf: f.waehrung, zelle: (eintrag) => eintrag.waehrung },
+          { schluessel: "kapital", kopf: t.portfolio.zeichnungskapital, zahl: true, zelle: (eintrag) => <Betrag wert={eintrag.zeichnungskapital} waehrung={eintrag.waehrung} /> },
         ]}
       />
     </div>
@@ -155,15 +155,15 @@ function FondsBereich({ ort }: { ort: Ort }) {
   return (
     <div className="app-seite" key={fonds.id}>
       <Seitenkopf
-        titel={fonds.name}
-        titelSprache={DATENSPRACHE}
-        // Der Zusatz nennt den aktiven Reiter, damit Titel und Reiter übereinstimmen.
-        meta={<span>{ort === "investors" ? f.investoren : ort === "capital" ? f.kapital : ort === "documents" ? t.tabs.dokumente : t.nav.stammdaten}</span>}
+        titel={ort === "investors" ? t.nav.reiter.zugaenge : ort === "capital" ? t.nav.investoren : ort === "documents" ? t.nav.dokumente : t.nav.stammdaten}
+        meta={<FondsMeta fondsId={fonds.id} name={fonds.name} ziel={ort === "settings" ? "stammdaten" : undefined} />}
         zeitbezug={inAbgrenzung || mitWissensstand ? (
           <StichtagMenue
             fondsId={fonds.id}
-            stichtag={inAbgrenzung ? (datum ?? "") : ""}
-            onStichtag={inAbgrenzung ? (stichtag) => setzeSuche({ stichtag }) : undefined}
+            stichtag={inAbgrenzung ? (datum ?? "") : ort === "capital" ? (suche.stichtag ?? heuteIso()) : ""}
+            onStichtag={inAbgrenzung || ort === "capital" ? (stichtag) => setzeSuche({ stichtag }) : undefined}
+            zusatzKurz={ort === "capital" && !suche.stichtag ? t.kopf.tagesstand : undefined}
+            ohneWahl={ort === "capital" ? { label: t.kopf.tagesstand, gewaehlt: Boolean(suche.stichtag) } : undefined}
             stand={suche.stand}
             onStand={mitWissensstand ? (stand) => setzeSuche({ stand }) : undefined}
           />

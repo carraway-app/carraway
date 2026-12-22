@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Auswahl, Seitenkopf, Tabelle, Werkzeugleiste, formatDatum, type TabelleSpalte } from "@carraway/ui";
+import { Auswahl, Seitenkopf, Tabelle, Werkzeugleiste, formatDatum, type TabelleSpalte, Leer } from "@carraway/ui";
 import { fondsListe } from "../api/abfragen-kern";
 import { dokumenteUebergreifend, KLASSIFIKATIONEN, ZIEL_TYPEN, UEBERGREIFEND_GRENZE, type DokumentZeile, type Klassifikation, type ZielTyp } from "../api/dokumente";
 import { groesseText } from "../komponenten/DokumenteAbschnitt";
@@ -34,10 +34,11 @@ export function DokumenteUebergreifendSeite() {
     {
       schluessel: "name",
       kopf: d.spalten.name,
+      zeilenZiel: true,
       zeilenkopf: true,
       zelle: (z) => (
         <>
-          <Link to="/documents/$id" params={{ id: z.id }} search={{}}>
+          <Link className="cw-tabelle__name" to="/documents/$id" params={{ id: z.id }} search={{}}>
             {z.dateiname}
           </Link>
           {z.vertraulich ? <>{" · "}<span className="app-leer-text">{d.vertraulich}</span></> : null}
@@ -94,7 +95,7 @@ export function DokumenteUebergreifendSeite() {
         </Auswahl>
       </Werkzeugleiste>
       {abfrage.error ? <FehlerHinweis fehler={abfrage.error} /> : null}
-      {abfrage.isPending ? <Skelettzeilen anzahl={5} /> : <Tabelle karten beschriftung={u.tabelle} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.id} leer={u.keine} />}
+      {abfrage.isPending ? <Skelettzeilen anzahl={5} /> : <Tabelle karten beschriftung={u.tabelle} spalten={spalten} zeilen={zeilen} zeilenSchluessel={(z) => z.id} leer={<Leer titel={d.keine} beschreibung={u.keineHilfe} filterZuruecksetzen={suche.typ || suche.fondsId || suche.art ? () => waehle({ typ: undefined, fondsId: undefined, art: undefined }) : undefined} />} />}
       {zeilen.length >= UEBERGREIFEND_GRENZE ? <p className="app-leer-text">{u.gekuerzt(UEBERGREIFEND_GRENZE)}</p> : null}
     </div>
   );

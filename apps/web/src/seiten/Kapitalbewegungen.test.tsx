@@ -332,8 +332,16 @@ describe("Entwürfe von Kapitalbuchungen", () => {
       expect(zeilen[1]!.textContent).toContain("Berta Beispiel");
       expect(zeilen[1]!.textContent).toContain("Auf 2 Investoren aufgeteilt");
       expect(zeilen[2]!.textContent).toContain("Von Ihnen erfasst oder geändert");
-      expect(within(zeilen[2]!).queryByRole("button", { name: /freigeben/ })).toBeNull();
-      await userEvent.setup().click(within(zeilen[1]!).getByRole("button", { name: "Kapitalabruf vom 01.10.2026 freigeben" }));
+      expect(within(zeilen[2]!).queryByRole("button", { name: /prüfen/ })).toBeNull();
+      const nutzer = userEvent.setup();
+      await nutzer.click(within(zeilen[1]!).getByRole("button", { name: "Kapitalabruf vom 01.10.2026 prüfen" }));
+      const ansicht = within(await screen.findByRole("dialog"));
+      // Ohne Ansicht wird nichts freigegeben; sie nennt die Aufteilung je Investor und die erfassende Person.
+      expect(api.anfragen("POST", `${entwurfPfad}/e1/approve`)).toHaveLength(0);
+      expect(ansicht.getByText("Investor Am Park")).toBeTruthy();
+      expect(ansicht.getByText("Investor Hafen")).toBeTruthy();
+      expect(ansicht.getByText("Berta Beispiel")).toBeTruthy();
+      await nutzer.click(ansicht.getByRole("button", { name: "Freigeben" }));
       await waitFor(() => expect(api.anfragen("POST", `${entwurfPfad}/e1/approve`)).toHaveLength(1));
       expect(await screen.findByText("1 Kapitalbuchung wartet auf Freigabe und ist hier nicht enthalten.")).toBeTruthy();
     });
@@ -347,7 +355,7 @@ describe("Entwürfe von Kapitalbuchungen", () => {
       rendereApp(url);
       const nutzer = userEvent.setup();
       const tabelle = within(await screen.findByRole("region", { name: "Kapitalbuchungen, die auf Freigabe warten" }));
-      expect(tabelle.queryByRole("button", { name: /freigeben/ })).toBeNull();
+      expect(tabelle.queryByRole("button", { name: /prüfen/ })).toBeNull();
       await nutzer.click(tabelle.getByRole("button", { name: "Kapitalabruf vom 01.10.2026 verwerfen" }));
       const dialog = within(await screen.findByRole("dialog"));
       await nutzer.type(dialog.getByRole("textbox", { name: "Grund (optional)" }), "Doppelt erfasst");
@@ -362,7 +370,7 @@ describe("Entwürfe von Kapitalbuchungen", () => {
       const tabelle = within(await screen.findByRole("region", { name: "Capital bookings awaiting approval" }));
       expect(screen.getByText("1 capital booking is awaiting approval and is not included here.")).toBeTruthy();
       expect(tabelle.getByText("0 of 2")).toBeTruthy();
-      expect(tabelle.getByRole("button", { name: "Approve Capital call on 01/10/2026" })).toBeTruthy();
+      expect(tabelle.getByRole("button", { name: "Review Capital call of 01/10/2026" })).toBeTruthy();
     });
 });
 
@@ -427,7 +435,7 @@ describe("Mitteilungen mit Verrechnung, Vorschau und Aufschlüsselung", () => {
     spieleApi();
     rendereApp(url);
     const nutzer = userEvent.setup();
-    await nutzer.click(await screen.findByRole("button", { name: /Release notices: Capital call/ }));
+    await nutzer.click(await screen.findByRole("button", { name: /Approve notices: Capital call/ }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(dialog.getByRole("checkbox", { name: "Set off outstanding amounts from earlier calls" })).toBeTruthy();
     expect(dialog.getByRole("button", { name: "Open preview" })).toBeTruthy();

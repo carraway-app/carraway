@@ -123,7 +123,7 @@ function RundeAendernDialog({ zeile, runden, onSchliessen }: { zeile: Transaktio
   const geaendert = wahl !== (zeile.runde?.id ?? "");
   return (
     <Seitenpanel titel={d.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-rundentransaktionen-1" beschaeftigt={aendern.isPending} disabled={!geaendert}>
             {d.speichern}
           </Button>

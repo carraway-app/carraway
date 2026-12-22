@@ -4,6 +4,7 @@ import { aenderung, bewertung, fonds, snapshotAuftrag, type Bewertungsbogen } fr
 import { Fachfehler } from "../fehler";
 import type { Protokollant } from "../schreiben";
 import type { Tx } from "../zeitlimit";
+import { ermittleBeteiligungsstatus } from "../kennzahlen/beteiligungsstatus";
 import { pruefeRundenbegruendung } from "./bewertungspruefung";
 import { pruefePeriodensperre, sperreBeteiligung } from "./zustand";
 
@@ -178,9 +179,20 @@ export function pruefeBegruendung(methode: Methode, begruendung: string | null |
   }
 }
 
+/** Nach dem Datum des Exits gibt es nichts mehr zu bewerten; bis zu diesem Datum bleiben Bewertungen erlaubt. */
+async function pruefeVorExit(tx: Tx, beteiligungId: string, stichtag: string) {
+  const stand = (await ermittleBeteiligungsstatus(tx, { beteiligungId }, stichtag)).get(beteiligungId);
+  const exit = stand?.status === "exit" ? stand.austritt?.datum : null;
+  if (exit && stichtag > exit) {
+    throw new Fachfehler(409, "valuation_after_exit", "The as-of date is after the exit of this investment.", { exitDate: exit });
+  }
+}
+
 /** Legt einen Entwurf an. Die Beteiligung ist gesperrt; je Beteiligung und Stichtag gibt es höchstens einen offenen Entwurf. */
-export async function legeEntwurfAn(tx: Tx, protokoll: Protokollant, beteiligungId: string, e: NeueBewertungEingabe) {
+export async function legeEntwurfAn(tx: Tx, protokoll: Protokollant, beteiligungId: string, e: NeueBewertungEingabe, optionen: { bestandsdaten?: boolean } = {}) {
   const b = await sperreBeteiligung(tx, beteiligungId);
+  // Der Import übernimmt vorhandene Bestände, auch Bewertungen nach einem Exit.
+  if (!optionen.bestandsdaten) await pruefeVorExit(tx, beteiligungId, e.stichtag);
   await pruefePeriodensperre(tx, b.fondsId, e.stichtag);
   if (e.bewertungsrundeId) await pruefeRundeFuerEntwurf(tx, e.bewertungsrundeId, b.fondsId, e.stichtag);
   pruefeBegruendung(e.methode, e.begruendung);

@@ -6,7 +6,7 @@ import { bisStand } from "./zeitstand";
 import { ladeKapitalstand } from "../instrumente/kapitalstand";
 import { geldlos } from "../instrumente/geldfluss";
 import { ermittleNavBestandteile, NAV_LUECKE, type PortfolioPosition } from "./nav";
-import { ermittleBeteiligungsstatus } from "./beteiligungsstatus";
+import { ermittleBeteiligungsstatus, type WirksamerStatus } from "./beteiligungsstatus";
 import { hatZielfonds, ladeZielfonds, zielfondsEingang, zielfondsSchritt, type NavCache, gruppiereZielfonds, ZIELFONDS_SCHRITT, type ZielfondsPosition } from "./zielfonds";
 
 /**
@@ -177,6 +177,15 @@ export async function offeneForderungen(tx: Abfrage, auswahl: { fondsId: string 
   return rows;
 }
 
+/**
+ * Wertansatz einer Beteiligung im Portfoliowert: die letzte wirksame Bewertung; nach einem Exit mit Rückfluss oder Verkauf nichts. Fondsübersicht
+ * und Zeitlinie rechnen mit derselben Regel.
+ */
+export function wertansatz(status: string, rueckflussDa: boolean, wirksam: WirksamerStatus | undefined, wert: string | null) {
+  const ausgeschieden = status === "exit" && (rueckflussDa || wirksam?.austritt?.durchVerkauf === true);
+  return { ausgeschieden, bewertet: ausgeschieden || wert === null ? new Decimal(0) : new Decimal(wert) };
+}
+
 async function ladeBeteiligungswerte(tx: Abfrage, fondsId: string, stichtag: string, stand?: string) {
   // Abfrage 1: eine Zeile je Beteiligung, Vorgangssummen bis zum Stichtag, letzte Bewertung bis zum Stichtag.
   // Stornos heben sich durch die Summe auf (Entscheidung 8). Rückflüsse sind Rückflüsse, Tilgungen, gezahlte Zinsen und Dividenden;
@@ -207,8 +216,7 @@ async function ladeBeteiligungswerte(tx: Abfrage, fondsId: string, stichtag: str
   const zeilen = roh.map((z) => {
     const w = wirksam.get(z.id);
     const status = w?.status ?? z.status;
-    const ausgeschieden = status === "exit" && (z.exit_valuta !== null || w?.austritt?.durchVerkauf === true);
-    const bewertet = ausgeschieden || z.bewertung_wert === null ? new Decimal(0) : new Decimal(z.bewertung_wert);
+    const { ausgeschieden, bewertet } = wertansatz(status, z.exit_valuta !== null, w, z.bewertung_wert);
     if (z.bewertung_id && z.bewertung_stichtag && !ausgeschieden) portfolio.push({ beteiligungId: z.id, organisationId: z.organisation_id, bewertungId: z.bewertung_id, bezeichnung: z.organisation_name, datum: z.bewertung_stichtag, wert: bewertet.toFixed(2) });
     return { z, status, bewertet };
   });

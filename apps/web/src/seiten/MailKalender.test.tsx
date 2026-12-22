@@ -137,7 +137,7 @@ describe("Einstellungen: Postfach und Kalender", () => {
     expect(await screen.findByText(/verbunden\./)).toBeTruthy();
     expect(router.state.location.pathname).toBe("/settings/mailbox");
     expect(router.state.location.search).toMatchObject({ ergebnis: "verbunden", bereich: "mail" });
-    expect(screen.getByRole("tab", { name: "Postfach" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("link", { name: "Postfach" }).getAttribute("aria-current")).toBe("page");
     // Auch ein Fehler mit Grund bleibt auf der Adresse.
     const zweiter = rendereApp("/settings/mailbox?error=mailbox_oauth_failed&reason=access_denied");
     await waitFor(() => expect(zweiter.router.state.location.search).toMatchObject({ fehler: "mailbox_oauth_failed", grund: "access_denied" }));
@@ -160,7 +160,7 @@ describe("Einstellungen: Postfach und Kalender", () => {
     einstellungenApi({ "/api/v1/me": alsRolle("bearbeiter", { bereiche: ["portfolio"] }) });
     const { router } = rendereApp("/settings/mailbox");
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/notifications"));
-    expect(screen.queryByRole("tab", { name: "Postfach" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Postfach" })).toBeNull();
   });
 
   it("ohne Bereich Kontakte führt die Rückkehr vom Kalender-Anbieter mit ihren Codes auf den Kalender und zeigt dort die Meldung", async () => {
@@ -195,7 +195,9 @@ describe("Einstellungen: Postfach und Kalender", () => {
     });
     rendereApp("/settings/mailbox?tab=calendar");
     const nutzer = userEvent.setup();
-    expect(await screen.findByText(de.mail.einstellungen.kalender.inaktiv)).toBeTruthy();
+    // Ohne Link ist das kein Fehler.
+    const stand = await screen.findByText(de.mail.einstellungen.kalender.inaktiv);
+    expect(stand.closest(".cw-status")?.className).toBe("cw-status");
     await nutzer.click(screen.getByRole("button", { name: "Link erzeugen" }));
     const feld = (await screen.findByLabelText("Link")) as HTMLInputElement;
     expect(feld.value).toBe(link.url);
@@ -250,7 +252,7 @@ describe("Einstellungen: Postfach und Kalender", () => {
     await nutzer.click(await screen.findByRole("button", { name: "Connect mailbox with Microsoft 365" }));
     expect(await screen.findByText(en.mail.fehler.mailbox_provider_disabled!)).toBeTruthy();
     expect(api.anfragen("POST", "/api/v1/postfach/oauth/start")).toHaveLength(1);
-    await nutzer.click(screen.getByRole("tab", { name: "Calendar" }));
+    await nutzer.click(screen.getByRole("link", { name: "Calendar" }));
     expect(await screen.findByRole("button", { name: "Create link" })).toBeTruthy();
   });
 });
@@ -456,7 +458,7 @@ const abfrageAntworten = (abfrage: Record<string, unknown> | null) => ({
   },
 });
 
-describe("Kennzahlen-Abfrage: Link per Mail", () => {
+describe("Kennzahlenabfrage: Link per Mail", () => {
   it("beim Anlegen kann der Link per Mail an einen Kontakt des Unternehmens gehen; der Link bleibt zum Kopieren sichtbar", async () => {
     const token = "Z".repeat(43);
     const api = spieleApi({
@@ -581,7 +583,7 @@ describe("Verwaltung: Mailversand", () => {
     id,
     empfaenger: "anna@alpha.example.com",
     vorlage: "kennzahl_abfrage",
-    betreff: "Kennzahlen-Abfrage: Alpha Energie",
+    betreff: "Kennzahlenabfrage: Alpha Energie",
     bezugArt: "kennzahl_abfrage",
     bezugId: "a1",
     status: "gesendet",
@@ -608,7 +610,7 @@ describe("Verwaltung: Mailversand", () => {
     expect((screen.getByLabelText("Passwort") as HTMLInputElement).value).toBe("");
     const tabelle = within(await screen.findByRole("region", { name: de.mail.versand.korb.tabelle }));
     expect(tabelle.getByRole("row", { name: /Verbindung zum Mailserver/ }).textContent).toContain("Fehlgeschlagen");
-    expect(tabelle.getAllByText("Kennzahlen-Abfrage")).toHaveLength(2);
+    expect(tabelle.getAllByText("Kennzahlenabfrage")).toHaveLength(2);
     expect(screen.getByText(de.mail.versand.korb.hinweis)).toBeTruthy();
 
     await nutzer.selectOptions(screen.getByLabelText("Status", { selector: "select" }), "fehlgeschlagen");

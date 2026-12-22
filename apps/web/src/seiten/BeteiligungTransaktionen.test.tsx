@@ -119,7 +119,10 @@ describe("Transaktionen: Filter, Gruppierung, Summen", () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: "zahlungen", unter: "transaktionen", art: "auszahlungen" }));
     expect((await filterLeiste()).getByRole("button", { name: /^Auszahlungen/ }).getAttribute("aria-pressed")).toBe("true");
 
-    await nutzer.click(kennzahlen.getByRole("button", { name: /^Rückflüsse/ }));
+    // Die Kacheln stehen nur unter „Lage“.
+    router.history.back();
+    const lage = within(await screen.findByRole("region", { name: "Kennzahlen" }));
+    await nutzer.click(lage.getByRole("button", { name: /^Rückflüsse/ }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ art: "rueckfluesse" }));
     expect((await filterLeiste()).getByRole("button", { name: /^Rückflüsse/ }).getAttribute("aria-pressed")).toBe("true");
   });

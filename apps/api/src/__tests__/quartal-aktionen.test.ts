@@ -87,6 +87,36 @@ describe("POST /quarter/approve-valuations: Vier-Augen", () => {
   });
 });
 
+describe("Sammelfreigabe aus der Liste", () => {
+  type Zeile = { id: string; value: string; previousValue: string | null; method: string; ownDraft: boolean; revision: string; organization: string };
+  const liste = async (als: Testperson) => ((await json(await t.requestApi(`/quarter/pending-valuations?asOf=${Q}`, { als }))) as { valuations: Zeile[] }).valuations;
+  const freigeben = async (als: Testperson, valuations: { id: string; revision: string }[]) => (await json(await t.requestApi("/quarter/approve-valuations", {
+    als, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ asOf: Q, valuations }),
+  }))) as Antwort;
+
+  it("nennt je Bewertung Werte und eigene Entwürfe; ohne Freigaberecht 403", async () => {
+    const zeilen = await liste(ZWEITE);
+    expect(zeilen.map((z) => z.id).sort()).toEqual([ids.e1!, ids.e2!].sort());
+    expect(zeilen.find((z) => z.id === ids.e1)).toMatchObject({ value: "1100000.00", previousValue: null, ownDraft: false, organization: "Kranich Mechanik GmbH" });
+    expect((await liste(AUTORIN)).every((z) => z.ownDraft)).toBe(true);
+    expect((await t.requestApi(`/quarter/pending-valuations?asOf=${Q}`, { als: BETRACHTER })).status).toBe(403);
+  });
+
+  it("gibt genau die angezeigten frei: Dazugekommene und Geänderte laufen nicht ungesehen mit", async () => {
+    const zeilen = await liste(ZWEITE);
+    const e1 = zeilen.find((z) => z.id === ids.e1)!;
+    const e2 = zeilen.find((z) => z.id === ids.e2)!;
+    await db.update(s.bewertung).set({ wert: "9999999.00" }).where(eq(s.bewertung.id, ids.e2!));
+    const nurEins = await freigeben(ZWEITE, [{ id: e1.id, revision: e1.revision }]);
+    expect(nurEins.results).toEqual([expect.objectContaining({ id: ids.e1, result: "done" })]);
+    expect((await status(ids.e2!)).status).toBe("entwurf");
+    const geaendert = await freigeben(ZWEITE, [{ id: e2.id, revision: e2.revision }]);
+    expect(geaendert.results).toEqual([expect.objectContaining({ id: ids.e2, result: "skipped", code: "valuation_changed" })]);
+    expect((await status(ids.e2!)).freigaben).toEqual([]);
+    expect((await freigeben(ZWEITE, [])).results).toEqual([]);
+  });
+});
+
 describe("POST /quarter/confirm-values", () => {
   it("bestätigt eingereichte Anfragen zum Stichtag in Fonds mit Bearbeiterrecht", async () => {
     expect((await aktion("confirm-values", BETRACHTER)).status).toBe(403);

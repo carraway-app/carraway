@@ -56,6 +56,9 @@ export function FondsZeichnungDialog({ fondsId, zeichnungskapital, waehrung, zei
   const erfasst = new Set(zeichnungen.map((zeile) => zeile.id));
   const vollstaendig = Number(abgedeckt) >= Number(zeichnungskapital);
   const rest = Math.max(0, Math.round((Number(zeichnungskapital) - Number(abgedeckt)) * 100) / 100);
+  // Der Dialog bleibt nach dem Speichern offen und leert die Felder; offen ist nur, was noch in ihnen steht.
+  const bearbeitet = zeichnungen.find((zeile) => zeile.id === inBearbeitung?.id);
+  const offeneEingaben = organisation !== null || zusage !== "" || (inBearbeitung !== null && (!bearbeitet || inBearbeitung.zusage !== betragFuerFeld(bearbeitet.zusage)));
 
   function hinzufuegen() {
     setVersucht(true);
@@ -107,7 +110,7 @@ export function FondsZeichnungDialog({ fondsId, zeichnungskapital, waehrung, zei
   }
 
   return (
-    <Seitenpanel titel={z.anlegen} onSchliessen={onSchliessen} hauptaktion={vollstaendig ? undefined : <Button type="submit" form="panel-zeichnung-neu" beschaeftigt={anlegen.isPending}>{z.hinzufuegen}</Button>}>
+    <Seitenpanel titel={z.anlegen} onSchliessen={onSchliessen} ungespeichert={offeneEingaben} hauptaktion={vollstaendig ? undefined : <Button type="submit" form="panel-zeichnung-neu" beschaeftigt={anlegen.isPending}>{z.hinzufuegen}</Button>}>
       <h2 className="cw-t-untertitel">{z.anlegen}</h2>
       <p>{z.verteilung}</p>
       {/* Hinweise der Erweiterungen (z. B. Wirkung auf Konten im LP-Portal); ohne Erweiterung erscheint nichts. */}

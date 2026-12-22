@@ -89,7 +89,7 @@ export default function FondsPeriodensperre({ fondsId }: { fondsId: string }) {
           {...feld("grund", feldText(t, setzen.error, "grund"))}
           aria-required={zurueck || undefined}
         />
-        <div>
+        <div className="cw-formularaktionen">
           <Button type="submit" beschaeftigt={setzen.isPending}>
             {zurueck ? v.zuruecknehmen : v.setzen}
           </Button>

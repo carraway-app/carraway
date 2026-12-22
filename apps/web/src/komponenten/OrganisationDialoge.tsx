@@ -96,7 +96,7 @@ export function OrganisationNeuDialog({ onSchliessen, namensvorschlag = "", art 
   }
 
   return (
-    <FormularDialog titel={t.organisationForm.titelNeu} onSchliessen={onSchliessen} speichern={t.organisationForm.anlegen} laeuft={anlegen.isPending}
+    <FormularDialog titel={art === "unternehmen" ? t.crm.neuUnternehmen : t.organisationForm.titelNeu} onSchliessen={onSchliessen} speichern={t.organisationForm.anlegen} laeuft={anlegen.isPending}
       onSubmit={(e) => {
           e.preventDefault();
           senden(false);

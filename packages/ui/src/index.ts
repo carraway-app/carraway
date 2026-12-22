@@ -50,7 +50,7 @@ export type { KennwerteProps, KennwertGruppe, KennwertEintrag } from "./komponen
 export { Menue } from "./komponenten/Menue";
 export type { MenueProps, MenueEintrag } from "./komponenten/Menue";
 export { Seitenpanel, Dialog } from "./komponenten/Ueberlagerung";
-export type { SeitenpanelProps, DialogProps } from "./komponenten/Ueberlagerung";
+export type { SeitenpanelProps, DialogProps, Verwerfschutz } from "./komponenten/Ueberlagerung";
 export { Karte, KartenRaster } from "./komponenten/Karte";
 export { Abschnitt, Randnotiz, Seitenraster } from "./komponenten/Seitenraster";
 export type { AbschnittProps, RandnotizProps } from "./komponenten/Seitenraster";

@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Feld, Hinweis, Seitenpanel, Status, Tabelle, formatDatum, type TabelleSpalte } from "@carraway/ui";
-import { kapitalEntwuerfe, useKapitalEntwurfFreigeben, useKapitalEntwurfVerwerfen, type KapitalEntwurf } from "../api/kapitalbewegungen";
+import { kapitalEntwuerfe, useKapitalEntwurfVerwerfen, type KapitalEntwurf } from "../api/kapitalbewegungen";
 import { useSprache, useT } from "../i18n";
 import { kapitalTexte } from "../i18n/kapitalbewegung";
 import { DATENSPRACHE } from "../lib/datensprache";
 import { useRechte } from "../lib/rechte";
 import { formatBetragCent } from "../lib/zahl";
 import { FehlerHinweis } from "./FehlerHinweis";
+
+const KapitalFreigabeDialog = lazy(() => import("./KapitalFreigabe").then((m) => ({ default: m.KapitalFreigabeDialog })));
 
 type Art = KapitalEntwurf["art"];
 
@@ -28,11 +30,13 @@ export function KapitalEntwuerfe({ fondsId, waehrung, arten, stand }: { fondsId:
   const t = kapitalTexte[sprache].entwuerfe;
   const { ich, darf } = useRechte();
   const { data, error } = useQuery(kapitalEntwuerfe(fondsId));
-  const freigeben = useKapitalEntwurfFreigeben(fondsId);
+  const allgemein = useT();
+  const [pruefen, setPruefen] = useState<string | null>(null);
+  const [meldung, setMeldung] = useState("");
   const [verwerfen, setVerwerfen] = useState<KapitalEntwurf | null>(null);
   if (stand) return null;
   const liste = (data?.entwuerfe ?? []).filter((e) => !arten || arten.includes(e.art));
-  if (!liste.length && !error) return null;
+  if (!liste.length && !error && !meldung) return null;
   const istFreigeber = darf("freigeber", fondsId, "finanzen");
   const kannVerwerfen = darf("bearbeiter", fondsId, "finanzen");
   const eigener = (e: KapitalEntwurf) => Boolean(ich && (e.erstelltVon === ich.id || e.entwurfUrheber.includes(ich.id)));
@@ -56,7 +60,7 @@ export function KapitalEntwuerfe({ fondsId, waehrung, arten, stand }: { fondsId:
             {istFreigeber && eigener(e) ? <span className="app-leer-text">{t.eigener}</span> : null}
             {istFreigeber && !eigener(e) && schonFreigegeben(e) ? <span className="app-leer-text">{t.schonFreigegeben}</span> : null}
             {istFreigeber && !eigener(e) && !schonFreigegeben(e) ? (
-              <Button variante="sekundaer" aria-label={t.freigebenFuer(name, valuta)} beschaeftigt={freigeben.isPending} onClick={() => freigeben.mutate(e.id)}>{t.freigeben}</Button>
+              <Button variante="sekundaer" aria-label={t.pruefenFuer(name, valuta)} onClick={() => { setMeldung(""); setPruefen(e.id); }}>{allgemein.bewertungen.freigabe.pruefen}</Button>
             ) : null}
             {kannVerwerfen ? <Button variante="ruhig" aria-label={t.verwerfenFuer(name, valuta)} onClick={() => setVerwerfen(e)}>{t.verwerfen}</Button> : null}
           </div>
@@ -69,7 +73,12 @@ export function KapitalEntwuerfe({ fondsId, waehrung, arten, stand }: { fondsId:
     <div className="app-gruppe" aria-labelledby={`entwuerfe-${fondsId}`}>
       <h3 id={`entwuerfe-${fondsId}`} className="cw-t-label">{t.titel}</h3>
       <p className="app-leer-text">{t.hinweis}</p>
-      <FehlerHinweis fehler={error ?? freigeben.error} />
+      <FehlerHinweis fehler={error} />
+      {meldung ? <p role="status">{meldung}</p> : null}
+      {pruefen ? <Suspense fallback={null}>
+        <KapitalFreigabeDialog key={pruefen} fondsId={fondsId} entwurfId={pruefen} waehrung={waehrung} onSchliessen={() => setPruefen(null)}
+          onFertig={(e) => { setMeldung(e.meldung); setPruefen(null); }} />
+      </Suspense> : null}
       {liste.length ? <Tabelle dicht beschriftung={t.tabelle} spalten={spalten} zeilen={liste} zeilenSchluessel={(e) => e.id} /> : null}
       {verwerfen ? <VerwerfenDialog fondsId={fondsId} entwurf={verwerfen} onSchliessen={() => setVerwerfen(null)} /> : null}
     </div>
@@ -93,7 +102,7 @@ function EntwurfDetails({ entwurf, waehrung }: { entwurf: KapitalEntwurf; waehru
   );
 }
 
-function VerwerfenDialog({ fondsId, entwurf, onSchliessen }: { fondsId: string; entwurf: KapitalEntwurf; onSchliessen: () => void }) {
+export function VerwerfenDialog({ fondsId, entwurf, onSchliessen, onVerworfen }: { fondsId: string; entwurf: KapitalEntwurf; onSchliessen: () => void; onVerworfen?: () => void }) {
   const sprache = useSprache();
   const t = kapitalTexte[sprache].entwuerfe;
   const gemeinsam = useT().gemeinsam;
@@ -101,7 +110,7 @@ function VerwerfenDialog({ fondsId, entwurf, onSchliessen }: { fondsId: string; 
   const [grund, setGrund] = useState("");
   return (
     <Seitenpanel titel={t.verwerfenTitel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-kapitalentwuerfe-1" variante="gefahr" beschaeftigt={verwerfen.isPending}>{t.verwerfen}</Button>
     </>}>
       <h2 className="cw-t-untertitel">{t.verwerfenTitel}</h2>
@@ -112,7 +121,7 @@ function VerwerfenDialog({ fondsId, entwurf, onSchliessen }: { fondsId: string; 
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          verwerfen.mutate({ entwurfId: entwurf.id, ...(grund.trim() ? { grund: grund.trim() } : {}) }, { onSuccess: onSchliessen });
+          void verwerfen.mutateAsync({ entwurfId: entwurf.id, ...(grund.trim() ? { grund: grund.trim() } : {}) }).then(onVerworfen ?? onSchliessen, () => undefined);
         }}
       >
         <FehlerHinweis fehler={verwerfen.error} />

@@ -2,10 +2,14 @@ import { and, asc, desc, eq, inArray, isNotNull, lte, ne, sql, type SQL } from "
 import { FRIST_SCHRITTE, fristenImQuartal, type FristSchritt } from "@carraway/rechenkern";
 import { Hono, type Context } from "hono";
 import { validator } from "hono/validator";
-import { bericht, beteiligung, bewertung, fonds, kennzahlAbfrage, kennzahlAbfragePlan, meldeAktivierung, meldeLauf, type Db, type FondsRolle } from "@carraway/db";
+import { bericht, beteiligung, bewertung, fonds, kennzahlAbfrage, kennzahlAbfragePlan, meldeAktivierung, meldeLauf, organisation, type Db, type FondsRolle } from "@carraway/db";
 import { aktuellerAkteur, hatRolle, sichtbareFonds, type Akteur } from "../anmeldung/akteur";
 import { Fachfehler } from "../fehler";
+import { createHash } from "node:crypto";
 import { gibBewertungFrei } from "../instrumente/bewertung";
+import { ladeVorwerte, type Vorwert } from "../instrumente/vorwert";
+import { sperreBeteiligung } from "../instrumente/zustand";
+import { portfolioEnumAnApi } from "../portfolio-vertrag";
 import { bestaetigeAbfrage, legeKennzahlAbfrageAn, neuesToken, TAGE_MS } from "./kennzahlen";
 import { kennzahlEmpfaenger } from "../mail/benachrichtigung";
 import { legeLaufAn } from "../melde/anlegen";
@@ -43,6 +47,8 @@ export interface QuartalFonds {
   shortName: string | null;
   /** Nur Stufen, deren Bereich die Person an diesem Fonds hat. */
   stages: Partial<Record<QuartalStufe, QuartalZaehler>>;
+  /** Beteiligungen mit Einstieg bis zum Stichtag, die nicht ausgestiegen sind; fehlt ohne Sicht auf die Bewertungen des Fonds. */
+  companies?: number;
   /** Fristen des Fonds für dieses Quartal (Issue #683); leer ohne eingestellte Fristen. */
   deadlines: QuartalFrist[];
 }
@@ -173,9 +179,14 @@ export async function ladeQuartal(tx: Tx, c: Context, stichtag: string) {
       Object.assign(zaehler, Object.fromEntries(Object.entries(zaehler).map(([status, alt]) => [status, alt + (je.get(status) ?? 0)])));
     }
   }
+  // Eine Abfrage für alle Fonds: Einstieg bis zum Stichtag und heute nicht ausgestiegen. Die Zahl dient der Vorauswahl der Seite.
+  const bestand = new Map((await tx.select({ fondsId: beteiligung.fondsId, anzahl: sql<number>`count(*)::int` }).from(beteiligung)
+    .where(and(lte(beteiligung.erstinvestment, stichtag), ne(beteiligung.status, "exit"), ids ? inArray(beteiligung.fondsId, ids) : undefined))
+    .groupBy(beteiligung.fondsId)).map((z) => [z.fondsId, z.anzahl]));
   const heuteIso = heute();
   for (const f of fondsZeilen) {
     const ziel = daten.get(f.id)!;
+    if (ziel.stages.valuations) ziel.companies = bestand.get(f.id) ?? 0;
     const erledigt = fristenErledigt(ziel.stages);
     ziel.deadlines = fristenImQuartal(stichtag, f.fristen, heuteIso).map((x) => ({ step: FRIST_API[x.schritt], dueOn: x.faelligAm, daysLeft: x.tage, done: erledigt[x.schritt] }));
   }
@@ -217,9 +228,44 @@ async function jeDatensatz(db: Db, c: Context, ziele: { id: string; fondsId: str
   return { results: ergebnisse, done: ergebnisse.filter((e) => e.result === "done").length, partial: ergebnisse.filter((e) => e.result === "partial").length, skipped: ergebnisse.filter((e) => e.result === "skipped").length };
 }
 
+/** Stand einer Bewertung, so wie die Sammelfreigabe ihn zeigt: Ändert sich Wert, Methode, Begründung, Beleg, Bogen oder der bisherige Wert, ist er ein anderer. */
+const revision = (b: typeof bewertung.$inferSelect, vorher: Vorwert | undefined) => createHash("sha256")
+  .update(JSON.stringify([b.stichtag, b.wert, b.methode, b.begruendung, b.grundlage, b.bogen, vorher?.wert ?? null, vorher?.methode ?? null, vorher?.stichtag ?? null]))
+  .digest("hex");
+
+/** Fonds, in denen die Person Bewertungen freigeben darf. */
+const freigabefonds = async (tx: Tx, akteur: Akteur) => (akteur.technisch ? [] : fondsFuerAktion(tx, akteur, "freigeber", "portfolio"));
+
+/** Wartende Bewertungen zum Stichtag in diesen Fonds, in der Reihenfolge, in der die Sammelfreigabe sie abarbeitet. */
+const wartendeBewertungen = (tx: Tx, stichtag: string, fondsIds: string[]) => tx
+  .select({ b: bewertung, fondsId: beteiligung.fondsId, fonds: fonds.name, currency: fonds.waehrung, investmentId: beteiligung.id, organizationId: organisation.id, organization: organisation.name })
+  .from(bewertung).innerJoin(beteiligung, eq(beteiligung.id, bewertung.beteiligungId)).innerJoin(fonds, eq(fonds.id, beteiligung.fondsId))
+  .innerJoin(organisation, eq(organisation.id, beteiligung.organisationId))
+  .where(and(eq(bewertung.stichtag, stichtag), eq(bewertung.status, "entwurf"), inArray(beteiligung.fondsId, fondsIds)))
+  .orderBy(asc(beteiligung.fondsId), asc(bewertung.id));
+
+/** Körper der Sammelfreigabe: `asOf` und, aus der Oberfläche, die angezeigten Bewertungen mit ihrem Stand. */
+const freigabeKoerper = validator("json", (wert, c) => {
+  const w = (wert ?? {}) as { asOf?: unknown; valuations?: unknown };
+  const fehler = (feld: string, meldung: string) => fehlerAntwort(c, 400, "invalid_input", "The input is invalid.", [{ feld, code: "custom", meldung }]);
+  if (typeof w.asOf !== "string" || !QUARTALSENDE.test(w.asOf)) return fehler("asOf", "Expected a quarter end");
+  if (w.valuations === undefined) return { asOf: w.asOf };
+  const liste = w.valuations;
+  if (!Array.isArray(liste) || !liste.every((v: unknown) => typeof (v as { id?: unknown })?.id === "string" && typeof (v as { revision?: unknown }).revision === "string")) {
+    return fehler("valuations", "Expected a list of id and revision");
+  }
+  return { asOf: w.asOf, valuations: liste as { id: string; revision: string }[] };
+});
+
 /** Körper der Sammelaktionen: `{ asOf }` mit einem Quartalsende (öffentlicher Name, keine Übersetzung nötig). */
 const stichtagKoerper = validator("json", (wert, c) => {
   const asOf = (wert as { asOf?: unknown } | null)?.asOf;
+  if (typeof asOf === "string" && QUARTALSENDE.test(asOf)) return { asOf };
+  return fehlerAntwort(c, 400, "invalid_input", "The input is invalid.", [{ feld: "asOf", code: "custom", meldung: "Expected a quarter end" }]);
+});
+
+const stichtagAbfrage = validator("query", (wert, c) => {
+  const asOf = (wert as { asOf?: unknown }).asOf;
   if (typeof asOf === "string" && QUARTALSENDE.test(asOf)) return { asOf };
   return fehlerAntwort(c, 400, "invalid_input", "The input is invalid.", [{ feld: "asOf", code: "custom", meldung: "Expected a quarter end" }]);
 });
@@ -265,20 +311,58 @@ function laufZeitraum(rhythmus: string, stichtag: string): { jahr?: number; numm
 
 export function quartalRouten(db: Db) {
   return new Hono()
+    /** Liste vor der Sammelfreigabe: jede wartende Bewertung zum Stichtag mit bisherigem und neuem Wert und ihrem Stand (`revision`). */
+    .get("/pending-valuations", stichtagAbfrage, async (c) => {
+      const stichtag = c.req.valid("query").asOf;
+      const akteur = aktuellerAkteur(c);
+      const valuations = await lese(db, async (tx) => {
+        const ids = await freigabefonds(tx, akteur);
+        if (!ids.length) return [];
+        const zeilen = await wartendeBewertungen(tx, stichtag, ids);
+        const vorwerte = await ladeVorwerte(tx, zeilen.map((z) => z.b));
+        return zeilen.map(({ b, fondsId, fonds: fundName, ...z }) => {
+          const vorher = vorwerte.get(b.id);
+          return {
+            id: b.id, fundId: fondsId, fundName, ...z, value: b.wert, previousValue: vorher?.wert ?? null, previousAsOf: vorher?.stichtag ?? null,
+            method: portfolioEnumAnApi(b.methode), justification: b.begruendung, policyVersion: b.bogen?.policyVersion ?? null,
+            // Eigene Entwürfe überspringt die Sammelfreigabe (Vier-Augen); die Liste sagt das vorab.
+            ownDraft: b.erstelltVon === akteur.id || b.entwurfUrheber.includes(akteur.id) || b.bogen?.referenceExceptionBy === akteur.id,
+            revision: revision(b, vorher),
+          };
+        });
+      });
+      return c.json({ valuations }, 200);
+    })
     /**
      * Sammelfreigabe der Bewertungen zum Stichtag: jeder offene Entwurf in Fonds, an denen die Person in Portfolio freigeben darf, über die Freigabe der
      * Einzelbewertung. Eigene oder selbst bearbeitete Entwürfe und eine zweite Freigabe derselben Person werden übersprungen (Vier-Augen).
      */
-    .post("/approve-valuations", stichtagKoerper, async (c) => {
-      const stichtag = c.req.valid("json").asOf;
+    .post("/approve-valuations", freigabeKoerper, async (c) => {
+      const { asOf: stichtag, valuations } = c.req.valid("json");
       const akteur = aktuellerAkteur(c);
+      const gesehen = valuations && new Map(valuations.map((v) => [v.id, v.revision]));
       const ziele = await lese(db, async (tx) => {
-        const ids = akteur.technisch ? [] : await fondsFuerAktion(tx, akteur, "freigeber", "portfolio");
+        const ids = await freigabefonds(tx, akteur);
         if (!ids.length) return [];
+        if (!gesehen) return (await wartendeBewertungen(tx, stichtag, ids)).map((z) => ({ id: z.b.id, fondsId: z.fondsId }));
+        // Nur die angezeigten: Was seitdem dazugekommen ist, läuft nicht mit; was nicht mehr wartet, meldet die Einzelaktion.
+        if (!gesehen.size) return [];
         return tx.select({ id: bewertung.id, fondsId: beteiligung.fondsId }).from(bewertung).innerJoin(beteiligung, eq(beteiligung.id, bewertung.beteiligungId))
-          .where(and(eq(bewertung.stichtag, stichtag), eq(bewertung.status, "entwurf"), inArray(beteiligung.fondsId, ids))).orderBy(asc(beteiligung.fondsId), asc(bewertung.id));
+          .where(and(eq(bewertung.stichtag, stichtag), inArray(bewertung.id, [...gesehen.keys()]), inArray(beteiligung.fondsId, ids))).orderBy(asc(beteiligung.fondsId), asc(bewertung.id));
       });
-      return c.json(await jeDatensatz(db, c, ziele, async (tx, protokoll, id) => ((await gibBewertungFrei(tx, protokoll, id)).status === "freigegeben" ? "done" : "partial")), 200);
+      return c.json(await jeDatensatz(db, c, ziele, async (tx, protokoll, id) => {
+        if (gesehen) {
+          const [vorab] = await tx.select({ beteiligungId: bewertung.beteiligungId }).from(bewertung).where(eq(bewertung.id, id));
+          if (vorab) {
+            await sperreBeteiligung(tx, vorab.beteiligungId);
+            const [b] = await tx.select().from(bewertung).where(eq(bewertung.id, id)).for("update");
+            if (b?.status === "entwurf" && revision(b, (await ladeVorwerte(tx, [b])).get(id)) !== gesehen.get(id)) {
+              throw new Fachfehler(409, "valuation_changed", "The valuation was changed after it was shown.");
+            }
+          }
+        }
+        return (await gibBewertungFrei(tx, protokoll, id)).status === "freigegeben" ? "done" : "partial";
+      }), 200);
     })
     /** Werte bestätigen: jede eingereichte Kennzahlenabfrage zum Stichtag in Fonds, an denen die Person in Kennzahlen bearbeiten darf. */
     .post("/confirm-values", stichtagKoerper, async (c) => {

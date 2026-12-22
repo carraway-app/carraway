@@ -52,7 +52,7 @@ export const meldeDe = {
       sprache: "Sprache der Dateien",
       stand: "Wissensstand (optional)",
       standHilfe: "Ohne Angabe rechnet der Lauf zum jetzigen Stand des Wissens.",
-      anlegen: "Lauf anlegen",
+      anlegen: "Meldelauf anlegen",
       abbrechen: "Abbrechen",
       keineAktiviert: "Aktivieren Sie zuerst eine Definition für den Fonds.",
       rolle: "Meldeläufe anlegen dürfen Bearbeiter des Fonds.",

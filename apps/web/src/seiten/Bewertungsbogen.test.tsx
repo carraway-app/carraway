@@ -203,8 +203,11 @@ it("übernimmt keinen alten Beleg und erhält die Eingaben beim Nachtragen von K
   const nachtragen = (await editor().findAllByRole("button", { name: "Kennzahlen nachtragen" }))[0]!;
   await nutzer.click(nachtragen);
   const kennzahlen = within(await screen.findByRole("dialog", { name: "Kennzahlenwert erfassen" }));
-  await nutzer.click(kennzahlen.getByRole("button", { name: "Schließen" }));
+  await nutzer.click(kennzahlen.getByRole("button", { name: "Abbrechen" }));
   expect((editor().getByLabelText("Notizen") as HTMLTextAreaElement).value).toBe("Noch zu prüfen");
+  // Auch nach dem Unterdialog gehen die Eingaben nicht ohne Rückfrage verloren.
+  await nutzer.click(editor().getByRole("button", { name: "Abbrechen" }));
+  expect(screen.getByRole("alertdialog", { name: "Eingaben verwerfen?" })).toBeTruthy();
 });
 
 describe("Gespeicherter Bewertungsbogen", () => {
@@ -341,18 +344,22 @@ describe("Rückmeldungen aus dem Bewertungstest", () => {
     const editor = within(await screen.findByRole("dialog", { name: /^Bewertungsbogen · / }));
     const kriteriumA = within(await editor.findByRole("region", { name: "Wie hat sich der Markt entwickelt?" }));
     expect(kriteriumA.getByText("Stufe und Antwort fehlen")).toBeTruthy();
+    // Der Fuß zählt die offenen Angaben und springt zur ersten.
+    await nutzer.click(editor.getByRole("button", { name: /^Noch \d+ Angaben offen$/ }));
+    expect(document.activeElement).toBe(editor.getAllByLabelText("Antwort")[0]);
     expect(schmal(editor.getByLabelText("Antwort").getAttribute("aria-describedby") ? document.getElementById(editor.getByLabelText("Antwort").getAttribute("aria-describedby")!.split(" ")[0]!)?.textContent ?? "" : "")).toContain("Pflichtangabe");
     await nutzer.selectOptions(editor.getByRole("combobox", { name: "Abschlagsstufe" }), "25");
     expect(kriteriumA.getByText("Antwort fehlt")).toBeTruthy();
     await nutzer.type(editor.getByLabelText("Antwort"), "Rückgang dokumentiert.");
     expect(kriteriumA.queryByText(/fehlt/)).toBeNull();
     // Vorschlag 90.000 € − 25 % = 67.500 €; ein anderer Wert braucht die Begründung der Abweichung.
-    expect(schmal(editor.getByRole("region", { name: "Ergebnis" }).textContent)).toContain("67.500,00 €");
+    const vorschlag = () => schmal(editor.getByRole("complementary", { name: "Vorschlag" }).textContent);
+    expect(vorschlag()).toContain("90.000,00 € abzüglich 25 % = 67.500,00 €");
     expect(editor.queryByLabelText("Begründung der Abweichung")).toBeNull();
     await nutzer.type(editor.getByLabelText("Abweichender Wert (optional)"), "60000");
     const abweichung = editor.getByLabelText("Begründung der Abweichung") as HTMLTextAreaElement;
     expect(abweichung.required).toBe(true);
-    expect(schmal(editor.getByRole("region", { name: "Ergebnis" }).textContent)).toContain("−7.500,00 €");
+    expect(vorschlag()).toContain("−7.500,00 €");
     await nutzer.type(abweichung, "Vergleichstransaktion liegt niedriger.");
     await nutzer.click(editor.getByRole("button", { name: "Entwurf speichern" }));
     await waitFor(() => expect(api.anfragen("POST", BOGEN_API)[0]?.koerper).toMatchObject({ wert: "60000", overrideJustification: "Vergleichstransaktion liegt niedriger." }));

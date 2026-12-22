@@ -42,7 +42,7 @@ export function TrancheAnlegenDialog({ instrumente, instrumentId, onSchliessen }
 
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-tranchedialoge-1" beschaeftigt={anlegen.isPending} disabled={!instrument}>
             {f.speichern}
           </Button>
@@ -102,7 +102,7 @@ export function TrancheBearbeitenDialog({ tranche, onSchliessen }: { tranche: Tr
   const fehler = (name: string) => feldText(t, aendern.error, name);
   return (
     <Seitenpanel titel={f.titelBearbeiten} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-tranchedialoge-2" beschaeftigt={aendern.isPending}>
             {f.speichern}
           </Button>
@@ -228,7 +228,7 @@ export function InstrumentAnlegenDialog({ beteiligungId, organisationId, onSchli
 
   return (
     <Seitenpanel titel={f.titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-tranchedialoge-3" beschaeftigt={anlegen.isPending || tranche.isPending}>
             {f.anlegen}
           </Button>
@@ -324,7 +324,7 @@ export function InstrumentBearbeitenDialog({ instrument, organisationId, artGesp
   const rundeId = rundenAngebot.some((r) => r.id === werte.rundeId) ? werte.rundeId : "";
   return (
     <Seitenpanel titel={f.titelBearbeiten} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-tranchedialoge-4" beschaeftigt={aendern.isPending}>
             {f.speichern}
           </Button>

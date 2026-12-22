@@ -36,7 +36,9 @@ describe("Portfolio-Dashboard", () => {
     const nutzer = userEvent.setup();
     expect(await screen.findByRole("heading", { level: 1, name: "Alle Fonds" })).toBeTruthy();
     const kennzahlen = await screen.findByRole("region", { name: "Kennzahlen über alle Fonds" });
-    expect(kennzahlen.textContent).toContain("2,4 Mio.");
+    // Eine Zahl der Reihe liegt unter einer Million: Dann bleiben alle ungekürzt, mit dem genauen Wert im Titel.
+    expect(kennzahlen.textContent).toMatch(/2\.400\.000\s€/);
+    expect(within(kennzahlen).getByTitle((t) => t.replace(/\s/g, " ") === "2.400.000,00 €")).toBeDefined();
     expect(screen.getByText("Ein Anteil an einem eigenen Zielfonds ist herausgerechnet.")).toBeTruthy();
     const allokation = screen.getByRole("list", { name: "Balkendiagramm: Allokation nach Sektor in 2 Gruppen" });
     expect(within(allokation).getByText("Software")).toBeTruthy();

@@ -1,4 +1,4 @@
-/** Texte der Kennzahlen der Portfoliounternehmen (Etappe 11): Reiter an der Beteiligung, Seite „Kennzahlen-Abfragen“ am Fonds, Katalog in der Verwaltung. */
+/** Texte der Kennzahlen der Portfoliounternehmen (Etappe 11): Reiter an der Beteiligung, Seite „Kennzahlenabfragen“ am Fonds, Katalog in der Verwaltung. */
 
 export const kennzahlenDe = {
   reiter: { uebersicht: "Überblick", kennzahlen: "Kennzahlen", bereiche: "Bereiche der Beteiligung" },
@@ -61,11 +61,11 @@ export const kennzahlenDe = {
   // Seite am Fonds
   fonds: {
     etikett: "Portfolio",
-    titel: "Kennzahlen-Abfragen",
+    titel: "Kennzahlenabfragen",
     einleitung: "Legen Sie einen Abfrageplan an, damit die Kennzahlen regelmäßig per E-Mail angefordert werden. Einzelne Abfragen sind ebenfalls möglich.",
     plan: {
       aktion: "Abfrage planen",
-      titel: "Wiederkehrende Kennzahlen-Abfrage",
+      titel: "Wiederkehrende Kennzahlenabfrage",
       ungueltigerKontakt: "Wählen Sie für diesen Plan eine neue Kontaktperson mit gültiger E-Mail-Adresse.",
       aktiv: "Wiederkehrende Abfrage aktiv",
       intervall: "Intervall",
@@ -81,9 +81,11 @@ export const kennzahlenDe = {
     uebersicht: "Stand je Unternehmen",
     uebersichtBeschriftung: "Kennzahlen je Unternehmen im Zeitraum",
     keineKennzahlen: "Für diesen Zeitraum sind keine Kennzahlen angefordert. Prüfen Sie den Fondsstandard und den Kennzahlensatz des Unternehmens.",
-    spalten: { unternehmen: "Unternehmen", angefordert: "Angefordert", eingereicht: "Eingereicht", bestaetigt: "Bestätigt", fehlend: "Fehlt", zuPruefen: "Eingereicht, noch nicht bestätigt", anfrage: "Anfrage", aktion: "Aktion" },
+    spalten: { unternehmen: "Unternehmen", angefordert: "Angefordert", eingereicht: "Eingereicht", bestaetigt: "Bestätigt", fehlend: "Fehlt", zuPruefen: "Eingereicht, noch nicht bestätigt", anfrage: "Anfrage", aktion: "Aktion", werte: "Werte" },
+    werte: (a: number, e: number, b: number) => `${a} angefordert, ${e} eingereicht, ${b} bestätigt`,
     summe: (a: number, e: number, b: number) => `Gesamt: ${a} angefordert, ${e} eingereicht, ${b} bestätigt.`,
     keineAnfrage: "Keine Anfrage",
+    neuAnlegen: "Kennzahlenabfrage anlegen",
     abfrageStatus: { offen: "Offen", eingereicht: "Eingereicht", bestaetigt: "Bestätigt", widerrufen: "Zurückgezogen" } as Record<string, string>,
     abgelaufen: "Link abgelaufen",
     faellig: (datum: string) => `fällig ${datum}`,
@@ -246,8 +248,8 @@ export const kennzahlenDe = {
     gruppeAus: "Gruppe abwählen",
     gruppeAnfordern: (name: string) => `Gruppe anfordern: ${name}`,
     gruppeAbwaehlen: (name: string) => `Gruppe abwählen: ${name}`,
-    standardKurz: "Auf Standard",
-    standardFuer: (name: string) => `Auf Fondsstandard zurücksetzen: ${name}`,
+    standardKurz: "Zurücksetzen",
+    standardFuer: (name: string) => `Zurücksetzen auf Fondsstandard: ${name}`,
     eigeneAuswahl: "Eigene Auswahl",
     abweichungKurz: "Abweichung",
     suche: "Kennzahl suchen",

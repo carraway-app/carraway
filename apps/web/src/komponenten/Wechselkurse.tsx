@@ -122,7 +122,7 @@ function KursDialog({ korrektur, onSchliessen }: { korrektur?: Kurs; onSchliesse
   const vorhanden = anlegen.error && "code" in anlegen.error && (anlegen.error as { code: string }).code === "rate_exists" ? String((anlegen.error as { zusatz?: { kurs?: string } }).zusatz?.kurs ?? "") : null;
   return (
     <Seitenpanel titel={titel} onSchliessen={onSchliessen} aktionen={<>
-      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.schliessen}</Button>
+      <Button variante="sekundaer" onClick={onSchliessen}>{t.gemeinsam.abbrechen}</Button>
       <Button type="submit" form="panel-komponenten-wechselkurse-1" beschaeftigt={anlegen.isPending}>
             {korrektur ? f.korrekturSpeichern : f.speichern}
           </Button>
@@ -170,6 +170,11 @@ function ImportDialog({ ezb, onSchliessen }: { ezb: boolean; onSchliessen: () =>
   const [ab, setAb] = useState("");
   const [ergebnis, setErgebnis] = useState<KursImportErgebnis | null>(null);
   const [leer, setLeer] = useState(false);
+  const [importe, setImporte] = useState(0);
+  const fertig = (r: KursImportErgebnis, vorschau: boolean) => {
+    setErgebnis(r);
+    if (!vorschau) setImporte((n) => n + 1);
+  };
 
   const optionen = () => ({
     waehrungen: waehrungen
@@ -181,7 +186,7 @@ function ImportDialog({ ezb, onSchliessen }: { ezb: boolean; onSchliessen: () =>
   const los = (vorschau: boolean) => {
     const o = optionen();
     if (ezb) {
-      ezbImport.mutate({ vorschau, ...(o.waehrungen.length ? { waehrungen: o.waehrungen } : {}), ...(o.ab ? { ab: o.ab } : {}) }, { onSuccess: setErgebnis });
+      ezbImport.mutate({ vorschau, ...(o.waehrungen.length ? { waehrungen: o.waehrungen } : {}), ...(o.ab ? { ab: o.ab } : {}) }, { onSuccess: (r) => fertig(r, vorschau) });
       return;
     }
     if (!inhalt) {
@@ -189,13 +194,13 @@ function ImportDialog({ ezb, onSchliessen }: { ezb: boolean; onSchliessen: () =>
       return;
     }
     setLeer(false);
-    dateiImport.mutate({ inhalt: inhalt.text, dateiname: inhalt.name, vorschau, ...(o.waehrungen.length ? { waehrungen: o.waehrungen } : {}), ...(o.ab ? { ab: o.ab } : {}) }, { onSuccess: setErgebnis });
+    dateiImport.mutate({ inhalt: inhalt.text, dateiname: inhalt.name, vorschau, ...(o.waehrungen.length ? { waehrungen: o.waehrungen } : {}), ...(o.ab ? { ab: o.ab } : {}) }, { onSuccess: (r) => fertig(r, vorschau) });
   };
   return (
-    <Seitenpanel titel={ezb ? i.ezbTitel : i.titel} onSchliessen={onSchliessen} breit>
+    <Seitenpanel titel={ezb ? i.ezbTitel : i.titel} onSchliessen={onSchliessen} breit verwerfschutz="alle" gespeichert={importe}>
       <h2 className="cw-t-untertitel">{ezb ? i.ezbTitel : i.titel}</h2>
       <p className="app-leer-text">{ezb ? i.ezbBeschreibung : i.beschreibung}</p>
-      <div className="app-formular">
+      <div className="cw-formularstapel">
         <FehlerHinweis fehler={importieren.error} />
         {ezb ? null : <DateiDropzone
           label={i.datei}
@@ -210,7 +215,7 @@ function ImportDialog({ ezb, onSchliessen }: { ezb: boolean; onSchliessen: () =>
         {leer ? <Hinweis>{i.dateiLeer}</Hinweis> : null}
         <Feld label={i.waehrungen} hilfe={i.waehrungenHilfe} value={waehrungen} onChange={(e) => setWaehrungen(e.target.value)} />
         <Feld label={i.ab} type="date" value={ab} onChange={(e) => setAb(e.target.value)} />
-        <div className="app-aktionen__knoepfe">
+        <div className="cw-formularaktionen">
           <Button variante="sekundaer" beschaeftigt={importieren.isPending} onClick={() => los(true)}>
             {ezb ? i.ezbPruefen : i.pruefen}
           </Button>

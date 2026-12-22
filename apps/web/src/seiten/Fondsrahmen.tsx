@@ -1,22 +1,24 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { getRouteApi, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { getRouteApi, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Button, Hinweis, Kennzahl, KennzahlenReihe, Seitenkopf, formatBetrag, formatDatum, formatMultiple, formatProzent } from "@carraway/ui";
 import { fondsListe, fondsUebersicht } from "../api/abfragen";
 import { useNeuberechnen } from "../api/mutationen";
 import { fondsWaehrungssicht } from "../api/waehrung";
+import { SeitenName } from "../komponenten/Bereichskopf";
+import { FondsMeta } from "../komponenten/FondsMeta";
 import { FehlerHinweis } from "../komponenten/FehlerHinweis";
 import { FondsBereiche, type FondsTab } from "../komponenten/FondsBereiche";
 import { HerkunftDialog } from "../komponenten/HerkunftDialog";
 import { NurLesen } from "../komponenten/NurLesen";
 import { StichtagMenue } from "../komponenten/StichtagMenue";
 import { ZusagenAbdeckung } from "../komponenten/ZusagenAbdeckung";
-import { useSprache, useT } from "../i18n";
-import { DATENSPRACHE } from "../lib/datensprache";
+import { useSprache, useT, type Texte } from "../i18n";
 import { useRechte } from "../lib/rechte";
 import type { WaehrungSuche } from "../lib/waehrung";
 import { formatZeitpunkt } from "../lib/zeit";
 import { formatWissensstand } from "../lib/wissensstand";
+import { letztesQuartalsende } from "../lib/zeit";
 import { merkeFonds } from "../zustand";
 import { alle } from "../erweiterung";
 import { fachseiteAusPfad } from "../lib/fondsseiten";
@@ -49,6 +51,21 @@ function tabDerRoute(routeId: string): FondsTab {
   return TAB_DER_ROUTE[routeId] ?? alle("fondsReiter").find((r) => routeId === `/funds/$fundId/${r.pfad}`)?.id ?? "uebersicht";
 }
 
+/** Überschrift der Portfolioseiten eines Fonds: derselbe Name wie der Eintrag in der Seitenleiste. */
+function seitenNameDerAnsicht(tab: FondsTab, t: Texte): string {
+  switch (tab) {
+    case "uebersicht": return t.fondsTabs.uebersicht;
+    case "kennzahlen": return t.fondsTabs.kennzahlen;
+    case "szenarien":
+    case "bewertungsszenarien":
+    case "reserven": return t.nav.planung;
+    case "zinsen": return t.nav.zinsen;
+    case "zielfonds": return t.fondsTabs.zielfonds;
+    case "bewertungsrunde": return t.fondsTabs.bewertungsrunde;
+    default: return alle("fondsReiter").find((r) => r.id === tab)?.label(t) ?? t.fondsTabs.uebersicht;
+  }
+}
+
 /**
  * Rahmen aller Fondsseiten. Fachseiten (Finanzen, Berichte, Fondsverwaltung, siehe `lib/fondsseiten.ts`) bringen ihren eigenen Seitenkopf mit und
  * stehen ohne den Kopf mit den Kennzahlen; diese liest die Übersicht des Fonds und gehört zum Bereich Portfolio.
@@ -59,9 +76,8 @@ export function Fondsrahmen() {
 }
 
 /**
- * Rahmen der Portfolioseiten eines Fonds: Fondsname, Kennzahlen und Stand stehen über dem Bereich und bleiben beim Wechsel zwischen den Bereichen
- * stehen; die Bereiche selbst stehen in der Seitenleiste (Fondskontext). Stichtag, Wissensstand und Währungssicht gelten nur auf der Übersicht; auf den anderen Bereichen
- * zeigen die Kennzahlen den aktuellen Stand (`bewertungsrunde` hat einen eigenen `stichtag`, der hier nicht mitzählt).
+ * Rahmen der Portfolioseiten eines Fonds: Seitenname, Fonds und Hinweise stehen über dem Bereich, Kennzahlen und Stand nur auf der Übersicht; die Bereiche selbst stehen in der Seitenleiste (Fondskontext). Stichtag, Wissensstand und Währungssicht gelten nur auf der Übersicht; die
+ * Hinweise der anderen Bereiche beziehen sich auf den aktuellen Stand (`bewertungsrunde` hat einen eigenen `stichtag`, der hier nicht mitzählt).
  */
 function FondsrahmenMitKopf() {
   const t = useT();
@@ -70,7 +86,11 @@ function FondsrahmenMitKopf() {
   const aktiv = useRouterState({ select: (s) => tabDerRoute(s.matches.at(-1)?.routeId ?? "") });
   const aufUebersicht = aktiv === "uebersicht";
   const suche = uebersichtRoute.useSearch({ shouldThrow: false });
-  const stichtag = aufUebersicht ? suche?.stichtag : undefined;
+  const gewaehlt = useRouterState({ select: (s) => (s.location.search as { stichtag?: string }).stichtag });
+  // Bewertungen und Kennzahlenabfragen zeigen denselben Baustein; ihren Stichtag lesen sie selbst aus der Adresse.
+  const mitStichtag = aktiv === "bewertungsrunde" || aktiv === "kennzahlen";
+  const geheZu = useNavigate();
+  const stichtag = gewaehlt ?? letztesQuartalsende();
   const stand = aufUebersicht ? suche?.stand : undefined;
   const navigate = uebersichtRoute.useNavigate();
   // Die Währungssicht gilt nur für die NAV-Kachel der Übersicht; die Abfrage ist dieselbe wie in der Tabelle darunter.
@@ -111,6 +131,7 @@ function FondsrahmenMitKopf() {
     neuberechnen.mutate(u.stichtag, { onSuccess: () => setAnfrage({ kontext, vorher: berechnetAm, abgelaufen: false }) });
   }
 
+  const seitenName = seitenNameDerAnsicht(aktiv, t);
   const k = u.kennzahlen;
   const keinWert = t.gemeinsam.keinWert;
   const werte: Record<KennzahlName, string> = {
@@ -136,9 +157,12 @@ function FondsrahmenMitKopf() {
   return (
     <div className="app-seite app-portfolio">
       <Seitenkopf
-        meta={<span className="app-meta-stand">{standText}</span>}
-        titel={fonds?.name ?? ""}
-        titelSprache={DATENSPRACHE}
+        meta={
+          <FondsMeta fondsId={fondsId} name={fonds?.name ?? ""} ziel={aufUebersicht ? "stammdaten" : undefined}>
+            {aufUebersicht ? <span className="app-meta-stand">{standText}</span> : null}
+          </FondsMeta>
+        }
+        titel={seitenName}
         zeitbezug={
           aufUebersicht ? (
             <StichtagMenue
@@ -147,6 +171,12 @@ function FondsrahmenMitKopf() {
               onStichtag={(neu) => void navigate({ search: (alt) => ({ ...alt, stichtag: neu }), replace: true })}
               stand={stand}
               onStand={(neu) => void navigate({ search: (alt) => ({ ...alt, stand: neu }), replace: true })}
+            />
+          ) : mitStichtag ? (
+            <StichtagMenue
+              fondsId={fondsId}
+              stichtag={gewaehlt ?? letztesQuartalsende()}
+              onStichtag={(neu) => void geheZu({ to: ".", search: (alt: Record<string, unknown>) => ({ ...alt, stichtag: neu }) as never, replace: true })}
             />
           ) : undefined
         }
@@ -177,16 +207,21 @@ function FondsrahmenMitKopf() {
         ) : null}
       </section>
 
-      <KennzahlenReihe aria-label={t.portfolio.kennzahlen} fussnote={t.portfolio.gesamtsicht(formatDatum(u.stichtag, sprache))}>
-        <Kennzahl titel={t.portfolio.portfoliowert} wert={formatBetrag(u.portfoliowert, sprache, { kompakt: true, waehrung: fonds?.waehrung })} />
-        {REIHENFOLGE.map((name) => (
-          <Kennzahl key={name} titel={name === "nav" && summeVergleich && navSicht ? t.waehrung.kennzahlIn(titel(name), navSicht.waehrung) : titel(name)} wert={name === "nav" && navSicht ? navImVergleich : werte[name]} hervorgehoben={name === "tvpi" && k.tvpi.wert !== null} hinweis={name === "nav" && k.nav.wert === null ? t.portfolio.navLuecke : undefined} onHerkunft={() => setHerkunft(name)} />
-        ))}
-      </KennzahlenReihe>
+      {/* Die Kennzahlen des Fonds stehen nur auf der Übersicht; auf Arbeitsseiten beginnt der Inhalt direkt unter Kopf und Hinweisen. */}
+      {aufUebersicht ? (
+        <KennzahlenReihe aria-label={t.portfolio.kennzahlen} fussnote={t.portfolio.gesamtsicht(formatDatum(u.stichtag, sprache))}>
+          <Kennzahl titel={t.portfolio.portfoliowert} wert={formatBetrag(u.portfoliowert, sprache, { kompakt: true, waehrung: fonds?.waehrung })} />
+          {REIHENFOLGE.map((name) => (
+            <Kennzahl key={name} titel={name === "nav" && summeVergleich && navSicht ? t.waehrung.kennzahlIn(titel(name), navSicht.waehrung) : titel(name)} wert={name === "nav" && navSicht ? navImVergleich : werte[name]} hervorgehoben={name === "tvpi" && k.tvpi.wert !== null} hinweis={name === "nav" && k.nav.wert === null ? t.portfolio.navLuecke : undefined} onHerkunft={() => setHerkunft(name)} />
+          ))}
+        </KennzahlenReihe>
+      ) : null}
 
-      <FondsBereiche aktiv={aktiv} fondsId={fondsId}>
-        <Outlet />
-      </FondsBereiche>
+      <SeitenName.Provider value={seitenName}>
+        <FondsBereiche aktiv={aktiv} fondsId={fondsId}>
+          <Outlet />
+        </FondsBereiche>
+      </SeitenName.Provider>
 
       {herkunft === "nav" ? (
         <Suspense fallback={null}><NavHerkunft fondsId={fondsId} waehrung={fonds?.waehrung} stichtag={u.stichtag} stand={stand ?? u.quellenstand} schritte={k.nav.schritte} onSchliessen={() => setHerkunft(null)} /></Suspense>
