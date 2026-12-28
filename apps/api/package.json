@@ -35,7 +35,7 @@
     "better-auth": "1.7.18",
     "drizzle-orm": "^0.45.4",
     "exceljs": "4.4.0",
-    "hono": "^4.10.0",
+    "hono": "^4.13.28",
     "imapflow": "2.11.0",
     "nodemailer": "10.4.1",
     "pg-boss": "12.38.0",
